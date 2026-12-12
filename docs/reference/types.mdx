@@ -35,6 +35,12 @@ Use a [Pydantic AI model ID](/providers/generation) for a supported provider. Fo
 
 A [decision adapter](/providers/custom) returns a Boolean or probability for `decide`, a single option for `classify` and a mapping from every label to a membership answer for `label`. A generator returns a list of fact dictionaries. An embedder returns a nonempty list of finite numbers.
 
+### Local redaction adapters
+
+A [detector](/recipes/private-notes) is a local `DecisionAdapter` with the `detect` capability. Return a list of `[start, end, category]` lists in `Reply.value`. Index the Python string in `request.state["text"]` from zero. The end is exclusive. Allowed categories are `PERSON`, `ADDRESS`, `EMAIL`, `PHONE`, `DATE`, `URL`, `ACCOUNT`, `CARD`, `SSN`, `SECRET` and `PRIVATE`. An empty list means no matches.
+
+A line policy uses the `decide` capability. Return a Boolean, a probability of yes or `None` for an abstention. For both adapter types, set the revision on the adapter and omit `Reply.revision` and `Reply.probabilities`. Never include matched text in the response.
+
 ## Dagster integration
 
 [Model usage](/dagster/metadata) appears automatically on each single-asset output. Use `metadata_for(asset_key)` as a context manager for a selected output in a multi-asset. The optional `report(context, ai, count, rows, output)` helper adds the original demo’s unprefixed counters for an entire client and the supplied row counts.

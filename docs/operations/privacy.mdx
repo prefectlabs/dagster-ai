@@ -15,6 +15,8 @@ External inference requires `allow_external=True` and an exact model ID in `allo
 
 Use [`plan`](/modeling/routing#inspecting-inputs) to inspect field inputs, then verify the actual requests with a test adapter. The generator receives the full source during extraction and the full base record during enrichment. Construct a smaller input record first if a provider can see only selected fields.
 
+Optional [redaction models](/recipes/private-notes) must run locally. They see the text after built-in patterns and private terms have been masked. The request guard checks those rules independently and does not run the models.
+
 The library treats source text as untrusted data. The application controls schemas, field descriptions, instructions and custom adapter code. Keep application actions separate from generation.
 
 ## Access scope

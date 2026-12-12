@@ -47,3 +47,5 @@ def verify_redaction(ai: AI, source: Source) -> None:
     assert_type(ai.redact(source), Source)
     assert_type(redact([source]), list[Source])
     assert_type(ai.redact(["contact"]), list[str])
+    assert_type(ai.redact([source], detector="pii", question="Private?"), list[Source])
+    assert_type(redact("contact", detector="pii"), str)

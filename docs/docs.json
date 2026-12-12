@@ -94,6 +94,7 @@
             "group": "Other datasets",
             "pages": [
               "recipes/semantic-search",
+              "recipes/private-notes",
               "recipes/tickets",
               "recipes/contracts"
             ]

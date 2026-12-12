@@ -1,0 +1,122 @@
+---
+title: "Redacting support notes"
+description: "Keep a customer’s request and deadline while removing their identity and private pricing."
+---
+
+A support assistant needs to know that an invoice is due Friday. The same note contains a customer’s name, an email address and the discount a sales rep negotiated. A search index for the whole support team should leave those details out.
+
+```text Original
+Pat Lee needs an invoice. pat@example.com
+We negotiated a 20% discount.
+Send it by Friday.
+```
+
+```text Ready for indexing
+[PERSON] needs an invoice. [EMAIL]
+[PRIVATE]
+Send it by Friday.
+```
+
+An email has a recognizable format. A name depends on context. Whether a sentence discloses private pricing depends on your policy. You can use a different method for each, then let Python replace just the selected text.
+
+## Choose what to remove
+
+[`redact`](/functions/redact) always masks built-in patterns and any private terms first. The two optional models below see a copy with the email already replaced.
+
+- **A detector** locates the name in the first sentence. It returns the start and end of the name, so the request for an invoice survives.
+- **A decision model** answers the pricing question for each nonblank line. A positive or uncertain answer masks the entire line.
+
+The rewrite combines the matches. A negative decision can’t restore a name or email. Text outside the matches stays exactly as written, including line breaks.
+
+```python {10,11}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:discounts-v1")
+note = (
+    "Pat Lee needs an invoice. pat@example.com\n"
+    "We negotiated a 20% discount.\n"
+    "Send it by Friday."
+)
+clean = ai.redact(
+    note, detector="fixture:pii-v1",
+    question="Does this line disclose a negotiated discount?",
+)
+print(clean)
+```
+
+```text Output
+[PERSON] needs an invoice. [EMAIL]
+[PRIVATE]
+Send it by Friday.
+```
+
+These fixtures replay a narrow example offline. The detector recognizes the sample name and one invented address. The decision fixture looks for discount language. Neither measures accuracy on real notes.
+
+## Handle uncertainty
+
+What if the note simply says “Discount?” The decision model in this example abstains. Dagster Context hides the line and counts the unresolved decision, so you can monitor how often the policy removes potentially useful information.
+
+```python {4,5}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:discounts-v1")
+question = "Does this line disclose a negotiated discount?"
+print(ai.redact("Discount?\nSend it by Friday.", question=question))
+print(ai.stats.unresolved)
+```
+
+```text Output
+[PRIVATE]
+Send it by Friday.
+1
+```
+
+The [decision threshold](/providers/decisions) controls how confident the model must be to keep a line. At the default of 0.90, the probability of a positive answer must be at most 0.10 to keep it. A higher threshold hides more borderline cases. A model error stops the operation.
+
+Line breaks matter. In a single paragraph, a positive decision removes the whole paragraph. Use a detector when you need to keep the surrounding words.
+
+## Run the asset
+
+From the repository root, run the same asset twice. It redacts the note as it reads it and returns only the cleaned copy.
+
+```bash
+source example/tickets.sh
+uv run --no-editable example/private_notes.py
+uv run --no-editable example/private_notes.py
+```
+
+With an empty cache, the first run makes one detection call and three line decisions. Both runs use zero generations. The second run reads four cached answers and applies the replacements again.
+
+![The support_notes event shows three replacements, zero new model calls and four cache hits](/images/support_notes.png)
+
+The [materialization event](/dagster/metadata) records counts. The private cache holds offsets, categories and probabilities for these decisions. Keep it under access control. Changing the pricing question invalidates the line decisions and leaves the detector’s result reusable.
+
+## Use a local privacy model
+
+[OpenAI Privacy Filter](https://github.com/openai/privacy-filter) is a specialized model that can run on your own machine. It locates names, addresses, dates, account numbers and other sensitive text. The Dagster Context adapter accepts a configured `opf.OPF` instance and uses its character offsets. It rejects a warning about changed input, a mismatched passage or an unknown label.
+
+Install the [official OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. This example defines a client factory. Calling it loads the optional package. Pass the pinned model revision as `revision` and update it when you change the weights or decoding settings.
+
+```python {8,9,10}
+from dagster_context import AI, PrivacyFilter
+
+def local_client(checkpoint, revision):
+    from opf import OPF
+
+    class SupportAI(AI):
+        def adapters(self):
+            engine = OPF(model=checkpoint, device="cpu")
+            detector = PrivacyFilter(revision, engine=engine)
+            return {"privacy": detector}
+
+    return SupportAI()
+
+def prepare_note(client, note):
+    return client.redact(note, detector="privacy")
+```
+
+For a separate pricing policy, register a [local decision adapter](/providers/custom) that supports `decide`. Pass its name as `model` with your `question`. You can use either model independently.
+
+Both models see the same input after the initial rules. Each can still see sensitive text that the other identifies. Redaction accepts only local adapters. Review custom adapter code and its logging before you trust it with these inputs.
+
+A detector can miss an identifier and a decision model can give a confident wrong answer. Check for missed sensitive text and lost useful facts separately on representative samples before indexing. [The request guard](/functions/redact#protect-model-calls) checks patterns and configured terms. It does not rerun either model.

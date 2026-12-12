@@ -43,7 +43,8 @@ Each output starts with fresh totals. Calls through different clients in the sam
 | Metadata under `ai/` | Meaning |
 | --- | --- |
 | `operations`, `inputs`, `outputs` | Public operations and total items processed across those calls |
-| `redactions`, `redactions_by_type` | Number of [redacted spans](/functions/redact) and totals by category. Matched text stays out of the event |
+| `redactions`, `redactions_by_type` | [Replacements](/functions/redact) by category across the initial rules and the final rewrite. An email masked before its line is removed counts once in each stage. Matched text stays out of the event |
+| `detection_calls` | Local [span detector](/recipes/private-notes) calls when configured. Decisions on whole lines contribute to `decisions` |
 | `model_calls`, `generation_calls`, `embedding_calls` | Adapter invocations including retries, with generation and embedding subtotals |
 | `decisions`, `cache_hits` | Individual judgments attempted and responses reused |
 | `elapsed_ms` | Sum of elapsed time for public operations, including validation and cache access. A parallel batch contributes its wall time once |

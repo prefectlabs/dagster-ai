@@ -12,7 +12,7 @@ from pydantic import BaseModel, PrivateAttr, ValidationError
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .fixtures import fixtures
 from .plan import Step, compile_plan, finite, vocabulary
-from .redaction import Redactor, Text
+from .redaction import Redactor, Text, derived, review
 from .runtime import Runtime
 from .telemetry import count_rows, observed, record_redactions
 from .types import (
@@ -305,11 +305,31 @@ class AI(dg.ConfigurableResource):
         return Redactor((*defaults, *terms))
 
     @overload
-    def redact(self, inputs: Text, *, terms: Iterable[str] = ...) -> Text: ...  # type: ignore[overload-overlap]
+    def redact(  # type: ignore[overload-overlap]
+        self,
+        inputs: Text,
+        *,
+        terms: Iterable[str] = ...,
+        detector: str | None = ...,
+        question: str | None = ...,
+        model: str | None = ...,
+        threshold: float | None = ...,
+    ) -> Text: ...
     @overload
-    def redact(self, inputs: Iterable[Text], *, terms: Iterable[str] = ...) -> list[Text]: ...
+    def redact(
+        self,
+        inputs: Iterable[Text],
+        *,
+        terms: Iterable[str] = ...,
+        detector: str | None = ...,
+        question: str | None = ...,
+        model: str | None = ...,
+        threshold: float | None = ...,
+    ) -> list[Text]: ...
     @observed
-    def redact(self, inputs, *, terms=()) -> str | Source | list:
+    def redact(
+        self, inputs, *, terms=(), detector=None, question=None, model=None, threshold=None
+    ) -> str | Source | list:
         """Mask recognized patterns locally before storing or modeling the result."""
         if isinstance(inputs, Mapping):
             raise ConfigurationError("redact individual text fields")
@@ -329,7 +349,18 @@ class AI(dg.ConfigurableResource):
         count_rows(len(rows), 0)
         rules = self._redactor(terms)
         counts: Counter[str] = Counter()
-        result = [rules.clean(x, counts) for x in rows]
+        previews = [rules.preview(x, counts) for x in rows]
+        cleaned = review(
+            self,
+            rows,
+            previews,
+            counts,
+            detector=detector,
+            question=question,
+            model=model,
+            threshold=threshold,
+        )
+        result = [derived(item, text) for item, text in zip(rows, cleaned, strict=True)]
         record_redactions(counts)
         count_rows(len(rows), len(result))
         return result[0] if one else result

@@ -3,9 +3,25 @@
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from typing import TypeVar
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import TYPE_CHECKING, Any, TypeVar
 
-from .types import ConfigurationError, ContextError, Source, digest
+from .adapters import DecisionAdapter
+from .plan import Step
+from .types import (
+    BudgetExceeded,
+    ConfigurationError,
+    ContextError,
+    InvalidResponse,
+    Reply,
+    Request,
+    Source,
+    digest,
+)
+
+if TYPE_CHECKING:
+    from .client import AI
 
 
 class SensitiveDataError(ContextError):
@@ -98,38 +114,183 @@ class Redactor:
             for item in value:
                 self.check(item)
 
-    def mask(self, text: str, counts: Counter[str]) -> str:
-        # Merge overlapping detections, so even a shorter literal inside a secret
-        # cannot leave a suffix exposed. Adjacent matches stay separate.
-        spans: list[tuple[int, int, str]] = []
-        for start, end, kind in sorted(self._spans(text), key=lambda span: (span[0], -span[1])):
-            if spans and start < spans[-1][1]:
-                left, right, previous = spans[-1]
-                spans[-1] = (left, max(end, right), previous)
-            else:
-                spans.append((start, end, kind))
-        if not spans:
-            return text
-        out: list[str] = []
-        cursor = 0
-        for start, end, kind in spans:
-            counts[kind] += 1
-            out.extend((text[cursor:start], f"[{kind}]"))
-            cursor = end
-        out.append(text[cursor:])
-        return "".join(out)
+    def preview(self, item: str | Source, counts: Counter[str]) -> str:
+        if isinstance(item, Source):
+            self.check((item.id, item.account, item.version))
+            text = item.text
+        else:
+            text = item
+        return rewrite(text, self._spans(text), counts)
 
-    def clean(self, item: str | Source, counts: Counter[str]) -> str | Source:
-        if isinstance(item, str):
-            return self.mask(item, counts)
-        # Never rewrite an account or a business key. A changed body is a new
-        # derived version, so citations cannot silently refer to the original.
-        self.check((item.id, item.account, item.version))
-        text = self.mask(item.text, counts)
-        if text == item.text:
-            return item
-        version = "redacted-" + digest([item.version, text])
-        return item.model_copy(update={"text": text, "version": version})
+
+Span = tuple[int, int, str]
+
+
+def rewrite(text: str, matches: Iterable[Span], counts: Counter[str]) -> str:
+    # Merge overlapping detections, so even a shorter literal inside a secret
+    # cannot leave a suffix exposed. Adjacent matches stay separate.
+    spans: list[tuple[int, int, str]] = []
+    for start, end, kind in sorted(matches, key=lambda span: (span[0], -span[1])):
+        if spans and start < spans[-1][1]:
+            left, right, previous = spans[-1]
+            spans[-1] = (left, max(end, right), previous)
+        else:
+            spans.append((start, end, kind))
+    if not spans:
+        return text
+    out: list[str] = []
+    cursor = 0
+    for start, end, kind in spans:
+        counts[kind] += 1
+        out.extend((text[cursor:start], f"[{kind}]"))
+        cursor = end
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+def derived(item: str | Source, text: str) -> str | Source:
+    # Anchor citations to the final output, never to an intermediate preview.
+    if isinstance(item, str):
+        return text
+    if text == item.text:
+        return item
+    version = "redacted-" + digest([item.version, text])
+    return item.model_copy(update={"text": text, "version": version})
 
 
 Text = TypeVar("Text", str, Source)
+_KINDS = {
+    "private_person": "PERSON",
+    "private_address": "ADDRESS",
+    "private_email": "EMAIL",
+    "private_phone": "PHONE",
+    "private_url": "URL",
+    "private_date": "DATE",
+    "account_number": "ACCOUNT",
+    "secret": "SECRET",
+}
+_ALLOWED = frozenset(_KINDS.values()) | {"SSN", "CARD", "PRIVATE"}
+
+
+@dataclass(frozen=True, kw_only=True)
+class PrivacyFilter(DecisionAdapter):
+    """Bind a local, preconfigured opf.OPF engine. Never persist OPF's text or placeholders."""
+
+    capabilities = frozenset({"detect"})
+    engine: Any = field(repr=False, compare=False)
+    _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
+
+    def invoke(self, request: Request) -> Reply:
+        text = request.state["text"]
+        # OPF lazily initializes a shared inference runtime.
+        with self._lock:
+            result = self.engine.redact(text)
+        if result.warning or result.text != text:
+            raise InvalidResponse("privacy detector changed the input")
+        spans = []
+        for span in result.detected_spans:
+            if span.label not in _KINDS or text[span.start : span.end] != span.text:
+                raise InvalidResponse("invalid privacy detector output")
+            spans.append([span.start, span.end, _KINDS[span.label]])
+        return Reply(key=request.key, value=spans, output_tokens=0)
+
+
+class RedactionStep(Step):
+    """Only offsets, fixed category names and probabilities may enter storage."""
+
+    def check_reply(self, reply: Reply, text: str) -> None:
+        if reply.revision or reply.probabilities is not None:
+            raise InvalidResponse("unexpected redaction metadata")
+        if self.operation == "decide":
+            # The normal Boolean interpreter validates the probability.
+            return
+        if type(reply.value) is not list:
+            raise InvalidResponse("expected a list of sensitive spans")
+        for span in reply.value:
+            if not (
+                type(span) is list
+                and len(span) == 3
+                and type(span[0]) is int
+                and type(span[1]) is int
+                and 0 <= span[0] < span[1] <= len(text)
+                and type(span[2]) is str
+                and span[2] in _ALLOWED
+            ):
+                raise InvalidResponse("invalid sensitive span")
+
+
+def review(
+    ai: "AI",
+    rows: list[str | Source],
+    previews: list[str],
+    counts: Counter[str],
+    *,
+    detector: str | None,
+    question: str | None,
+    model: str | None,
+    threshold: float | None,
+) -> list[str]:
+    """Collect all local decisions, then apply only validated edits to the original previews."""
+    if question is None and (model is not None or threshold is not None):
+        raise ConfigurationError("a line decision requires a redaction question")
+    if question is not None and (not isinstance(question, str) or not question.strip()):
+        raise ConfigurationError("redaction question required")
+    if threshold is not None and (
+        type(threshold) not in (float, int) or not ai.threshold <= threshold <= 1
+    ):
+        raise ConfigurationError("threshold must tighten the Boolean cutoff")
+    if detector is None and question is None:
+        return previews
+
+    jobs: list[tuple[RedactionStep, dict[str, str], int, int, int]] = []
+
+    def schedule(step: RedactionStep, row: int, start: int, end: int) -> None:
+        state = {"text": previews[row][start:end]}
+        jobs.append((step, state, row, start, end))
+
+    if detector is not None:
+        step = RedactionStep("redact.spans", "detect", detector, ("text",), "")
+        for i, text in enumerate(previews):
+            if text.strip():
+                schedule(step, i, 0, len(text))
+    if question is not None:
+        step = RedactionStep(
+            "redact.line", "decide", model or ai.decision_model, ("text",), question
+        )
+        lines = 0
+        for i, text in enumerate(previews):
+            offset = 0
+            for line in text.splitlines(keepends=True):
+                if line.strip():
+                    lines += 1
+                    if lines > ai.max_rows:
+                        raise BudgetExceeded("redaction line limit")
+                    end = offset + len(line.splitlines()[0])
+                    schedule(step, i, offset, end)
+                offset += len(line)
+
+    if not jobs:
+        return previews
+
+    fingerprints = [digest(preview) for preview in previews]
+
+    def identity(step: RedactionStep, row: int, start: int) -> list[str | int]:
+        item = rows[row]
+        source = [item.account, item.id, item.version] if isinstance(item, Source) else [ai.account]
+        return [*source, step.field, start, fingerprints[row]]
+
+    runtime = ai.runtime
+    runtime.preflight(
+        (step, state, identity(step, row, start), None) for step, state, row, start, _ in jobs
+    )
+    edits: list[list[Span]] = [[] for _ in previews]
+    for step, state, row, start, end in jobs:
+        result = runtime.call(
+            step, state, identity(step, row, start), threshold=threshold, details=True
+        )
+        if step.operation == "detect":
+            edits[row].extend((a, b, kind) for a, b, kind in result.value)
+        elif result.value is not False:
+            # Mask both positive answers and abstentions. No model can undo a previous match.
+            edits[row].append((start, end, "PRIVATE"))
+    return [rewrite(text, spans, counts) for text, spans in zip(previews, edits, strict=True)]

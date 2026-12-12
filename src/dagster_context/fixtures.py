@@ -119,6 +119,33 @@ class Decisions(DecisionAdapter):
         return Reply(key=request.key, value=value, tokens=0)
 
 
+class PrivateSpans(DecisionAdapter):
+    """Recognize only the invented person and address from the tutorial."""
+
+    capabilities = frozenset({"detect"})
+
+    def invoke(self, request):
+        spans = [
+            [match.start(), match.end(), kind]
+            for literal, kind in (("Pat Lee", "PERSON"), ("87 Example Way", "ADDRESS"))
+            for match in re.finditer(re.escape(literal), request.state["text"])
+        ]
+        return Reply(key=request.key, value=spans, tokens=0)
+
+
+class Discounts(DecisionAdapter):
+    """Synthetic decisions for just the negotiated discount example."""
+
+    capabilities = frozenset({"decide"})
+
+    def invoke(self, request):
+        text = request.state["text"].lower()
+        if "discount" not in request.question.lower():
+            return Reply(key=request.key, value=None, tokens=0)
+        p = 0.99 if "negotiated" in text and "%" in text else 0.5 if "discount" in text else 0.02
+        return Reply(key=request.key, value=p, tokens=0)
+
+
 class Router(Decisions):
     capabilities = frozenset({"classify"})
 
@@ -151,6 +178,8 @@ def fixtures():
     return {
         "fixture:" + name: cls(name, 0.0)
         for cls, names in (
+            (PrivateSpans, ["pii-v1"]),
+            (Discounts, ["discounts-v1"]),
             (Tasks, ["tasks-v1"]),
             (Text, ["text-v1"]),
             (

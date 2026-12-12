@@ -31,7 +31,7 @@ def ticket_topics(tickets):
     return ai.label(tickets, ["billing", "pricing", "security"])
 ```
 
-The [redaction guide](docs/functions/redact.mdx) describes the local rules and their limitations. The model guard rejects recognized patterns. Apply access controls to the resulting datasets.
+The [redaction guide](docs/functions/redact.mdx) describes the local rules and their limitations. For names and confidential pricing, the [support notes recipe](docs/recipes/private-notes.mdx) combines a local detector with a decision about each line. Python applies the edits and preserves the surrounding text. The model guard rejects recognized patterns. Apply access controls to the resulting datasets.
 
 ## Support ticket quickstart
 

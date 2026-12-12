@@ -78,6 +78,8 @@ def _usage(previous, events):
         "unresolved": sum("reason" in e or e.get("error") == "Unresolved" for e in events),
         "errors": sum("error" in e and e["error"] != "Unresolved" for e in events),
     }
+    if any(e["operation"] == "detect" for e in events) or "detection_calls" in previous:
+        counts["detection_calls"] = sum(e["operation"] == "detect" for e in attempts)
     totals = {k: previous.get(k, 0) + v for k, v in counts.items()}
     for metric in ("input_tokens", "output_tokens", "tokens", "estimated_cost"):
         values = [previous.get(metric, 0), *(e.get(metric) for e in attempts)]

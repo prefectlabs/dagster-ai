@@ -21,7 +21,11 @@ print(ai.label("billing", labels=["billing"]))
 
 ## Redaction
 
-`redact(inputs, *, terms=())` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.
+`redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.
+
+For [model-assisted redaction](/recipes/private-notes), `detector` names a local adapter that returns sensitive spans. A `question` activates one decision per nonblank line. It uses the client’s decision model unless you supply `model`. Only a confident negative answer keeps a line. Pass `threshold` to tighten the cutoff. The line count across inputs must fit `max_rows`. The default call with no detector or question uses rules alone.
+
+`PrivacyFilter(revision, engine=...)` binds a local [OpenAI Privacy Filter](/recipes/private-notes#use-a-local-privacy-model) engine. Its optional dependencies and checkpoint are managed by your application.
 
 ## Casting and summaries
 

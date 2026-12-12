@@ -6,10 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from uuid import uuid4
 
+from .redaction import RedactionStep
 from .store import Store
 from .telemetry import capture
 from .types import (
     BudgetExceeded,
+    ConfigurationError,
     ContextError,
     Decision,
     ExecutionError,
@@ -156,7 +158,7 @@ class Runtime:
                 raise BudgetExceeded("usage exceeded reservation")
             return reply
         except ContextError as error:
-            if self.guard:
+            if self.guard or isinstance(step, RedactionStep):
                 raise type(error)("protected adapter request failed") from None
             raise
         except Exception:
@@ -174,6 +176,8 @@ class Runtime:
         if self.guard:
             self.guard.check((state, step.question, step.options, schema))
         adapter = ai.route(name, step.operation, step.field)
+        if isinstance(step, RedactionStep) and adapter.external:
+            raise ConfigurationError("redaction requires a local decision adapter")
         key = digest(
             [
                 self.store.scope,
@@ -266,6 +270,8 @@ class Runtime:
                             self.stats.hits += 1
                     else:
                         reply = self.attempt(adapter, name, step, req, trace)
+                    if isinstance(step, RedactionStep):
+                        step.check_reply(reply, state["text"])
                     if self.guard:
                         self.guard.check((reply.value, reply.probabilities, reply.revision))
                     result = interpret(

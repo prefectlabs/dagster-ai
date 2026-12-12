@@ -46,6 +46,6 @@ These operations follow the functional API developed at Prefect in [Marvin](http
 
 ## Where the model goes
 
-[Redaction](/functions/redact) runs locally without a model. For inference, give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
+[Redaction](/functions/redact) uses local rules by default. You can add a [privacy detector or a line decision](/recipes/private-notes). For inference, give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
 
 The [Dagster resource](/dagster/assets#resources) keeps those settings in one place. You can [override a model](/providers/generation) for a call or a decision field. Once the asset runs, its [materialization event](/dagster/metadata) shows the work it did.
