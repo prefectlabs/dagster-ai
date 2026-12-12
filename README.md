@@ -1,14 +1,8 @@
 # Dagster Context
 
-**Build AI pipelines with ordinary Dagster assets.** Extract action items from calls, classify support tickets, or build a semantic search index from internal documents. Dagster tracks which data went into each asset and what it took to produce it.
+**Context engineering with Dagster.** Extract action items from calls, redact private details from support notes, and build search indexes your agents can use. Dagster tracks the data behind each result, along with model calls, token usage, and elapsed time.
 
-![Dagster pipeline with redacted tickets, topic labels, embeddings and a DuckDB search index](docs/images/ticketgraph.png)
-
-The [support ticket pipeline](example/ticket_search.py) lets you filter tickets by topic and search by meaning. A search for **past invoices** finds “Where can I see my billing history?” Neither search word appears in the ticket.
-
-## Add AI to a pipeline
-
-An **asset** is a dataset Dagster can build and refresh. If your `tickets` asset returns a list of support messages, these two assets add topic labels and embeddings. Dagster supplies the messages as `tickets` and your configured [AI resource](docs/dagster/assets.mdx#resources) as `ai`.
+Suppose you have a Dagster asset called `tickets` that returns a list of customer questions. Two more assets let you filter those questions by topic and search them by meaning.
 
 ```python
 import dagster as dg
@@ -25,57 +19,75 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-`label` assigns every applicable topic. A question about pricing for a security review counts toward both topics. `embed` creates one vector per message. If you change the topics, Dagster can reuse the existing vectors.
+- **Filter by topic.** “Does pricing include a security review?” gets both `pricing` and `security`. [`label`](docs/functions/label.mdx) returns every matching topic for each ticket.
+- **Search by meaning.** A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket. [`embed`](docs/modeling/embeddings.mdx) gives each question a vector you can compare with the search query.
 
-## Run the example
+Dagster passes both functions the same messages and a shared [`AI` resource](docs/dagster/assets.mdx#resources). Configure the models once. When you add a new topic, rerun `ticket_topics` and reuse the saved embeddings.
 
-Use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) from the repository root. The examples use synthetic tickets and deterministic local models. You can run them without an API key.
+## Try it locally
+
+From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It uses synthetic tickets and local rules, including a small set of synonyms for search. You don’t need an API key.
 
 ```bash
 uv sync --locked --all-packages --no-editable
-uv run --no-editable example/quickstart.py
-```
-
-The [quickstart](example/quickstart.py) removes contact details and prints a report with three topic mentions across two tickets.
-
-```text
-Where can I see my billing history? [EMAIL]
-Does pricing include a security review? [PHONE]
-{'billing': 1, 'pricing': 1, 'security': 1}
-```
-
-To build the full search index, run the four assets and query the saved DuckDB table in a separate process.
-
-```bash
 source example/tickets.sh
 uv run --no-editable example/ticket_search.py
 uv run --no-editable example/ticket_search.py "past invoices"
+```
+
+The first run saves the redacted tickets, topics, and embeddings in DuckDB. The second reads that table and returns the closest match.
+
+```text
+Where can I see my billing history? [EMAIL]
+```
+
+Try `"audit cost"` to find the question about pricing and security. The [search recipe](docs/recipes/semantic-search.mdx) shows the SQL and explains how to use a trained embedding model.
+
+## Inspect a run in Dagster
+
+Start Dagster in the same terminal and open [Lineage](http://127.0.0.1:3138/asset-groups).
+
+```bash
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-Open [Lineage](http://127.0.0.1:3138/asset-groups) to see the pipeline. Inspect [embedding usage](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and [the DuckDB table](http://127.0.0.1:3138/assets/ticket_index?view=events). The [search recipe](docs/recipes/semantic-search.mdx) explains the four hand-coded features used by the demo and how to replace them with a trained model.
+![Redacted tickets feed independent topic and embedding assets, which supply a DuckDB search table](docs/images/ticketgraph.png)
 
-## What can you build?
+Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster Context adds [usage metadata](docs/dagster/metadata.mdx) automatically.
 
-| Goal | Example |
-| --- | --- |
-| Remove names and private pricing before indexing | [Redact support notes](docs/recipes/private-notes.mdx) |
-| Route each ticket to one team and assign multiple topics | [Classify and label tickets](docs/recipes/tickets.mdx) |
-| Let a person review uncertain answers | [Return `False`, `None` or `True`](docs/functions/decide.mdx) |
-| Keep an agent’s reminder queue up to date | [Extract commitments and check their status](docs/start/demo.mdx) |
-| Give an agent relevant passages with citations | [Retrieve evidence](docs/recipes/retrieval.mdx) |
+## Choose an AI operation
 
-## Models and observability
+Dagster Context builds on the Python API we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin). You can try an operation in a notebook, then use the same call in a Dagster asset when you want to store, check, or refresh the result.
 
-Register the [AI resource](docs/dagster/assets.mdx#resources) once per project. You can also use the [same operations](docs/functions/overview.mdx) in plain Python. Their vocabulary comes from our work on [Marvin](https://github.com/PrefectHQ/marvin) at Prefect.
+| What you need | Operation | Example |
+| --- | --- | --- |
+| Structured records from text | [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline |
+| One category | [`classify`](docs/functions/classify.mdx) | Route a ticket to one support team |
+| Zero or more categories | [`label`](docs/functions/label.mdx) | Tag all the topics a customer mentioned |
+| A yes, no, or uncertain answer | [`decide`](docs/functions/decide.mdx) | Check whether a customer agreed and send uncertain replies for review |
+| Redacted text | [`redact`](docs/functions/redact.mdx) | Remove recognized contact details before indexing |
+| A vector for search | [`embed`](docs/modeling/embeddings.mdx) | Find earlier tickets about the same issue |
 
-Dagster Context accepts [Pydantic AI model IDs](docs/providers/generation.mdx) for three roles. Use `llm` for open-ended text, `decision_model` for bounded judgments and `embedding_model` for vectors. [Jev](docs/providers/jev.mdx) is a decision model accessed through Pydantic AI. Boolean fields, classifications and labels always use a decision model, including nested fields and fallbacks.
+See [all operations](docs/functions/overview.mdx) or explore a [customer follow-up pipeline](docs/start/demo.mdx) that checks promises against later emails and keeps an agent’s reminder queue current.
 
-Install the provider extras you use. External calls require explicit approval in the [client configuration](docs/operations/configuration.mdx). Dagster records [usage and timing](docs/dagster/metadata.mdx) automatically. You can inspect a simulated request and cache hit by running `uv run --no-editable example/usage.py` after sourcing `example/tickets.sh`.
+## Configure models
 
-## Documentation
+The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx). Set only the defaults you need.
 
-Preview the [Mintlify documentation](docs/welcome.mdx) locally with Node 22 or 24 and npm from the repository root.
+- `llm` writes summaries and extracts open-ended fields.
+- `decision_model` handles Booleans, categories, labels, and scores. [Jev](docs/providers/jev.mdx) is one option through Pydantic AI.
+- `embedding_model` creates vectors for documents and queries.
+
+You can override a default for one call or [one field](docs/modeling/routing.mdx). Boolean fields, classifications, and labels always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
+
+## Documentation and development
+
+Start with the [two-asset quickstart](docs/start/extraction.mdx), [privacy guide](docs/operations/privacy.mdx), or [troubleshooting guide](docs/reference/troubleshooting.mdx).
+
+<details>
+<summary>Preview the Mintlify docs</summary>
+
+From the repository root with Node 22 or 24 and npm, run the following commands and open [the local preview](http://localhost:3187/welcome).
 
 ```bash
 npm ci
@@ -83,11 +95,12 @@ npm run docs:check
 npm run docs
 ```
 
-Open the [Mintlify preview](http://localhost:3187/welcome). The preview uses the Mintlify CLI and local MDX files. It requires no sign-in for page navigation. Login-dependent search is outside the offline demo.
+</details>
 
-## Verification
+<details>
+<summary>Run the tests and build the package</summary>
 
-Run these commands at the repository root. The dependency lock covers the example and library. The tests run the examples in temporary stores, check the README and docs examples, and verify that an agent can read an approved result from a fresh process.
+The tests run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process.
 
 ```bash
 uv sync --locked --all-packages
@@ -100,13 +113,6 @@ uv run python scripts/replay.py
 uv build --wheel --out-dir work/dist
 ```
 
-The replay runs 120 synthetic cases twice. One pipeline receives a list of candidate tasks. The other extracts that list from transcripts. Both runs check which models handle the work. See [Decisions](DECISIONS.md) for assumptions and limits.
+The replay runs 120 synthetic cases twice. One pipeline receives a list of candidate tasks. The other extracts that list from transcripts. See [Decisions](DECISIONS.md) for assumptions and limits.
 
-## Where to look
-
-- [Planner](src/dagster_context/plan.py), [execution](src/dagster_context/runtime.py), [Pydantic AI integration](src/dagster_context/providers.py) and [public types](src/dagster_context/types.py).
-- [Models](example/src/customer_intelligence/models.py), [assets and checks](example/src/customer_intelligence/pipeline.py), [DuckDB I/O](example/src/customer_intelligence/storage.py) and [agent tools](example/src/customer_intelligence/agent.py).
-- [YAML instance](example/src/customer_intelligence/defs/extraction/defs.yaml) and [alternate location](example/src/customer_intelligence/component_location.py). Run it with `uv run python -m customer_intelligence.demo component` from the initialized example.
-- [Costs](docs/operations/costs.mdx), [privacy](docs/operations/privacy.mdx), [failures](docs/operations/failures.mdx) and [troubleshooting](docs/reference/troubleshooting.mdx).
-
-Private development only. The local stores, recordings and generated reports are ignored by Git.
+</details>
