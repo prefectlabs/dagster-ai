@@ -1,0 +1,71 @@
+---
+title: "Semantic search in DuckDB"
+sidebarTitle: "Semantic search"
+description: "Add an embedding column to a ticket table and search it from a second process."
+---
+
+The [quickstart](/start/extraction) produces ticket text and topics. The `ticket_index` asset in `example/ticket_search.py` combines both datasets in DuckDB and adds one [embedding](/modeling/embeddings) per row.
+
+![The tickets and ticket_topics assets feed a materialized DuckDB ticket_index](/images/ticketgraph.png)
+
+## Build the table
+
+Run these commands from the repository root. The first command selects a dedicated Dagster instance for this example. The second materializes all three assets and creates `example/.state-tickets/tickets.duckdb`.
+
+```bash
+source example/tickets.sh
+uv run --no-editable example/ticket_search.py
+```
+
+```text Output
+2 tickets indexed
+```
+
+The table has four columns. `ticket` holds the original text, `topics` holds a list of labels, `embedding` holds a fixed-size array of floats and `space` identifies the model revision and access scope. The Dagster preview shows the three columns used for search.
+
+![Dagster metadata for two tickets with labels and four-dimensional vectors](/images/tickettable.png)
+
+## Search the stored rows
+
+Passing a phrase to the same script runs a read-only query in a fresh Python process. It embeds just the phrase. The document vectors come from the stored table.
+
+```bash
+uv run --no-editable example/ticket_search.py \
+  "past invoices"
+```
+
+```text Output
+Where can I see my billing history?
+```
+
+The local fixture knows a few synonyms, including *invoice* and *billing*. Try `"audit cost"` to retrieve the pricing and security ticket. Unknown phrases return `No match`.
+
+## How the query works
+
+The script checks that every row uses the same vector space as the query. DuckDB then ranks rows by cosine similarity. For *past invoices*, the fixture produces `[1, 0, 0, 1]`. The SQL for that query is equivalent to the following.
+
+```sql
+SELECT ticket,
+       array_cosine_similarity(
+           embedding, [1, 0, 0, 1]::FLOAT[4]
+       ) AS score
+FROM ticket_index
+WHERE score > 0
+ORDER BY score DESC, ticket
+LIMIT 1;
+```
+
+DuckDB scans both rows. The embedding column supports similarity search without a separate approximate nearest-neighbor index. For a larger collection, measure query latency before choosing a physical index.
+
+## Inspect the run
+
+Start Dagster from the same shell and open [Lineage](http://127.0.0.1:3138/asset-groups). Select [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) to inspect its table preview and model calls.
+
+```bash
+uv run --no-editable dagster dev \
+  -f example/ticket_search.py -h 127.0.0.1 -p 3138
+```
+
+Materialize `ticket_index` again. The example stores successful embeddings in SQLite, so the next run reports **two cache hits and zero embedding calls**. The input assets remain available through Dagster’s filesystem I/O manager.
+
+To use your own data, replace the local fixture in `client()` with an approved [Pydantic AI embedding model](/modeling/embeddings#model-compatibility) and rebuild the table. Remove the synthetic row preview before processing private tickets.

@@ -1,9 +1,13 @@
 [project]
 name = "dagster-context"
 version = "0.1.0.dev0"
-description = "Maintain typed information as Dagster assets"
+description = "Context engineering for AI applications with Dagster"
 requires-python = ">=3.11,<3.14"
-dependencies = ["dagster==1.13.33", "pydantic>=2.11,<3", "httpx>=0.27"]
+dependencies = [
+    "dagster==1.13.33",
+    "pydantic>=2.11,<3",
+    "pydantic-ai-slim[anthropic,google,openai,typesafe]>=2.81,<3",
+]
 classifiers = ["Private :: Do Not Upload"]
 
 [project.entry-points."dagster_dg_cli.registry_modules"]

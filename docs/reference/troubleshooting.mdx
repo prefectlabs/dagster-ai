@@ -1,29 +1,45 @@
 ---
 title: "Troubleshooting"
-icon: wrench
-description: "Find the first stage whose result differs from what you expected."
+description: "Diagnose missing assets, rejected models and unexpected results."
 ---
 
-## I see an empty UI
+## Empty Dagster UI
 
-Run `source env.sh` in `example/` in **both** terminals. Check `echo "$DAGSTER_HOME"` and confirm `.state/results.json` exists. A temporary Dagster instance has a different event history. Start `uv run dg dev --host 127.0.0.1 --port 3137` and open the queue’s Events tab. If the OS file watcher fails, restart the server after source changes.
+The project has two independent Dagster instances. Each shell needs the environment for the example it runs. Check `echo "$DAGSTER_HOME"` against the table below.
 
-## The seed command failed
+| Example | Environment command | Expected directory | UI |
+| --- | --- | --- | --- |
+| [Tickets](/recipes/semantic-search) | `source example/tickets.sh` from the repository root | `example/.state-tickets/home` | [Lineage](http://127.0.0.1:3138/asset-groups) |
+| [Customer calls](/start/demo) | `source env.sh` from `example/` | `example/.state/home` | [Reminders](http://127.0.0.1:3137/assets/reminder_queue?view=events) |
 
-One red run is intentional. A successful seed continues through recovery and ends with `Friday`. If the cold-call assertion fails, stop the server, archive state with `uv run python -m customer_intelligence.demo reset` and seed once. For an existing state use `read`, `search` or `build` instead.
+The two-asset quickstart keeps its data in memory. Run the three-asset [ticket example](/recipes/semantic-search#build-the-table) to populate the UI. If the file watcher misses a change, reload definitions or restart the server.
 
-## The Component is missing
+## Missing DuckDB table
 
-Use `uv run dg list components` from the downstream environment. Confirm that the package is installed there and its registry entry point is present. Check that model and partition paths live under the trusted root. On macOS, hidden editable-install path files can prevent imports. The example environment script also sets `PYTHONPATH`.
+Run `uv run --no-editable example/ticket_search.py` once without a search phrase. The build creates the table. Subsequent commands with a search phrase open it read-only. If a query reports an incompatible vector space, rebuild the table with the same embedding model used for queries.
 
-## The planner rejects a field
+## Rejected model
 
-Inspect `ai.plan(Output, Input)`. Check exact paths, question text, nullable wrappers and the adapter’s declared capabilities. A Boolean cannot use the generator, even as a fallback. For a free string list that really means labels, supply a vocabulary. For an ambiguous union, replace it with a concrete record type.
+Verify the [Pydantic AI model ID](/providers/generation), installed provider extra and worker credentials. External calls require `allow_external=True` and a matching `allowed_models` entry. When the list is nonempty, include any local models in use as well.
 
-## I got a stale answer after a green materialization
+A Boolean, classification or label field requires a decision model. Check nested fields and fallbacks for an accidental chat model. Use `ai.plan(Output, Input)` for enrichment or `ai.plan(Output)` for extraction to inspect the selected models and inputs.
 
-Inspect the approved version, producing run and latest upstream checks. A staged asset can exist even if a blocking check failed. Rebuild missing inputs before selecting descendants. Never copy a staged payload directly into the approved table.
+## Rejected field
 
-## A warm rerun made calls
+Check the class name, field path, type and description. A list of strings requires a fixed vocabulary to behave as labels. Give ambiguous decisions a question. For optional values, use a concrete type with `None`. An extraction schema also needs a `Citation` field.
 
-Check the client scope, persisted cache path, prompt and model revisions, source version, projected inputs and vocabulary. A fresh in-memory client starts empty. A message sent to every accepted record invalidates every status in that bounded account. Narrow the context first when that cost becomes significant.
+## Unexpected model calls
+
+Compare the cache path, client scope, prompt version, model revision, source version, projected inputs and vocabulary. A new in-memory client starts empty. A new message supplied to every accepted task invalidates every status decision in that batch. Narrow the context to the affected tasks if the application has reliable task identifiers.
+
+## Failed demo run
+
+One failure is deliberate. A complete seed continues through recovery and restores the Friday queue. If the cold-run counts differ, check whether the demo was already seeded. Use `read` or `search` for the existing state. For a clean rebuild, stop the server and follow the [reset instructions](/start/demo#first-run).
+
+## Stale result after a successful materialization
+
+A staged version can exist before a blocking check finishes. Verify the approved version, producing run and upstream check results. Rebuild missing inputs before selecting downstream assets. Only the approval step should promote a staged dataset.
+
+## Missing Component
+
+Run `uv run dg list components` from the downstream environment. Verify that the installed package exposes the `dagster_dg_cli.registry_modules` entry point. The [Component](/dagster/component) resolves model and partition references under the project’s root package. If an editable installation fails to import, reinstall with `uv sync --no-editable` and run with `uv run --no-editable`.

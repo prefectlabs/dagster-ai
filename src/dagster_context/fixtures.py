@@ -73,6 +73,21 @@ class HashEmbedder(Embedder):
         return Reply(key=request.key, value=[x / norm for x in counts], tokens=0)
 
 
+class TicketEmbedder(Embedder):
+    """Four hand-coded features make the tiny search example inspectable."""
+
+    def invoke(self, request):
+        words = set(re.findall(r"\w+", request.state["text"].lower()))
+        concepts = (
+            {"billing", "invoice", "invoices"},
+            {"pricing", "price", "cost"},
+            {"security", "audit"},
+            {"past", "history"},
+        )
+        values = [float(bool(words & group)) for group in concepts]
+        return Reply(key=request.key, value=values, tokens=0)
+
+
 def fixtures():
     return {
         "fixture:" + name: cls(name, 0.0)
@@ -91,6 +106,7 @@ def fixtures():
             ),
             (Router, ["local-routing-v3", "local-routing-v4"]),
             (HashEmbedder, ["hash-v1"]),
+            (TicketEmbedder, ["tickets-v1"]),
         )
         for name in names
     }

@@ -1,35 +1,47 @@
 ---
-title: "Read and refresh from an agent"
-icon: robot
-description: "Give one caller a small set of account-scoped operations with a pollable run handle."
+title: "Agent access"
+description: "Read approved records and refresh stale data for one account."
 ---
 
-The demo uses an in-process adapter. The trusted host supplies the authorized account set once. Expose only `read`, `refresh` and `poll` to the caller. There is no general asset selector, arbitrary Python, external transport or send operation.
+An agent needs a current list of reminders along with the evidence behind them. The [customer demo](/start/demo) exposes three operations through `ReminderTools`. The host determines which accounts the caller can access.
 
-```python
+| Operation | Result |
+| --- | --- |
+| `read(account)` | Current approved rows, input version and run ID, or a reason the data is unavailable |
+| `refresh(account)` | A run handle for the reminder queue |
+| `poll(account, handle)` | The state of that refresh |
+
+## Reading the queue
+
+Run this example in the initialized [demo environment](/start/demo#first-run). A fresh result includes evidence coordinates for each task. A stale or unapproved result has no `result` key.
+
+```python {4}
 from customer_intelligence.agent import ReminderTools
 
-tools = ReminderTools(["acme"])
-try:
-    tools.read("juniper")
-except PermissionError:
-    pass
-else:
-    raise AssertionError("caller crossed account boundary")
+def reminders():
+    answer = ReminderTools(["acme"]).read("acme")
+    if answer["fresh"]:
+        return answer["result"]
+    return None
 ```
 
-## The scripted client
+The latest approved event shows one task. The reader checks the current input fingerprint and the success of the producing run before returning the row.
 
-With the seeded store, `uv run python -m customer_intelligence.demo read` returns the approved run, input version, result and evidence coordinates. Stale or unapproved snapshots have no result key. The following helper is safe to define without triggering a refresh.
+![Dagster shows one open task in the reminder queue and its source coordinates](/images/queue.png)
 
-```python
+## Refreshing stale data
+
+Keep the tool instance alive until the worker finishes. Two simultaneous requests for the same account and input version share a handle. A successful poll allows a fresh read.
+
+```python {8,10}
 import time
+from customer_intelligence.agent import ReminderTools
 
-def read_current(tools, account):
+def read_current(account, tools: ReminderTools):
     answer = tools.read(account)
     if answer["fresh"]:
         return answer
-    handle = tools.refresh(account, destination="reminder_queue")
+    handle = tools.refresh(account)
     for _ in range(100):
         state = tools.poll(account, handle)
         if state == "success":
@@ -40,6 +52,8 @@ def read_current(tools, account):
     raise TimeoutError(handle)
 ```
 
-A current answer reuses its run. In-flight requests for the same account and input fingerprint share a handle. When messages change, the job reloads candidates and reruns messages, status and queue. A policy change needs only the queue. Missing upstream data requires an operator rebuild.
+When a message changes, Dagster reloads the stored tasks and recomputes messages, status and reminders. A policy change requires only the queue. Missing upstream data requires a rebuild.
 
-The local worker lives in the calling process. Keep it alive through completion. This prototype has no crash lease for abandoned handles. For a durable deployment, submit through the Dagster run launcher and reconcile handles against run storage.
+## Permissions and durability
+
+The adapter authorizes each operation and limits refreshes to the reminder queue. It has no send operation. The worker runs inside the calling process. A crash can leave a handle pending. For durable execution, submit through a Dagster run launcher and reconcile handles against run storage.

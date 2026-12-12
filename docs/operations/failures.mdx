@@ -1,32 +1,49 @@
 ---
 title: "Failures and recovery"
-icon: triangle-exclamation
-description: "Distinguish an empty answer from an abstention, a bad response or an unavailable service."
+description: "Error handling for incomplete predictions, unavailable providers and failed runs."
 ---
 
-| Outcome | What the caller receives | Recovery |
-|---|---|---|
-| Nothing found | `[]` and a successful manifest | Publish after checks |
-| Uncertain yes/no | `None` on a nullable field, otherwise `Unresolved` | Route for review |
-| Declared uncertain status | A valid domain value | Preserve it and exclude it from reminders |
-| Ambiguous quote | `Unresolved` | Ask for a longer unique phrase or fix segmentation |
-| Wrong answer shape, key or vocabulary | `InvalidResponse` | Correct the adapter contract |
-| Timeout or temporary network failure | `TransientError` after allowed attempts | Bounded retry or approved fallback |
-| Denied provider | `ConfigurationError` before dispatch or `ExecutionError` at the endpoint | Repair policy or credentials |
-| Insufficient allowance | `BudgetExceeded` | Reduce the partition or review the ceiling |
+A successful extraction can produce zero records. A failed extraction raises an exception and leaves the previous source manifest intact. Downstream assets can use that distinction to avoid replacing a valid dataset with an empty one after an outage.
 
-## Retry only transient errors
+## Outcomes
 
-```python
+| Condition | Result | Recommended action |
+| --- | --- | --- |
+| No matching records | `[]` | Validate and publish the empty result |
+| Model abstains | `None` on a nullable field, otherwise `Unresolved` | Route the record for review |
+| Explicit `"uncertain"` category | Valid classification | Apply the policy for that category |
+| Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
+| Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |
+| Timeout or temporary outage | `TransientError` | Retry within the configured limits |
+| Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
+| Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
+
+## Batch limits
+
+The client checks a stage’s known work before dispatch. Here two distinct tickets require two requests and only one is available. Neither ticket reaches the model.
+
+```python {6}
 from dagster_context import AI, BudgetExceeded
 
-ai = AI(decision_model="fixture:decisions-v1", retries=1, max_requests=1)
+ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
 try:
-    ai.decide(["one", "two"], question="Did the speaker agree?")
+    ai.label(["security", "pricing"], labels=["security"])
 except BudgetExceeded:
-    assert ai.stats.calls == 0
+    print("Requests sent:", ai.stats.calls)
 ```
 
-A retry uses the same adapter and projection. Only a compatible, approved decision fallback may handle exhausted transient attempts. There is no fallback on a malformed answer, denial or an uncertain prediction. Do not multiply provider and Dagster retries accidentally.
+```text Output
+Requests sent: 0
+```
 
-Validated stages survive a partial failure. Rerun the affected partition using the same private cache. After an incorrect model revision, bind the corrected revision and rerun the relevant checks. Continue serving only a current approved run. The [demo](/start/demo) records both the error and its recovery.
+## Retries and fallback
+
+`retries=1` permits one additional attempt after a transient failure. Once those attempts are exhausted, an optional `fallback` can answer the same question with the same authorized inputs. For a field, use the [`fallbacks` mapping](/operations/configuration). Every fallback must be an approved decision model with the required capability.
+
+An abstention, a malformed response or a denied request stops the operation. Consider provider and Dagster retry settings together when estimating the cost of a failed job.
+
+## Recovery in Dagster
+
+Keep the [cache](/operations/provenance) across runs to reuse validated intermediate results. If the model returned an incorrect prediction, select a corrected revision and rerun the affected asset and its checks.
+
+In the [customer demo](/start/demo#the-incorrect-reminder), a blocking check detects one incorrect acceptance. The corrected run reuses extraction and repeats three acceptance decisions. The agent can read the new queue once its approval and producing run both succeed.

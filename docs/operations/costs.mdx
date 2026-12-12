@@ -1,33 +1,52 @@
 ---
 title: "Costs and limits"
-icon: calculator
-description: "Count work at the field, provider and Dagster asset levels."
+description: "Request counts, token usage and spending limits."
 ---
 
-One CRM record consumes five logical judgments. The acceptance and team requests answer one each. The topic adapter answers three questions in a single request. The original path therefore costs three requests. Grouping changes request count without changing how many decisions are needed.
+One request can answer several questions. A ticket with three possible labels requires three yes-or-no decisions. A model that accepts all three questions together can answer them in one call.
 
-```python
+## Measuring work
+
+The first call below evaluates all three topics. The second call reuses the cached result. The client’s counters cover both calls.
+
+```python {6,7}
 from dagster_context import AI
 
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
-assert ai.label("pricing", labels=["security", "pricing", "deadline"]) == ["pricing"]
-assert ai.stats.judgments == {"label": 3}
-assert ai.stats.calls == 1 and ai.stats.estimated_cost == 0.0
-assert ai.label("pricing", labels=["security", "pricing", "deadline"]) == ["pricing"]
-assert ai.stats.hits == 1
+labels = ["security", "pricing", "deadline"]
+for _ in range(2):
+    print(ai.label("pricing", labels=labels))
+    print(ai.stats.calls, ai.stats.hits)
+print(ai.stats.judgments)
 ```
 
-## Budget semantics
+```text Output
+['pricing']
+1 0
+['pricing']
+1 1
+{'label': 3}
+```
 
-| Limit | Default | Enforcement |
-|---|---:|---|
-| `max_rows` | 1,000 | Bound input and result cardinality |
-| `max_bytes` | 1,000,000 | Bound source text, input records and individual serialized requests |
-| `max_requests` | 1,000 | Count every dispatched attempt, including retries |
-| `output_tokens` | 4,096 | Completion allowance on the structured writer |
-| `max_tokens` | 1,000,000 | Cumulative non-fixture reservations per client |
-| `max_cost` | None | Optional ceiling on configured estimated cost per invocation |
+`stats.calls` counts adapter invocations, including retries. `stats.judgments` counts attempted evaluations by field. `stats.elapsed_ms` sums the time spent on attempts and cache lookups. Parallel requests may overlap, so this sum can exceed the wall time of a run.
 
-Before a stage starts, the client checks known misses against the remaining allowance. Later stages may depend on generated cardinality. Requests reserve serialized request bytes plus the output allowance as a conservative proxy. Fixtures reserve zero. This is an estimate, not vendor tokenization. Provider-reported usage above a reservation fails after the response. A configured spend ceiling rejects unknown prices before dispatch. Use provider-side billing controls for hard monetary caps.
+## Client limits
 
-`stats.calls` counts physical attempts. `stats.judgments` includes attempted work, grouped by field. `stats.elapsed_ms` sums attempt durations including cache checks, so concurrent durations can overlap. Unknown token or cost totals remain unknown. Expose these values with [native metadata](/operations/provenance).
+| Setting | Default | Scope |
+| --- | ---: | --- |
+| `max_rows` | 1,000 | Inputs and results per batch |
+| `max_bytes` | 1,000,000 | Source text, input records and individual serialized requests |
+| `max_requests` | 1,000 | Adapter invocations per client |
+| `output_tokens` | 4,096 | Output allowance for each generation |
+| `max_tokens` | 1,000,000 | Cumulative token reservation per client |
+| `max_cost` | `None` | Optional ceiling on estimated cumulative cost |
+
+Before each stage the client checks known cache misses against the remaining allowance. The number of decisions may depend on how many records extraction discovers. Each additional attempt consumes its own allowance.
+
+A non-fixture request reserves the size of the serialized request in bytes plus the output allowance as an estimate of token use. Fixtures reserve zero. Usage above the reservation raises `BudgetExceeded` after the response arrives.
+
+## Unknown prices
+
+An adapter can supply `estimated_cost` per invocation. A configured `max_cost` blocks requests with unknown prices. The built-in Pydantic AI integrations leave price unknown. A missing usage report also leaves the token total unknown. Local fixtures report zero cost.
+
+Use provider-side billing controls for monetary limits. An SDK may retry internally, particularly for embeddings, so a client-side request count can differ from the provider’s billing records. The [Dagster metadata](/operations/provenance) reports the client’s counters.

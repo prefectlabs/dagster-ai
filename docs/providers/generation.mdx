@@ -1,30 +1,85 @@
 ---
-title: "Structured generation"
-icon: file-code
-description: "Opt into open-ended facts without giving the writer a decision field."
+title: "Pydantic AI"
+description: "Model selection for generation, decisions and embeddings."
 ---
 
-Only register a generator when you need a variable set of records or an open field. The built-in `StructuredGenerator` targets a compatible chat completions endpoint with a strict JSON schema and no tools.
+Dagster Context accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/models/overview/) directly. The first part of an ID selects the provider. The second selects a model. You can use a different provider for each operation, including [individual decision fields](/modeling/routing).
 
-```python
-from dagster_context import AI, StructuredGenerator
+| Setting | Purpose | Example |
+| --- | --- | --- |
+| `generator` | Find records and write open-ended fields | `openai:gpt-4o-mini` |
+| `decision_model` | Answer yes or no, choose one option, assign labels | `typesafe:jev-latest` |
+| `embedding_model` | Compute vectors for documents and queries | `openai:text-embedding-3-small` |
+
+## Configuration
+
+A client only needs the models it uses. The following example configures all three and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
+
+```python {4,5,6}
 from customer_intelligence.models import Commitment
+from dagster_context import AI
 
-class WriterAI(AI):
-    def adapters(self):
-        return {"writer": StructuredGenerator("your-pinned-model")}
+writer = "openai:gpt-4o-mini"
+decisions = "typesafe:jev-latest"
+vectors = "openai:text-embedding-3-small"
 
-ai = WriterAI(generator="writer", decision_model="fixture:decisions-v1",
-              allow_external=True, allowed_models=["writer", "fixture:decisions-v1"])
-plan = ai.plan(Commitment)
-assert plan[0]["operation"] == "generate"
-assert "accepted" not in str(plan[0]["schema"])
+ai = AI(
+    generator=writer,
+    decision_model=decisions,
+    embedding_model=vectors,
+    allow_external=True,
+    allowed_models=[writer, decisions, vectors],
+)
+for step in ai.plan(Commitment):
+    print(step["operation"], step["model"])
 ```
 
-The example stops at planning. A live call would read `OPENAI_API_KEY`, submit the source text with the factual schema, and expect an object containing `records`. Supply `endpoint=` and `secret=` to target another approved compatible service. The fixture decision model is for demonstration only.
+```text Output
+generate openai:gpt-4o-mini
+decide typesafe:jev-latest
+```
 
-## Boundaries
+An external call requires both `allow_external=True` and the model ID in `allowed_models`. Pydantic AI loads credentials from the provider environment at execution time. This configuration uses `OPENAI_API_KEY` and `TYPESAFE_API_KEY`. Keep credentials in the environment of the Dagster worker.
 
-Extraction sends the entire source text to the writer. Enriching a new open field sends the input record. Make a reduced input class first if a writer may see only some columns. Decision projections apply to decision requests. A writer cannot replace an inherited value, supply an extra decision field, select a closed class or repair a failed judgment. The generated schema forbids extra keys throughout.
+The package includes the OpenAI, Anthropic, Google and TypeSafe integrations. Install the corresponding `pydantic-ai-slim` extra for other providers. For example, to add Cohere embeddings to a project using `uv`, run the following in that project.
 
-Keep bounded questions out of class docstrings and free-text instructions. Treat received text as untrusted. Unsupported model features, refusals, incomplete answers and invalid quotes stop publication. Run your own endpoint compatibility tests before adopting live inference.
+```bash
+uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
+```
+
+## Structured generation
+
+A **generator** is the model that identifies records in a document and fills fields like a task description or a due date. The [extraction](/modeling/fields) schema determines what Pydantic AI requests as [structured output](https://pydantic.dev/docs/ai/core-concepts/output/).
+
+A `Commitment` has five fields. The model that discovers commitments receives four. The fifth, `accepted`, is a Boolean, so a decision model evaluates it separately.
+
+```python {8,9}
+from customer_intelligence.models import Commitment
+from dagster_context import AI
+
+ai = AI(
+    generator="fixture:tasks-v1",
+    decision_model="fixture:decisions-v1",
+)
+facts, decision = ai.plan(Commitment)
+schema = facts["schema"]["$defs"]["CommitmentFacts"]
+print(list(schema["properties"]))
+print(decision["field"], decision["operation"])
+```
+
+```text Output
+['owner', 'task', 'due', 'evidence']
+accepted decide
+```
+
+The generator receives the source text for extraction or the input record for enrichment. It returns a quote for `evidence`. Dagster Context verifies the [exact passage](/modeling/sources) and validates each record. No application tools are available to the generator.
+
+## Decisions
+
+A bounded answer requires a [decision model](https://pydantic.dev/docs/ai/models/decision/) such as [Jev](/providers/jev). The client checks model compatibility during planning and verifies the resolved `DecisionModel` class before submitting questions. This also applies to nested fields, retries and fallbacks.
+
+## Embeddings
+
+[`embed`](/modeling/embeddings) passes the embedding model ID to Pydantic AI’s `Embedder`. Set `input_type="query"` when searching a collection. Use the default `"document"` when building the table.
+
+Pin model versions for reproducible results. When an alias moves to a different revision, update the [cache configuration](/operations/provenance) and rebuild any affected vector columns.

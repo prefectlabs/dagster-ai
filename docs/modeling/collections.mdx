@@ -1,32 +1,44 @@
 ---
-title: "Collections and ordering"
-icon: layer-group
-description: "Understand the shape of a single result, a batch and an empty result."
+title: "Batches"
+description: "Process multiple inputs in a single call."
 ---
 
-Choose the input shape using the unit of work. A transcript can yield three commitments. Three candidate tasks always yield three enriched records on success.
+Dagster Context accepts individual inputs and iterables. A string counts as one input. Batch results preserve input order even when the underlying requests finish out of order.
 
-```python
-from dagster_context import AI
+## Result shapes
 
-ai = AI(decision_model="fixture:decisions-v1")
-texts = ["I’ll send pricing by Friday.", "Good morning"]
-assert ai.label(texts, labels=["pricing", "deadline"]) == [
-    ["pricing", "deadline"], []
-]
-assert ai.label([], labels=["pricing"]) == []
-assert ai.classify(iter(texts), choices=["promise", "other"]) == ["promise", "other"]
-```
+[Extraction](/modeling/fields) can produce several records per source. It combines those records into a single list. [Enrichment](/start/decisions), decisions and [embeddings](/modeling/embeddings) return one result per input.
 
-| Method | One input | Many inputs |
-|---|---|---|
-| `extract` | `list[T]` | Flattened `list[T]` |
+| Operation | One input | Multiple inputs |
+| --- | --- | --- |
+| `extract` | `list[T]` | One combined `list[T]` |
 | `enrich` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
 | `classify` | `str` | `list[str]` |
 | `label` | `list[str]` | `list[list[str]]` |
 | `embed` | `Vector` | `list[Vector]` |
 
-The dispatcher validates returned keys and joins independent work in input order, even when a later response arrives first. A failed batch raises. It never returns the successful subset as a complete snapshot. See [failure handling](/operations/failures) for retry behavior.
+`T` is the requested output class. For labeling, an input with no matching topics retains its position in the batch.
 
-For enrichment, use one homogeneous input class and an output subclass. An inherited field must keep its annotation and value. Pass already-filtered contextual sources explicitly. They are shared by all records in that call.
+```python {5}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+lines = ["I’ll send pricing by Friday.", "Good morning."]
+topics = ai.label(lines, labels=["pricing", "deadline"])
+print(topics)
+```
+
+```text Output
+[['pricing', 'deadline'], []]
+```
+
+## Source boundaries
+
+An extraction batch takes [versioned sources](/modeling/sources). The client processes each document independently. A document with no findings remains in the [source manifest](/operations/provenance), even though it contributes no rows to the result.
+
+Enrichment requires records of the same input type. Each record receives the same additional context. Use a separate batch per account to keep customer correspondence isolated.
+
+## Execution
+
+The [client](/operations/configuration) limits concurrent requests and verifies each response key before assembling the result. A [failed batch](/operations/failures) raises an exception. Validated responses remain available for a retry.

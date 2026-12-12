@@ -1,36 +1,73 @@
 ---
-title: "Field routing and dependencies"
-icon: route
-description: "Choose the model and the smallest useful input for each judgment."
+title: "Models by field"
+description: "Model selection and input permissions for individual fields."
 ---
 
-An operation is determined by its annotation. A binding names the adapter permitted to implement it. For each new decision the client uses the call’s field override, then the resource’s matching field, then its decision default, which can itself be overridden for the call.
+`field_models` assigns a model to each decision field. `field_inputs` limits the data each model receives. For example, a team classifier can read a task description while only the acceptance model receives the conversation that led to it.
 
-```python
-from customer_intelligence.models import Candidate, Reviewed, CRM
+## Field paths
+
+The [example project](/start/install) includes a `Candidate` with an ID, owner, task and evidence. Its `Reviewed` class adds three fields. A Boolean records acceptance, a single choice assigns a team and a list holds all relevant topics.
+
+Each key pairs an output class with a field. The example uses three offline models. You can also supply [Pydantic AI decision model IDs](/providers/jev) directly.
+
+```python {6,11,16}
+from customer_intelligence.models import Reviewed, candidate
+from dagster_context import AI
+
+ai = AI(
+    field_models={
+        "Reviewed.accepted": "fixture:jev-acceptance-v1",
+        "Reviewed.team": "fixture:local-routing-v3",
+        "Reviewed.topics": "fixture:jev-topics-v2",
+    },
+    field_inputs={
+        "Reviewed.accepted": ["owner", "task", "evidence"],
+        "Reviewed.team": ["task"],
+        "Reviewed.topics": ["task"],
+    },
+)
+review = ai.enrich(candidate, Reviewed)
+print(review.accepted, review.team, review.topics)
+print("Generations:", ai.stats.generations)
+```
+
+```text Output
+True security ['security']
+Generations: 0
+```
+
+All three answers have a fixed set of possibilities. A decision model can supply each of them, so the client needs no generator. You can [replace just the team classifier](/providers/custom) and reuse the other two answers.
+
+## Inspecting inputs
+
+Use `plan` before you send any records. It takes the output class first and the input class second. The example uses `CRM`, the project’s saved configuration for the same three fields. Planning reads the classes and settings without sending data to a model.
+
+```python {5}
+from customer_intelligence.models import CRM, Candidate, Reviewed
 from dagster_context import AI
 
 ai = AI(**CRM)
-steps = ai.plan(Reviewed, Candidate)
-assert [s["operation"] for s in steps] == ["decide", "classify", "label"]
-assert steps[1]["inputs"] == ("task",)
-assert steps[1]["revision"] == "local-routing-v3"
+for step in ai.plan(Reviewed, Candidate):
+    print(step["field"], step["operation"], step["inputs"])
 ```
 
-Use `Reviewed.team` or the fully qualified `customer_intelligence.models.Reviewed.team` when names collide. Nested paths start at the output, for example `Routed.route.team`. A resource can hold routes for several output types. Unknown fields on the selected type and unrecognized call overrides fail planning.
-
-## Make a dependency explicit
-
-```python
-client = AI(decision_model="fixture:decisions-v1", field_inputs={
-    "Reviewed.team": ["task"],
-    "Reviewed.topics": ["task", "team"],
-    "Reviewed.accepted": ["owner", "task", "evidence"],
-})
-stages = {s["field"]: s["stage"] for s in client.plan(Reviewed, Candidate)}
-assert stages["topics"] > stages["team"]
+```text Output
+accepted decide ('owner', 'task', 'evidence')
+team classify ('task',)
+topics label ('task',)
 ```
 
-A changed team answer invalidates topics. Replacing the classifier while preserving its answer can reuse topics. A cycle fails before the first request. You can narrow a resource projection at call time. Widening it raises `ConfigurationError`. Default projections include available facts and, for enrichment, `context`. Set explicit projections before using sensitive data.
+Without `field_inputs` a decision sees available facts and, during enrichment, the supplied context. A call can narrow a client’s list of fields. Asking for extra fields fails before the request.
 
-Question precedence is call `questions`, resource `questions`, field description, then shared `instructions`. Shared instructions also accompany a specific question. Keep criteria in the decision field and factual guidance in the generated class and field descriptions.
+## Dependent answers
+
+If the topic question depends on which team handles a task, include `team` in the inputs for `Reviewed.topics`. The client then asks for the team first. If you replace the team classifier and it returns the same answer, the topic model can [reuse its result](/operations/provenance). Circular dependencies fail during planning.
+
+## Overrides
+
+A field setting on the call takes precedence over the same field setting on the client. Without a field setting the client uses the call’s `decision_model` or its own default. The selected model must support that operation and be [allowed to receive the data](/operations/privacy). These checks also apply to fallbacks.
+
+Use the full name, such as `customer_intelligence.models.Reviewed.team`, when two classes share a name. For nested fields, follow the path from the output class, as in `Reviewed.routing.team`.
+
+A question can come from `questions` on the call or client, then the field description. Shared `instructions` accompany the question, or supply it when the field has no description. For a plain string or list of strings, `vocabularies={"Reviewed.team": ["security", "other"]}` would restrict the field to the named options. Use this setting on `str` or `list[str]` fields whose options live outside the class.

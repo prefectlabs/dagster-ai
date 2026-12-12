@@ -1,43 +1,38 @@
 ---
-title: "Reconcile amendments"
-icon: file-contract
-description: "Choose a supporting document from a finite roster and verify its version locally."
+title: "Contract amendments"
+description: "Link an obligation to the version of an amendment that changes it."
 ---
 
-Start from a known obligation and two permitted amendment references. A local specialist in this synthetic example recognizes an exact clause identifier. It abstains on multiple matches. Real semantic matching needs its own evaluation.
+A contract system may already store stable clause identifiers. When an amendment explicitly names a clause, a keyed lookup can identify the supporting document. A [citation](/modeling/sources) then records the passage containing the revised term.
 
-```python
-from typing import Literal
-from pydantic import BaseModel, Field
-from dagster_context import AI, DecisionAdapter, Reply, Source
+## Explicit references
 
-class Obligation(BaseModel):
-    clause: str
+The example limits the search to two amendments for the same contract. Each document names the clause it supersedes.
 
-class Link(Obligation):
-    amendment: Literal["a1", "a2", "none"] | None = Field(
-        description="Which amendment supersedes this clause?"
-    )
+```python {10,14}
+from dagster_context import Source
 
-class Matcher(DecisionAdapter):
-    capabilities = frozenset({"classify"})
-    def invoke(self, request):
-        prefix = "Supersedes " + request.state["clause"] + "."
-        hits = [s["id"] for s in request.state["context"] if s["text"].startswith(prefix)]
-        answer = hits[0] if len(hits) == 1 else ("none" if not hits else None)
-        return Reply(key=request.key, value=answer, tokens=0)
-
-class LegalAI(AI):
-    def adapters(self):
-        return {"clause-match": Matcher("1", estimated_cost=0.0)}
-
-docs = [Source(id="a1", version="1", text="Supersedes C2. Net 60."),
-        Source(id="a2", version="1", text="Supersedes C5. Net 30.")]
-ai = LegalAI(decision_model="clause-match")
-link = ai.enrich(Obligation(clause="C5"), Link, context=docs)
-assert link.amendment == "a2"
-chosen = next(s for s in docs if s.id == link.amendment)
-assert chosen.cite("Net 30.").verify(chosen)
+amendments = [
+    Source(id="a1", version="1", text="Supersedes C2. Net 60."),
+    Source(id="a2", version="3", text="Supersedes C5. Net 30."),
+]
+clause = "C5"
+matches = [
+    a for a in amendments
+    if a.text.startswith(f"Supersedes {clause}.")
+]
+if len(matches) == 1:
+    source = matches[0]
+    term = source.cite(source.text.split(". ", 1)[1])
+    print(term.source_id, term.version, term.quote)
 ```
 
-Use a stable clause identifier for reconciliation across versions. Restrict amendments by counterparty and effective date before submitting them. Distinguish no applicable document from ambiguity. Keep this information available for qualified review.
+```text Output
+a2 3 Net 30.
+```
+
+A correction to `a2` creates a new source version. The old citation fails verification against that version, which lets a downstream asset flag the obligation for review.
+
+## Ambiguous references
+
+When the text omits clause IDs, restrict candidate documents by contract and effective date first. A [decision model](/providers/decisions) can choose among the remaining IDs and an explicit “none” option. Route an unresolved decision for review and verify any selected passage against its source before publication.

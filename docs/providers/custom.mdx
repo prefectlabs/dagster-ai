@@ -1,37 +1,45 @@
 ---
-title: "Write a local classifier"
-icon: puzzle-piece
-description: "Implement a narrow capability and validate its output through the shared client."
+title: "Local classifiers"
+description: "Python adapters for existing classifiers and business rules."
 ---
 
-A classifier can be a local rule, a trained specialist or an approved decision endpoint. Declare only the operations it supports. The following route answers one team question from the task alone.
+A **decision adapter** connects an existing classifier to Dagster Context. It declares its supported operations and implements `invoke`. Providers supported by [Pydantic AI](/providers/generation) accept model IDs directly.
 
-```python
-from dagster_context import AI, DecisionAdapter, Reply, Request
-from customer_intelligence.models import CRM, Reviewed, candidate
+## Team routing
+
+The classifier below reads the text of a task. It chooses the security team when the word “security” appears and sends everything else to general review. Echoing the request key lets the client match each reply to its input when several calls run at once.
+
+Register the classifier under a name in `AI.adapters`. You can then use that name anywhere you would supply a classification model.
+
+```python {6,9,13}
+from dagster_context import AI, DecisionAdapter, Reply
 
 class TeamRouter(DecisionAdapter):
     capabilities = frozenset({"classify"})
 
-    def invoke(self, request: Request) -> Reply:
-        assert set(request.state) == {"task"}
-        task = request.state["task"].lower()
-        choice = "security" if "security" in task else "other"
-        return Reply(key=request.key, value=choice, tokens=0)
+    def invoke(self, request):
+        text = request.state["text"].lower()
+        team = "security" if "security" in text else "other"
+        return Reply(key=request.key, value=team, tokens=0)
 
-class RoutedAI(AI):
+class TeamAI(AI):
     def adapters(self):
-        return {"team-v1": TeamRouter("1", estimated_cost=0.0)}
+        return {"teams": TeamRouter("1", estimated_cost=0.0)}
 
-ai = RoutedAI(**CRM)
-row = ai.enrich(candidate, Reviewed, field_models={"Reviewed.team": "team-v1"})
-assert row.team == "security"
+ai = TeamAI(decision_model="teams")
+print(ai.classify("Security packet", choices=["security", "other"]))
 ```
 
-## Adapter contract
+```text Output
+security
+```
 
-Treat `request.state` as untrusted data. Do not execute it or attach tools. Echo the opaque request key. A classification must be a single declared string. A Boolean can be a Boolean or a probability. Label replies map each option to a separate answer. A missing judgment can be `None`. Keep an unknown price or token count as `None`.
+A direct call puts the input in `request.state["text"]`. For a [decision on a field](/modeling/routing), the keys in `state` are the names you allowed. If you supply `["task"]`, read `request.state["task"]` instead.
 
-Raise `TransientError` only when a retry is appropriate. Unexpected provider exceptions surface as sanitized execution failures. Honor the timeout inside your adapter. The caller can stop waiting, but Python cannot forcibly terminate a running thread.
+## Adapter behavior
 
-Name immutable revisions. A change to weights, instructions internal to your adapter, parameters or endpoint must change its revision or the cache epoch. Set `external = True` on any networked implementation. The registry contains trusted application code. The library cannot audit a dishonest adapter that falsely declares its capabilities.
+Use a new revision when you change the rule, model weights, parameters or endpoint. That lets the [cache](/operations/provenance) recognize which answers it can still use. Unknown token counts and prices should stay `None`.
+
+For a Boolean, return a Boolean or the probability of yes. For labels, return a mapping with a separate answer for every option. A provider can explicitly abstain with `None`. See [request and reply fields](/reference/types) for the full contract.
+
+Adapters run as trusted Python code. Declare `external = True` for a network service, honor the request timeout and raise `TransientError` only for a retryable failure. The client can stop waiting for a thread, but the adapter must stop its own network request.

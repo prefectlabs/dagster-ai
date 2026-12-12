@@ -187,7 +187,17 @@ class Runtime:
             except BudgetExceeded as exc:
                 raise BudgetExceeded(f"{digest(identity)[:12]} {step.field}: {exc}") from None
 
-    def call(self, step, state, identity, *, schema=None, validate=None, threshold=None):
+    def call(
+        self,
+        step,
+        state,
+        identity,
+        *,
+        schema=None,
+        validate=None,
+        threshold=None,
+        with_revision=False,
+    ):
         ai = self.client
         for name in filter(None, [step.model, step.fallback]):
             adapter, req = self.prepare(step, state, identity, name, schema)
@@ -231,7 +241,7 @@ class Runtime:
                             self.stats.unresolved += 1
                         if not step.nullable:
                             raise Unresolved("required answer unresolved")
-                    return result
+                    return (result, reply.revision) if with_revision else result
                 except ContextError as error:
                     trace["error"] = type(error).__name__
                     if isinstance(error, Unresolved) and "reason" not in trace:

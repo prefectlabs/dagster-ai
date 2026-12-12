@@ -1,62 +1,104 @@
 ---
-title: "Quickstart with existing tasks"
-icon: bolt
-description: "Add acceptance, routing and topics to a CRM record without using a generator."
+title: "Enrichment"
+description: "Add new information to existing records."
 ---
 
-A CRM has already identified a candidate and stored its evidence. We want to know whether the owner accepted it, which team handles it and which topics apply.
+**Enrichment** extends a Pydantic model with additional fields. Each input produces one output of the extended type. Dagster Context preserves the original values and order and computes only the new fields.
 
-```python
+Use enrichment for tasks such as assigning a support ticket to a team, classifying an invoice or determining whether a commitment is still open. The input records can come from a database, an API or an earlier [extraction](/modeling/fields).
+
+## Extending a model
+
+A task tracker already contains the text of each task. Adding a `team` field makes it possible to route tasks to separate work queues. The `Literal` type defines the available teams. Its field description specifies how to choose one.
+
+The example uses a local [classifier](/providers/custom) to assign the team. Because all the new values come from a fixed set of choices, the operation requires no generator.
+
+```python {9,14}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_context import AI
 
-class Candidate(BaseModel):
-    id: str
+class Task(BaseModel):
+    task: str
+
+class RoutedTask(Task):
+    team: Literal["security", "billing", "other"] = Field(
+        description="Which team owns this task?"
+    )
+
+ai = AI(decision_model="fixture:local-routing-v3")
+result = ai.enrich(Task(task="Review billing terms"), RoutedTask)
+print(result)
+```
+
+```text Output
+task='Review billing terms' team='billing'
+```
+
+## Additional context
+
+Some fields depend on information outside the original record. For example, a task description tells you what the owner agreed to do. A later message can establish whether the owner completed it.
+
+The `context` argument supplies those additional [sources](/modeling/sources) to the decision model. In a batch, each record has access to the same sources. Group records by account before passing in customer correspondence.
+
+```python {10,22}
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_context import AI, Source
+
+class Task(BaseModel):
     owner: str
     task: str
-    evidence: str
 
-class Reviewed(Candidate):
-    accepted: bool | None = Field(description="Did the owner agree to this task?")
-    team: Literal["security", "billing", "other"] = Field(
-        description="Which team handles the task?"
-    )
-    topics: list[Literal["security", "pricing", "deadline"]] = Field(
-        description="Which topics apply?"
+class TrackedTask(Task):
+    status: Literal["open", "completed"] = Field(
+        description="Has the owner reported completion?"
     )
 
-ai = AI(
-    field_models={
-        "Reviewed.accepted": "fixture:jev-acceptance-v1",
-        "Reviewed.team": "fixture:local-routing-v3",
-        "Reviewed.topics": "fixture:jev-topics-v2",
-    },
-    field_inputs={
-        "Reviewed.accepted": ["owner", "task", "evidence"],
-        "Reviewed.team": ["task"],
-        "Reviewed.topics": ["task"],
-    },
+tasks = [
+    Task(owner="Alex", task="send the security packet"),
+    Task(owner="Sam", task="send the new pricing"),
+]
+email = Source(
+    id="m1", version="1", text="Sam: I sent the pricing."
 )
-item = Candidate(id="t17", owner="Priya", task="Send the security packet",
-                 evidence="Priya: I’ll send the security packet.")
-review = ai.enrich(item, Reviewed)
-assert (review.accepted, review.team, review.topics) == (True, "security", ["security"])
-assert ai.stats.calls == 3 and ai.stats.generations == 0
-assert sum(ai.stats.judgments.values()) == 5
+ai = AI(decision_model="fixture:decisions-v1")
+tracked = ai.enrich(tasks, TrackedTask, context=[email])
+
+for item in tracked:
+    print(item.owner, item.status)
 ```
 
-The classifier only sees `task`. A single request for topics contains three membership questions. That explains the difference between three requests and five logical judgments.
-
-## Change just one field
-
-```python
-assert ai.enrich(item, Reviewed) == review
-assert ai.stats.calls == 3
-updated = ai.enrich(item, Reviewed,
-    field_models={"Reviewed.team": "fixture:local-routing-v4"})
-assert updated == review
-assert ai.stats.calls == 4
+```text Output
+Alex open
+Sam completed
 ```
 
-Counters accumulate on the client. The warm call added nothing. The replacement classifier made one request. Use `ai.plan(Reviewed, Candidate)` to see the [input projections](/modeling/routing) before passing data.
+## Enrichment in Dagster
+
+A downstream asset can compute new fields from an existing table of tasks. The [example project](/start/demo) defines a `Candidate` record and a `Reviewed` extension. The asset below receives the candidates from Dagster and returns the same rows with acceptance, team and topics.
+
+```python {11}
+import dagster as dg
+from customer_intelligence.models import CRM, Reviewed, candidate
+from dagster_context import AI
+
+@dg.asset
+def candidates():
+    return [candidate]
+
+@dg.asset
+def reviews(candidates):
+    return AI(**CRM).enrich(candidates, Reviewed)
+
+run = dg.materialize_to_memory([candidates, reviews])
+print(run.output_for_node("reviews")[0].team)
+```
+
+```text Output
+security
+```
+
+## Updating fields
+
+The extended class inherits all the original fields. To recompute a derived value, run `enrich` on the original records with the new context. The [commitments recipe](/recipes/status) uses this pattern to update status independently of extraction and attach a citation to a completed task.

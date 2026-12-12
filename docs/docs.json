@@ -1,24 +1,17 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
+  "theme": "almond",
   "name": "Dagster Context",
-  "description": "Describe the information you want. Keep it current as Dagster assets.",
+  "description": "Context engineering for AI applications. Build and maintain the data your agents need with Dagster.",
   "colors": {
-    "primary": "#087769",
-    "light": "#2DD4BF",
-    "dark": "#0D9488"
-  },
-  "background": {
-    "color": {
-      "light": "#FAFBFA",
-      "dark": "#101A23"
-    },
-    "decoration": "windows"
+    "primary": "#4F46DB",
+    "light": "#7DD3FC",
+    "dark": "#E54594"
   },
   "navigation": {
     "anchors": [
       {
-        "anchor": "Documentation",
+        "anchor": "Guides",
         "icon": "book-open",
         "groups": [
           {
@@ -26,44 +19,44 @@
             "pages": [
               "welcome",
               "start/install",
-              "start/decisions",
               "start/extraction",
-              "start/demo"
+              "dagster/assets"
             ]
           },
           {
-            "group": "Modeling information",
+            "group": "Transformations",
             "pages": [
-              "modeling/sources",
+              "providers/decisions",
               "modeling/fields",
-              "modeling/routing",
+              "start/decisions",
+              "modeling/embeddings",
+              "modeling/sources",
               "modeling/collections"
             ]
           },
           {
-            "group": "Using Dagster",
+            "group": "Dagster pipelines",
             "pages": [
-              "dagster/assets",
+              "start/demo",
               "dagster/storage",
               "dagster/checks",
               "dagster/component"
             ]
           },
           {
-            "group": "Model adapters",
+            "group": "Model providers",
             "pages": [
-              "providers/decisions",
+              "providers/generation",
               "providers/jev",
               "providers/custom",
-              "providers/generation"
+              "modeling/routing"
             ]
           },
           {
             "group": "Operations",
             "pages": [
-              "operations/configuration",
-              "operations/costs",
               "operations/provenance",
+              "operations/costs",
               "operations/failures",
               "operations/privacy"
             ]
@@ -75,13 +68,19 @@
         "icon": "book",
         "groups": [
           {
-            "group": "Working examples",
+            "group": "Customer calls",
             "pages": [
               "recipes/status",
-              "recipes/tickets",
-              "recipes/contracts",
               "recipes/agent",
               "recipes/retrieval"
+            ]
+          },
+          {
+            "group": "Other datasets",
+            "pages": [
+              "recipes/semantic-search",
+              "recipes/tickets",
+              "recipes/contracts"
             ]
           }
         ]
@@ -95,6 +94,7 @@
             "pages": [
               "reference/client",
               "reference/types",
+              "operations/configuration",
               "reference/troubleshooting"
             ]
           }
@@ -105,9 +105,20 @@
   "styling": {
     "codeblocks": {
       "theme": {
-        "light": "github-light",
+        "light": "snazzy-light",
         "dark": "dark-plus"
       }
     }
+  },
+  "appearance": {
+    "default": "system",
+    "strict": false
+  },
+  "background": {
+    "color": {
+      "light": "#FAFAFC",
+      "dark": "#202333"
+    },
+    "decoration": "gradient"
   }
 }

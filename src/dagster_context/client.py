@@ -2,7 +2,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, replace
 from itertools import islice
-from typing import TypeVar, overload
+from typing import Literal, TypeVar, overload
 
 import dagster as dg
 from pydantic import BaseModel, PrivateAttr, ValidationError
@@ -152,6 +152,12 @@ class AI(dg.ConfigurableResource):
             self._bindings = {**fixtures(), **custom}
         adapter = self._bindings.get(name)
         role = {"generate": Generator, "embed": Embedder}.get(operation, DecisionAdapter)
+        if adapter is None and name and not name.startswith("fixture:"):
+            if not self.allow_external or name not in self.allowed_models:
+                raise ConfigurationError(f"{field}: provider denied or unregistered model {name}")
+            from .providers import resolve
+
+            adapter = resolve(name, role, field)
         if (
             not isinstance(adapter, role)
             or operation not in adapter.capabilities
@@ -306,12 +312,24 @@ class AI(dg.ConfigurableResource):
         return self._direct(inputs, "label", question, vocabulary(labels), **kw)
 
     @overload
-    def embed(self, inputs: Input | Chunk, *, model: str | None = ...) -> Vector: ...  # type: ignore[overload-overlap]
+    def embed(  # type: ignore[overload-overlap]
+        self,
+        inputs: Input | Chunk,
+        *,
+        model: str | None = ...,
+        input_type: Literal["document", "query"] = ...,
+    ) -> Vector: ...
     @overload
     def embed(
-        self, inputs: Iterable[Input | Chunk], *, model: str | None = ...
+        self,
+        inputs: Iterable[Input | Chunk],
+        *,
+        model: str | None = ...,
+        input_type: Literal["document", "query"] = ...,
     ) -> list[Vector]: ...
-    def embed(self, inputs, *, model=None):
+    def embed(self, inputs, *, model=None, input_type="document"):
+        if input_type not in ("document", "query"):
+            raise ConfigurationError("input_type must be document or query")
         name = model or self.embedding_model
         adapter = self.route(name, "embed", "embed")
         one = isinstance(inputs, (Source, str, Chunk))
@@ -323,10 +341,11 @@ class AI(dg.ConfigurableResource):
             start, end = (x.start, x.end) if isinstance(x, Chunk) else (0, len(s.text))
             if not 0 <= start <= end <= len(s.text):
                 raise ConfigurationError("invalid span")
-            values = self.runtime.call(
-                Step("embed", "embed", name, ("text",), ""),
+            values, reported_revision = self.runtime.call(
+                Step("embed", "embed", name, ("text",), input_type),
                 {"text": s.text[start:end]},
                 [s.id, s.version, start, end],
+                with_revision=True,
             )
             return Vector(
                 source_id=s.id,
@@ -336,13 +355,15 @@ class AI(dg.ConfigurableResource):
                 values=values,
                 start=start,
                 end=end,
-                space=digest([self.runtime.store.scope, name, adapter.revision]),
+                space=digest(
+                    [self.runtime.store.scope, name, reported_revision or adapter.revision]
+                ),
             )
 
         pairs = list(zip(items, sources, strict=True))
         self.runtime.preflight(
             (
-                Step("embed", "embed", name, ("text",), ""),
+                Step("embed", "embed", name, ("text",), input_type),
                 {"text": x.text if isinstance(x, Chunk) else s.text},
                 [
                     s.id,
@@ -355,6 +376,8 @@ class AI(dg.ConfigurableResource):
             for x, s in pairs
         )
         result = self.runtime.batch(pairs, run)
+        if len({(v.space, v.dimensions) for v in result}) > 1:
+            raise InvalidResponse("inconsistent embedding spaces or dimensions")
         return result[0] if one else result
 
     def _facts(self, plan, state, identity, source=None):

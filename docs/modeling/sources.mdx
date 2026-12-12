@@ -1,26 +1,43 @@
 ---
 title: "Sources and citations"
-icon: quote-left
-description: "Keep a verifiable path back to the exact version of each input."
+description: "Trace a record to the exact passage that supports it."
 ---
 
-Give each durable source an ID from your system and a version that changes when its text changes. The same ID can appear in a later snapshot with a new version. Within one extraction batch, an account and ID pair must be unique.
+A `Source` identifies a specific version of a document. A `Citation` identifies a passage within that version. Together they let downstream applications display supporting evidence and detect when the original document has changed.
 
-```python
+## Source identity
+
+For a single string, [`extract`](/modeling/fields) derives a local identifier from the content. For a collection, provide a `Source` for each document. Use a stable ID from the upstream system and increment the version when the content changes. Each ID must be unique within an account’s batch.
+
+## Citation verification
+
+During extraction, the generator proposes a quotation. Dagster Context locates the quote in the source and records the corresponding character offsets. The model never supplies the offsets.
+
+`Source.cite` performs the same verification directly. The resulting citation includes the quote, source ID, version, account, timestamp and offsets.
+
+```python {9}
 from dagster_context import Source
 
-call = Source(id="acme-17", version="3", account="acme", timestamp=100,
-              text="Priya: I’ll send the packet.")
-span = call.cite("I’ll send the packet.")
-assert call.text[span.start:span.end] == span.quote
-assert span.verify(call)
-assert not span.verify(call.model_copy(update={"version": "4"}))
+call = Source(
+    id="call-17",
+    version="1",
+    text="Ari: I’ll prepare the report by Monday.",
+)
+
+citation = call.cite("I’ll prepare the report by Monday.")
+print(call.text[citation.start:citation.end])
+print(citation.verify(call))
 ```
 
-Offsets count Python characters from zero. The end is exclusive. A quotation must occur exactly once, including overlapping matches. Include a speaker or a longer phrase to disambiguate repeated words. A missing or ambiguous quotation raises `Unresolved`. Code supplies identity and offsets after it finds the quote.
+```text Output
+I’ll prepare the report by Monday.
+True
+```
 
-## Choose the right unit
+Offsets follow Python’s slice convention. The start is inclusive and the end is exclusive. Quotes must match exactly once. A missing or ambiguous passage raises [`Unresolved`](/operations/failures). Including the speaker’s name can distinguish two identical statements.
 
-A single raw string gets a local content hash. Use `Source` for persistence. A generator of sources works too. Never concatenate unrelated calls to save requests. That would make the author of a promise and the scope of a correction harder to verify.
+## Source revisions
 
-The example uses integer timestamps for synthetic event order. The [status recipe](/recipes/status) rejects updates from another account or from before the commitment. A citation alone cannot enforce those rules.
+A citation from version 1 fails verification against version 2, even if the quoted passage is unchanged. Reprocessing the revised source creates new citations and replaces its [current records](/operations/provenance).
+
+Verification establishes that the text occurs in the source. A separate [asset check](/dagster/checks) can test whether the interpretation of that text is correct.

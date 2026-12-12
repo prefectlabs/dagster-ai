@@ -1,6 +1,6 @@
 import json
 
-import httpx
+import httpx2 as httpx
 import pytest
 from customer_intelligence.models import Commitment
 
@@ -9,14 +9,12 @@ from dagster_context import (
     ConfigurationError,
     ExecutionError,
     InvalidResponse,
-    Jev,
-    StructuredGenerator,
+    TransientError,
 )
 
-
-class Remote(AI):
-    def adapters(self):
-        return {"jev": Jev("pinned-jev"), "writing": StructuredGenerator("pinned-writer")}
+JEV = "typesafe:jev-latest"
+WRITER = "openai-chat:gpt-4o-mini"
+EMBED = "openai:text-embedding-3-small"
 
 
 @pytest.fixture
@@ -24,19 +22,28 @@ def transport(monkeypatch):
     requests = []
     replies = []
 
-    def post(url, **kwargs):
-        requests.append((url, kwargs))
-        return replies.pop(0)
+    async def respond(self, request, **kwargs):
+        body = json.loads(request.content)
+        requests.append((str(request.url), {"headers": request.headers, "json": body}))
+        response = replies.pop(0)
+        if callable(response):
+            response = response(body)
+        response.request = request
+        return response
 
-    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(httpx.AsyncClient, "send", respond)
+    monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
+    monkeypatch.setenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "dummy-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "dummy-secret")
     return (
-        Remote(
+        AI(
             allow_external=True,
-            allowed_models=["jev", "writing"],
-            decision_model="jev",
-            generator="writing",
+            allowed_models=[JEV, WRITER, EMBED],
+            decision_model=JEV,
+            generator=WRITER,
+            embedding_model=EMBED,
         ),
         requests,
         replies,
@@ -101,10 +108,10 @@ def test_provider_denial_no_retry(transport):
     assert len(requests) == 1
 
 
-@pytest.mark.parametrize("options", [{}, {"allow_external": True}, {"allowed_models": ["jev"]}])
+@pytest.mark.parametrize("options", [{}, {"allow_external": True}, {"allowed_models": [JEV]}])
 def test_explicit_egress_required(transport, options):
     with pytest.raises(ConfigurationError):
-        Remote(decision_model="jev", **options).decide("x", question="?")
+        AI(decision_model=JEV, **options).decide("x", question="?")
     assert not transport[1]
 
 
@@ -112,23 +119,187 @@ def test_structured_generation_contract(transport):
     ai, requests, replies = transport
     quote = "Nia: I’ll send it."
     records = [dict(task="send it", owner="Nia", due=None, evidence=quote)]
+
+    def completion(body):
+        tool = body["tools"][0]["function"]
+        assert "accepted" not in json.dumps(tool)
+        return httpx.Response(
+            200,
+            json={
+                "id": "test",
+                "created": 1,
+                "model": "gpt-4o-mini",
+                "object": "chat.completion",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "tool_calls",
+                        "message": {
+                            "role": "assistant",
+                            "tool_calls": [
+                                {
+                                    "id": "answer",
+                                    "type": "function",
+                                    "function": {
+                                        "name": tool["name"],
+                                        "arguments": json.dumps({"records": records}),
+                                    },
+                                }
+                            ],
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 20, "completion_tokens": 8, "total_tokens": 28},
+            },
+        )
+
+    replies.extend([completion, response({"q": {"type": "noul", "noul": 0.98}})])
+    assert ai.extract(quote, Commitment)[0].accepted is True
+    assert len(requests) == 2
+    assert "accepted" not in json.dumps(requests[0][1]["json"])
+    assert len(requests[0][1]["json"]["tools"]) == 1
+    assert ai.stats.tokens == 39
+
+
+def test_embeddings(transport):
+    ai, requests, replies = transport
     replies.extend(
         [
             httpx.Response(
                 200,
                 json={
-                    "choices": [
-                        {
-                            "finish_reason": "stop",
-                            "message": {"content": json.dumps({"records": records})},
-                        }
-                    ]
+                    "object": "list",
+                    "model": "text-embedding-3-small",
+                    "data": [{"embedding": [1.0, 0.0, 0.0], "index": 0, "object": "embedding"}],
+                    "usage": {"prompt_tokens": 5, "total_tokens": 5},
                 },
-            ),
-            response({"q": {"type": "noul", "noul": 0.98}}),
+            )
+            for _ in range(2)
         ]
     )
-    assert ai.extract(quote, Commitment)[0].accepted is True
-    body = requests[0][1]["json"]
-    assert "accepted" not in json.dumps(body)
-    assert "tools" not in body and body["response_format"]["json_schema"]["strict"]
+    doc = ai.embed("invoices")
+    query = ai.embed("invoices", input_type="query")
+    assert query.similarity(doc) == 1 and doc.dimensions == 3
+    assert ai.embed("invoices") == doc and ai.stats.hits == 1
+    assert len(requests) == 2 and ai.stats.tokens == 10
+    assert requests[0][0].endswith("/embeddings")
+    with pytest.raises(ConfigurationError):
+        ai.embed("x", input_type="unknown")
+
+
+@pytest.mark.parametrize(
+    "model", [WRITER, "anthropic:claude-sonnet-4-5", "google:gemini-2.5-flash", "test"]
+)
+def test_decisions_never_use_general_models(transport, model):
+    _, requests, _ = transport
+    ai = AI(
+        generator=WRITER,
+        decision_model=model,
+        allow_external=True,
+        allowed_models=[model, JEV, WRITER],
+    )
+    with pytest.raises(ConfigurationError):
+        ai.extract("call", Commitment)
+    with pytest.raises(ConfigurationError):
+        ai.decide("x", question="?", model=JEV, fallback=model)
+    with pytest.raises(ConfigurationError):
+        ai.label("x", labels=["a"])
+    with pytest.raises(ConfigurationError):
+        ai.classify("x", choices=["a", "b"])
+    assert requests == [] and ai.stats.calls == 0
+
+
+def test_transient_error(transport):
+    ai, requests, replies = transport
+    replies.append(httpx.Response(503, json={"error": "temporary"}))
+    with pytest.raises(TransientError):
+        ai.decide("x", question="?")
+    assert len(requests) == 1
+
+
+def test_different_reported_embedding_revisions(transport):
+    ai, _, replies = transport
+    replies.extend(
+        [
+            httpx.Response(
+                200,
+                json={
+                    "object": "list",
+                    "model": revision,
+                    "data": [{"embedding": [1.0, 0.0], "index": 0, "object": "embedding"}],
+                    "usage": {"prompt_tokens": 1, "total_tokens": 1},
+                },
+            )
+            for revision in ("revision-1", "revision-2")
+        ]
+    )
+    doc = ai.embed("past invoices")
+    query = ai.embed("billing", input_type="query")
+    assert ai.embed("past invoices").space == doc.space
+    with pytest.raises(ConfigurationError):
+        query.similarity(doc)
+
+
+def test_decision_field_and_fallback_rejected_before_any_call(transport):
+    from pydantic import BaseModel, Field
+
+    from dagster_context import Citation
+
+    class Details(BaseModel):
+        task: str
+        accepted: bool | None = Field(description="Did the owner agree?")
+
+    class Batch(BaseModel):
+        tasks: list[Details]
+        evidence: Citation
+
+    for option in ("fallbacks", "field_models"):
+        client = AI(
+            allow_external=True,
+            allowed_models=[WRITER, JEV],
+            decision_model=JEV,
+            generator=WRITER,
+            **{option: {"Batch.tasks.accepted": WRITER}},
+        )
+        with pytest.raises(ConfigurationError, match="tasks.accepted"):
+            client.extract("sample", Batch)
+        assert client.stats.calls == 0
+    assert not transport[1]
+
+
+def test_missing_integration(transport):
+    bad = "nonexistent-provider:unknown"
+    client = AI(generator=bad, decision_model=JEV, allow_external=True, allowed_models=[bad, JEV])
+    with pytest.raises(ConfigurationError):
+        client.plan(Commitment)
+    assert not transport[1]
+
+
+def test_pydantic_ai_offline_test_model(monkeypatch):
+    from pydantic import BaseModel
+    from pydantic_ai import models
+
+    class Row(BaseModel):
+        id: int
+
+    class AnnotatedRow(Row):
+        notes: str
+
+    monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
+    ai = AI(generator="test", allow_external=True, allowed_models=["test"])
+    with models.override_allow_model_requests(False):
+        annotated = ai.enrich(Row(id=7), AnnotatedRow)
+    assert annotated.id == 7 and annotated.notes
+    assert ai.stats.generations == 1
+
+
+@pytest.mark.parametrize(
+    "model", [WRITER, "anthropic:claude-sonnet-4-5", "google:gemini-2.5-flash"]
+)
+def test_provider_name_planning_without_credentials(model, monkeypatch):
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "TYPESAFE_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    ai = AI(generator=model, decision_model=JEV, allow_external=True, allowed_models=[model, JEV])
+    plan = ai.plan(Commitment)
+    assert [s["model"] for s in plan] == [model, JEV]
+    assert ai.stats.calls == 0

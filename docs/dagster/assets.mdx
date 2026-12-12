@@ -1,42 +1,61 @@
 ---
-title: "Assets and resources"
-icon: diagram-project
-description: "Run the same client inside an ordinary asset and declare what each consumer needs."
+title: "Dagster assets"
+description: "Run Python transformations as part of a data pipeline."
 ---
 
-Define a dataset where consumers need a durable result. The example keeps candidate discovery separate from resolution because changing messages should never require a new transcript extraction.
+An **asset** is a dataset that Dagster knows how to produce. It can represent a table, a file or a value passed between Python functions. The `@dg.asset` decorator defines an asset. Running its function to produce the data is called **materialization**.
 
-```python
+Every Dagster Context operation works in ordinary Python. Calling one inside an asset gives Dagster a dataset to store, refresh and check. The operation itself stays the same.
+
+## Dependencies
+
+An asset declares its inputs through function parameters. In the [quickstart](/start/extraction), `ticket_topics(tickets)` depends on the asset named `tickets`. When both are selected, Dagster produces the tickets first and passes them to `ticket_topics`.
+
+![Dagster shows the dependency from tickets to ticket_topics to the searchable table](/images/ticketgraph.png)
+
+If `tickets` is already stored, you can select just `ticket_topics`. Dagster loads the previous output through an [I/O manager](/dagster/storage). A new topic list can therefore be applied without another call to the support platform.
+
+## Resources
+
+A **resource** is an object Dagster supplies to an asset at runtime. The `AI` client doubles as a resource, which lets multiple assets share model configuration. The `ai: AI` annotation tells Dagster that `ai` is a resource. The other argument, `tickets`, is an upstream dataset.
+
+This example moves the model setting from the [labeling](/providers/decisions) call to the resource. Both assets still run locally.
+
+```python {9,10,14}
 import dagster as dg
-from dagster_context import AI, Source, report
-from customer_intelligence.models import Commitment
-from customer_intelligence.sources import accounts, transcripts
+from dagster_context import AI
 
-@dg.asset(partitions_def=accounts)
-def candidates(context, transcripts: list[Source], ai: AI) -> list[Commitment]:
-    scoped = ai.for_partition(context.partition_key)
-    rows = scoped.extract(transcripts, Commitment)
-    report(context, scoped, len(transcripts), rows, Commitment)
-    return rows
+@dg.asset
+def tickets():
+    return ["Can I download my billing history?"]
 
-defs = dg.Definitions(
-    assets=[transcripts, candidates],
-    resources={"ai": AI(generator="fixture:tasks-v1",
-                        decision_model="fixture:decisions-v1")},
+@dg.asset
+def ticket_topics(tickets, ai: AI):
+    return ai.label(tickets, labels=["billing", "security"])
+
+result = dg.materialize_to_memory(
+    [tickets, ticket_topics],
+    resources={"ai": AI(decision_model="fixture:decisions-v1")},
 )
-dg.Definitions.validate_loadable(defs)
+print(result.output_for_node("ticket_topics"))
 ```
 
-Dagster injects `AI` as a resource. Discovery builds definitions without calling a model. `report` attaches counts and a private trace reference. For an existing database, return a typed value via an I/O manager or write explicitly and use `deps` when another asset reads externally.
+```text Output
+[['billing']]
+```
 
-## Select the smallest refresh
+To register these assets in a project, pass the same assets and resources to `dg.Definitions`. Dagster can load their definitions without invoking any models.
 
-| Change | Select in the Acme partition |
-|---|---|
-| Transcript | transcripts, follow_ups, commitment_status, reminder_queue |
-| Acceptance revision | follow_ups, commitment_status, reminder_queue |
-| Later message | account_messages, commitment_status, reminder_queue |
-| Due-date policy | reminder_queue |
-| Embedding model | turn_vectors |
+## Asset boundaries
 
-Upstream assets omitted from selection must already be available in [storage](/dagster/storage). An edge records dependency. Schedule a job, implement a sensor or use the explicit refresh tool to actually initiate a run.
+Separate datasets when their inputs change at different times. In the [customer follow-up demo](/start/demo), one asset extracts tasks from transcripts. Another resolves their status using later messages. A third filters the result according to a reminder policy.
+
+| Change | Assets to materialize |
+| --- | --- |
+| New transcript | `transcripts`, `follow_ups`, `commitment_status`, `reminder_queue` |
+| Acceptance model | `follow_ups`, `commitment_status`, `reminder_queue` |
+| New message | `account_messages`, `commitment_status`, `reminder_queue` |
+| Reminder policy | `reminder_queue` |
+| Embedding model | `turn_vectors` |
+
+A dependency describes what an asset reads. A job, schedule, sensor or [agent request](/recipes/agent) initiates a run. Within a selected asset, Dagster Context can [reuse unchanged predictions](/operations/provenance).

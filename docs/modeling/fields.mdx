@@ -1,42 +1,122 @@
 ---
-title: "Typed fields"
-icon: brackets-curly
-description: "Describe facts, bounded judgments and missing information in ordinary Pydantic classes."
+title: "Extraction"
+description: "Structured records from natural language."
 ---
 
-The planner walks new fields before it reads source content. It unwraps nullable types and descends into nested Pydantic models. Put the question beside the field so another engineer can tell what it measures.
+**Extraction** identifies instances of a Pydantic model in a source document. A single source can contain any number of records. For example, a call transcript might contain three commitments, a contract might contain dozens of obligations, and a meeting agenda might contain neither.
 
-| New annotation | Operation | Meaning |
-|---|---|---|
-| `bool` | `decide` | One yes/no judgment |
-| `Literal["a", "b"]` or string enum | `classify` | Exactly one declared member |
-| `list[Literal["a", "b"]]` or list of string enums | `label` | Independent membership for each option |
-| `str` or `list[str]` | Generate, or use `vocabularies` | Free text unless explicitly bounded |
-| `int` or `float` | Generate a fact | No implied scoring rubric |
-| `Citation` | Locate a quotation or verify a supplied reference | No invented offsets |
+`extract` takes the source and the model class and returns a list of validated instances. Each instance includes a [citation](/modeling/sources) to the passage that supports it.
 
-```python
-from pydantic import BaseModel, Field
-from dagster_context import AI
+## Output schema
 
-class Ticket(BaseModel):
+The model describes a single record. Its fields specify the information to collect, and their types constrain the result. In a meeting transcript, a task can have an owner without a deadline, so `due` accepts `None`.
+
+The `generator` argument selects the model that finds tasks and fills in the text fields. This example uses the local task parser included with Dagster Context. Both tasks appear in the output, including the one without a deadline.
+
+```python {13}
+from pydantic import BaseModel
+from dagster_context import Citation, extract
+
+class Task(BaseModel):
+    owner: str
     task: str
+    due: str | None
+    evidence: Citation
 
-class Route(BaseModel):
-    team: str = Field(description="Which team owns this?")
-    tags: list[str] = Field(description="Which topics apply?")
+notes = """Alex: I’ll prepare the report by Monday.
+Sam: I’ll review the draft."""
 
-class Routed(Ticket):
-    route: Route
-
-ai = AI(decision_model="fixture:decisions-v1", vocabularies={
-    "Routed.route.team": ["security", "other"],
-    "Routed.route.tags": ["security", "pricing"],
-})
-row = ai.enrich(Ticket(task="security"), Routed)
-assert row.route.team == "security" and row.route.tags == ["security"]
+tasks = extract(notes, Task, generator="fixture:tasks-v1")
+for task in tasks:
+    print(task.owner, task.due)
 ```
 
-A required nested object of decisions has a known shape. Optional or repeated groups need a factual field to establish which objects exist. For a list of tasks containing text plus decisions, the generator returns the text for each item. The client then makes the decisions per item. Arbitrary unions, recursive models, unconstrained mappings and cross-list dependencies fail planning. Supply ordinary fields with their Python names. Avoid aliases, computed fields or validators that rewrite input values.
+```text Output
+Alex Monday
+Sam None
+```
 
-Use `bool | None` when you need an abstention to survive in data. Assign a review queue explicitly. An empty label list has a different meaning from an unanswered question.
+## Extraction in Dagster
+
+The same call can run inside any [Dagster asset](/dagster/assets). The upstream asset produces the text. The downstream asset produces a list of records that other assets can load independently.
+
+The [example project](/start/demo) defines `Commitment` with the four fields above and an additional Boolean, `accepted`. The `AI` client uses the local task parser to find each record and a decision model to check acceptance.
+
+```python {15}
+import dagster as dg
+from customer_intelligence.models import Commitment
+from dagster_context import AI
+
+@dg.asset
+def transcript():
+    return "Alex: I’ll prepare the report by Monday."
+
+@dg.asset
+def commitments(transcript):
+    ai = AI(
+        generator="fixture:tasks-v1",
+        decision_model="fixture:decisions-v1",
+    )
+    return ai.extract(transcript, Commitment)
+
+run = dg.materialize_to_memory([transcript, commitments])
+print(run.output_for_node("commitments")[0].task)
+```
+
+```text Output
+prepare the report
+```
+
+## Field types
+
+Dagster Context derives a separate request for each kind of work. A [generator](/providers/generation) identifies records and supplies open-ended values. A [decision model](/providers/decisions) answers questions with a fixed set of possible answers. Python verifies each quotation and constructs its citation.
+
+| Field type | Example | Operation |
+| --- | --- | --- |
+| `str` | Task description | Generation |
+| `int` or `float` | Quantity mentioned | Generation |
+| `bool` | Explicit agreement | Yes or no |
+| `Literal["low", "high"]` | Priority | Classification |
+| `list[Literal["sales", "support"]]` | Departments involved | Labeling |
+| `Citation` | Supporting passage | Exact match |
+
+A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [`vocabularies`](/modeling/routing) to supply a fixed set of options at runtime.
+
+## Decision fields
+
+A transcript can mention an assignment without recording anyone’s agreement. Adding a Boolean field lets the same record represent both a proposal and an accepted task. A field description supplies the acceptance criterion. A nullable Boolean also preserves [uncertainty](/providers/decisions#uncertainty).
+
+Dagster Context removes `accepted` from the generation schema before it sends the request. The decision model receives the proposed task and its evidence, then answers the question for each record.
+
+```python {9,18}
+from pydantic import BaseModel, Field
+from dagster_context import AI, Citation
+
+class Task(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+    accepted: bool | None = Field(
+        description="Did the owner agree?"
+    )
+
+notes = """Alex: I’ll prepare the report by Monday.
+Sam: Maybe Jordan could review the draft?"""
+
+ai = AI(generator="fixture:tasks-v1",
+        decision_model="fixture:decisions-v1")
+for task in ai.extract(notes, Task):
+    print(task.owner, task.accepted)
+```
+
+```text Output
+Alex True
+Jordan False
+```
+
+## Nested models
+
+The same rules apply inside nested Pydantic models. A required group of decision fields has a known shape. An optional group or a list of nested records also needs a factual field, such as a description, so the generator can establish which records exist. Use [field paths](/modeling/routing) to select a model for a nested decision.
+
+For [multiple sources](/modeling/collections), `extract` combines the records in source order. A source with no matches contributes zero records. If the records already exist, [enrichment](/start/decisions) adds fields while preserving their number and order.

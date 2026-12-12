@@ -1,28 +1,52 @@
 ---
 title: "Provenance and reuse"
-icon: fingerprint
-description: "Trace a result to a source version and explain why one field ran again."
+description: "Trace a prediction to its inputs and reuse unchanged results."
 ---
 
-An asset edge tells you which dataset was read. A citation identifies the record and span. A private trace ties a judgment to its provider revision and permitted inputs through a fingerprint. Each answers a different debugging question.
+Dagster lineage identifies the datasets behind an asset. A [citation](/modeling/sources) identifies the passage behind one record. The private model trace records which model and inputs produced an individual answer.
 
-```python
-from dagster_context import AI, Source
+## Source manifests
+
+`ai.manifest(T)` returns the most recent complete extraction for a record type in the client’s scope. A document with no matching records still has an entry. The following example distinguishes a processed call with no commitments from a missing source.
+
+```python {9}
 from customer_intelligence.models import Commitment
+from dagster_context import AI, Source
 
-ai = AI(generator="fixture:tasks-v1", decision_model="fixture:decisions-v1")
+ai = AI(
+    generator="fixture:tasks-v1",
+    decision_model="fixture:decisions-v1",
+)
 call = Source(id="17", version="2", text="Good morning.")
-assert ai.extract([call], Commitment) == []
-assert ai.manifest(Commitment)[0]["records"] == []
-assert ai.trace[0]["operation"] == "generate"
+print(ai.extract([call], Commitment))
+entry = ai.manifest(Commitment)[0]
+print(entry["id"], entry["version"], entry["records"])
 ```
 
-## Invalidation
+```text Output
+[]
+17 2 []
+```
 
-The extraction key uses the factual schema, source version, source text, writer revision and prompt settings. Changing a decision description alone preserves those facts. Decision keys include the qualified field, question, allowed projected values, source identity, options, binding and revision. Changing only team routing reuses acceptance and topics unless they consume a changed answer. Thresholds reapply to cached compatible probabilities. Vector space checks include model revision and scope.
+Each successful extraction replaces the current manifest for that type and scope. Supply the complete collection for the partition. An empty collection clears its current entries. A failed batch preserves the last successful manifest.
 
-`manifest(T)` describes the last complete extraction for that type in the client scope. Treat the supplied collection as the entire current snapshot. A valid empty source has a row with zero record IDs. Passing an empty collection removes all current rows. A failed batch leaves the previous manifest intact. Record IDs are version-local hashes of facts and source identity. Reconcile across versions only with a separate reliable business key.
+Record IDs incorporate the source version and extracted facts. To match a task across revisions, use a reliable business key from the source system.
 
-## Where results live
+## Cache invalidation
 
-`report` writes numeric metadata and a provenance digest to Dagster. The private SQLite `entries` table separates cached responses, traces, run references, current manifests and history. To inspect a specific digest, query the `runs` kind with the matching scope and key. Cached generation may contain direct quotes. `ai.purge(before=...)` removes older entries within this scope by Unix timestamp. Without a cutoff it removes the whole scope. Manage Dagster event retention, archived states and DuckDB separately.
+| Change | Work required |
+| --- | --- |
+| Source content or version | Recompute facts and affected decisions |
+| One decision’s criteria, options or model revision | Recompute that decision and any dependent fields whose inputs change |
+| Boolean threshold | Reapply the cutoff to the cached probability |
+| Query versus document input | Compute the corresponding embedding |
+| Embedding model | Rebuild the vectors in the new space |
+| Client access scope | Use a separate cache namespace |
+
+The cache key includes the authorized input values, source identity, model binding, revision, prompt version and relevant schema or question. Change `cache_epoch` to invalidate prior entries deliberately.
+
+## Dagster metadata
+
+`report` attaches counts, elapsed time, model versions and a provenance digest to an asset event. The private SQLite `entries` table stores the corresponding trace under the `runs` kind. Use the same scope and digest to retrieve it.
+
+`ai.trace` exposes the current client’s attempt records. For Booleans and labels it preserves the probability of yes. A classification can include the option distribution and the provider’s confidence separately. Cached records and traces require [controlled storage](/operations/privacy).

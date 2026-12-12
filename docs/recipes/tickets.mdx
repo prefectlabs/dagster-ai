@@ -1,33 +1,54 @@
 ---
-title: "Route support tickets"
-icon: ticket
-description: "Use a local team classifier and multi-label decisions on existing ticket text."
+title: "Ticket routing"
+description: "Assign one team and multiple topics to each support ticket."
 ---
 
-Assume support already stores a ticket ID and subject. Keep the ID available for joining the enriched result. Send only the subject to the classifiers by mapping it to the fixture’s `task` field.
+The [quickstart](/start/extraction) assigns every matching topic to a ticket. Routing also requires a single team to own the work. An [enrichment](/start/decisions) can produce both fields in one call.
 
-```python
+## Routing rules
+
+`Literal` limits the team to one choice. A list of literals allows any subset of topics. The ID stays on each result for joining back to the support system. Only the subject goes to the models.
+
+```python {10,13,19}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_context import AI
 
 class Ticket(BaseModel):
-    id: str
-    task: str
+    id: int
+    subject: str
 
 class Triage(Ticket):
-    team: Literal["security", "billing", "other"] = Field(description="Who owns it?")
-    topics: list[Literal["pricing", "security"]] = Field(description="What applies?")
+    team: Literal["security", "billing", "other"] = Field(
+        description="Which team owns this ticket?"
+    )
+    topics: list[Literal["pricing", "security"]] = Field(
+        description="Which topics apply?"
+    )
 
-ai = AI(decision_model="fixture:decisions-v1",
-        field_models={"Triage.team": "fixture:local-routing-v3"},
-        field_inputs={"Triage.team": ["task"], "Triage.topics": ["task"]})
-tickets = [Ticket(id="1", task="security pricing"), Ticket(id="2", task="billing")]
-rows = ai.enrich(tickets, Triage)
-assert [(r.id, r.team, r.topics) for r in rows] == [
-    ("1", "security", ["pricing", "security"]), ("2", "billing", [])
+ai = AI(
+    decision_model="fixture:decisions-v1",
+    field_models={"Triage.team": "fixture:local-routing-v3"},
+    field_inputs={
+        "Triage.team": ["subject"],
+        "Triage.topics": ["subject"],
+    },
+)
+tickets = [
+    Ticket(id=1, subject="Security review pricing"),
+    Ticket(id=2, subject="Billing history"),
 ]
-assert ai.stats.generations == 0
+for row in ai.enrich(tickets, Triage):
+    print(row.id, row.team, row.topics)
+print("Generations:", ai.stats.generations)
 ```
 
-To add severity, define mutually exclusive levels and supply a calibrated classifier with explicit escalation criteria. Keep the paging decision in your application. A label names a topic. It never sends an alert.
+```text Output
+1 security ['pricing', 'security']
+2 billing []
+Generations: 0
+```
+
+## Independent changes
+
+Changing the team classifier leaves the topic decisions reusable. Adding a new topic changes the vocabulary, so the topic model needs to evaluate the tickets again. See [field configuration](/modeling/routing) for model selection and input permissions.

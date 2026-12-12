@@ -1,24 +1,62 @@
 # Dagster Context
 
-Describe the information you want. Keep it current as Dagster assets.
+**Context engineering with Dagster.** This private Python library builds reusable datasets for AI applications. A support agent can filter tickets by topic and search by similarity without reprocessing the inbox on every request.
 
-This private Python library turns unstructured text and existing candidates into typed records. A generator can discover tasks. A decision model must answer every inferred Boolean, single choice and set of labels. Python verifies the evidence. Dagster handles partitions, storage, history and native checks.
+![Dagster asset lineage from tickets to the searchable table](docs/images/ticketgraph.png)
+
+The middle asset uses `label` to assign zero or more topics to each ticket. Dagster loads the input from the upstream `tickets` asset. The same call works in a notebook.
+
+```python
+import dagster as dg
+from dagster_context import label
+
+
+@dg.asset
+def ticket_topics(tickets):
+    return label(
+        tickets,
+        labels=["billing", "pricing", "security"],
+        decision_model="fixture:decisions-v1",
+    )
+```
+
+## Support ticket quickstart
+
+Run these commands from the repository root with Python 3.11–3.13 and uv. The first example materializes two assets in memory. The next builds a searchable DuckDB table and reads it in a fresh process.
+
+```bash
+uv sync --locked --all-packages --no-editable
+uv run --no-editable example/quickstart.py
+source example/tickets.sh
+uv run --no-editable example/ticket_search.py
+uv run --no-editable example/ticket_search.py "past invoices"
+uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
+```
+
+The query returns **Where can I see my billing history?** Open [Lineage](http://127.0.0.1:3138/asset-groups) or [the table preview](http://127.0.0.1:3138/assets/ticket_index?view=events). The offline embedding fixture uses four hand-coded features. The search ranks rows by cosine similarity. See the [DuckDB recipe](docs/recipes/semantic-search.mdx) for the query and storage layout.
+
+## Model selection
+
+Use [Pydantic AI model IDs](docs/providers/generation.mdx) for structured generation, decisions and embeddings. Every inferred Boolean, classification and label set requires a decision model, including nested fields and fallbacks. No provider is enabled by default. This example configures the models without invoking them.
 
 ```python
 from dagster_context import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
-turn = "Priya: I’ll send Acme the security packet by Friday."
-assert ai.decide(turn, question="Did Priya commit?") is True
-assert ai.classify(turn, choices=["promise", "request", "other"]) == "promise"
-assert ai.label(turn, labels=["security", "pricing", "deadline"]) == ["security", "deadline"]
+writer = "openai:gpt-4o-mini"
+decisions = "typesafe:jev-latest"
+vectors = "openai:text-embedding-3-small"
+ai = AI(
+    generator=writer,
+    decision_model=decisions,
+    embedding_model=vectors,
+    allowed_models=[writer, decisions, vectors],
+    allow_external=True,
+)
 ```
 
-The default has no bound provider. All demo routes are deterministic, synthetic fixtures. No inference credentials, Checkmate checkout, Dagster fork or hosted service are needed. Do not use fixture predictions to contact anyone.
+## Customer follow-ups
 
-## First run
-
-Use uv and a POSIX shell. Install dependencies once, then run the demo offline. Skip reset and seed to inspect an already populated checkout.
+Use a separate terminal for this example. It includes account partitions, an intentional check failure, recovery and a scoped agent refresh. All demo inputs and predictions are synthetic. After dependency installation the pipeline runs locally without credentials. Skip reset and seed to inspect existing history.
 
 ```bash
 cd example
@@ -30,7 +68,7 @@ uv run --offline --frozen python -m customer_intelligence.demo seed
 uv run dg dev --host 127.0.0.1 --port 3137
 ```
 
-Open [reminder events](http://127.0.0.1:3137/assets/reminder_queue?view=events). Priya owes Acme the security packet by Friday. The deliberately failed acceptance check remains visible in [history](http://127.0.0.1:3137/assets/follow_ups?view=checks). The [walkthrough](docs/start/demo.mdx) explains all eleven runs. Reset archives the existing demo state beside it. Stop the server before resetting. Repeated seed runs require a reset. A plain build can use a warm cache.
+On a customer call, Priya and Nia promised to send documents. Nia later confirmed delivery. Open [reminder events](http://127.0.0.1:3137/assets/reminder_queue?view=events). Priya owes Acme the security packet by Friday. The deliberately failed acceptance check remains visible in [history](http://127.0.0.1:3137/assets/follow_ups?view=checks). The [walkthrough](docs/start/demo.mdx) explains all eleven runs. Reset archives the existing demo state beside it. Stop the server before resetting. Repeated seed runs require a reset. A plain build can use a warm cache.
 
 In a second terminal, from the repository root, read the approved version, compare the CRM path and find Marco’s suggestion.
 
@@ -45,7 +83,7 @@ uv run python -m customer_intelligence.demo search
 
 ## Documentation
 
-The 30 Mintlify pages live in [docs](docs/docs.json). Use Node 22 or 24 and npm from the repository root.
+The 32 Mintlify pages live in [docs](docs/docs.json). Use Node 22 or 24 and npm from the repository root.
 
 ```bash
 npm ci
@@ -74,7 +112,7 @@ The replay compares known candidates and extraction on 120 synthetic template ca
 
 ## Where to look
 
-- [Planner](src/dagster_context/plan.py), [execution](src/dagster_context/runtime.py), [adapters](src/dagster_context/adapters.py) and [public types](src/dagster_context/types.py).
+- [Planner](src/dagster_context/plan.py), [execution](src/dagster_context/runtime.py), [Pydantic AI integration](src/dagster_context/providers.py) and [public types](src/dagster_context/types.py).
 - [Models](example/src/customer_intelligence/models.py), [assets and checks](example/src/customer_intelligence/pipeline.py), [DuckDB I/O](example/src/customer_intelligence/storage.py) and [agent tools](example/src/customer_intelligence/agent.py).
 - [YAML instance](example/src/customer_intelligence/defs/extraction/defs.yaml) and [alternate location](example/src/customer_intelligence/component_location.py). Run it with `uv run python -m customer_intelligence.demo component` from the initialized example.
 - [Costs](docs/operations/costs.mdx), [privacy](docs/operations/privacy.mdx), [failures](docs/operations/failures.mdx) and [troubleshooting](docs/reference/troubleshooting.mdx).

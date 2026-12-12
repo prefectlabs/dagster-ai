@@ -17,7 +17,7 @@ from .storage import ROOT, change, current, db, settings
 
 def search():
     ai = client().for_partition("acme")
-    query = ai.embed("migration")
+    query = ai.embed("migration", input_type="query")
     with db() as con:
         vectors = [
             Vector.model_validate(x) for x in json.loads(current(con, "acme", "turn_vectors")[2])

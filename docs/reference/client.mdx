@@ -1,44 +1,60 @@
 ---
-title: "AI and functions"
-icon: terminal
-description: "Typed return values for direct calls, enrichment, extraction and retrieval."
+title: "Python API"
+description: "Functions and methods for decisions, records, embeddings and client state."
 ---
 
-Import `AI` from `dagster_context`. Constructor fields are listed in [configuration](/operations/configuration) and [costs](/operations/costs). The top-level functions create a client from the same keyword settings. Reuse a client for cumulative counters and in-memory cache reuse.
+`dagster_context` exposes standalone functions and an `AI` client. The functions accept [client settings](/operations/configuration) as keyword arguments. A shared client retains the in-memory cache and cumulative counters across calls. In Dagster the client also serves as a [resource](/dagster/assets#resources).
 
-## Decision methods
+```python {4,6}
+from dagster_context import AI, label
 
-Here `Input` means `str | Source`. Pass one input or an iterable. Use `model=` to override a single binding, `fallback=` for an approved transient fallback and `threshold=` to tighten the Boolean cutoff.
-
-```text
-decide(inputs, *, question: str, **options) → bool | list[bool]
-classify(inputs, *, choices: Sequence[str], question=..., **options) → str | list[str]
-label(inputs, *, labels: Sequence[str], question=..., **options) → list[str] | list[list[str]]
+model = "fixture:decisions-v1"
+print(label("billing", labels=["billing"], decision_model=model))
+ai = AI(decision_model=model)
+print(ai.label("billing", labels=["billing"]))
 ```
 
-Vocabularies are distinct, nonblank strings. The default classification question asks for a single option. Labeling asks which options apply. Boolean questions are required. See [decision models](/providers/decisions) for uncertainty.
-
-## Record methods
-
-```text
-extract(inputs: Input | Iterable[Source], output: type[T], **options) → list[T]
-enrich(records: BaseModel, output: type[T], **options) → T
-enrich(records: Iterable[BaseModel], output: type[T], **options) → list[T]
-plan(output: type[T], base: type[BaseModel] | None = None, **options) → list[dict]
+```text Output
+['billing']
+['billing']
 ```
 
-`T` is a Pydantic model class. For enrichment it extends the input class. Schema options are `field_models`, `field_inputs`, `questions`, `instructions`, `generator` and `decision_model`. Enrichment additionally accepts `context` and `citation_resolver(path, row, sources)`. Return a verified `Citation` or `None` from that trusted callback. A missing required field fails validation.
+## Decisions
 
-Use `plan(T)` for extraction or `plan(Extended, Base)` for enrichment. A plan includes operation, stage, binding, revision, inputs and either schema or decision criteria. It does not invoke a provider.
+Each function accepts a string, a [`Source`](/reference/types) or an iterable of either. For a batch, the result is an ordered list of the single-input return type.
 
-## Retrieval and state
+| Call | Single result | Contract |
+| --- | --- | --- |
+| `decide(inputs, *, question)` | `bool` | Answer one explicit question |
+| `classify(inputs, *, choices)` | `str` | Select one declared choice |
+| `label(inputs, *, labels)` | `list[str]` | Return all applicable labels in vocabulary order |
 
-```text
-chunk(inputs, *, size: int = 512) → list[Chunk]
-embed(inputs, *, model=None) → Vector | list[Vector]
-ai.for_partition(account: str) → AI
-ai.manifest(output) → list[dict] | None
-ai.purge(*, before: float | None = None) → None
-```
+`choices` and `labels` must be distinct, nonblank strings. Both operations accept an optional `question`. Use `model` to override the decision model for one call, `fallback` to select an approved alternative after transient failure and `threshold` to tighten the Boolean cutoff. See [uncertainty](/providers/decisions#uncertainty) for abstentions.
 
-`chunk` is a standalone deterministic function. `embed` accepts strings, sources or chunks. `ai.stats` exposes cumulative counters. `ai.trace` returns private attempt records. `for_partition` rebuilds the resource with an account scope and rejects changing an existing nonempty scope.
+## Extraction
+
+`extract(inputs, output, **options)` returns `list[T]` when `output` is a Pydantic class `T` with a `Citation` field. Pass one string, one source or an iterable of versioned sources. The result combines findings in source order. A successful call with no findings returns `[]`.
+
+## Enrichment
+
+`enrich(records, output, **options)` extends the input class with new fields. One record returns one instance of `output`. A homogeneous iterable returns a list of the same length.
+
+Both record operations accept `field_models`, `field_inputs`, `questions`, `instructions`, `generator` and `decision_model`. Enrichment also accepts `context` and `citation_resolver(path, row, sources)`. That callback returns a verified citation or `None`. The [status recipe](/recipes/status) applies this pattern to follow-up email.
+
+## Embeddings
+
+`chunk(inputs, *, size=512)` splits a string, source or iterable of sources at line boundaries and then at the character limit. It returns `list[Chunk]`. This helper is available as a module function.
+
+`embed(inputs, *, model=None, input_type="document")` returns a `Vector` for one string, source or chunk and `list[Vector]` for an iterable. Set `input_type="query"` to encode search text. See [embeddings](/modeling/embeddings) for comparison and storage.
+
+## Client methods
+
+| Method | Behavior |
+| --- | --- |
+| `ai.plan(output, base=None, **options)` | List operation stages, inputs, models and schema or decision criteria without inference. Supply `base` for enrichment |
+| `ai.for_partition(account)` | Create a client scoped to one account |
+| `ai.with_limits(**limits)` | Create a client with tighter limits and independent counters |
+| `ai.manifest(output)` | Return the most recent successful source manifest, or `None` |
+| `ai.purge(before=None)` | Delete cache, manifest and trace entries in scope, optionally before a Unix timestamp |
+
+`ai.stats` contains [usage counters](/operations/costs). `ai.trace` returns the [private record](/operations/provenance) of attempts and cache hits.

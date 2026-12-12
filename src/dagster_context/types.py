@@ -128,9 +128,9 @@ class Reply(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
     key: str
     value: Any
-    confidence: float | None = Field(None, ge=0, le=1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
     probabilities: dict[str, float] | None = None
-    tokens: int | None = Field(None, ge=0)
+    tokens: int | None = Field(default=None, ge=0)
     revision: str = ""
     finish: str = "complete"
 

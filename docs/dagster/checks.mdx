@@ -1,25 +1,39 @@
 ---
-title: "Blocking asset checks"
-icon: circle-check
-description: "Test the meaning of a prediction independently from the code that produced it."
+title: "Asset checks"
+description: "Validate model predictions before downstream use."
 ---
 
-A citation proves Marco said “Maybe Liv could put together a migration plan?” It does not prove Liv accepted. The example’s `acceptance_reference` compares the proposed owners and decisions to an independently specified synthetic reference. It requires the expected number of rows and verifies each span.
+A **prediction** is a value in a dataset. An **asset check** evaluates whether that dataset meets a requirement. For example, a model can predict that a speaker accepted a task. A check can compare that prediction with an independently labeled example.
 
-```python
+## Blocking checks
+
+A blocking Dagster check prevents downstream assets from running when it fails with error severity. This is useful when an incorrect prediction could trigger an action.
+
+The [sample transcript](/start/demo) includes a suggestion that Liv prepare a migration plan. The reference labels identify Liv as the proposed owner and record that she never agreed. This check compares the predicted acceptance values with the labels for that particular call.
+
+```python {4,9}
 import dagster as dg
 from customer_intelligence.models import Commitment
 
 @dg.asset_check(asset="follow_ups", blocking=True)
-def complete_evidence(follow_ups: list[Commitment]):
-    missing = sum(not row.evidence.quote.strip() for row in follow_ups)
-    return dg.AssetCheckResult(passed=missing == 0, metadata={"missing": missing})
+def accepted_tasks(follow_ups: list[Commitment]):
+    expected = {"Priya": True, "Liv": False, "Nia": True}
+    actual = {row.owner: row.accepted for row in follow_ups}
+    complete = len(follow_ups) == len(expected)
+    passed = complete and actual == expected
+    return dg.AssetCheckResult(passed=passed)
 ```
 
-Add checks to `dg.Definitions(asset_checks=[...])` beside the asset definitions. The example attaches the same checks to the handwritten and YAML locations. A check with a meaningful independent reference can catch a perfectly well-formed but wrong answer.
+Register checks with `dg.Definitions(asset_checks=[...])` alongside the assets. The example project also verifies the [source citations](/modeling/sources) and selects the reference labels for the current account and transcript version.
 
-## Inspect a failure
+## Failure history
 
-In the Dagster UI select `follow_ups → Checks → acceptance_reference`. Execution history shows the failed revision between successful runs. The metadata includes a Markdown comparison for this synthetic fixture. Open the associated run to see the blocked descendants. A fresh revision restores the checked version without discarding history.
+Open [the acceptance check](http://127.0.0.1:3137/assets/follow_ups?view=checks) in the running demo and select **Execution history**. The failed evaluation includes the expected and observed values. Its run shows which downstream steps Dagster blocked.
 
-<Warning>Do not log raw production quotes to replicate this demo. Keep reference samples behind access controls and expose only opaque identifiers and counts in Dagster.</Warning>
+![Dagster shows one failed acceptance check between successful runs](/images/check.png)
+
+Open the failed row’s metadata and select **Show Markdown**. For Liv, the expected value is `False` and the prediction is `True`. The quotation shows that Marco made the suggestion.
+
+![Reference comparison for the three candidates, including the error for Liv](/images/evidence.png)
+
+The project retains the failed materialization for diagnosis. Only a [checked version](/dagster/storage) can supply reminders to an agent. The comparison includes synthetic quotes for demonstration. Keep production evidence in access-controlled storage.

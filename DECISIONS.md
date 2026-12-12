@@ -11,6 +11,9 @@
 | Use an in-process agent adapter and an independent lexical index. | Read, refresh and poll are testable without opening a network endpoint. A worker crash can strand a refresh handle. No outbound action is defined. |
 | Keep the example’s synthetic reference table visible. | It makes the acceptance error understandable in native Dagster. Replace it with access-controlled samples and opaque event metadata for real data. |
 | Serve the original MDX with Mintlify dev. | The preview uses the installed renderer. It stays local with usage telemetry disabled. Local search requires authentication. |
+| Delegate model access to Pydantic AI. | Model IDs work with the provider dependencies and credentials for their role. The Decisions API preserves Noul probabilities and keyed choices. The worker checks the model class before dispatch. Tests exercise Pydantic AI clients with simulated network responses. |
+| Introduce one Dagster asset inside a real three-asset pipeline. | The welcome page shows the graph, labeling function and resulting rows. The two-asset quickstart runs in memory. Only the search recipe requires persistent storage. |
+| Store the ticket embedding in a DuckDB array. | A small fixed vocabulary makes the numbers and example queries reproducible. Cosine search scans the table. Trained retrieval quality and a physical vector index remain separate evaluation tasks. |
 
 ## Before adoption
 

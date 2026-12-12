@@ -1,37 +1,28 @@
 ---
 title: "Installation"
-icon: download
-description: "Set up the private checkout or install the library into another project."
+description: "Install Dagster Context in a local Python environment."
 ---
 
-Use `uv` with the repository’s Python 3.12 and locked Dagster 1.13.33. The library accepts Python 3.11–3.13. From the checkout root, install the library, example and development tools together.
+Dagster Context supports Python 3.11–3.13. The private checkout includes the `dagster_context` package, a separate `customer_intelligence` example project and a shared `uv` lockfile for Dagster 1.13.33.
+
+## From source
+
+Run the following command from the repository root. It installs both packages and their dependencies in the project’s virtual environment. The [quickstart](/start/extraction) runs locally with the included sample data.
 
 ```bash
-uv sync --locked --all-packages
-cd example
-source env.sh
-uv run dg check defs
+uv sync --locked --all-packages --no-editable
 ```
 
-The first sync needs access to a package cache or package index. After that, `uv run --offline --frozen` runs from the lock and local environment. The demo makes no inference network requests. It uses a POSIX file lock for local DuckDB writes.
+## Existing projects
 
-## Use only the library
-
-From another project, give uv the local checkout path. Replace the path with your own.
+To add the library to another Python project, point `uv` at the checkout. Replace the example path with the local repository path.
 
 ```bash
-uv add --editable /path/to/dagster-context
+uv add /path/to/dagster-context
 ```
 
-```python
-from dagster_context import AI
+The package imports as `dagster_context`. Examples that import `customer_intelligence` also require the [example project](/start/demo).
 
-client = AI(decision_model="fixture:decisions-v1")
-assert client.label("Hello", labels=["security"]) == []
-```
+## Model access
 
-The example depends on the library through the uv workspace. The library has no dependency on the example, Checkmate or a Dagster source checkout. A notebook needs no running Dagster instance.
-
-## Local state
-
-`source env.sh` from `example/` in each shell. It selects the same `.state/home` for the CLI and webserver, disables Dagster telemetry for that new instance, and makes both source trees importable. The script leaves an existing instance configuration alone. Keep this directory private. See [the walkthrough](/start/demo) to seed it.
+The included `fixture:` models run locally and recognize a limited set of sample inputs. They require no credentials. For other models, supply [Pydantic AI model IDs](/providers/generation) directly to the `AI` client. Network access for inference requires explicit [configuration](/operations/configuration).

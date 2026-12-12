@@ -1,38 +1,63 @@
 ---
 title: "Client configuration"
-icon: sliders
-description: "Set routes, scope and execution ceilings on the same resource you use in Python."
+description: "Defaults and overrides for the Python client and Dagster resource."
 ---
 
-```python
+`AI` stores the [model IDs](/providers/generation), data access rules and execution limits for a group of operations. In Dagster, register the same client as a [resource](/dagster/assets#resources).
+
+```python {4,5}
 from dagster_context import AI
 
-ai = AI(tenant="sandbox", account="acme", authority="sales-read",
-        decision_model="fixture:decisions-v1",
-        allowed_models=["fixture:decisions-v1"],
-        max_rows=20, max_requests=12, max_cost=0.0,
-        concurrency=2, retries=1, timeout=5.0)
-assert ai.decide("I’ll send it.", question="Did the speaker commit?")
+ai = AI(
+    decision_model="fixture:decisions-v1",
+    max_requests=10,
+    concurrency=2,
+    timeout=5.0,
+)
+print(ai.label("Security review", labels=["security", "pricing"]))
 ```
 
-## Routing and scope
+```text Output
+['security']
+```
 
-| Setting | Default | Purpose |
-|---|---|---|
-| `decision_model`, `generator`, `embedding_model` | Unbound | Independent capabilities |
-| `field_models`, `questions` | Empty maps | Exact field overrides |
-| `field_inputs` | Available facts | Allowed input names per decision |
-| `vocabularies` | Empty map | Bound a free string or string list |
-| `fallbacks` | Empty map | Decision-only transient failover by field |
-| `allowed_models` | Empty list | Restrict bindings. Empty allows local routes only |
-| `allow_external` | False | Requires an explicit model allowlist too |
-| `tenant`, `account`, `authority` | local, empty, private | Storage and authorization scope |
-| `cache_path` | In memory | A private SQLite file for durable reuse |
-| `cache_epoch`, `prompt_version` | "1" | Explicitly invalidate compatible entries |
-| `threshold` | 0.90 | Boolean and per-label cutoff, greater than 0.5 and at most 1 |
+## Model settings
 
-## Deployment controls
+| Parameter | Default | Behavior |
+| --- | --- | --- |
+| `decision_model` | Unset | Boolean, classification and labeling model |
+| `generator` | Unset | Model for new records and open-ended fields |
+| `embedding_model` | Unset | Model for document and query vectors |
+| `field_models` | `{}` | Model IDs by decision field |
+| `questions` | `{}` | Criteria by field, overriding field descriptions |
+| `field_inputs` | Available facts | Permitted inputs for each decision |
+| `vocabularies` | `{}` | Fixed options for `str` and `list[str]` fields |
+| `fallbacks` | `{}` | Alternate decision models after transient failures |
+| `threshold` | `0.90` | Boolean and per-label cutoff in the interval (0.5, 1] |
 
-Default concurrency is four workers per client, with no retry and a 30-second attempt timeout. See [limits](/operations/costs) for row, byte, request, token and spend ceilings. Use `ai.with_limits(max_requests=4)` for a new client with a smaller allowance. It starts a fresh accounting window and rejects increases to configured ceilings. Tighten direct-call thresholds with `threshold=`. Fields can narrow permitted inputs. Model overrides are still subject to allowed routes.
+A [field override](/modeling/routing) takes precedence over a default model. A call can override a client setting at the same level. It can narrow a field’s permitted inputs or raise the direct decision threshold.
 
-The example exposes `ops.reminder_queue.config.overdue_only` in run configuration. The requested value must match the active fixture policy. Seed changes the policy before selecting that asset. Keep model routes and egress permissions in trusted deployment code. A new partition client gets independent counters. Aggregate budgets across jobs externally.
+## Data access and storage
+
+| Parameter | Default | Behavior |
+| --- | --- | --- |
+| `allowed_models` | `[]` | Empty permits local models only. A nonempty list restricts every model, including fixtures |
+| `allow_external` | `False` | External inference also requires an exact match in `allowed_models` |
+| `tenant` | `"local"` | Organization that owns the data |
+| `account` | `""` | Optional account restriction |
+| `authority` | `"private"` | Access scope for reuse |
+| `cache_path` | `""` | In-memory cache or path to a private SQLite file |
+| `cache_epoch` | `"1"` | Change to invalidate cached responses |
+| `prompt_version` | `"1"` | Version of shared instructions |
+
+`ai.for_partition(account)` builds a client for a single account. Clients with an existing account restriction reject attempts to switch accounts. The calling application remains responsible for [authorization](/operations/privacy).
+
+## Execution limits
+
+`concurrency=4` limits parallel adapter calls. `timeout=30.0` limits the wait in seconds per attempt. `retries=0` disables automatic retries. The [cost reference](/operations/costs) covers rows, requests, bytes, tokens and spend.
+
+`ai.with_limits(max_requests=4)` creates a client with tighter limits and fresh counters. It rejects increases to configured ceilings. Each client has an independent allowance. Enforce a shared budget outside the client for multiple jobs.
+
+## Dagster run configuration
+
+The [demo](/start/demo) exposes the Boolean setting `ops.reminder_queue.config.overdue_only`. It must agree with the current policy stored for that account. The demo changes the stored policy before running the queue. Keep credentials and model permissions in deployment configuration.

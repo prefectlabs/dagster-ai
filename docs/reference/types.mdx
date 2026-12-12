@@ -1,29 +1,39 @@
 ---
-title: "Data and adapter types"
-icon: shapes
-description: "Public objects, return contracts and extension points."
+title: "Data types"
+description: "Python objects for sources, predictions, provider requests and Dagster integration."
 ---
 
-## Source records
+The following types are available from `dagster_context`. User-defined records inherit from Pydantic’s `BaseModel`.
 
-| Object | Fields and behavior |
-|---|---|
-| `Source` | Required `id: str`, `version: str`, `text: str`. Optional `account=""`, `timestamp=0`. Frozen. `local(text)` hashes content. `cite(quote)` verifies uniqueness |
-| `Citation` | `source_id`, `version`, `start`, `end`, `quote`, `account`, `timestamp`. `verify(source) → bool` |
+## Sources and evidence
+
+| Type | Attributes and methods |
+| --- | --- |
+| `Source` | Required strings `id`, `version` and `text`. Optional `account=""` and `timestamp=0`. `local(text)` derives an ID from content. `cite(quote)` verifies a unique passage |
+| `Citation` | `source_id`, `version`, `start`, `end`, `quote`, `account` and `timestamp`. `verify(source)` returns a Boolean |
 | `Chunk` | `source`, `start`, `end` and computed `text` |
-| `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end`, `space`. `similarity(other) → float` |
-| `Stats` | `requests`, `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `tokens`, `estimated_cost`. Computed `calls` and `generations` |
+| `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end` and `space`. `similarity(other)` returns a dot product after checking compatibility |
 
-## Providers
+Offsets use Python slice conventions. See [citation verification](/modeling/sources#citation-verification) for source revisions and [embeddings](/modeling/embeddings) for vector spaces.
 
-Subclass `DecisionAdapter`, `Generator` or `Embedder` and implement `invoke(request: Request) → Reply`. Constructors accept `revision` and optional `estimated_cost`. Register instances by overriding `AI.adapters()`. The `fixture:` namespace is reserved. See the [working classifier](/providers/custom).
+## Provider adapters
 
-`Request` holds an opaque `key`, `operation`, `state`, `question`, `options`, `schema`, `timeout` and `max_tokens`. `Reply` requires the same `key` and a `value`. Optional fields are `confidence`, `probabilities`, `tokens`, `revision` and `finish`. Successful finish is `"complete"`. Unknown cost and usage are nullable.
+Use a [Pydantic AI model ID](/providers/generation) for a supported provider. For a custom implementation, subclass `DecisionAdapter`, `Generator` or `Embedder` and implement `invoke(request: Request) -> Reply`. Each adapter takes a revision string and optional `estimated_cost`. Register the instance in `AI.adapters()` under a name outside the reserved `fixture:` namespace.
 
-## Dagster
+| Object | Contract |
+| --- | --- |
+| `Request` | An opaque `key`, `operation`, authorized `state`, `question`, `options`, `schema`, `timeout` and `max_tokens` |
+| `Reply` | The same `key` and a `value`. Optional `confidence`, `probabilities`, `tokens`, `revision` and `finish`. Successful finish is `"complete"` |
+| `Stats` | Per-model `requests`, per-field `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `tokens` and `estimated_cost`. Derived totals include `calls` and `generations` |
 
-`report(context, ai, count, rows, output)` writes native metadata and a private reference. `extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` returns a partitioned asset definition. `ExtractComponent.build_defs(context)` returns `dg.Definitions`. See [YAML configuration](/dagster/component).
+A [decision adapter](/providers/custom) returns a Boolean or probability for `decide`, a single option for `classify` and a mapping from every label to a membership answer for `label`. A generator returns a list of fact dictionaries. An embedder returns a nonempty list of finite numbers.
+
+## Dagster integration
+
+`report(context, ai, count, rows, output)` attaches numeric metadata and a provenance digest to a Dagster asset event. Pass the input count, output rows and output class.
+
+`extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` returns a partitioned asset definition. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset configured in YAML.
 
 ## Exceptions
 
-Catch `ContextError` for library errors. Direct subclasses are `ConfigurationError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only the latter is eligible for automatic retries. See [failure handling](/operations/failures).
+`ContextError` is the common base for `ConfigurationError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only transient failures are eligible for automatic [retries](/operations/failures).

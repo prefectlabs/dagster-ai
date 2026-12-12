@@ -1,39 +1,67 @@
 ---
 title: "Jev"
-icon: microchip
-description: "Bind independent Noul and Choice routes while keeping another classifier local."
+description: "Boolean decisions, classification and labeling with TypeSafe’s decision models."
 ---
 
-The Jev adapter uses [TypeSafe’s System One endpoint](https://docs.typesafe.ai/api/system-one). It sends the permitted state and a keyed set of questions. [Noul](https://docs.typesafe.ai/primitives/noul) handles each Boolean, including individual label membership. [Choice](https://docs.typesafe.ai/primitives/choice) selects a single option.
+[Jev](https://pydantic.dev/docs/ai/models/typesafe/) answers questions about supplied data. Dagster Context calls it through Pydantic AI’s `DecisionModel` interface. A single client can use Jev for every decision or select it for specific fields.
 
-This example defines the bindings and inspects the plan. It makes no external request. Replace the illustrative revisions with provider-supported pinned model IDs before opting into live work.
+| Python operation | Jev request | Result |
+| --- | --- | --- |
+| `decide` | One Noul question | Probability of yes, converted to a Boolean |
+| `classify` | One Choice question | Exactly one option |
+| `label` | One Noul question per label in a single request | Every applicable label |
 
-```python
-from dagster_context import AI, Jev
-from customer_intelligence.models import Candidate, Reviewed, CRM
+## Model selection
 
-class TeamAI(AI):
-    def adapters(self):
-        return {
-            "accept": Jev("your-acceptance-revision"),
-            "topics": Jev("your-topics-revision"),
-        }
+Set `decision_model` to a TypeSafe model ID. The [example project](/start/install) defines a customer task, `Candidate`, and an extended record, `Reviewed`. Calling `plan` lists the decisions required for that extension without sending data.
 
-ai = TeamAI(
+```python {4,6}
+from customer_intelligence.models import Candidate, Reviewed
+from dagster_context import AI
+
+model = "typesafe:jev-latest"
+ai = AI(
+    decision_model=model,
     allow_external=True,
-    allowed_models=["accept", "topics", "fixture:local-routing-v3"],
-    field_models={"Reviewed.accepted": "accept",
-                  "Reviewed.team": "fixture:local-routing-v3",
-                  "Reviewed.topics": "topics"},
-    field_inputs=CRM["field_inputs"],
+    allowed_models=[model],
 )
-assert len(ai.plan(Reviewed, Candidate)) == 3
+for step in ai.plan(Reviewed, Candidate):
+    print(step["field"], step["operation"])
 ```
 
-## Credentials and usage
+```text Output
+accepted decide
+team classify
+topics label
+```
 
-`Jev(revision, estimated_cost=None, secret="TYPESAFE_API_KEY")` reads the named environment variable only during invocation. Supply the variable through your deployment’s secret manager. The adapter sends a bearer credential by HTTPS. It never fetches a model list. External calls require both `allow_external=True` and inclusion in `allowed_models`.
+For live execution, supply `TYPESAFE_API_KEY` in the worker environment. Calling `ai.enrich(candidate, Reviewed)` submits the three questions. Use a pinned revision when calibrating a [threshold](/providers/decisions#uncertainty).
 
-The topic request contains three keyed questions. Answers are read by ID even when the provider reverses their order. Input and output token counts are added if reported. Confidence, probability of yes and option distributions remain distinct. See [budget enforcement](/operations/costs) before enabling external inference.
+## Per-field models
 
-<Note>The test suite simulates the HTTP protocol. It does not establish model availability, price, latency or accuracy for a live account.</Note>
+An existing classifier can route tasks locally while Jev evaluates acceptance and topics. The [input settings](/modeling/routing) in `CRM` restrict the evidence to the acceptance decision.
+
+```python {8,9}
+from customer_intelligence.models import CRM, Candidate, Reviewed
+from dagster_context import AI
+
+jev = "typesafe:jev-latest"
+local = "fixture:local-routing-v3"
+ai = AI(
+    decision_model=jev,
+    field_models={"Reviewed.team": local},
+    field_inputs=CRM["field_inputs"],
+    allow_external=True,
+    allowed_models=[jev, local],
+)
+for step in ai.plan(Reviewed, Candidate):
+    print(step["model"], step["inputs"])
+```
+
+```text Output
+typesafe:jev-latest ('owner', 'task', 'evidence')
+fixture:local-routing-v3 ('task',)
+typesafe:jev-latest ('task',)
+```
+
+The [trace](/operations/provenance) distinguishes Noul probabilities from the selected option’s confidence and the distribution over choices. An incomplete set of keyed answers raises `InvalidResponse`.

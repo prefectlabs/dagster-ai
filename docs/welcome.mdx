@@ -1,37 +1,41 @@
 ---
-title: "Welcome to Dagster Context"
-icon: hand-wave
-description: "Describe the information you want. Keep it current as Dagster assets."
+title: "Dagster Context"
+sidebarTitle: "Welcome"
+mode: center
+description: "Context engineering with Dagster."
 ---
 
-“Where did we discuss Acme’s migration?” and “Who owes Acme something by Friday?” sound like questions about the same transcript. A search for *migration* finds Marco suggesting Liv could write a plan. Sending Liv a reminder would be a mistake. She never agreed.
+**Dagster Context is a Python library for building AI data pipelines.** Extract facts from documents, classify records and build search indexes that your agents can query.
 
-Dagster Context turns text into records you can inspect and update. Start with one question in Python.
+A support agent can search for *past invoices* and find a ticket about *billing history*. The pipeline prepares that data once, when the tickets arrive.
 
-```python
-from dagster_context import AI
+![Dagster lineage from tickets through ticket_topics to the DuckDB ticket_index asset](/images/ticketgraph.png)
 
-ai = AI(decision_model="fixture:decisions-v1")
-turn = "Priya: I’ll send Acme the security packet by Friday."
-assert ai.decide(turn, question="Did Priya volunteer?") is True
-choices = ["promise", "request", "other"]
-assert ai.classify(turn, choices=choices) == "promise"
-assert ai.label(turn, labels=["security", "pricing", "deadline"]) == [
-    "security", "deadline"
-]
+Each box is a Dagster **asset**, a dataset that Dagster knows how to produce. The middle asset receives a list of tickets and calls **`label`** to assign topics to each one.
+
+```python {6}
+import dagster as dg
+from dagster_context import label
+
+@dg.asset
+def ticket_topics(tickets):
+    return label(
+        tickets,
+        labels=["billing", "pricing", "security"],
+        decision_model="fixture:decisions-v1",
+    )
 ```
 
-Each operation has a different promise. `decide` answers yes or no, `classify` chooses one option, and `label` checks every option independently. The fixture above runs entirely on your machine. It understands a handful of synthetic examples.
+For “Does pricing include a security review?”, `label` returns `["pricing", "security"]`. The sample model runs locally and matches topic names in the text.
 
-## From a question to an asset
+The final asset uses [`embed`](/modeling/embeddings) to add a vector of numbers to each row. This **embedding** lets the agent search by similarity. The result is a DuckDB table you can inspect in Dagster.
 
-If you already have candidate tasks, [enrich them](/start/decisions) with a separate model for each field. If you have raw transcripts, [extract candidates](/start/extraction) first. The generator sees a schema containing only the facts it may propose. A decision model supplies every bounded judgment.
+![Two rows in the Dagster table preview with ticket text, assigned topics and embeddings](/images/tickettable.png)
 
-A [Dagster asset](/dagster/assets) can call the same client. Dagster stores and reloads values, records runs and evaluates checks. When Nia sends a pricing sheet, only the messages, status and reminder queue need a refresh. Changing which day counts as overdue costs no model calls.
+The [quickstart](/start/extraction) builds the first two assets. [Semantic search](/recipes/semantic-search) adds the DuckDB table and runs the query.
 
-<Note>This is a private prototype. Every example uses synthetic text. No account, API key or hosted service is needed for the walkthrough.</Note>
+## Python and Dagster
 
-<CardGroup cols={2}>
-  <Card title="Start with candidates" icon="list-check" href="/start/decisions">Review a task with five judgments and zero generations.</Card>
-  <Card title="Run the demo" icon="play" href="/start/demo">Catch a false reminder, recover and refresh one account.</Card>
-</CardGroup>
+Every transformation also works in plain Python. You can start with one call in a notebook, then use it inside any [Dagster asset](/dagster/assets). Dagster handles dependencies, storage and run history.
+
+For a pipeline that combines several data sources, the [customer follow-up demo](/start/demo) extracts commitments from calls, updates them from email and checks which reminders an agent can read.

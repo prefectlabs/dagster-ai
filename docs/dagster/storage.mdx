@@ -1,24 +1,31 @@
 ---
-title: "Partitions and persistence"
-icon: database
-description: "Load durable typed lists across processes and approve only checked snapshots."
+title: "Partitions and storage"
+description: "Persist intermediate results for independent refreshes."
 ---
 
-The example scopes every asset to `acme` or `juniper`. Each call has a different account-specific source ID. The two Nias cannot share a status cache. For new tenants, isolate both the physical serving database and client scope.
+Dagster partitions divide an asset into independently materializable subsets. In a customer pipeline, partitioning by account allows a new message to update one customer’s records while leaving all other accounts unchanged.
 
-## Three separate records
+## Account partitions
 
-1. `LocalIO` writes a JSON representation of each typed list into DuckDB’s `versions` table. A fresh process reconstructs the declared type with Pydantic. Each row carries the account, asset key, producing run and input fingerprint.
-2. Dagster records a materialization event. A later blocking check can still fail.
-3. `approved_reminders` verifies the acceptance check’s target and the active versions. It records the eligible queue in `approved`. The reader also requires a successful producing run.
+The [example project](/start/demo) uses the same static partitions, `acme` and `juniper`, across all six assets. A status run for Acme loads only Acme’s tasks and messages. The client also calls `ai.for_partition(context.partition_key)` to isolate cached predictions by account.
 
-Run this query against `example/.state/demo.duckdb` with the writer idle.
+## I/O managers
+
+An I/O manager stores an asset’s return value and reconstructs it when a downstream asset runs. This makes it possible to run a status update in a new process using tasks from a previous run.
+
+The example’s `LocalIO` manager serializes each typed list with Pydantic and writes it to the `versions` table in `example/.state/demo.duckdb`. Each version records the account, asset key, producing run and a fingerprint of the inputs. The following query lists the history of the reminder queue. Run it while the local writer is idle.
 
 ```sql
-SELECT account, asset, run, json_array_length(payload) AS rows
+SELECT account, run, json_array_length(payload) AS reminders
 FROM versions
 WHERE asset = 'reminder_queue'
 ORDER BY created DESC;
 ```
 
-The fixture fingerprint includes the relevant call revision, model, message revision and policy. Changing the active state immediately makes the previous serving answer stale. Staged rows remain available for diagnosis. Keep the example’s single operator and local file lock for the demo. For distributed writers, use a transactional database, immutable input snapshots and compare-and-swap publication. Include real source and code versions in production fingerprints.
+## Approved versions
+
+An I/O manager can finish a write before a [blocking check](/dagster/checks) fails. For that reason the demo separates stored versions from versions approved for consumption. The final check writes to `approved` only after validating the queue and its upstream acceptance check.
+
+The [agent reader](/recipes/agent) verifies the approved version against current inputs and the producing run’s status. A changed message, model or policy makes a previous answer stale.
+
+The example coordinates local DuckDB access with a POSIX file lock. For distributed writers, use a transactional store with immutable input versions and a conditional update of the approved version.

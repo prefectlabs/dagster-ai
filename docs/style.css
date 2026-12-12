@@ -1,0 +1,23 @@
+/* Style inline identifiers separately from the Mintlify syntax themes. */
+:is(p, table, .prose, li, h1, h2, h3, h4, h5, h6) code:not(pre code) {
+  color: #f72585 !important;
+  background-color: rgba(247, 37, 133, 0.09);
+}
+
+html:not([data-page-mode="wide"]) #content-area {
+  max-width: 44rem !important;
+}
+
+/* Keep the highlighted line and its outer margins inside the code viewport. */
+#content-area pre.shiki > code:not([numberoflines="1"]) {
+  padding-right: 16px !important;
+}
+
+#content-area pre.shiki > code .line-highlight {
+  min-width: 100% !important;
+}
+
+html.dark :is(p, table, .prose, li) code:not(pre code) {
+  color: #ff7bb6 !important;
+  background-color: rgb(247 37 133 / 13%);
+}
