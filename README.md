@@ -1,8 +1,10 @@
 # Dagster Context
 
-**Context engineering with Dagster.** Extract action items from calls, redact private details from support notes, and build search indexes your agents can use. Dagster tracks the data behind each result, along with model calls, token usage, and elapsed time.
+![Dagster context pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Suppose you have a Dagster asset called `tickets` that returns a list of customer questions. Two more assets let you filter those questions by topic and search them by meaning.
+**Build context pipelines with Dagster.** A context pipeline prepares the data an AI application needs and keeps it up to date as the source changes. With Dagster Context, you can extract facts, classify records, and embed text inside ordinary Dagster assets.
+
+For example, a support agent can search past tickets without processing the whole inbox on every request. Starting with a `tickets` asset of redacted messages, add topic labels and embeddings.
 
 ```python
 import dagster as dg
@@ -51,9 +53,7 @@ Start Dagster in the same terminal and open [Lineage](http://127.0.0.1:3138/asse
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-![Redacted tickets feed independent topic and embedding assets, which supply a DuckDB search table](docs/images/ticketgraph.png)
-
-Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster Context adds [usage metadata](docs/dagster/metadata.mdx) automatically.
+Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster Context automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
 
 ## Choose an AI operation
 
