@@ -1,0 +1,25 @@
+---
+title: "Blocking asset checks"
+icon: circle-check
+description: "Test the meaning of a prediction independently from the code that produced it."
+---
+
+A citation proves Marco said “Maybe Liv could put together a migration plan?” It does not prove Liv accepted. The example’s `acceptance_reference` compares the proposed owners and decisions to an independently specified synthetic reference. It requires the expected number of rows and verifies each span.
+
+```python
+import dagster as dg
+from customer_intelligence.models import Commitment
+
+@dg.asset_check(asset="follow_ups", blocking=True)
+def complete_evidence(follow_ups: list[Commitment]):
+    missing = sum(not row.evidence.quote.strip() for row in follow_ups)
+    return dg.AssetCheckResult(passed=missing == 0, metadata={"missing": missing})
+```
+
+Add checks to `dg.Definitions(asset_checks=[...])` beside the asset definitions. The example attaches the same checks to the handwritten and YAML locations. A check with a meaningful independent reference can catch a perfectly well-formed but wrong answer.
+
+## Inspect a failure
+
+In the Dagster UI select `follow_ups → Checks → acceptance_reference`. Execution history shows the failed revision between successful runs. The metadata includes a Markdown comparison for this synthetic fixture. Open the associated run to see the blocked descendants. A fresh revision restores the checked version without discarding history.
+
+<Warning>Do not log raw production quotes to replicate this demo. Keep reference samples behind access controls and expose only opaque identifiers and counts in Dagster.</Warning>

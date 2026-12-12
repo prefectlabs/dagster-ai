@@ -1,0 +1,37 @@
+---
+title: "Welcome to Dagster Context"
+icon: hand-wave
+description: "Describe the information you want. Keep it current as Dagster assets."
+---
+
+“Where did we discuss Acme’s migration?” and “Who owes Acme something by Friday?” sound like questions about the same transcript. A search for *migration* finds Marco suggesting Liv could write a plan. Sending Liv a reminder would be a mistake. She never agreed.
+
+Dagster Context turns text into records you can inspect and update. Start with one question in Python.
+
+```python
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+turn = "Priya: I’ll send Acme the security packet by Friday."
+assert ai.decide(turn, question="Did Priya volunteer?") is True
+choices = ["promise", "request", "other"]
+assert ai.classify(turn, choices=choices) == "promise"
+assert ai.label(turn, labels=["security", "pricing", "deadline"]) == [
+    "security", "deadline"
+]
+```
+
+Each operation has a different promise. `decide` answers yes or no, `classify` chooses one option, and `label` checks every option independently. The fixture above runs entirely on your machine. It understands a handful of synthetic examples.
+
+## From a question to an asset
+
+If you already have candidate tasks, [enrich them](/start/decisions) with a separate model for each field. If you have raw transcripts, [extract candidates](/start/extraction) first. The generator sees a schema containing only the facts it may propose. A decision model supplies every bounded judgment.
+
+A [Dagster asset](/dagster/assets) can call the same client. Dagster stores and reloads values, records runs and evaluates checks. When Nia sends a pricing sheet, only the messages, status and reminder queue need a refresh. Changing which day counts as overdue costs no model calls.
+
+<Note>This is a private prototype. Every example uses synthetic text. No account, API key or hosted service is needed for the walkthrough.</Note>
+
+<CardGroup cols={2}>
+  <Card title="Start with candidates" icon="list-check" href="/start/decisions">Review a task with five judgments and zero generations.</Card>
+  <Card title="Run the demo" icon="play" href="/start/demo">Catch a false reminder, recover and refresh one account.</Card>
+</CardGroup>

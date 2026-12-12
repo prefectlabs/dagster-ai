@@ -1,0 +1,57 @@
+---
+title: "Five minutes in Dagster"
+icon: play
+description: "Rebuild the synthetic project, examine a failed check and follow one scoped refresh."
+---
+
+Start in `example/`. Stop any running demo server before resetting. Reset archives the current demo directory beside it. Seed expects a cold cache.
+
+```bash
+uv sync --locked
+source env.sh
+uv run dg check defs
+uv run python -m customer_intelligence.demo reset
+uv run python -m customer_intelligence.demo seed
+uv run dg dev --host 127.0.0.1 --port 3137
+```
+
+Seed executes real Dagster jobs and deliberately produces one failed run. It finishes with a corrected Acme queue. Open [reminder events](http://127.0.0.1:3137/assets/reminder_queue?view=events). If Dagster offers a community form, skip it. Use `.state/results.json` to distinguish runs with the same minute in the UI.
+
+## 0:00 · Who needs a reminder?
+
+Thursday’s list contains Priya and a source span. Select the oldest Acme event to see the original pair, Priya and Nia. The other account, Juniper, has a different Nia. Open [lineage](http://127.0.0.1:3137/asset-groups) to see how the queue depends on calls and messages.
+
+## 1:00 · Break the judgment
+
+Open `follow_ups → Checks → acceptance_reference → Execution history`. In the failed row, open the metadata for the reference comparison. Marco proposed a migration plan for Liv. The faulty acceptance fixture called it accepted. The blocking failure stopped status and queue execution. The next corrected revision reran only three acceptance decisions.
+
+## 2:00 · Change the world
+
+Read `agent.run` from the saved results and open that run in Dagster. Nia sent pricing. The tool refused the stale read and deduplicated two refresh requests. Only `account_messages`, `commitment_status` and `reminder_queue` ran. The two accepted tasks each needed a status decision.
+
+## 3:00 · Change policy
+
+The overdue-only event has zero rows. On Thursday neither Friday task is overdue. The repeat has zero calls too. The final event restores Friday policy. Inspect these counts alongside the live read from a second shell in `example/`.
+
+```bash
+source env.sh
+uv run python -m customer_intelligence.demo read
+uv run python -m customer_intelligence.demo plan
+uv run python -m customer_intelligence.demo crm
+uv run python -m customer_intelligence.demo search
+```
+
+## 4:00 · Reveal the code
+
+Open `models.py`, `pipeline.py` and `defs/extraction/defs.yaml` under `src/customer_intelligence`. The [Component](/dagster/component) reuses the same operation. The migration search returns Marco’s suggestion even though Liv is absent from reminders.
+
+| Acme stage | Generation | Acceptance | Status | Vectors |
+|---|---:|---:|---:|---:|
+| Cold | 1 | 3 | 2 | 0 |
+| Warm | 0 | 0 | 0 | 0 |
+| Fault / correction, each | 0 | 3 | 0 | 0 |
+| New message | 0 | 0 | 2 | 0 |
+| Policy / repeat, each | 0 | 0 | 0 | 0 |
+| Index build | 0 | 0 | 0 | 3 |
+
+The search embeds its query separately. All counts measure fixture behavior. See [costs](/operations/costs) for the distinction between judgments and requests.

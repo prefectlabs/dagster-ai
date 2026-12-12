@@ -1,0 +1,44 @@
+---
+title: "Quickstart with a transcript"
+icon: file-lines
+description: "Find an unknown number of tasks, verify their evidence and decide acceptance."
+---
+
+Marco suggests a task for Liv. Priya volunteers. Both statements belong in the candidate dataset. Only one belongs in a reminder queue.
+
+```python
+from pydantic import BaseModel, Field
+from dagster_context import AI, Source, Citation, extract
+
+class Commitment(BaseModel):
+    """One task per turn with the original deadline phrase."""
+    owner: str | None
+    task: str
+    due: str | None
+    evidence: Citation
+    accepted: bool | None = Field(description="Did this owner explicitly agree?")
+
+source = Source(id="call-17", version="1", text=(
+    "Priya: I’ll send Acme the security packet by Friday.\n"
+    "Marco: Maybe Liv could put together a migration plan?"
+))
+options = dict(generator="fixture:tasks-v1", decision_model="fixture:decisions-v1")
+ai = AI(**options)
+rows = ai.extract(source, Commitment)
+assert rows == extract(source, Commitment, **options)
+assert [(r.owner, r.accepted) for r in rows] == [("Priya", True), ("Liv", False)]
+assert all(r.evidence.verify(source) for r in rows)
+```
+
+## Inspect the request before using it
+
+```python
+facts, acceptance = ai.plan(Commitment)
+assert "accepted" not in str(facts["schema"])
+assert acceptance["operation"] == "decide"
+assert ai.stats.generations == 1
+```
+
+The generator proposes a quotation. Python finds its exact location in this version of the source. The decision model receives the candidate’s facts and the question. A valid quotation proves that the words occurred. A separate [native check](/dagster/checks) tests whether the speaker actually accepted the task.
+
+For a collection, pass an iterable of [versioned sources](/modeling/sources). The result is a single list in source order. No findings produces an empty list.

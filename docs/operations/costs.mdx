@@ -1,0 +1,33 @@
+---
+title: "Costs and limits"
+icon: calculator
+description: "Count work at the field, provider and Dagster asset levels."
+---
+
+One CRM record consumes five logical judgments. The acceptance and team requests answer one each. The topic adapter answers three questions in a single request. The original path therefore costs three requests. Grouping changes request count without changing how many decisions are needed.
+
+```python
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
+assert ai.label("pricing", labels=["security", "pricing", "deadline"]) == ["pricing"]
+assert ai.stats.judgments == {"label": 3}
+assert ai.stats.calls == 1 and ai.stats.estimated_cost == 0.0
+assert ai.label("pricing", labels=["security", "pricing", "deadline"]) == ["pricing"]
+assert ai.stats.hits == 1
+```
+
+## Budget semantics
+
+| Limit | Default | Enforcement |
+|---|---:|---|
+| `max_rows` | 1,000 | Bound input and result cardinality |
+| `max_bytes` | 1,000,000 | Bound source text, input records and individual serialized requests |
+| `max_requests` | 1,000 | Count every dispatched attempt, including retries |
+| `output_tokens` | 4,096 | Completion allowance on the structured writer |
+| `max_tokens` | 1,000,000 | Cumulative non-fixture reservations per client |
+| `max_cost` | None | Optional ceiling on configured estimated cost per invocation |
+
+Before a stage starts, the client checks known misses against the remaining allowance. Later stages may depend on generated cardinality. Requests reserve serialized request bytes plus the output allowance as a conservative proxy. Fixtures reserve zero. This is an estimate, not vendor tokenization. Provider-reported usage above a reservation fails after the response. A configured spend ceiling rejects unknown prices before dispatch. Use provider-side billing controls for hard monetary caps.
+
+`stats.calls` counts physical attempts. `stats.judgments` includes attempted work, grouped by field. `stats.elapsed_ms` sums attempt durations including cache checks, so concurrent durations can overlap. Unknown token or cost totals remain unknown. Expose these values with [native metadata](/operations/provenance).

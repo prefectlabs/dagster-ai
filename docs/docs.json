@@ -1,0 +1,113 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Dagster Context",
+  "description": "Describe the information you want. Keep it current as Dagster assets.",
+  "colors": {
+    "primary": "#087769",
+    "light": "#2DD4BF",
+    "dark": "#0D9488"
+  },
+  "background": {
+    "color": {
+      "light": "#FAFBFA",
+      "dark": "#101A23"
+    },
+    "decoration": "windows"
+  },
+  "navigation": {
+    "anchors": [
+      {
+        "anchor": "Documentation",
+        "icon": "book-open",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "welcome",
+              "start/install",
+              "start/decisions",
+              "start/extraction",
+              "start/demo"
+            ]
+          },
+          {
+            "group": "Modeling information",
+            "pages": [
+              "modeling/sources",
+              "modeling/fields",
+              "modeling/routing",
+              "modeling/collections"
+            ]
+          },
+          {
+            "group": "Using Dagster",
+            "pages": [
+              "dagster/assets",
+              "dagster/storage",
+              "dagster/checks",
+              "dagster/component"
+            ]
+          },
+          {
+            "group": "Model adapters",
+            "pages": [
+              "providers/decisions",
+              "providers/jev",
+              "providers/custom",
+              "providers/generation"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/configuration",
+              "operations/costs",
+              "operations/provenance",
+              "operations/failures",
+              "operations/privacy"
+            ]
+          }
+        ]
+      },
+      {
+        "anchor": "Recipes",
+        "icon": "book",
+        "groups": [
+          {
+            "group": "Working examples",
+            "pages": [
+              "recipes/status",
+              "recipes/tickets",
+              "recipes/contracts",
+              "recipes/agent",
+              "recipes/retrieval"
+            ]
+          }
+        ]
+      },
+      {
+        "anchor": "Reference",
+        "icon": "code",
+        "groups": [
+          {
+            "group": "Python API",
+            "pages": [
+              "reference/client",
+              "reference/types",
+              "reference/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "styling": {
+    "codeblocks": {
+      "theme": {
+        "light": "github-light",
+        "dark": "dark-plus"
+      }
+    }
+  }
+}

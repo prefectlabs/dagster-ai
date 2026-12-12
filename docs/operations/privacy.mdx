@@ -1,0 +1,16 @@
+---
+title: "Privacy and retention"
+icon: lock
+description: "Keep transcript text, evidence and credentials inside the intended boundary."
+---
+
+Use a client per tenant, account and caller authority. Reject unauthorized requests before looking up data. The cache scope partitions keys. It does not encrypt files or authenticate callers. Store SQLite, DuckDB, Dagster logs, recordings and archives on a protected local volume. Give each tenant a separate physical store when needed.
+
+## Before allowing egress
+
+1. Inspect `ai.plan` on trusted models. Choose a provider allowlist and an explicit projection for each field.
+2. Check the actual request payloads with a spy adapter. A team classifier should see only task text. A generator can see an entire source or input record.
+3. Keep secrets in environment-backed bindings. Treat field descriptions and adapter implementations as trusted configuration. Treat source text as data. Never execute generated output or attach action tools.
+4. Disable raw text in event metadata. The synthetic demo deliberately shows a reminder table and reference quotes. Replace those with counts and opaque references before using private inputs.
+
+Use a new `authority` when permissions change. Rotate `cache_epoch` to invalidate existing entries and use `purge` for removal. Deleting a cache key does not remove a downstream materialization or its backups. Include archived `.state-*` folders in retention decisions. The reset command archives them so an accidental reset can be recovered.

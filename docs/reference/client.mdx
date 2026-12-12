@@ -1,0 +1,44 @@
+---
+title: "AI and functions"
+icon: terminal
+description: "Typed return values for direct calls, enrichment, extraction and retrieval."
+---
+
+Import `AI` from `dagster_context`. Constructor fields are listed in [configuration](/operations/configuration) and [costs](/operations/costs). The top-level functions create a client from the same keyword settings. Reuse a client for cumulative counters and in-memory cache reuse.
+
+## Decision methods
+
+Here `Input` means `str | Source`. Pass one input or an iterable. Use `model=` to override a single binding, `fallback=` for an approved transient fallback and `threshold=` to tighten the Boolean cutoff.
+
+```text
+decide(inputs, *, question: str, **options) → bool | list[bool]
+classify(inputs, *, choices: Sequence[str], question=..., **options) → str | list[str]
+label(inputs, *, labels: Sequence[str], question=..., **options) → list[str] | list[list[str]]
+```
+
+Vocabularies are distinct, nonblank strings. The default classification question asks for a single option. Labeling asks which options apply. Boolean questions are required. See [decision models](/providers/decisions) for uncertainty.
+
+## Record methods
+
+```text
+extract(inputs: Input | Iterable[Source], output: type[T], **options) → list[T]
+enrich(records: BaseModel, output: type[T], **options) → T
+enrich(records: Iterable[BaseModel], output: type[T], **options) → list[T]
+plan(output: type[T], base: type[BaseModel] | None = None, **options) → list[dict]
+```
+
+`T` is a Pydantic model class. For enrichment it extends the input class. Schema options are `field_models`, `field_inputs`, `questions`, `instructions`, `generator` and `decision_model`. Enrichment additionally accepts `context` and `citation_resolver(path, row, sources)`. Return a verified `Citation` or `None` from that trusted callback. A missing required field fails validation.
+
+Use `plan(T)` for extraction or `plan(Extended, Base)` for enrichment. A plan includes operation, stage, binding, revision, inputs and either schema or decision criteria. It does not invoke a provider.
+
+## Retrieval and state
+
+```text
+chunk(inputs, *, size: int = 512) → list[Chunk]
+embed(inputs, *, model=None) → Vector | list[Vector]
+ai.for_partition(account: str) → AI
+ai.manifest(output) → list[dict] | None
+ai.purge(*, before: float | None = None) → None
+```
+
+`chunk` is a standalone deterministic function. `embed` accepts strings, sources or chunks. `ai.stats` exposes cumulative counters. `ai.trace` returns private attempt records. `for_partition` rebuilds the resource with an account scope and rejects changing an existing nonempty scope.

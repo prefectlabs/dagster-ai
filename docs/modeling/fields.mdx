@@ -1,0 +1,42 @@
+---
+title: "Typed fields"
+icon: brackets-curly
+description: "Describe facts, bounded judgments and missing information in ordinary Pydantic classes."
+---
+
+The planner walks new fields before it reads source content. It unwraps nullable types and descends into nested Pydantic models. Put the question beside the field so another engineer can tell what it measures.
+
+| New annotation | Operation | Meaning |
+|---|---|---|
+| `bool` | `decide` | One yes/no judgment |
+| `Literal["a", "b"]` or string enum | `classify` | Exactly one declared member |
+| `list[Literal["a", "b"]]` or list of string enums | `label` | Independent membership for each option |
+| `str` or `list[str]` | Generate, or use `vocabularies` | Free text unless explicitly bounded |
+| `int` or `float` | Generate a fact | No implied scoring rubric |
+| `Citation` | Locate a quotation or verify a supplied reference | No invented offsets |
+
+```python
+from pydantic import BaseModel, Field
+from dagster_context import AI
+
+class Ticket(BaseModel):
+    task: str
+
+class Route(BaseModel):
+    team: str = Field(description="Which team owns this?")
+    tags: list[str] = Field(description="Which topics apply?")
+
+class Routed(Ticket):
+    route: Route
+
+ai = AI(decision_model="fixture:decisions-v1", vocabularies={
+    "Routed.route.team": ["security", "other"],
+    "Routed.route.tags": ["security", "pricing"],
+})
+row = ai.enrich(Ticket(task="security"), Routed)
+assert row.route.team == "security" and row.route.tags == ["security"]
+```
+
+A required nested object of decisions has a known shape. Optional or repeated groups need a factual field to establish which objects exist. For a list of tasks containing text plus decisions, the generator returns the text for each item. The client then makes the decisions per item. Arbitrary unions, recursive models, unconstrained mappings and cross-list dependencies fail planning. Supply ordinary fields with their Python names. Avoid aliases, computed fields or validators that rewrite input values.
+
+Use `bool | None` when you need an abstention to survive in data. Assign a review queue explicitly. An empty label list has a different meaning from an unanswered question.

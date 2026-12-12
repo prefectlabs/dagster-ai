@@ -1,0 +1,37 @@
+---
+title: "Write a local classifier"
+icon: puzzle-piece
+description: "Implement a narrow capability and validate its output through the shared client."
+---
+
+A classifier can be a local rule, a trained specialist or an approved decision endpoint. Declare only the operations it supports. The following route answers one team question from the task alone.
+
+```python
+from dagster_context import AI, DecisionAdapter, Reply, Request
+from customer_intelligence.models import CRM, Reviewed, candidate
+
+class TeamRouter(DecisionAdapter):
+    capabilities = frozenset({"classify"})
+
+    def invoke(self, request: Request) -> Reply:
+        assert set(request.state) == {"task"}
+        task = request.state["task"].lower()
+        choice = "security" if "security" in task else "other"
+        return Reply(key=request.key, value=choice, tokens=0)
+
+class RoutedAI(AI):
+    def adapters(self):
+        return {"team-v1": TeamRouter("1", estimated_cost=0.0)}
+
+ai = RoutedAI(**CRM)
+row = ai.enrich(candidate, Reviewed, field_models={"Reviewed.team": "team-v1"})
+assert row.team == "security"
+```
+
+## Adapter contract
+
+Treat `request.state` as untrusted data. Do not execute it or attach tools. Echo the opaque request key. A classification must be a single declared string. A Boolean can be a Boolean or a probability. Label replies map each option to a separate answer. A missing judgment can be `None`. Keep an unknown price or token count as `None`.
+
+Raise `TransientError` only when a retry is appropriate. Unexpected provider exceptions surface as sanitized execution failures. Honor the timeout inside your adapter. The caller can stop waiting, but Python cannot forcibly terminate a running thread.
+
+Name immutable revisions. A change to weights, instructions internal to your adapter, parameters or endpoint must change its revision or the cache epoch. Set `external = True` on any networked implementation. The registry contains trusted application code. The library cannot audit a dishonest adapter that falsely declares its capabilities.

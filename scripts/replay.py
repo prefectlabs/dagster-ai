@@ -1,0 +1,115 @@
+"""Synthetic regression matrix. These labels come from templates, never human evaluation."""
+
+import json
+import statistics
+import time
+from collections import Counter
+
+from customer_intelligence.models import Commitment
+from customer_intelligence.pipeline import select, track
+from pydantic import BaseModel, Field
+
+from dagster_context import AI, Citation, Source
+
+
+class Known(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+
+
+class Accepted(Known):
+    accepted: bool | None = Field(description="Did the owner explicitly agree to this task?")
+
+
+def cases():
+    for i in range(20):
+        owner = ["Priya", "Nia", "Ben", "June"][i % 4]
+        task = f"send pricing for account {i}"
+        for j, (status, updates) in enumerate(
+            [
+                ("open", []),
+                ("completed", ["sent"]),
+                ("withdrawn", ["withdraw"]),
+                ("uncertain", ["sent", "withdraw"]),
+                ("proposed", []),
+                ("open", ["other author"]),
+            ]
+        ):
+            key = f"{i}-{j}"
+            quote = f"{owner}: I’ll {task} by Friday."
+            due = "Friday"
+            if status == "proposed":
+                quote = f"Marco: Maybe {owner} could {task}?"
+                due = None
+            source = Source(id=key, version="1", text=f"Ann: Good morning.\n{quote}", timestamp=1)
+            known = Known(owner=owner, task=task, due=due, evidence=source.cite(quote))
+            messages = [
+                Source(
+                    id=f"{key}-m{k}",
+                    version="1",
+                    timestamp=2 + k,
+                    text=f"{owner}: I {word} pricing."
+                    if word != "other author"
+                    else "Marco: I sent pricing.",
+                )
+                for k, word in enumerate(updates)
+            ]
+            yield known, source, messages, status
+
+
+def replay(mixed):
+    result = Counter()
+    times = []
+    ai = AI(
+        decision_model="fixture:decisions-v1",
+        generator="fixture:tasks-v1" if mixed else "",
+        field_inputs={"TrackedCommitment.status": ["owner", "task", "context"]},
+    )
+    for known, source, messages, status in cases():
+        start = time.perf_counter()
+        if mixed:
+            rows = ai.extract(source, Commitment)
+        else:
+            rows = [Commitment.model_validate(ai.enrich(known, Accepted).model_dump())]
+        tracked = track(ai, rows, messages)
+        times.append((time.perf_counter() - start) * 1000)
+        result["candidates"] += 1
+        result["found"] += bool(rows)
+        result["false_assignments"] += sum(
+            row.owner != known.owner or (row.accepted is True and status == "proposed")
+            for row in rows
+        )
+        result["missed_commitments"] += status != "proposed" and not any(
+            row.accepted for row in rows
+        )
+        result["false_reminders"] += sum(
+            row.owner != known.owner or status != "open" for row in select(tracked, "friday")
+        )
+        result["acceptance_answered"] += sum(row.accepted is not None for row in rows)
+        result["uncertain_status"] += sum(row.status == "uncertain" for row in tracked)
+        result["matched_expected_status"] += len(tracked) == 1 and tracked[0].status == status
+    return {
+        **result,
+        "requests": ai.stats.calls,
+        "generations": ai.stats.generations,
+        "abstentions": ai.stats.unresolved,
+        "p95_ms": round(statistics.quantiles(times, n=20)[18], 3),
+        "fixture_cost_per_status_match": ai.stats.estimated_cost / result["matched_expected_status"]
+        if result["matched_expected_status"]
+        else None,
+    }
+
+
+if __name__ == "__main__":
+    print(
+        json.dumps(
+            {
+                "scope": "120 synthetic template cases per path. No live inference or human labels.",
+                "known_candidates": replay(False),
+                "mixed": replay(True),
+            },
+            indent=2,
+        )
+    )

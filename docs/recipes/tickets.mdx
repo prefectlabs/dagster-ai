@@ -1,0 +1,33 @@
+---
+title: "Route support tickets"
+icon: ticket
+description: "Use a local team classifier and multi-label decisions on existing ticket text."
+---
+
+Assume support already stores a ticket ID and subject. Keep the ID available for joining the enriched result. Send only the subject to the classifiers by mapping it to the fixture’s `task` field.
+
+```python
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_context import AI
+
+class Ticket(BaseModel):
+    id: str
+    task: str
+
+class Triage(Ticket):
+    team: Literal["security", "billing", "other"] = Field(description="Who owns it?")
+    topics: list[Literal["pricing", "security"]] = Field(description="What applies?")
+
+ai = AI(decision_model="fixture:decisions-v1",
+        field_models={"Triage.team": "fixture:local-routing-v3"},
+        field_inputs={"Triage.team": ["task"], "Triage.topics": ["task"]})
+tickets = [Ticket(id="1", task="security pricing"), Ticket(id="2", task="billing")]
+rows = ai.enrich(tickets, Triage)
+assert [(r.id, r.team, r.topics) for r in rows] == [
+    ("1", "security", ["pricing", "security"]), ("2", "billing", [])
+]
+assert ai.stats.generations == 0
+```
+
+To add severity, define mutually exclusive levels and supply a calibrated classifier with explicit escalation criteria. Keep the paging decision in your application. A label names a topic. It never sends an alert.

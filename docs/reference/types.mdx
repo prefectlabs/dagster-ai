@@ -1,0 +1,29 @@
+---
+title: "Data and adapter types"
+icon: shapes
+description: "Public objects, return contracts and extension points."
+---
+
+## Source records
+
+| Object | Fields and behavior |
+|---|---|
+| `Source` | Required `id: str`, `version: str`, `text: str`. Optional `account=""`, `timestamp=0`. Frozen. `local(text)` hashes content. `cite(quote)` verifies uniqueness |
+| `Citation` | `source_id`, `version`, `start`, `end`, `quote`, `account`, `timestamp`. `verify(source) → bool` |
+| `Chunk` | `source`, `start`, `end` and computed `text` |
+| `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end`, `space`. `similarity(other) → float` |
+| `Stats` | `requests`, `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `tokens`, `estimated_cost`. Computed `calls` and `generations` |
+
+## Providers
+
+Subclass `DecisionAdapter`, `Generator` or `Embedder` and implement `invoke(request: Request) → Reply`. Constructors accept `revision` and optional `estimated_cost`. Register instances by overriding `AI.adapters()`. The `fixture:` namespace is reserved. See the [working classifier](/providers/custom).
+
+`Request` holds an opaque `key`, `operation`, `state`, `question`, `options`, `schema`, `timeout` and `max_tokens`. `Reply` requires the same `key` and a `value`. Optional fields are `confidence`, `probabilities`, `tokens`, `revision` and `finish`. Successful finish is `"complete"`. Unknown cost and usage are nullable.
+
+## Dagster
+
+`report(context, ai, count, rows, output)` writes native metadata and a private reference. `extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` returns a partitioned asset definition. `ExtractComponent.build_defs(context)` returns `dg.Definitions`. See [YAML configuration](/dagster/component).
+
+## Exceptions
+
+Catch `ContextError` for library errors. Direct subclasses are `ConfigurationError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only the latter is eligible for automatic retries. See [failure handling](/operations/failures).

@@ -1,0 +1,26 @@
+---
+title: "Sources and citations"
+icon: quote-left
+description: "Keep a verifiable path back to the exact version of each input."
+---
+
+Give each durable source an ID from your system and a version that changes when its text changes. The same ID can appear in a later snapshot with a new version. Within one extraction batch, an account and ID pair must be unique.
+
+```python
+from dagster_context import Source
+
+call = Source(id="acme-17", version="3", account="acme", timestamp=100,
+              text="Priya: I’ll send the packet.")
+span = call.cite("I’ll send the packet.")
+assert call.text[span.start:span.end] == span.quote
+assert span.verify(call)
+assert not span.verify(call.model_copy(update={"version": "4"}))
+```
+
+Offsets count Python characters from zero. The end is exclusive. A quotation must occur exactly once, including overlapping matches. Include a speaker or a longer phrase to disambiguate repeated words. A missing or ambiguous quotation raises `Unresolved`. Code supplies identity and offsets after it finds the quote.
+
+## Choose the right unit
+
+A single raw string gets a local content hash. Use `Source` for persistence. A generator of sources works too. Never concatenate unrelated calls to save requests. That would make the author of a promise and the scope of a correction harder to verify.
+
+The example uses integer timestamps for synthetic event order. The [status recipe](/recipes/status) rejects updates from another account or from before the commitment. A citation alone cannot enforce those rules.

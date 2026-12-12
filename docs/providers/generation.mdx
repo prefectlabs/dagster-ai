@@ -1,0 +1,30 @@
+---
+title: "Structured generation"
+icon: file-code
+description: "Opt into open-ended facts without giving the writer a decision field."
+---
+
+Only register a generator when you need a variable set of records or an open field. The built-in `StructuredGenerator` targets a compatible chat completions endpoint with a strict JSON schema and no tools.
+
+```python
+from dagster_context import AI, StructuredGenerator
+from customer_intelligence.models import Commitment
+
+class WriterAI(AI):
+    def adapters(self):
+        return {"writer": StructuredGenerator("your-pinned-model")}
+
+ai = WriterAI(generator="writer", decision_model="fixture:decisions-v1",
+              allow_external=True, allowed_models=["writer", "fixture:decisions-v1"])
+plan = ai.plan(Commitment)
+assert plan[0]["operation"] == "generate"
+assert "accepted" not in str(plan[0]["schema"])
+```
+
+The example stops at planning. A live call would read `OPENAI_API_KEY`, submit the source text with the factual schema, and expect an object containing `records`. Supply `endpoint=` and `secret=` to target another approved compatible service. The fixture decision model is for demonstration only.
+
+## Boundaries
+
+Extraction sends the entire source text to the writer. Enriching a new open field sends the input record. Make a reduced input class first if a writer may see only some columns. Decision projections apply to decision requests. A writer cannot replace an inherited value, supply an extra decision field, select a closed class or repair a failed judgment. The generated schema forbids extra keys throughout.
+
+Keep bounded questions out of class docstrings and free-text instructions. Treat received text as untrusted. Unsupported model features, refusals, incomplete answers and invalid quotes stop publication. Run your own endpoint compatibility tests before adopting live inference.

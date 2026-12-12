@@ -1,0 +1,43 @@
+---
+title: "Reconcile amendments"
+icon: file-contract
+description: "Choose a supporting document from a finite roster and verify its version locally."
+---
+
+Start from a known obligation and two permitted amendment references. A local specialist in this synthetic example recognizes an exact clause identifier. It abstains on multiple matches. Real semantic matching needs its own evaluation.
+
+```python
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_context import AI, DecisionAdapter, Reply, Source
+
+class Obligation(BaseModel):
+    clause: str
+
+class Link(Obligation):
+    amendment: Literal["a1", "a2", "none"] | None = Field(
+        description="Which amendment supersedes this clause?"
+    )
+
+class Matcher(DecisionAdapter):
+    capabilities = frozenset({"classify"})
+    def invoke(self, request):
+        prefix = "Supersedes " + request.state["clause"] + "."
+        hits = [s["id"] for s in request.state["context"] if s["text"].startswith(prefix)]
+        answer = hits[0] if len(hits) == 1 else ("none" if not hits else None)
+        return Reply(key=request.key, value=answer, tokens=0)
+
+class LegalAI(AI):
+    def adapters(self):
+        return {"clause-match": Matcher("1", estimated_cost=0.0)}
+
+docs = [Source(id="a1", version="1", text="Supersedes C2. Net 60."),
+        Source(id="a2", version="1", text="Supersedes C5. Net 30.")]
+ai = LegalAI(decision_model="clause-match")
+link = ai.enrich(Obligation(clause="C5"), Link, context=docs)
+assert link.amendment == "a2"
+chosen = next(s for s in docs if s.id == link.amendment)
+assert chosen.cite("Net 30.").verify(chosen)
+```
+
+Use a stable clause identifier for reconciliation across versions. Restrict amendments by counterparty and effective date before submitting them. Distinguish no applicable document from ambiguity. Keep this information available for qualified review.

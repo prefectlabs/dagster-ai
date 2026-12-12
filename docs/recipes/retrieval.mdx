@@ -1,0 +1,24 @@
+---
+title: "Search a separate index"
+icon: magnifying-glass
+description: "Retrieve a suggestion without adding it to reminders."
+---
+
+The optional index splits one synthetic speaker turn per line. Long lines split again at the configured character limit. The hash embedder produces a normalized lexical vector. It is useful for deterministic tests and does not understand synonyms.
+
+```python
+from dagster_context import AI, chunk
+from customer_intelligence.sources import CALL
+
+ai = AI(embedding_model="fixture:hash-v1")
+turns = chunk(CALL)
+vectors = ai.embed(turns)
+query = ai.embed("migration")
+best = max(range(len(vectors)), key=lambda i: query.similarity(vectors[i]))
+assert "Maybe Liv" in turns[best].text
+assert vectors[best].start == turns[best].start
+```
+
+In the [demo](/start/demo), `turn_vectors` depends only on transcripts. A new email never touches it. The search command checks source ID and version before slicing the original text. Avoid storing a second copy of raw turns in a shared index. Treat both embeddings and queries as sensitive.
+
+Use the same model revision, authorized scope and dimensions for each comparison. `Vector.similarity` checks compatibility and returns a dot product. Normalize custom embeddings if you intend cosine similarity.

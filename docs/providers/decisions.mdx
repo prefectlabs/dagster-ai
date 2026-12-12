@@ -1,0 +1,32 @@
+---
+title: "Decision models"
+icon: code-branch
+description: "Separate probability, a selected option and an unresolved judgment."
+---
+
+Use a model with the relevant decision capability. A general text generator is ineligible even when it supports structured responses. The planner checks field overrides, defaults and fallbacks before dispatch.
+
+## Boolean probability
+
+The default acceptance rule maps `p_yes >= 0.90` to true and `p_yes <= 0.10` to false. The middle interval is unresolved. Raw probabilities and provider confidence are separate in the private trace. Only calibrate cutoffs against representative labeled data.
+
+```python
+from dagster_context import AI, Unresolved
+
+ai = AI(decision_model="fixture:decisions-v1")
+try:
+    ai.decide("unsure", question="Did they accept?")
+except Unresolved:
+    assert ai.trace[-1]["p_yes"] == 0.5
+    assert ai.stats.unresolved == 1
+```
+
+## Classification
+
+A successful classification returns one string from a nonempty, duplicate-free vocabulary. Include `other` if an out-of-domain case is a legitimate prediction. An empty array, multiple classes or a new option is an invalid response. Distribution information can accompany a choice without changing its meaning.
+
+## Labeling
+
+A label adapter returns a map containing every option exactly once with a Boolean or yes probability for each. The client applies the threshold independently and emits selected labels in vocabulary order. If any membership abstains, the entire field is unresolved. A missing response key is a protocol failure. A valid all-negative assessment produces `[]`.
+
+Use a nullable field to preserve an abstention during extraction or enrichment. Direct calls and required fields raise `Unresolved`.

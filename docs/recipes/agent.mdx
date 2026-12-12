@@ -1,0 +1,45 @@
+---
+title: "Read and refresh from an agent"
+icon: robot
+description: "Give one caller a small set of account-scoped operations with a pollable run handle."
+---
+
+The demo uses an in-process adapter. The trusted host supplies the authorized account set once. Expose only `read`, `refresh` and `poll` to the caller. There is no general asset selector, arbitrary Python, external transport or send operation.
+
+```python
+from customer_intelligence.agent import ReminderTools
+
+tools = ReminderTools(["acme"])
+try:
+    tools.read("juniper")
+except PermissionError:
+    pass
+else:
+    raise AssertionError("caller crossed account boundary")
+```
+
+## The scripted client
+
+With the seeded store, `uv run python -m customer_intelligence.demo read` returns the approved run, input version, result and evidence coordinates. Stale or unapproved snapshots have no result key. The following helper is safe to define without triggering a refresh.
+
+```python
+import time
+
+def read_current(tools, account):
+    answer = tools.read(account)
+    if answer["fresh"]:
+        return answer
+    handle = tools.refresh(account, destination="reminder_queue")
+    for _ in range(100):
+        state = tools.poll(account, handle)
+        if state == "success":
+            return tools.read(account)
+        if state == "failed":
+            raise RuntimeError(handle)
+        time.sleep(0.1)
+    raise TimeoutError(handle)
+```
+
+A current answer reuses its run. In-flight requests for the same account and input fingerprint share a handle. When messages change, the job reloads candidates and reruns messages, status and queue. A policy change needs only the queue. Missing upstream data requires an operator rebuild.
+
+The local worker lives in the calling process. Keep it alive through completion. This prototype has no crash lease for abandoned handles. For a durable deployment, submit through the Dagster run launcher and reconcile handles against run storage.

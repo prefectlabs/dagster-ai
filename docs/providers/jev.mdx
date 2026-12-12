@@ -1,0 +1,39 @@
+---
+title: "Jev"
+icon: microchip
+description: "Bind independent Noul and Choice routes while keeping another classifier local."
+---
+
+The Jev adapter uses [TypeSafe’s System One endpoint](https://docs.typesafe.ai/api/system-one). It sends the permitted state and a keyed set of questions. [Noul](https://docs.typesafe.ai/primitives/noul) handles each Boolean, including individual label membership. [Choice](https://docs.typesafe.ai/primitives/choice) selects a single option.
+
+This example defines the bindings and inspects the plan. It makes no external request. Replace the illustrative revisions with provider-supported pinned model IDs before opting into live work.
+
+```python
+from dagster_context import AI, Jev
+from customer_intelligence.models import Candidate, Reviewed, CRM
+
+class TeamAI(AI):
+    def adapters(self):
+        return {
+            "accept": Jev("your-acceptance-revision"),
+            "topics": Jev("your-topics-revision"),
+        }
+
+ai = TeamAI(
+    allow_external=True,
+    allowed_models=["accept", "topics", "fixture:local-routing-v3"],
+    field_models={"Reviewed.accepted": "accept",
+                  "Reviewed.team": "fixture:local-routing-v3",
+                  "Reviewed.topics": "topics"},
+    field_inputs=CRM["field_inputs"],
+)
+assert len(ai.plan(Reviewed, Candidate)) == 3
+```
+
+## Credentials and usage
+
+`Jev(revision, estimated_cost=None, secret="TYPESAFE_API_KEY")` reads the named environment variable only during invocation. Supply the variable through your deployment’s secret manager. The adapter sends a bearer credential by HTTPS. It never fetches a model list. External calls require both `allow_external=True` and inclusion in `allowed_models`.
+
+The topic request contains three keyed questions. Answers are read by ID even when the provider reverses their order. Input and output token counts are added if reported. Confidence, probability of yes and option distributions remain distinct. See [budget enforcement](/operations/costs) before enabling external inference.
+
+<Note>The test suite simulates the HTTP protocol. It does not establish model availability, price, latency or accuracy for a live account.</Note>

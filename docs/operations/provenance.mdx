@@ -1,0 +1,28 @@
+---
+title: "Provenance and reuse"
+icon: fingerprint
+description: "Trace a result to a source version and explain why one field ran again."
+---
+
+An asset edge tells you which dataset was read. A citation identifies the record and span. A private trace ties a judgment to its provider revision and permitted inputs through a fingerprint. Each answers a different debugging question.
+
+```python
+from dagster_context import AI, Source
+from customer_intelligence.models import Commitment
+
+ai = AI(generator="fixture:tasks-v1", decision_model="fixture:decisions-v1")
+call = Source(id="17", version="2", text="Good morning.")
+assert ai.extract([call], Commitment) == []
+assert ai.manifest(Commitment)[0]["records"] == []
+assert ai.trace[0]["operation"] == "generate"
+```
+
+## Invalidation
+
+The extraction key uses the factual schema, source version, source text, writer revision and prompt settings. Changing a decision description alone preserves those facts. Decision keys include the qualified field, question, allowed projected values, source identity, options, binding and revision. Changing only team routing reuses acceptance and topics unless they consume a changed answer. Thresholds reapply to cached compatible probabilities. Vector space checks include model revision and scope.
+
+`manifest(T)` describes the last complete extraction for that type in the client scope. Treat the supplied collection as the entire current snapshot. A valid empty source has a row with zero record IDs. Passing an empty collection removes all current rows. A failed batch leaves the previous manifest intact. Record IDs are version-local hashes of facts and source identity. Reconcile across versions only with a separate reliable business key.
+
+## Where results live
+
+`report` writes numeric metadata and a provenance digest to Dagster. The private SQLite `entries` table separates cached responses, traces, run references, current manifests and history. To inspect a specific digest, query the `runs` kind with the matching scope and key. Cached generation may contain direct quotes. `ai.purge(before=...)` removes older entries within this scope by Unix timestamp. Without a cutoff it removes the whole scope. Manage Dagster event retention, archived states and DuckDB separately.

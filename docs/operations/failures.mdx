@@ -1,0 +1,32 @@
+---
+title: "Failures and recovery"
+icon: triangle-exclamation
+description: "Distinguish an empty answer from an abstention, a bad response or an unavailable service."
+---
+
+| Outcome | What the caller receives | Recovery |
+|---|---|---|
+| Nothing found | `[]` and a successful manifest | Publish after checks |
+| Uncertain yes/no | `None` on a nullable field, otherwise `Unresolved` | Route for review |
+| Declared uncertain status | A valid domain value | Preserve it and exclude it from reminders |
+| Ambiguous quote | `Unresolved` | Ask for a longer unique phrase or fix segmentation |
+| Wrong answer shape, key or vocabulary | `InvalidResponse` | Correct the adapter contract |
+| Timeout or temporary network failure | `TransientError` after allowed attempts | Bounded retry or approved fallback |
+| Denied provider | `ConfigurationError` before dispatch or `ExecutionError` at the endpoint | Repair policy or credentials |
+| Insufficient allowance | `BudgetExceeded` | Reduce the partition or review the ceiling |
+
+## Retry only transient errors
+
+```python
+from dagster_context import AI, BudgetExceeded
+
+ai = AI(decision_model="fixture:decisions-v1", retries=1, max_requests=1)
+try:
+    ai.decide(["one", "two"], question="Did the speaker agree?")
+except BudgetExceeded:
+    assert ai.stats.calls == 0
+```
+
+A retry uses the same adapter and projection. Only a compatible, approved decision fallback may handle exhausted transient attempts. There is no fallback on a malformed answer, denial or an uncertain prediction. Do not multiply provider and Dagster retries accidentally.
+
+Validated stages survive a partial failure. Rerun the affected partition using the same private cache. After an incorrect model revision, bind the corrected revision and rerun the relevant checks. Continue serving only a current approved run. The [demo](/start/demo) records both the error and its recovery.

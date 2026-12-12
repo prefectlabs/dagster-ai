@@ -1,0 +1,42 @@
+---
+title: "Assets and resources"
+icon: diagram-project
+description: "Run the same client inside an ordinary asset and declare what each consumer needs."
+---
+
+Define a dataset where consumers need a durable result. The example keeps candidate discovery separate from resolution because changing messages should never require a new transcript extraction.
+
+```python
+import dagster as dg
+from dagster_context import AI, Source, report
+from customer_intelligence.models import Commitment
+from customer_intelligence.sources import accounts, transcripts
+
+@dg.asset(partitions_def=accounts)
+def candidates(context, transcripts: list[Source], ai: AI) -> list[Commitment]:
+    scoped = ai.for_partition(context.partition_key)
+    rows = scoped.extract(transcripts, Commitment)
+    report(context, scoped, len(transcripts), rows, Commitment)
+    return rows
+
+defs = dg.Definitions(
+    assets=[transcripts, candidates],
+    resources={"ai": AI(generator="fixture:tasks-v1",
+                        decision_model="fixture:decisions-v1")},
+)
+dg.Definitions.validate_loadable(defs)
+```
+
+Dagster injects `AI` as a resource. Discovery builds definitions without calling a model. `report` attaches counts and a private trace reference. For an existing database, return a typed value via an I/O manager or write explicitly and use `deps` when another asset reads externally.
+
+## Select the smallest refresh
+
+| Change | Select in the Acme partition |
+|---|---|
+| Transcript | transcripts, follow_ups, commitment_status, reminder_queue |
+| Acceptance revision | follow_ups, commitment_status, reminder_queue |
+| Later message | account_messages, commitment_status, reminder_queue |
+| Due-date policy | reminder_queue |
+| Embedding model | turn_vectors |
+
+Upstream assets omitted from selection must already be available in [storage](/dagster/storage). An edge records dependency. Schedule a job, implement a sensor or use the explicit refresh tool to actually initiate a run.

@@ -1,0 +1,36 @@
+---
+title: "Resolve commitments"
+icon: clock-rotate-left
+description: "Separate a promise from its later resolution and from reminder policy."
+---
+
+The first transcript contains three candidates. Keep Liv’s proposal in the dataset. Only accepted work needs a status judgment. The example’s `track` function filters the accepted subset, enriches it in order and interleaves locally resolved proposals.
+
+```python
+from customer_intelligence.models import Commitment
+from customer_intelligence.pipeline import track, select
+from customer_intelligence.sources import calls, messages
+from dagster_context import AI
+
+ai = AI(account="acme", generator="fixture:tasks-v1",
+        decision_model="fixture:decisions-v1",
+        field_inputs={"TrackedCommitment.status": ["owner", "task", "context"]})
+items = ai.extract(calls("acme", {"call": "original"}), Commitment)
+updates = messages("acme", {"message": "sent"})
+tracked = track(ai, items, updates)
+assert [c.status for c in tracked] == ["open", "proposed", "completed"]
+assert tracked[-1].update.verify(updates[0])
+assert [c.owner for c in select(tracked, "friday")] == ["Priya"]
+assert select(tracked, "overdue") == []
+```
+
+## Require supporting evidence
+
+`support` finds the unique later message whose author, topic and action match the verdict. A missing or ambiguous match blocks that change. The fixture classifies conflicting completion and withdrawal as `uncertain`. The policy excludes it.
+
+```python
+conflicting = messages("acme", {"message": "conflict"})
+assert track(ai, items, conflicting)[-1].status == "uncertain"
+```
+
+Real inboxes need narrower matching. Join to account, owner and time windows first. For multiple plausible candidates, ask a decision model to choose one declared ID or an explicit “none”. Construct the citation locally. Never ask a writer to invent a message link.

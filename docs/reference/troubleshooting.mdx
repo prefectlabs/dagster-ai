@@ -1,0 +1,29 @@
+---
+title: "Troubleshooting"
+icon: wrench
+description: "Find the first stage whose result differs from what you expected."
+---
+
+## I see an empty UI
+
+Run `source env.sh` in `example/` in **both** terminals. Check `echo "$DAGSTER_HOME"` and confirm `.state/results.json` exists. A temporary Dagster instance has a different event history. Start `uv run dg dev --host 127.0.0.1 --port 3137` and open the queue’s Events tab. If the OS file watcher fails, restart the server after source changes.
+
+## The seed command failed
+
+One red run is intentional. A successful seed continues through recovery and ends with `Friday`. If the cold-call assertion fails, stop the server, archive state with `uv run python -m customer_intelligence.demo reset` and seed once. For an existing state use `read`, `search` or `build` instead.
+
+## The Component is missing
+
+Use `uv run dg list components` from the downstream environment. Confirm that the package is installed there and its registry entry point is present. Check that model and partition paths live under the trusted root. On macOS, hidden editable-install path files can prevent imports. The example environment script also sets `PYTHONPATH`.
+
+## The planner rejects a field
+
+Inspect `ai.plan(Output, Input)`. Check exact paths, question text, nullable wrappers and the adapter’s declared capabilities. A Boolean cannot use the generator, even as a fallback. For a free string list that really means labels, supply a vocabulary. For an ambiguous union, replace it with a concrete record type.
+
+## I got a stale answer after a green materialization
+
+Inspect the approved version, producing run and latest upstream checks. A staged asset can exist even if a blocking check failed. Rebuild missing inputs before selecting descendants. Never copy a staged payload directly into the approved table.
+
+## A warm rerun made calls
+
+Check the client scope, persisted cache path, prompt and model revisions, source version, projected inputs and vocabulary. A fresh in-memory client starts empty. A message sent to every accepted record invalidates every status in that bounded account. Narrow the context first when that cost becomes significant.

@@ -1,0 +1,7 @@
+type: dagster_context.ExtractComponent
+attributes:
+  asset_key: follow_ups
+  upstream_asset_key: transcripts
+  output_type: customer_intelligence.models.Commitment
+  resource_key: ai
+  partitions: customer_intelligence.sources.accounts

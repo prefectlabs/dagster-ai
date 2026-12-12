@@ -1,0 +1,32 @@
+---
+title: "Collections and ordering"
+icon: layer-group
+description: "Understand the shape of a single result, a batch and an empty result."
+---
+
+Choose the input shape using the unit of work. A transcript can yield three commitments. Three candidate tasks always yield three enriched records on success.
+
+```python
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+texts = ["I’ll send pricing by Friday.", "Good morning"]
+assert ai.label(texts, labels=["pricing", "deadline"]) == [
+    ["pricing", "deadline"], []
+]
+assert ai.label([], labels=["pricing"]) == []
+assert ai.classify(iter(texts), choices=["promise", "other"]) == ["promise", "other"]
+```
+
+| Method | One input | Many inputs |
+|---|---|---|
+| `extract` | `list[T]` | Flattened `list[T]` |
+| `enrich` | `T` | `list[T]` |
+| `decide` | `bool` | `list[bool]` |
+| `classify` | `str` | `list[str]` |
+| `label` | `list[str]` | `list[list[str]]` |
+| `embed` | `Vector` | `list[Vector]` |
+
+The dispatcher validates returned keys and joins independent work in input order, even when a later response arrives first. A failed batch raises. It never returns the successful subset as a complete snapshot. See [failure handling](/operations/failures) for retry behavior.
+
+For enrichment, use one homogeneous input class and an output subclass. An inherited field must keep its annotation and value. Pass already-filtered contextual sources explicitly. They are shared by all records in that call.

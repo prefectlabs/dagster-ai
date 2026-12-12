@@ -1,0 +1,38 @@
+---
+title: "Client configuration"
+icon: sliders
+description: "Set routes, scope and execution ceilings on the same resource you use in Python."
+---
+
+```python
+from dagster_context import AI
+
+ai = AI(tenant="sandbox", account="acme", authority="sales-read",
+        decision_model="fixture:decisions-v1",
+        allowed_models=["fixture:decisions-v1"],
+        max_rows=20, max_requests=12, max_cost=0.0,
+        concurrency=2, retries=1, timeout=5.0)
+assert ai.decide("I’ll send it.", question="Did the speaker commit?")
+```
+
+## Routing and scope
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `decision_model`, `generator`, `embedding_model` | Unbound | Independent capabilities |
+| `field_models`, `questions` | Empty maps | Exact field overrides |
+| `field_inputs` | Available facts | Allowed input names per decision |
+| `vocabularies` | Empty map | Bound a free string or string list |
+| `fallbacks` | Empty map | Decision-only transient failover by field |
+| `allowed_models` | Empty list | Restrict bindings. Empty allows local routes only |
+| `allow_external` | False | Requires an explicit model allowlist too |
+| `tenant`, `account`, `authority` | local, empty, private | Storage and authorization scope |
+| `cache_path` | In memory | A private SQLite file for durable reuse |
+| `cache_epoch`, `prompt_version` | "1" | Explicitly invalidate compatible entries |
+| `threshold` | 0.90 | Boolean and per-label cutoff, greater than 0.5 and at most 1 |
+
+## Deployment controls
+
+Default concurrency is four workers per client, with no retry and a 30-second attempt timeout. See [limits](/operations/costs) for row, byte, request, token and spend ceilings. Use `ai.with_limits(max_requests=4)` for a new client with a smaller allowance. It starts a fresh accounting window and rejects increases to configured ceilings. Tighten direct-call thresholds with `threshold=`. Fields can narrow permitted inputs. Model overrides are still subject to allowed routes.
+
+The example exposes `ops.reminder_queue.config.overdue_only` in run configuration. The requested value must match the active fixture policy. Seed changes the policy before selecting that asset. Keep model routes and egress permissions in trusted deployment code. A new partition client gets independent counters. Aggregate budgets across jobs externally.

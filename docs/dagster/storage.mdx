@@ -1,0 +1,24 @@
+---
+title: "Partitions and persistence"
+icon: database
+description: "Load durable typed lists across processes and approve only checked snapshots."
+---
+
+The example scopes every asset to `acme` or `juniper`. Each call has a different account-specific source ID. The two Nias cannot share a status cache. For new tenants, isolate both the physical serving database and client scope.
+
+## Three separate records
+
+1. `LocalIO` writes a JSON representation of each typed list into DuckDB’s `versions` table. A fresh process reconstructs the declared type with Pydantic. Each row carries the account, asset key, producing run and input fingerprint.
+2. Dagster records a materialization event. A later blocking check can still fail.
+3. `approved_reminders` verifies the acceptance check’s target and the active versions. It records the eligible queue in `approved`. The reader also requires a successful producing run.
+
+Run this query against `example/.state/demo.duckdb` with the writer idle.
+
+```sql
+SELECT account, asset, run, json_array_length(payload) AS rows
+FROM versions
+WHERE asset = 'reminder_queue'
+ORDER BY created DESC;
+```
+
+The fixture fingerprint includes the relevant call revision, model, message revision and policy. Changing the active state immediately makes the previous serving answer stale. Staged rows remain available for diagnosis. Keep the example’s single operator and local file lock for the demo. For distributed writers, use a transactional database, immutable input snapshots and compare-and-swap publication. Include real source and code versions in production fingerprints.

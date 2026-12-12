@@ -1,0 +1,36 @@
+---
+title: "Field routing and dependencies"
+icon: route
+description: "Choose the model and the smallest useful input for each judgment."
+---
+
+An operation is determined by its annotation. A binding names the adapter permitted to implement it. For each new decision the client uses the call’s field override, then the resource’s matching field, then its decision default, which can itself be overridden for the call.
+
+```python
+from customer_intelligence.models import Candidate, Reviewed, CRM
+from dagster_context import AI
+
+ai = AI(**CRM)
+steps = ai.plan(Reviewed, Candidate)
+assert [s["operation"] for s in steps] == ["decide", "classify", "label"]
+assert steps[1]["inputs"] == ("task",)
+assert steps[1]["revision"] == "local-routing-v3"
+```
+
+Use `Reviewed.team` or the fully qualified `customer_intelligence.models.Reviewed.team` when names collide. Nested paths start at the output, for example `Routed.route.team`. A resource can hold routes for several output types. Unknown fields on the selected type and unrecognized call overrides fail planning.
+
+## Make a dependency explicit
+
+```python
+client = AI(decision_model="fixture:decisions-v1", field_inputs={
+    "Reviewed.team": ["task"],
+    "Reviewed.topics": ["task", "team"],
+    "Reviewed.accepted": ["owner", "task", "evidence"],
+})
+stages = {s["field"]: s["stage"] for s in client.plan(Reviewed, Candidate)}
+assert stages["topics"] > stages["team"]
+```
+
+A changed team answer invalidates topics. Replacing the classifier while preserving its answer can reuse topics. A cycle fails before the first request. You can narrow a resource projection at call time. Widening it raises `ConfigurationError`. Default projections include available facts and, for enrichment, `context`. Set explicit projections before using sensitive data.
+
+Question precedence is call `questions`, resource `questions`, field description, then shared `instructions`. Shared instructions also accompany a specific question. Keep criteria in the decision field and factual guidance in the generated class and field descriptions.

@@ -1,0 +1,37 @@
+---
+title: "Installation"
+icon: download
+description: "Set up the private checkout or install the library into another project."
+---
+
+Use `uv` with the repository’s Python 3.12 and locked Dagster 1.13.33. The library accepts Python 3.11–3.13. From the checkout root, install the library, example and development tools together.
+
+```bash
+uv sync --locked --all-packages
+cd example
+source env.sh
+uv run dg check defs
+```
+
+The first sync needs access to a package cache or package index. After that, `uv run --offline --frozen` runs from the lock and local environment. The demo makes no inference network requests. It uses a POSIX file lock for local DuckDB writes.
+
+## Use only the library
+
+From another project, give uv the local checkout path. Replace the path with your own.
+
+```bash
+uv add --editable /path/to/dagster-context
+```
+
+```python
+from dagster_context import AI
+
+client = AI(decision_model="fixture:decisions-v1")
+assert client.label("Hello", labels=["security"]) == []
+```
+
+The example depends on the library through the uv workspace. The library has no dependency on the example, Checkmate or a Dagster source checkout. A notebook needs no running Dagster instance.
+
+## Local state
+
+`source env.sh` from `example/` in each shell. It selects the same `.state/home` for the CLI and webserver, disables Dagster telemetry for that new instance, and makes both source trees importable. The script leaves an existing instance configuration alone. Keep this directory private. See [the walkthrough](/start/demo) to seed it.
