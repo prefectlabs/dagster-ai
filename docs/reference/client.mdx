@@ -19,6 +19,10 @@ print(ai.label("billing", labels=["billing"]))
 ['billing']
 ```
 
+## Redaction
+
+`redact(inputs, *, terms=())` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.
+
 ## Casting and summaries
 
 `cast(inputs, target=str, *, instructions="", model=None)` returns one value per input. Use `int`, `float`, `str`, a dataclass or a Pydantic model. A string requires instructions. A Boolean requires an explicit question. Closed types use decision models. Use [extraction](/modeling/fields) for cited records.

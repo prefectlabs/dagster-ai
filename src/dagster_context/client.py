@@ -1,5 +1,6 @@
 import math
-from collections.abc import Iterable, Sequence
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
 from enum import Enum
 from itertools import islice
@@ -11,8 +12,9 @@ from pydantic import BaseModel, PrivateAttr, ValidationError
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .fixtures import fixtures
 from .plan import Step, compile_plan, finite, vocabulary
+from .redaction import Redactor, Text
 from .runtime import Runtime
-from .telemetry import count_rows, observed
+from .telemetry import count_rows, observed, record_redactions
 from .types import (
     BudgetExceeded,
     Chunk,
@@ -116,6 +118,7 @@ class AI(dg.ConfigurableResource):
     fallbacks: dict[str, str] = {}
     allowed_models: list[str] = []
     allow_external: bool = False
+    require_redaction: bool = False
     tenant: str = "local"
     account: str = ""
     authority: str = "private"
@@ -285,7 +288,51 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("use a separate batch for each account")
         if sum(len(s.text.encode()) for s in sources) > self.max_bytes:
             raise BudgetExceeded("input limit")
+        if self.require_redaction:
+            guard = self.runtime.guard
+            for s in sources:
+                guard.check((s.text, s.id, s.version, s.account))
         return sources, one
+
+    def sensitive_terms(self) -> Iterable[str]:
+        """Optionally load private literal terms locally, outside Dagster run config."""
+        return ()
+
+    def _redactor(self, terms: Iterable[str] = ()) -> Redactor:
+        defaults = self.sensitive_terms()
+        if isinstance(defaults, str) or isinstance(terms, str):
+            raise ConfigurationError("supply a collection of sensitive terms")
+        return Redactor((*defaults, *terms))
+
+    @overload
+    def redact(self, inputs: Text, *, terms: Iterable[str] = ...) -> Text: ...  # type: ignore[overload-overlap]
+    @overload
+    def redact(self, inputs: Iterable[Text], *, terms: Iterable[str] = ...) -> list[Text]: ...
+    @observed
+    def redact(self, inputs, *, terms=()) -> str | Source | list:
+        """Mask recognized patterns locally before storing or modeling the result."""
+        if isinstance(inputs, Mapping):
+            raise ConfigurationError("redact individual text fields")
+        one = isinstance(inputs, (str, Source))
+        rows = [inputs] if one else bounded(inputs, self.max_rows)
+        if any(
+            not isinstance(x, (str, Source))
+            or (isinstance(x, Source) and self.account and x.account != self.account)
+            for x in rows
+        ):
+            raise ConfigurationError("expected text or a source in the current account")
+        if (
+            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in rows)
+            > self.max_bytes
+        ):
+            raise BudgetExceeded("input limit")
+        count_rows(len(rows), 0)
+        rules = self._redactor(terms)
+        counts: Counter[str] = Counter()
+        result = [rules.clean(x, counts) for x in rows]
+        record_redactions(counts)
+        count_rows(len(rows), len(result))
+        return result[0] if one else result
 
     def _direct(
         self,

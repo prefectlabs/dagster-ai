@@ -9,7 +9,7 @@ Every Dagster Context operation works in ordinary Python. Calling one inside an 
 
 ## Dependencies
 
-An asset declares its inputs through function parameters. In the [quickstart](/start/extraction), `ticket_topics(tickets)` depends on the asset named `tickets`. When both are selected, Dagster produces the tickets first and passes them to `ticket_topics`.
+An asset declares its inputs through function parameters. In the [quickstart](/start/extraction), `ticket_topics(tickets)` depends on the asset named `tickets`, which [redacts contact details](/functions/redact) while reading the inbox. When both are selected, Dagster produces the tickets first and passes them to `ticket_topics`.
 
 ![Dagster shows the dependency from tickets to ticket_topics to the searchable table](/images/ticketgraph.png)
 

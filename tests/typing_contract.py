@@ -38,3 +38,12 @@ def verify_operations(ai: AI, source: Source) -> None:
     assert_type(decide("text", "yes?", details=True), Decision[bool])
     assert_type(ai.score("text", ["low", "high"]), float)
     assert_type(score(["text"], ["low", "high"], details=True), list[Decision[float]])
+
+
+def verify_redaction(ai: AI, source: Source) -> None:
+    from dagster_context import redact
+
+    assert_type(redact("hello"), str)
+    assert_type(ai.redact(source), Source)
+    assert_type(redact([source]), list[Source])
+    assert_type(ai.redact(["contact"]), list[str])

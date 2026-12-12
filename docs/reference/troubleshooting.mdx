@@ -18,6 +18,10 @@ The two-asset quickstart keeps its data in memory. Run the three-asset [ticket e
 
 Run `uv run --no-editable example/ticket_search.py` once without a search phrase. The build creates the table. Subsequent commands with a search phrase open it read-only. If a query reports an incompatible vector space, rebuild the table with the same embedding model used for queries.
 
+## SensitiveDataError
+
+A [protected call](/functions/redact#protect-model-calls) matched a sensitive pattern. Check the source, including its ID, account and version, the actual fields in the request, instructions and answer choices. A model can also return a sensitive value in a response. Debug with synthetic substitutes. Keep raw text out of logs.
+
 ## Rejected model
 
 Verify the [Pydantic AI model ID](/providers/generation), installed provider extra and worker credentials. External calls require `allow_external=True` and a matching `allowed_models` entry. When the list is nonempty, include any local models in use as well.

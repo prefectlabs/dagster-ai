@@ -15,7 +15,11 @@ DATABASE = ROOT / "tickets.duckdb"
 
 
 def client():
-    return AI(embedding_model="fixture:tickets-v1", cache_path=str(ROOT / "embeddings.sqlite"))
+    return AI(
+        require_redaction=True,
+        embedding_model="fixture:tickets-v1",
+        cache_path=str(ROOT / "embeddings.sqlite"),
+    )
 
 
 @dg.asset(kinds={"duckdb"})
@@ -52,7 +56,8 @@ def ticket_index(context, tickets, ticket_topics):
 
 
 def search(text: str) -> str | None:
-    query = client().embed(text, input_type="query")
+    ai = client()
+    query = ai.embed(ai.redact(text), input_type="query")
     if not any(query.values):
         return None
     with duckdb.connect(str(DATABASE), read_only=True) as db:

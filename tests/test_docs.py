@@ -47,7 +47,6 @@ def test_quickstart_matches_file():
     welcome = EXAMPLES.search((DOCS / "welcome.mdx").read_text())["code"]
     definitions = ast.parse(script)
     definitions.body.pop()
-    definitions.body.pop(2)  # The introduction shows only the downstream asset.
     assert ast.dump(ast.parse(welcome)) == ast.dump(definitions)
 
 

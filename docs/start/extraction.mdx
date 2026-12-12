@@ -1,94 +1,85 @@
 ---
 title: "Quickstart"
-description: "Assign topics to support tickets with two Dagster assets."
+description: "Build a report on support topics without storing customer contact details."
 ---
 
-A support ticket can cover several topics. A filter for security should include a question about the price of a security review, even if the billing team also needs to see it.
+A customer asks whether pricing includes a security review. Counting this ticket only under pricing would miss a security question. This report counts it in both categories and leaves out the customer’s contact details.
 
-## Label one ticket
+This example runs two Dagster assets on your machine. It uses synthetic tickets and local rules. You need Python and [the example project](/start/install), with no API key.
 
-`label` takes text and a list of possible topics. It returns every topic that applies, in the order you supplied them. The example uses `fixture:decisions-v1`, a local model that matches topic names in these sample tickets. It requires no API key.
+## Run the example
 
-```python {4}
-from dagster_context import label
-
-ticket = "Does pricing include a security review?"
-topics = label(
-    ticket,
-    ["billing", "pricing", "security"],
-    decision_model="fixture:decisions-v1",
-)
-print(topics)
-```
-
-```text Output
-['pricing', 'security']
-```
-
-## Label a dataset in Dagster
-
-An **asset** is a dataset. In Dagster the `@dg.asset` decorator marks the Python function that produces it. The [example project](/start/install) defines two assets in `example/quickstart.py`.
-
-- `tickets` supplies the raw text of two support tickets.
-- `ticket_topics` calls `label` on the list and returns a list of topics for each ticket.
-
-The parameter named `tickets` connects the two functions. Dagster runs `tickets` first and passes its output to `ticket_topics`.
-
-```python {12,13,20}
-import dagster as dg
-from dagster_context import label
-
-@dg.asset
-def tickets():
-    return [
-        "Where can I see my billing history?",
-        "Does pricing include a security review?",
-    ]
-
-@dg.asset
-def ticket_topics(tickets):
-    return label(
-        tickets,
-        ["billing", "pricing", "security"],
-        decision_model="fixture:decisions-v1",
-    )
-
-if __name__ == "__main__":
-    result = dg.materialize_to_memory([tickets, ticket_topics])
-    print(result.output_for_node("ticket_topics"))
-```
-
-```text Output
-[['billing'], ['pricing', 'security']]
-```
-
-## Run the pipeline
-
-Run the example from the repository root. Dagster calls the process of producing a dataset **materialization**. Here `materialize_to_memory` keeps the results in the Python process and prints them after the Dagster run log.
+From the repository root, install the library and run `example/quickstart.py`. Dagster prints its run log, followed by the cleaned tickets and the number of tickets that mention each topic.
 
 ```bash
+uv sync --locked --all-packages --no-editable
 uv run --no-editable example/quickstart.py
 ```
 
-| Ticket | Topics |
+| Ticket after redaction | Topics |
 | --- | --- |
-| Where can I see my billing history? | billing |
-| Does pricing include a security review? | pricing, security |
+| Where can I see my billing history? [EMAIL] | billing |
+| Does pricing include a security review? [PHONE] | pricing, security |
 
-Add `"history"` to the list of labels in `example/quickstart.py` and run it again. The first ticket now has two topics.
+There are three topic mentions across two tickets. The second ticket contributes to both the pricing and security counts.
+
+## How the pipeline works
+
+An **asset** is a dataset. In Python, `@dg.asset` marks the function that produces it. When you ask Dagster to produce an asset, Dagster calls that process **materialization**.
+
+The first asset reads two messages and calls [`redact`](/functions/redact) before it returns them. Only the cleaned text becomes the `tickets` dataset. The second asset declares `tickets` as a parameter, so Dagster supplies the first asset’s result.
+
+[`label`](/functions/label) takes the cleaned tickets and a list of possible topics. It returns one list for each ticket, in order. Python’s `Counter` adds up the mentions. The sample model `fixture:decisions-v1` matches the topic names in the text. The setting `require_redaction=True` blocks a model request if it still contains a recognized sensitive value.
+
+```python {10,18,23}
+import dagster as dg
+from dagster_context import AI, redact
+
+@dg.asset
+def tickets():
+    inbox = [
+        "Where can I see my billing history? pat@example.com",
+        "Does pricing include a security review? 202-555-0148",
+    ]
+    return redact(inbox)
+
+@dg.asset
+def ticket_topics(tickets):
+    ai = AI(
+        decision_model="fixture:decisions-v1",
+        require_redaction=True,
+    )
+    return ai.label(tickets, ["billing", "pricing", "security"])
+
+if __name__ == "__main__":
+    from collections import Counter
+
+    result = dg.materialize_to_memory([tickets, ticket_topics])
+    for ticket in result.output_for_node("tickets"):
+        print(ticket)
+    topics = result.output_for_node("ticket_topics")
+    counts = Counter(topic for labels in topics for topic in labels)
+    print(dict(counts))
+```
+
+```text Output
+Where can I see my billing history? [EMAIL]
+Does pricing include a security review? [PHONE]
+{'billing': 1, 'pricing': 1, 'security': 1}
+```
+
+Add `"history"` to the list of possible topics and rerun the script. The report now has a fourth category. The other three counts stay the same.
 
 ## Inspect model usage
 
-Each ticket has three possible topics. The model answers three questions in one call per ticket. Two tickets therefore produce **six decisions in two calls**. The local rules use zero tokens.
+In this example the model answers three membership questions in one request per ticket. That gives you **six decisions in two calls**. The local rules use zero tokens.
 
-Dagster Context attaches these numbers to the asset automatically. The in-memory run above ends when Python exits. The [persistent example](/recipes/semantic-search) keeps the same events available in the Dagster UI.
+Dagster Context records these counts automatically. The script uses `materialize_to_memory`, so its results last only for the Python process. The [persistent example](/recipes/semantic-search) runs the same assets and keeps their events available in Dagster.
 
-![The ticket_topics event in Dagster shows two model calls, six decisions and zero generations](/images/ticket_topics.png)
+![The ticket_topics event shows two calls, six decisions and zero generations](/images/ticket_topics.png)
 
 ## Store the results
 
-The [semantic search recipe](/recipes/semantic-search) adds a third asset, `ticket_index`. It joins the topics with their original tickets, adds an embedding column and writes the result to DuckDB. Here’s the full pipeline in Dagster.
+The [semantic search recipe](/recipes/semantic-search) joins the topics with the redacted tickets, adds an embedding column and writes the result to DuckDB. The final asset, `ticket_index`, depends on both earlier datasets.
 
-![Three materialized assets in Dagster, with the DuckDB table downstream of the two quickstart assets](/images/ticketgraph.png)
-
-If you already have a [Dagster project](/dagster/assets), the `tickets` asset can read from your support platform or warehouse. The same `label` call works on the resulting list of strings.
+![The ticket pipeline in Dagster with ticket_index downstream of the two quickstart assets](/images/ticketgraph.png)

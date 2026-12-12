@@ -43,6 +43,7 @@ A [field override](/modeling/routing) takes precedence over a default model. A c
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
+| `require_redaction` | `False` | [Block recognized sensitive data](/functions/redact#protect-model-calls) before model dispatch and before caching a response |
 | `allowed_models` | `[]` | Empty permits local models only. A nonempty list restricts every model, including fixtures |
 | `allow_external` | `False` | External inference also requires an exact match in `allowed_models` |
 | `tenant` | `"local"` | Organization that owns the data |

@@ -4,7 +4,7 @@ sidebarTitle: "Semantic search"
 description: "Add an embedding column to a ticket table and search it from a second process."
 ---
 
-The [quickstart](/start/extraction) produces ticket text and topics. The `ticket_index` asset in `example/ticket_search.py` combines both datasets in DuckDB and adds one [embedding](/modeling/embeddings) per row.
+A support agent searching for *past invoices* should find a question about *billing history*. The [quickstart](/start/extraction) prepares redacted ticket text and topics. The `ticket_index` asset in `example/ticket_search.py` combines both datasets in DuckDB and adds one [embedding](/modeling/embeddings) per row.
 
 ![The tickets and ticket_topics assets feed a materialized DuckDB ticket_index](/images/ticketgraph.png)
 
@@ -21,13 +21,13 @@ uv run --no-editable example/ticket_search.py
 2 tickets indexed
 ```
 
-The table has four columns. `ticket` holds the original text, `topics` holds a list of labels, `embedding` holds a fixed-size array of floats and `space` identifies the model revision and access scope. The Dagster preview shows the three columns used for search.
+The table has four columns. `ticket` holds the redacted text, `topics` holds a list of labels, `embedding` holds a fixed-size array of floats and `space` identifies the model revision and access scope. The Dagster preview shows the three columns used for search.
 
 ![Dagster metadata for two tickets with labels and four-dimensional vectors](/images/tickettable.png)
 
 ## Search the stored rows
 
-Passing a phrase to the same script runs a read-only query in a fresh Python process. It embeds just the phrase. The document vectors come from the stored table.
+Passing a phrase to the same script runs a read-only query in a fresh Python process. It [redacts](/functions/redact) the phrase locally and embeds only the result. The document vectors come from the stored table.
 
 ```bash
 uv run --no-editable example/ticket_search.py \
@@ -35,7 +35,7 @@ uv run --no-editable example/ticket_search.py \
 ```
 
 ```text Output
-Where can I see my billing history?
+Where can I see my billing history? [EMAIL]
 ```
 
 The local fixture knows a few synonyms, including *invoice* and *billing*. Try `"audit cost"` to retrieve the pricing and security ticket. Unknown phrases return `No match`.

@@ -4,7 +4,9 @@ sidebarTitle: "Overview"
 description: "Start with the result your next asset needs."
 ---
 
-A support ticket says “Does pricing include a security review?” The routing table needs **one team**. The search index needs **every relevant topic**. Both start with the same sentence.
+Dagster Context is a Python library for preparing data that AI applications can use. Its functions take ordinary Python values. You can try one in a notebook and use the same call in a [Dagster asset](/dagster/assets) when another part of your pipeline needs the result.
+
+A support ticket says “Does pricing include a security review?” The routing table needs **one team**. A report on customer questions needs **every relevant topic**. Both start with the same sentence.
 
 `classify` chooses exactly one option. `label` returns all the options that apply. The distinction is visible in the Python result.
 
@@ -29,6 +31,7 @@ The local example matches words in the ticket. A deployed model can use `instruc
 
 | What you need | Operation | One input produces |
 | --- | --- | --- |
+| Text with contact details removed | [`redact`](/functions/redact) | A redacted copy |
 | One normalized value | [`cast`](/functions/cast) | One value of type `T` |
 | All mentions of an entity | [`extract`](/modeling/fields) | A list of `T` |
 | One owner | [`classify`](/functions/classify) | A supplied choice |
@@ -43,6 +46,6 @@ These operations follow the functional API developed at Prefect in [Marvin](http
 
 ## Where the model goes
 
-Give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
+[Redaction](/functions/redact) runs locally without a model. For inference, give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
 
 The [Dagster resource](/dagster/assets#resources) keeps those settings in one place. You can [override a model](/providers/generation) for a call or a decision field. Once the asset runs, its [materialization event](/dagster/metadata) shows the work it did.

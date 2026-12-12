@@ -5,6 +5,8 @@ description: "Vector representations of text for similarity search."
 
 An **embedding** is a list of numbers representing a piece of text. A search system stores one embedding per document. At query time, it embeds the search phrase and ranks the documents by the similarity of their vectors.
 
+Run [redaction](/functions/redact) on the full text before splitting it into passages or sending it to an embedding model.
+
 In the [support ticket pipeline](/start/extraction), this lets an agent find a ticket about billing history with the phrase *past invoices*. Neither search word appears in the ticket.
 
 ## Document vectors

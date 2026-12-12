@@ -14,6 +14,7 @@ from .types import ConfigurationError, digest
 
 @dataclass
 class Measurement:
+    redactions: dict[str, int] = field(default_factory=dict)
     inputs: int = 0
     outputs: int = 0
     events: list[dict] = field(default_factory=list)
@@ -32,6 +33,12 @@ def metadata_for(asset_key: str | dg.AssetKey):
         yield
     finally:
         _target.reset(token)
+
+
+def record_redactions(counts):
+    measurement = capture.get()
+    if measurement is not None:
+        measurement.redactions.update(counts)
 
 
 def count_rows(inputs, outputs):
@@ -96,6 +103,12 @@ def _publish(ctx, output, ai, operation, measurement: Measurement, elapsed, fail
     data["ai/operations"] = ", ".join(
         sorted(set(previous_verbs.split(", ") if previous_verbs else ()) | {operation})
     )
+    if operation == "redact":
+        add("redactions", sum(measurement.redactions.values()))
+        counts = dict(previous.get("ai/redactions_by_type", {}))
+        for kind, count in measurement.redactions.items():
+            counts[kind] = counts.get(kind, 0) + count
+        data["ai/redactions_by_type"] = counts
     confidence = [
         e["confidence"]
         for e in events

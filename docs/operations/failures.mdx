@@ -15,6 +15,7 @@ A successful extraction can produce zero records. A failed extraction raises an 
 | Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
 | Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |
 | Timeout or temporary outage | `TransientError` | Retry within the configured limits |
+| Recognized sensitive data on a protected call | `SensitiveDataError` | [Redact](/functions/redact) or omit the field before retrying |
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
 | Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
 

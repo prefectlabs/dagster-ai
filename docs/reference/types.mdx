@@ -43,4 +43,4 @@ A [decision adapter](/providers/custom) returns a Boolean or probability for `de
 
 ## Exceptions
 
-`ContextError` is the common base for `ConfigurationError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only transient failures are eligible for automatic [retries](/operations/failures).
+`ContextError` is the common base for `ConfigurationError`, `SensitiveDataError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only transient failures are eligible for automatic [retries](/operations/failures).

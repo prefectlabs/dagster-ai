@@ -1,24 +1,37 @@
 # Dagster Context
 
-**Context engineering with Dagster.** This private Python library builds reusable datasets for AI applications. A support agent can filter tickets by topic and search by similarity without reprocessing the inbox on every request.
+**Context engineering for AI applications.** Dagster Context is a private Python library for preparing data that agents and people can use. It turns the contents of messages, documents and calls into datasets that Dagster can store, check and refresh.
 
-![Dagster asset lineage from tickets to the searchable table](docs/images/ticketgraph.png)
+A product team wants a report on the questions customers ask. A support assistant needs to find similar tickets. They can share the same table. First remove contact details, then label the questions and add a vector column for search.
 
-The middle asset uses `label` to assign zero or more topics to each ticket. Dagster loads the input from the upstream `tickets` asset. The same call works in a notebook.
+![Redacted tickets, topics and embeddings in DuckDB](docs/images/tickettable.png)
+
+The first Dagster asset returns the redacted text. The next assigns every applicable topic to each question. Both operations also work in plain Python.
 
 ```python
 import dagster as dg
-from dagster_context import label
+from dagster_context import AI, redact
+
+
+@dg.asset
+def tickets():
+    inbox = [
+        "Where can I see my billing history? pat@example.com",
+        "Does pricing include a security review? 202-555-0148",
+    ]
+    return redact(inbox)
 
 
 @dg.asset
 def ticket_topics(tickets):
-    return label(
-        tickets,
-        ["billing", "pricing", "security"],
+    ai = AI(
         decision_model="fixture:decisions-v1",
+        require_redaction=True,
     )
+    return ai.label(tickets, ["billing", "pricing", "security"])
 ```
+
+The [redaction guide](docs/functions/redact.mdx) describes the local rules and their limitations. The model guard rejects recognized patterns. Apply access controls to the resulting datasets.
 
 ## Support ticket quickstart
 
@@ -33,7 +46,7 @@ uv run --no-editable example/ticket_search.py "past invoices"
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-The query returns **Where can I see my billing history?** Open [Lineage](http://127.0.0.1:3138/asset-groups) or [the table preview](http://127.0.0.1:3138/assets/ticket_index?view=events). The offline embedding fixture uses four hand-coded features. The search ranks rows by cosine similarity. See the [DuckDB recipe](docs/recipes/semantic-search.mdx) for the query and storage layout.
+The query returns **Where can I see my billing history? [EMAIL]** Open [Lineage](http://127.0.0.1:3138/asset-groups) or [the table preview](http://127.0.0.1:3138/assets/ticket_index?view=events). The offline embedding fixture uses four hand-coded features. The search ranks rows by cosine similarity. See the [DuckDB recipe](docs/recipes/semantic-search.mdx) for the query and storage layout.
 
 ## AI operations in a pipeline
 

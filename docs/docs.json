@@ -41,6 +41,7 @@
           {
             "group": "Working with data",
             "pages": [
+              "functions/redact",
               "modeling/collections",
               "modeling/sources",
               "providers/decisions",

@@ -41,6 +41,9 @@ def test_ticket_index(tickets):
             "SELECT ticket,topics,embedding FROM ticket_index ORDER BY ticket"
         ).fetchall()
         assert len(rows) == 2
+        assert rows[0][0].endswith("[PHONE]")
+        assert rows[1][0].endswith("[EMAIL]")
+        assert "pat@example.com" not in str(rows) and "202-555-0148" not in str(rows)
         assert rows[1][1:] == (["billing"], (1.0, 0.0, 0.0, 1.0))
         assert rows[0][1:] == (["pricing", "security"], (0.0, 1.0, 1.0, 0.0))
         assert (
@@ -51,6 +54,7 @@ def test_ticket_index(tickets):
         )
     assert run("past invoices") == rows[1][0]
     assert run("audit cost") == rows[0][0]
+    assert run("audit pat@example.com") == rows[0][0]
     assert run("unrelated") == "No match"
     assert run() == "2 tickets indexed"
     with duckdb.connect(database) as db:

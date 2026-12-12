@@ -1,50 +1,79 @@
-# A home for Marvin’s verbs in Dagster
+# Context engineering is data engineering
 
-*Private proposal for the Dagster team*
+*Dagster Context · A proposal for the Dagster team*
 
-A customer asks about a migration. On the call, someone says, “Maybe Liv could put together a migration plan?” An agent searching for migration should find that passage. An agent sending reminders should leave Liv alone. She never agreed.
+## 1. Where does Dagster come in?
 
-We can prepare both answers from the same transcript. One asset holds passages for search. Another holds commitments with evidence of acceptance. A third incorporates later messages so a completed task drops out of the queue. The agent can read the approved result and request a refresh when the data changes.
+If you were building an AI application tomorrow, at what point would it occur to you to reach for Dagster?
 
-![The customer pipeline in Dagster](docs/images/lineage.png)
+I’d love for the answer to be, “As soon as I need it to know something about my business.”
 
-## What we learned at Prefect
+Think about what it takes to put a number on a dashboard. Someone has to figure out where the data comes from, what it means, how often it changes, and whether we trust it. We’ve built a product around the idea that the result of all that work is an asset.
 
-In Marvin, we kept coming back to a handful of operations. Their names told you what kind of answer to expect. The [move toward functions](https://github.com/PrefectHQ/marvin/pull/726) made those operations directly callable. The [tutorial](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md) taught them with one input and a result you could inspect.
+Now take the same company and give it a support agent. The agent needs to know what customers have asked, which answers are current, and what it’s allowed to see. That information is part of what we call the agent’s context.
 
-That work has a natural home in a pipeline. A data engineer needs to know whether a transformation can multiply rows, whether an answer can be absent and whether a returned ID actually exists. Each verb makes a different promise.
+I think preparing and maintaining that context is one of the most interesting data engineering problems we can help people solve. I’m proposing a Python library called Dagster Context. I want to show you where the idea came from, what we’ve built so far, and how we could decide whether to support it.
 
-- `cast` interprets one input as one value. `extract` finds every supported occurrence. Keeping [groups by source](https://github.com/PrefectHQ/marvin/pull/845) preserves documents with zero findings.
-- `classify` selects one of the [original objects](https://github.com/PrefectHQ/marvin/pull/907). A queue can come straight from yesterday’s directory table. `label` returns any subset, including an empty one.
-- `decide` answers yes or no. `score` places a record on an ordered scale. Low confidence can send a case to review. An unknown answer stays unknown.
-- `enrich` adds columns without changing the input rows. `summarize` writes previews. `embed` adds vectors for search.
+## 2. The second consumer
 
-## Where Dagster comes in
+We’ve always been able to count how many support tickets came in last week. There’s a timestamp on every ticket. The question the product team actually wants to ask is, “What are people having trouble with since we shipped the new release?”
 
-The first thing to show is an ordinary asset. The upstream table contains tickets. The downstream table needs all applicable topics for each ticket.
+The answer is in the same table. It’s just buried in a column called `body`.
 
-```python
-import dagster as dg
-from dagster_context import AI
+With a language model, we can read that column at the scale of the whole inbox. We can give the product team a new column called `topics` and let them ask that question in SQL.
 
+Now they can see whether questions about security went up after the release. And we have a familiar data engineering problem. How do we keep that column accurate and up to date?
 
-@dg.asset
-def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, ["billing", "pricing", "security"])
-```
+A month later we want an AI assistant that can pull up similar tickets while a support rep is writing a response. It needs those same tickets. It could use those same topics. And we have to decide, all over again, which parts of a customer conversation we’re comfortable sharing with a model.
 
-Dagster already [captures OpenAI usage](https://github.com/dagster-io/dagster/blob/master/python_modules/libraries/dagster-openai/dagster_openai/resources.py) and supports custom assets and checks. The proposal is a shared contract for what the model does to data. It should work with the same Python types, field rules, evidence and usage counters across providers.
+That’s the moment I care about. We’ve solved a data problem once. How do we make the answer available to the next application?
 
-Dagster continues to own materialization, partitions, persistence, scheduling, checks and history. Pydantic AI resolves provider IDs. The independent library owns the typed transformations and reports their work. The prototype requires no changes to Dagster core. It leaves agents, speech interfaces and function decorators outside the package.
+## 3. What we learned at Prefect
 
-## What to show live
+At Prefect we built a Python library called Marvin. We spent a lot of time figuring out how people wanted to work with language models. One of the most useful things to come out of that work was a very small vocabulary.
 
-1. **Start with the two tickets.** Show the topic asset and its Events tab. Two calls answer six membership questions. The DuckDB table adds a vector column. A search for “past invoices” returns “Where can I see my billing history?”
-2. **Show a wrong answer.** In the customer demo a deliberately faulty classifier says Liv agreed. A native check catches the mismatch and blocks publication. Fixing the classifier repeats three decisions with zero new generations. A later email refresh runs two status decisions. The approved queue now has one item.
-3. **Open the usage event.** An offline Pydantic AI test run calls the same operation twice. Dagster shows one model call, one hit and 66 simulated tokens. A missing price stays unknown. The private trace lives separately from the asset event.
+Take a ticket that says, “Does pricing include a security review?”
 
-## What I’d ask the team to try
+If I’m routing it, I need **one team** to own it. That’s `classify`. If I’m building the report, I want **both topics** to show up. That’s `label`. If the customer mentions three products, I might want a row for every one of them. That’s `extract`.
 
-Pilot the package on one existing document pipeline. Have a second engineer add a field, change its model and explain a failed run from Dagster. Measure time to the second asset, incorrect automatic decisions, review volume, calls avoided and cost per accepted row. Compare with the existing implementation using reviewed examples and a pinned model.
+Those names tell the next person what they can do with the result. Can I join it to my teams table? Can I count it in more than one category? Did I just turn one row into several?
 
-The local demo proves the execution path using synthetic data. It cannot establish production accuracy, calibration, latency or savings. Start with an optional integration. Consider core changes only when a concrete workflow needs them.
+I’ve wanted a home for that work for a long time. And I think it belongs in the place where we already define what our data means and who can use it.
+
+## 4. Dagster Context
+
+That’s the idea behind **Dagster Context**. The prototype is a spiritual successor to Marvin. You can try those operations in a notebook, then put the very same calls inside an ordinary Dagster asset.
+
+Go back to the inbox. We can remove contact details as we read the tickets, before we store a copy or call a model. We can label each ticket once and give the product team a table they can query. For the assistant, we can add an embedding, a column of numbers that lets us search for related text even when the words are different.
+
+Now the assistant can look up “past invoices” and find the question about billing history. Product can count security questions. Both are working from the same prepared data.
+
+If the privacy policy changes, we know which datasets depend on the text. If we switch search models, we can rebuild just the search data. We get to make those decisions once for everyone who uses the result.
+
+## 5. What would we actually support?
+
+You can write all of that in a Dagster asset today. So why should we build anything?
+
+Imagine someone on the product team tells you that security questions doubled last week. Did something go wrong with the release? Or did somebody change what counts as a security question?
+
+To investigate, I want to find the run that produced the report. I want to know which model ran, which definition of “security” it used, and which tickets it put in that category. I want to be able to try yesterday’s definition on the same tickets. Then I can tell product what happened.
+
+We already have a precedent. Dagster’s OpenAI integration records model usage on assets. A shared vocabulary lets us go further. When we know the operation is `label`, we can distinguish the number of tickets we processed from the number of judgments we made and the number of requests we paid for. Every team would get those answers without writing its own instrumentation.
+
+The prototype records usage, model versions and references to the decisions behind a run. We’d still need to keep the historical ticket data and labeling policy to replay that comparison. That’s a good division of labor. Pydantic AI connects to providers. Dagster Context supplies the operations and records what they did. Dagster manages the datasets and their dependencies. We can try this as an optional package without changing Dagster core.
+
+## 6. The test is what happens when the data changes
+
+In a second example, we built a reminder queue from customer calls and email. A new message arrives saying a task is done. We want the agent to stop reminding someone to do it.
+
+In the local prototype, that update took two status decisions. We reused the tasks we’d already found in the transcript. When we deliberately introduced a bad prediction, a Dagster check blocked the update and the agent withheld the unapproved answer.
+
+We used synthetic data. We know we can isolate a change and stop a bad update. We still need to find out how often the model gets it right on real documents and how much review that leaves for a person.
+
+## 7. One pipeline, two consumers
+
+I’d like to try this with a team that already has a document pipeline. Let them build the dataset they need, then give a second engineer a different use for it.
+
+How much work do they get to reuse? Can they tell which data went to which model? When a result is wrong, can they find it, correct it and refresh just the part that changed? We should measure that alongside accuracy, review volume and real cost.
+
+If that works, the next time someone wants to build an AI application on company data, they can start by asking, “What do we already have in Dagster?”

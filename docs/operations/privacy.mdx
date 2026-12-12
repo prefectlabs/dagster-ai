@@ -3,9 +3,13 @@ title: "Privacy and retention"
 description: "Control what models receive and where derived data persists."
 ---
 
+If an asset should only contain redacted text, run [`redact`](/functions/redact) while reading from the source system. An upstream asset that returns the original text may already have persisted it.
+
 A model can receive source text, evidence, task descriptions or other values from an upstream asset. Each field needs a clear access policy. The customer demo sends only the task description to its team classifier and reserves the quoted evidence for the acceptance decision.
 
 ## Provider access
+
+Set `require_redaction=True` to block recognized patterns in model requests and replies. This is a check against known patterns. Continue to enforce access controls and review what each downstream consumer actually needs.
 
 External inference requires `allow_external=True` and an exact model ID in `allowed_models`. This policy applies to per-call overrides and fallback models. Configure provider credentials through the worker environment.
 

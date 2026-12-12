@@ -2,40 +2,52 @@
 title: "Dagster Context"
 sidebarTitle: "Welcome"
 mode: center
-description: "Context engineering with Dagster."
+description: "Context engineering for AI applications"
 ---
 
-**Dagster Context turns documents, messages and calls into datasets your agents can query.** Use Python functions like `extract`, `classify` and `embed` inside ordinary Dagster assets. Dagster records model usage on each run.
+**Dagster Context is a Python library for building AI data pipelines.** It turns the information in messages, documents and calls into datasets you can refresh with Dagster.
 
-Imagine a support agent searching for *past invoices*. You want it to find a ticket about *billing history*. This pipeline prepares a searchable table as tickets arrive, so the agent can query it immediately.
+A product team wants to count support questions by topic. An AI assistant needs to find similar tickets while a support rep writes a reply. Both can use the same table.
 
-![Dagster lineage from tickets through ticket_topics to the DuckDB ticket_index asset](/images/ticketgraph.png)
+![A DuckDB table in Dagster with redacted questions, topic labels and a column of search vectors](/images/tickettable.png)
 
-Each box is a Dagster **asset**, a dataset that Dagster knows how to produce. The middle asset receives a list of tickets and calls **`label`** to assign topics to each one.
+Each **asset** is a dataset that Dagster knows how to produce. The first asset uses [`redact`](/functions/redact) to remove contact details locally. The second calls [`label`](/functions/label) to assign every matching topic. The report counts the second ticket under both pricing and security.
 
-```python {6}
+```python {10,18}
 import dagster as dg
-from dagster_context import label
+from dagster_context import AI, redact
+
+@dg.asset
+def tickets():
+    inbox = [
+        "Where can I see my billing history? pat@example.com",
+        "Does pricing include a security review? 202-555-0148",
+    ]
+    return redact(inbox)
 
 @dg.asset
 def ticket_topics(tickets):
-    return label(
-        tickets,
-        ["billing", "pricing", "security"],
+    ai = AI(
         decision_model="fixture:decisions-v1",
+        require_redaction=True,
     )
+    return ai.label(tickets, ["billing", "pricing", "security"])
 ```
 
-For “Does pricing include a security review?”, `label` returns `["pricing", "security"]`. The sample model runs locally and matches topic names in the text.
+The `tickets` parameter tells Dagster which dataset the second function needs. The sample uses local rules to match topic names and blocks recognized sensitive text before model calls. You can run it without credentials.
 
-The final asset uses [`embed`](/modeling/embeddings) to add a vector of numbers to each row. This **embedding** lets the agent search by similarity. The result is a DuckDB table you can inspect in Dagster.
+The [quickstart](/start/extraction) runs these two assets and prints the topic counts.
 
-![Two rows in the Dagster table preview with ticket text, assigned topics and embeddings](/images/tickettable.png)
+## A search index for the assistant
 
-The [quickstart](/start/extraction) builds the first two assets. [Semantic search](/recipes/semantic-search) adds the DuckDB table and runs the query.
+The third asset joins the tickets and topics. It calls [`embed`](/modeling/embeddings) to represent each question as a list of numbers. The assistant uses that column to find questions with similar meanings.
 
-## Python and Dagster
+![Dagster shows the tickets and ticket_topics assets feeding ticket_index in DuckDB](/images/ticketgraph.png)
 
-The [operations](/functions/overview) work in plain Python. You can start with one call in a notebook, then use it inside any [Dagster asset](/dagster/assets). Dagster handles dependencies, storage and run history. Open the asset’s **Events** tab to see its [model usage](/dagster/metadata).
+In the [semantic search recipe](/recipes/semantic-search), a search for *past invoices* finds the question about *billing history*. The recipe stores the table in DuckDB so the assistant can search it without processing the inbox again.
 
-For a pipeline that combines several data sources, the [customer follow-up demo](/start/demo) extracts commitments from calls, updates them from email and checks which reminders an agent can read.
+## How the pieces fit together
+
+You can use any [operation](/functions/overview) on a single value in Python. Put it in a Dagster asset when you want to store the result, share it with another application or refresh it on a schedule. Each run records [model calls, token usage and elapsed time](/dagster/metadata) automatically.
+
+For a second example, the [customer follow-up demo](/start/demo) combines calls and email to determine which commitments are still open. Dagster checks the reminder queue before an agent can use it.

@@ -9,6 +9,7 @@ from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGener
 from .client import AI, Extraction, Input, T, V, _client, chunk
 from .component import ExtractComponent, extraction_asset, report
 from .plan import Rubric
+from .redaction import SensitiveDataError, Text
 from .retrieval import Passage, pack, retrieve
 from .telemetry import metadata_for
 from .types import (
@@ -28,6 +29,16 @@ from .types import (
     Unresolved,
     Vector,
 )
+
+
+@overload
+def redact(inputs: Text, *, terms: Iterable[str] = ...) -> Text: ...  # type: ignore[overload-overlap]
+@overload
+def redact(inputs: Iterable[Text], *, terms: Iterable[str] = ...) -> list[Text]: ...
+def redact(inputs, *, terms=()):
+    """Locally replace recognized sensitive spans in one item or an ordered batch."""
+    return AI().redact(inputs, terms=terms)
+
 
 extract = Extraction()
 
@@ -244,6 +255,8 @@ def embed(inputs, **kwargs):
 
 __all__ = [
     "AI",
+    "redact",
+    "SensitiveDataError",
     "Passage",
     "pack",
     "retrieve",
