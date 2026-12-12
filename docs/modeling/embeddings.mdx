@@ -55,7 +55,7 @@ print([query.similarity(doc) for doc in docs])
 
 An asset can add embeddings to rows from an upstream table. This example preserves the ticket ID and text and adds the numeric array as a new column.
 
-```python {11}
+```python {10}
 import dagster as dg
 from dagster_context import AI
 
@@ -64,15 +64,17 @@ def tickets():
     return [{"id": 17, "text": "View billing history"}]
 
 @dg.asset
-def indexed_tickets(tickets):
-    ai = AI(embedding_model="fixture:tickets-v1")
+def indexed_tickets(tickets, ai: AI):
     vectors = ai.embed(row["text"] for row in tickets)
     return [
         {**row, "embedding": vec.values}
         for row, vec in zip(tickets, vectors, strict=True)
     ]
 
-run = dg.materialize_to_memory([tickets, indexed_tickets])
+run = dg.materialize_to_memory(
+    [tickets, indexed_tickets],
+    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
+)
 print(run.output_for_node("indexed_tickets")[0]["embedding"])
 ```
 

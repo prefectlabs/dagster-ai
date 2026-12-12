@@ -4,7 +4,10 @@ import ast
 import re
 from pathlib import Path
 
+import dagster as dg
 import pytest
+
+from dagster_context import AI
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -44,10 +47,43 @@ def test_quickstart_matches_file():
     code = list(EXAMPLES.finditer(quickstart))[-1]["code"]
     script = (ROOT / "example/quickstart.py").read_text()
     assert ast.dump(ast.parse(code)) == ast.dump(ast.parse(script))
-    welcome = EXAMPLES.search((DOCS / "welcome.mdx").read_text())["code"]
-    definitions = ast.parse(script)
-    definitions.body.pop()
-    assert ast.dump(ast.parse(welcome)) == ast.dump(definitions)
+
+
+@pytest.mark.parametrize(
+    "page", [DOCS / "welcome.mdx", ROOT / "README.md"], ids=["welcome", "readme"]
+)
+def test_first_example_with_an_existing_asset(page, tmp_path, monkeypatch):
+    """Run the published example exactly as a reader adding assets to a project would."""
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    (tmp_path / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
+    namespace = {}
+    code = EXAMPLES.search(page.read_text())["code"]
+    exec(compile(code, str(page), "exec"), namespace)
+
+    @dg.asset
+    def tickets():
+        return ["Does pricing include a security review?", "Where is my billing history?"]
+
+    ai = AI(decision_model="fixture:decisions-v1", embedding_model="fixture:tickets-v1")
+    result = dg.materialize_to_memory(
+        [tickets, namespace["ticket_topics"], namespace["ticket_embeddings"]],
+        resources={"ai": ai},
+    )
+    assert result.output_for_node("ticket_topics") == [["pricing", "security"], ["billing"]]
+    vectors = result.output_for_node("ticket_embeddings")
+    query = ai.embed("past invoices", input_type="query")
+    assert vectors[1].similarity(query) > vectors[0].similarity(query)
+    for name in ("ticket_topics", "ticket_embeddings"):
+        metadata = result.asset_materializations_for_node(name)[0].metadata
+        assert metadata["ai/model_calls"].value == 2
+        assert metadata["ai/generation_calls"].value == 0
+
+
+def test_readme_paths_resolve():
+    readme = (ROOT / "README.md").read_text()
+    for url in re.findall(r"\]\(([^)]+)\)", readme):
+        if not url.startswith("http"):
+            assert (ROOT / url.split("#")[0]).is_file(), url
 
 
 def test_all_python_examples_collected():

@@ -72,11 +72,36 @@ def enrich(records, output, **kwargs):
 
 
 @overload
-def decide(inputs: Input, question: str, *, details: Literal[False] = ..., **kw) -> bool: ...
+def decide(
+    inputs: Input,
+    question: str,
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[False] = ...,
+    **kw,
+) -> bool: ...
 @overload
 def decide(
-    inputs: Iterable[Input], question: str, *, details: Literal[False] = ..., **kw
+    inputs: Iterable[Input],
+    question: str,
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[False] = ...,
+    **kw,
 ) -> list[bool]: ...
+@overload
+def decide(
+    inputs: Input, question: str, *, details: Literal[False] = ..., nullable: Literal[True], **kw
+) -> bool | None: ...
+@overload
+def decide(
+    inputs: Iterable[Input],
+    question: str,
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[True],
+    **kw,
+) -> list[bool | None]: ...
 @overload
 def decide(inputs: Input, question: str, *, details: Literal[True], **kw) -> Decision[bool]: ...
 @overload
@@ -89,18 +114,20 @@ def decide(
     *,
     instructions="",
     details=False,
+    nullable=False,
     model=None,
     fallback="",
     threshold=None,
     retry_uncertain=None,
     **kw,
 ):
-    """Answer a yes-or-no question. Use details=True for the probability of yes."""
+    """Return a Boolean. With nullable=True, abstentions and uncertain answers return None."""
     return _client(kw).decide(
         inputs,
         question,
         instructions=instructions,
         details=details,
+        nullable=nullable,
         model=model,
         fallback=fallback,
         threshold=threshold,
@@ -111,12 +138,40 @@ def decide(
 
 @overload
 def classify(
-    inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+    inputs: Input,
+    choices: Sequence[V] | type[V],
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[False] = ...,
+    **kw,
 ) -> V: ...
 @overload
 def classify(
-    inputs: Iterable[Input], choices: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+    inputs: Iterable[Input],
+    choices: Sequence[V] | type[V],
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[False] = ...,
+    **kw,
 ) -> list[V]: ...
+@overload
+def classify(
+    inputs: Input,
+    choices: Sequence[V] | type[V],
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[True],
+    **kw,
+) -> V | None: ...
+@overload
+def classify(
+    inputs: Iterable[Input],
+    choices: Sequence[V] | type[V],
+    *,
+    details: Literal[False] = ...,
+    nullable: Literal[True],
+    **kw,
+) -> list[V | None]: ...
 @overload
 def classify(
     inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[True], **kw
@@ -131,22 +186,26 @@ def classify(
     *,
     instructions="",
     key=None,
-    question="Select exactly one option",
+    question=None,
+    threshold=None,
     details=False,
+    nullable=False,
     model=None,
     fallback="",
     min_confidence=None,
     retry_uncertain=None,
     **kw,
 ):
-    """Choose exactly one of the given objects. Only its key goes to the decision model."""
+    """Select one supplied choice, or use bool for a yes-or-no decision."""
     return _client(kw).classify(
         inputs,
         choices,
         instructions=instructions,
         key=key,
         question=question,
+        threshold=threshold,
         details=details,
+        nullable=nullable,
         model=model,
         fallback=fallback,
         min_confidence=min_confidence,

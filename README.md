@@ -1,110 +1,81 @@
 # Dagster Context
 
-**Context engineering for AI applications.** Dagster Context is a private Python library for preparing data that agents and people can use. It turns the contents of messages, documents and calls into datasets that Dagster can store, check and refresh.
+**Build AI pipelines with ordinary Dagster assets.** Extract action items from calls, classify support tickets, or build a semantic search index from internal documents. Dagster tracks which data went into each asset and what it took to produce it.
 
-A product team wants a report on the questions customers ask. A support assistant needs to find similar tickets. They can share the same table. First remove contact details, then label the questions and add a vector column for search.
+![Dagster pipeline with redacted tickets, topic labels, embeddings and a DuckDB search index](docs/images/ticketgraph.png)
 
-![Redacted tickets, topics and embeddings in DuckDB](docs/images/tickettable.png)
+The [support ticket pipeline](example/ticket_search.py) lets you filter tickets by topic and search by meaning. A search for **past invoices** finds “Where can I see my billing history?” Neither search word appears in the ticket.
 
-The first Dagster asset returns the redacted text. The next assigns every applicable topic to each question. Both operations also work in plain Python.
+## Add AI to a pipeline
+
+An **asset** is a dataset Dagster can build and refresh. If your `tickets` asset returns a list of support messages, these two assets add topic labels and embeddings. Dagster supplies the messages as `tickets` and your configured [AI resource](docs/dagster/assets.mdx#resources) as `ai`.
 
 ```python
 import dagster as dg
-from dagster_context import AI, redact
+from dagster_context import AI
 
 
 @dg.asset
-def tickets():
-    inbox = [
-        "Where can I see my billing history? pat@example.com",
-        "Does pricing include a security review? 202-555-0148",
-    ]
-    return redact(inbox)
-
-
-@dg.asset
-def ticket_topics(tickets):
-    ai = AI(
-        decision_model="fixture:decisions-v1",
-        require_redaction=True,
-    )
+def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "pricing", "security"])
+
+
+@dg.asset
+def ticket_embeddings(tickets, ai: AI):
+    return ai.embed(tickets)
 ```
 
-The [redaction guide](docs/functions/redact.mdx) describes the local rules and their limitations. For names and confidential pricing, the [support notes recipe](docs/recipes/private-notes.mdx) combines a local detector with a decision about each line. Python applies the edits and preserves the surrounding text. The model guard rejects recognized patterns. Apply access controls to the resulting datasets.
+`label` assigns every applicable topic. A question about pricing for a security review counts toward both topics. `embed` creates one vector per message. If you change the topics, Dagster can reuse the existing vectors.
 
-## Support ticket quickstart
+## Run the example
 
-Run these commands from the repository root with Python 3.11–3.13 and uv. The first example materializes two assets in memory. The next builds a searchable DuckDB table and reads it in a fresh process.
+Use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) from the repository root. The examples use synthetic tickets and deterministic local models. You can run them without an API key.
 
 ```bash
 uv sync --locked --all-packages --no-editable
 uv run --no-editable example/quickstart.py
+```
+
+The [quickstart](example/quickstart.py) removes contact details and prints a report with three topic mentions across two tickets.
+
+```text
+Where can I see my billing history? [EMAIL]
+Does pricing include a security review? [PHONE]
+{'billing': 1, 'pricing': 1, 'security': 1}
+```
+
+To build the full search index, run the four assets and query the saved DuckDB table in a separate process.
+
+```bash
 source example/tickets.sh
 uv run --no-editable example/ticket_search.py
 uv run --no-editable example/ticket_search.py "past invoices"
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-The query returns **Where can I see my billing history? [EMAIL]** Open [Lineage](http://127.0.0.1:3138/asset-groups) or [the table preview](http://127.0.0.1:3138/assets/ticket_index?view=events). The offline embedding fixture uses four hand-coded features. The search ranks rows by cosine similarity. See the [DuckDB recipe](docs/recipes/semantic-search.mdx) for the query and storage layout.
+Open [Lineage](http://127.0.0.1:3138/asset-groups) to see the pipeline. Inspect [embedding usage](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and [the DuckDB table](http://127.0.0.1:3138/assets/ticket_index?view=events). The [search recipe](docs/recipes/semantic-search.mdx) explains the four hand-coded features used by the demo and how to replace them with a trained model.
 
-## AI operations in a pipeline
+## What can you build?
 
-The [operation guide](docs/functions/overview.mdx) follows the functional vocabulary developed at Prefect in Marvin. Use `cast` for one typed value, `extract` for every supported finding, `classify` for one choice and `label` for a subset. Use `decide` for yes or no, `score` for an ordered rubric and `enrich` to add fields. Write a preview with `summarize`, then `embed` the text and [retrieve passages](docs/functions/retrieval.mdx) for an agent.
+| Goal | Example |
+| --- | --- |
+| Remove names and private pricing before indexing | [Redact support notes](docs/recipes/private-notes.mdx) |
+| Route each ticket to one team and assign multiple topics | [Classify and label tickets](docs/recipes/tickets.mdx) |
+| Let a person review uncertain answers | [Return `False`, `None` or `True`](docs/functions/decide.mdx) |
+| Keep an agent’s reminder queue up to date | [Extract commitments and check their status](docs/start/demo.mdx) |
+| Give an agent relevant passages with citations | [Retrieve evidence](docs/recipes/retrieval.mdx) |
 
-Dagster captures [usage metadata](docs/dagster/metadata.mdx) automatically. To inspect a cold call and a cache hit with Pydantic AI’s offline test model, run `source example/tickets.sh` followed by `uv run --no-editable example/usage.py`. The test model reports synthetic tokens and returns placeholder text.
+## Models and observability
 
-## Model selection
+Register the [AI resource](docs/dagster/assets.mdx#resources) once per project. You can also use the [same operations](docs/functions/overview.mdx) in plain Python. Their vocabulary comes from our work on [Marvin](https://github.com/PrefectHQ/marvin) at Prefect.
 
-The base package requires no provider SDK. Install only the `pydantic-ai-slim` extras you use. The development checkout includes SDKs for offline integration tests.
+Dagster Context accepts [Pydantic AI model IDs](docs/providers/generation.mdx) for three roles. Use `llm` for open-ended text, `decision_model` for bounded judgments and `embedding_model` for vectors. [Jev](docs/providers/jev.mdx) is a decision model accessed through Pydantic AI. Boolean fields, classifications and labels always use a decision model, including nested fields and fallbacks.
 
-Use [Pydantic AI model IDs](docs/providers/generation.mdx) for structured generation, decisions and embeddings. Every inferred Boolean, classification and label set requires a decision model, including nested fields and fallbacks. No provider is enabled by default. This example configures the models without invoking them.
-
-```python
-from dagster_context import AI
-
-writer = "openai:gpt-4o-mini"
-decisions = "typesafe:jev-latest"
-vectors = "openai:text-embedding-3-small"
-ai = AI(
-    llm=writer,
-    decision_model=decisions,
-    embedding_model=vectors,
-    allowed_models=[writer, decisions, vectors],
-    allow_external=True,
-)
-```
-
-## Customer follow-ups
-
-Use a separate terminal for this example. It includes account partitions, an intentional check failure, recovery and a scoped agent refresh. All demo inputs and predictions are synthetic. After dependency installation the pipeline runs locally without credentials. Skip reset and seed to inspect existing history.
-
-```bash
-cd example
-uv sync --locked
-source env.sh
-uv run dg check defs
-uv run --offline --frozen python -m customer_intelligence.demo reset
-uv run --offline --frozen python -m customer_intelligence.demo seed
-uv run dg dev --host 127.0.0.1 --port 3137
-```
-
-On a customer call, Priya and Nia promised to send documents. Nia later confirmed delivery. Open [reminder events](http://127.0.0.1:3137/assets/reminder_queue?view=events). Priya owes Acme the security packet by Friday. The deliberately failed acceptance check remains visible in [history](http://127.0.0.1:3137/assets/follow_ups?view=checks). The [walkthrough](docs/start/demo.mdx) explains all eleven runs. Reset archives the existing demo state beside it. Stop the server before resetting. Repeated seed runs require a reset. A plain build can use a warm cache.
-
-In a second terminal, from the repository root, read the approved version, compare the CRM path and find Marco’s suggestion.
-
-```bash
-cd example
-source env.sh
-uv run python -m customer_intelligence.demo read
-uv run python -m customer_intelligence.demo crm
-uv run python -m customer_intelligence.demo plan
-uv run python -m customer_intelligence.demo search
-```
+Install the provider extras you use. External calls require explicit approval in the [client configuration](docs/operations/configuration.mdx). Dagster records [usage and timing](docs/dagster/metadata.mdx) automatically. You can inspect a simulated request and cache hit by running `uv run --no-editable example/usage.py` after sourcing `example/tickets.sh`.
 
 ## Documentation
 
-The 32 Mintlify pages live in [docs](docs/docs.json). Use Node 22 or 24 and npm from the repository root.
+Preview the [Mintlify documentation](docs/welcome.mdx) locally with Node 22 or 24 and npm from the repository root.
 
 ```bash
 npm ci
@@ -116,7 +87,7 @@ Open the [Mintlify preview](http://localhost:3187/welcome). The preview uses the
 
 ## Verification
 
-Run these commands at the repository root. The dependency lock covers the example and library. The test suite uses temporary stores and exercises both definitions, including cold Component materialization and a fresh process reading the approved snapshot.
+Run these commands at the repository root. The dependency lock covers the example and library. The tests run the examples in temporary stores, check the README and docs examples, and verify that an agent can read an approved result from a fresh process.
 
 ```bash
 uv sync --locked --all-packages
@@ -129,7 +100,7 @@ uv run python scripts/replay.py
 uv build --wheel --out-dir work/dist
 ```
 
-The replay compares known candidates and extraction on 120 synthetic template cases each. It measures fixture execution and routing only. See [Decisions](DECISIONS.md) for assumptions and adoption gates.
+The replay runs 120 synthetic cases twice. One pipeline receives a list of candidate tasks. The other extracts that list from transcripts. Both runs check which models handle the work. See [Decisions](DECISIONS.md) for assumptions and limits.
 
 ## Where to look
 

@@ -1,5 +1,6 @@
 ---
-title: "Pydantic AI"
+title: "Models in Pydantic AI"
+sidebarTitle: "Pydantic AI models"
 description: "Model selection for generation, decisions and embeddings."
 ---
 
@@ -13,7 +14,7 @@ Dagster Context accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/mod
 
 ## Configuration
 
-Install the `pydantic-ai-slim` extras for the providers you use. The base library requires no provider SDKs. The development environment includes OpenAI, Anthropic, Google and TypeSafe for offline integration tests. The following example configures all three and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
+Install the `pydantic-ai-slim` extras for the providers you use. The base library requires no provider SDKs. The development environment includes OpenAI, Anthropic, Google and TypeSafe for offline integration tests. The example below configures the three model roles and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
 
 ```python {4,5,6}
 from customer_intelligence.models import Commitment

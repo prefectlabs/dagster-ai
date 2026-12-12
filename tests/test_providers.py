@@ -327,3 +327,14 @@ def test_jev_score_and_confidence(transport):
     assert ai.stats.input_tokens == 10 and ai.stats.output_tokens == 1
     assert ai.score("abc", levels, min_confidence=0.7, details=True).value is None
     assert len(requests) == 1
+
+
+@pytest.mark.parametrize("p,expected", [(0.1, False), (0.5, None), (0.9, True)])
+def test_jev_boolean_classification_uses_pydantic_ai_noul(transport, p, expected):
+    ai, requests, replies = transport
+    replies.append(response({"q": {"type": "noul", "noul": p}}))
+    assert ai.classify("Statement", bool, question="True?", nullable=True) is expected
+    assert requests[0][1]["json"]["questions"]["q"]["type"] == "noul"
+    assert ai.decide("Statement", "True?", nullable=True) is expected
+    assert len(requests) == 1
+    assert ai.stats.generations == 0

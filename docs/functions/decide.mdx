@@ -1,23 +1,61 @@
 ---
 title: "Decide"
-description: "Answer a yes-or-no question about each input."
+description: "Answer a yes-or-no question and keep uncertain answers separate."
 ---
 
-A meeting transcript can contain both offers and suggestions. A reminder should go to someone who agreed to the work. `decide` takes an explicit question and returns a Boolean.
+A reminder system should distinguish “I can’t do it” from “I’m unsure.” One is a refusal. The other needs a follow-up.
 
-```python {6}
+Pass `nullable=True` to get three possible results. `True` means yes, `False` means no and `None` means the model couldn’t decide.
+
+```python {10}
 from dagster_context import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-notes = ["I’ll send the report.", "Could someone send the report?"]
+replies = [
+    "I can’t do it.",
+    "I’m unsure.",
+    "I’ll send the report.",
+]
 question = "Did the speaker agree to send the report?"
-print(ai.decide(notes, question))
+print(ai.decide(replies, question, nullable=True))
 ```
 
 ```text Output
-[True, False]
+[False, None, True]
 ```
 
-The offline fixture looks for “I’ll.” With a decision model like [Jev](/providers/jev), `details=True` gives you the probability of a yes answer. A low value supports a **no** answer. A value near the middle can leave the question open for [review](/providers/decisions).
+## Choose a threshold
 
-A Boolean field on a [Pydantic record](/modeling/fields#decision-fields) uses this same operation. Use `bool | None` when the record should survive an unresolved decision.
+The model returns a probability of **yes**. With the default threshold of 0.90, a probability of 0.02 is a confident **no**.
+
+| Probability of yes | Result | Action |
+| --- | --- | --- |
+| At most 0.10 | `False` | Skip the reminder |
+| Above 0.10 and below 0.90 | `None` | Ask for confirmation |
+| At least 0.90 | `True` | Schedule the reminder |
+
+Use `is None` to find the replies that need review. A check like `if not answer` would group them with refusals. In a database, store the Python value `None` as SQL `NULL`.
+
+## Inspect the evidence
+
+Use `details=True` to see the probability and the interpreted answer together. This local fixture assigns fixed probabilities based on the words “unsure” and “I’ll.”
+
+```python {7}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+answer = ai.decide(
+    "I’m unsure.",
+    "Did the speaker agree to send the report?",
+    details=True,
+)
+print(answer.p_yes, answer.value, answer.resolved)
+```
+
+```text Output
+0.5 None False
+```
+
+By default a plain call raises `Unresolved` when the model abstains or misses the cutoff. Choose `nullable=True` to preserve the row. Invalid responses and provider failures still raise errors. A [record field](/modeling/fields#decision-fields) annotated as `bool | None` uses the same policy.
+
+For categories such as *billing* and *support*, use [classification](/functions/classify) and a [minimum confidence](/providers/decisions).

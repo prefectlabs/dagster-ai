@@ -4,6 +4,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from decimal import Decimal
 from uuid import uuid4
 
 from .redaction import RedactionStep
@@ -40,7 +41,11 @@ def interpret(reply, step, threshold):
         if p is None:
             return None
         p = probability(p)
-        return True if p >= threshold else False if p <= round(1 - threshold, 12) else None
+        if p >= threshold:
+            return True
+        # Keep inclusive decimal cutoffs symmetric, e.g. 0.90 and 0.10.
+        lower = float(1 - Decimal(str(threshold)))
+        return False if p <= lower else None
 
     if step.operation == "decide":
         return decide(value)

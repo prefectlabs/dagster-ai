@@ -376,17 +376,24 @@ class AI(dg.ConfigurableResource):
         fallback="",
         threshold=None,
         details=False,
+        nullable=False,
         min_confidence=None,
         retry_uncertain=None,
     ):
+        if type(nullable) is not bool or (nullable and op not in {"decide", "classify"}):
+            raise ConfigurationError("nullable requires a Boolean flag on decide or classify")
         if not question.strip():
             raise ConfigurationError("question required")
         if threshold is not None and (
-            op not in {"label", "decide"} or not self.threshold <= threshold <= 1
+            op not in {"label", "decide"}
+            or type(threshold) not in (int, float)
+            or not self.threshold <= threshold <= 1
         ):
             raise ConfigurationError("threshold must tighten a Boolean cutoff")
         if min_confidence is not None and (
-            op not in {"classify", "score"} or not (self.min_confidence or 0) <= min_confidence <= 1
+            op not in {"classify", "score"}
+            or type(min_confidence) not in (int, float)
+            or not (self.min_confidence or 0) <= min_confidence <= 1
         ):
             raise ConfigurationError("min_confidence must tighten a choice or score cutoff")
         name = model or self.decision_model
@@ -397,7 +404,9 @@ class AI(dg.ConfigurableResource):
             self.route(fallback, op, op)
         elif retry_uncertain:
             raise ConfigurationError("retry_uncertain requires a fallback decision model")
-        step = Step(op, op, name, ("text",), question, options, fallback=fallback)
+        step = Step(
+            op, op, name, ("text",), question, options, nullable=nullable, fallback=fallback
+        )
         sources, one = self._sources(inputs)
 
         def run(s):
@@ -448,12 +457,44 @@ class AI(dg.ConfigurableResource):
 
     @overload
     def decide(
-        self, inputs: Input, question: str, *, details: Literal[False] = ..., **kw
+        self,
+        inputs: Input,
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[False] = ...,
+        **kw,
     ) -> bool: ...
     @overload
     def decide(
-        self, inputs: Iterable[Input], question: str, *, details: Literal[False] = ..., **kw
+        self,
+        inputs: Iterable[Input],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[False] = ...,
+        **kw,
     ) -> list[bool]: ...
+    @overload
+    def decide(
+        self,
+        inputs: Input,
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> bool | None: ...
+    @overload
+    def decide(
+        self,
+        inputs: Iterable[Input],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> list[bool | None]: ...
     @overload
     def decide(
         self, inputs: Input, question: str, *, details: Literal[True], **kw
@@ -470,19 +511,21 @@ class AI(dg.ConfigurableResource):
         *,
         instructions="",
         details=False,
+        nullable=False,
         model=None,
         fallback="",
         threshold=None,
         retry_uncertain=None,
         **kw,
     ):
-        """Answer a yes-or-no question. Use details=True for the probability of yes."""
+        """Return a Boolean. With nullable=True, abstentions and uncertain answers return None."""
         return self._direct(
             inputs,
             "decide",
             criteria(question, instructions),
             model=model,
             details=details,
+            nullable=nullable,
             fallback=fallback,
             threshold=threshold,
             retry_uncertain=retry_uncertain,
@@ -491,7 +534,13 @@ class AI(dg.ConfigurableResource):
 
     @overload
     def classify(
-        self, inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+        self,
+        inputs: Input,
+        choices: Sequence[V] | type[V],
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[False] = ...,
+        **kw,
     ) -> V: ...
     @overload
     def classify(
@@ -500,8 +549,29 @@ class AI(dg.ConfigurableResource):
         choices: Sequence[V] | type[V],
         *,
         details: Literal[False] = ...,
+        nullable: Literal[False] = ...,
         **kw,
     ) -> list[V]: ...
+    @overload
+    def classify(
+        self,
+        inputs: Input,
+        choices: Sequence[V] | type[V],
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> V | None: ...
+    @overload
+    def classify(
+        self,
+        inputs: Iterable[Input],
+        choices: Sequence[V] | type[V],
+        *,
+        details: Literal[False] = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> list[V | None]: ...
     @overload
     def classify(
         self, inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[True], **kw
@@ -523,15 +593,35 @@ class AI(dg.ConfigurableResource):
         *,
         instructions="",
         key=None,
-        question="Select exactly one option",
+        question=None,
+        threshold=None,
         details=False,
+        nullable=False,
         model=None,
         fallback="",
         min_confidence=None,
         retry_uncertain=None,
         **kw,
     ):
-        """Choose exactly one of the given objects. Only its key goes to the decision model."""
+        """Select one supplied choice, or use bool for a yes-or-no decision."""
+        if choices is bool:
+            if key is not None or min_confidence is not None:
+                raise ConfigurationError("use threshold for a Boolean classification")
+            return self.decide(
+                inputs,
+                criteria(question, instructions),
+                model=model,
+                fallback=fallback,
+                threshold=threshold,
+                nullable=nullable,
+                details=details,
+                retry_uncertain=retry_uncertain,
+                **kw,
+            )
+        if threshold is not None:
+            raise ConfigurationError("use min_confidence for a categorical classification")
+        if question is None:
+            question = "Select exactly one option"
         return self._choose(
             inputs,
             "classify",
@@ -540,6 +630,7 @@ class AI(dg.ConfigurableResource):
             criteria(question, instructions),
             model=model,
             details=details,
+            nullable=nullable,
             fallback=fallback,
             min_confidence=min_confidence,
             retry_uncertain=retry_uncertain,

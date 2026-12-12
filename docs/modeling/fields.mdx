@@ -57,7 +57,7 @@ The same call can run inside any [Dagster asset](/dagster/assets). The upstream 
 
 The [example project](/start/demo) defines `Commitment` with the four fields above and an additional Boolean, `accepted`. The `AI` client uses the local task parser to find each record and a decision model to check acceptance.
 
-```python {15}
+```python {11}
 import dagster as dg
 from customer_intelligence.models import Commitment
 from dagster_context import AI
@@ -67,14 +67,16 @@ def transcript():
     return "Alex: I’ll prepare the report by Monday."
 
 @dg.asset
-def commitments(transcript):
-    ai = AI(
-        llm="fixture:tasks-v1",
-        decision_model="fixture:decisions-v1",
-    )
+def commitments(transcript, ai: AI):
     return ai.extract(transcript, Commitment)
 
-run = dg.materialize_to_memory([transcript, commitments])
+models = AI(
+    llm="fixture:tasks-v1",
+    decision_model="fixture:decisions-v1",
+)
+run = dg.materialize_to_memory(
+    [transcript, commitments], resources={"ai": models}
+)
 print(run.output_for_node("commitments")[0].task)
 ```
 

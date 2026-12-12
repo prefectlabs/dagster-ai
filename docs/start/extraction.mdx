@@ -27,34 +27,39 @@ There are three topic mentions across two tickets. The second ticket contributes
 
 An **asset** is a dataset. In Python, `@dg.asset` marks the function that produces it. When you ask Dagster to produce an asset, Dagster calls that process **materialization**.
 
-The first asset reads two messages and calls [`redact`](/functions/redact) before it returns them. Only the cleaned text becomes the `tickets` dataset. The second asset declares `tickets` as a parameter, so Dagster supplies the first asset’s result.
+The first asset reads two messages and calls [`redact`](/functions/redact) before it returns them. Only the cleaned text becomes the `tickets` dataset. The `ticket_topics` asset takes two inputs. Dagster passes the cleaned messages as `tickets`. It also supplies `ai: AI`, a [resource](/dagster/assets#resources) shared by both assets. Configure the models once in `resources` when you run the pipeline.
 
 [`label`](/functions/label) takes the cleaned tickets and a list of possible topics. It returns one list for each ticket, in order. Python’s `Counter` adds up the mentions. The sample model `fixture:decisions-v1` matches the topic names in the text. The setting `require_redaction=True` blocks a model request if it still contains a recognized sensitive value.
 
-```python {10,18,23}
-import dagster as dg
-from dagster_context import AI, redact
+```python {14,19,24}
+from collections import Counter
 
-@dg.asset
-def tickets():
+import dagster as dg
+
+from dagster_context import AI
+
+@dg.asset(kinds={"python", "redaction"})
+def tickets(ai: AI):
+    """Remove customer contact details."""
     inbox = [
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return redact(inbox)
+    return ai.redact(inbox)
 
-@dg.asset
-def ticket_topics(tickets):
-    ai = AI(
-        decision_model="fixture:decisions-v1",
-        require_redaction=True,
-    )
+@dg.asset(kinds={"AI", "label"})
+def ticket_topics(tickets, ai: AI):
+    """Label tickets by topic."""
     return ai.label(tickets, ["billing", "pricing", "security"])
 
 if __name__ == "__main__":
-    from collections import Counter
-
-    result = dg.materialize_to_memory([tickets, ticket_topics])
+    result = dg.materialize_to_memory(
+        [tickets, ticket_topics],
+        resources={"ai": AI(
+            decision_model="fixture:decisions-v1",
+            require_redaction=True,
+        )},
+    )
     for ticket in result.output_for_node("tickets"):
         print(ticket)
     topics = result.output_for_node("ticket_topics")
@@ -80,6 +85,6 @@ Dagster Context records these counts automatically. The script uses `materialize
 
 ## Store the results
 
-The [semantic search recipe](/recipes/semantic-search) joins the topics with the redacted tickets, adds an embedding column and writes the result to DuckDB. The final asset, `ticket_index`, depends on both earlier datasets.
+The [semantic search recipe](/recipes/semantic-search) joins the topics with the redacted tickets, adds an embedding column and writes the result to DuckDB. Dagster can refresh `ticket_topics` and `ticket_embeddings` independently. The `ticket_index` asset combines both with the cleaned text.
 
 ![The ticket pipeline in Dagster with ticket_index downstream of the two quickstart assets](/images/ticketgraph.png)
