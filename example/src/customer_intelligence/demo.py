@@ -5,7 +5,7 @@ import json
 import time
 from pathlib import Path
 
-from dagster_context import Vector
+from dagster_context import Vector, retrieve
 
 from .agent import ReminderTools
 from .models import Commitment, crm
@@ -22,10 +22,9 @@ def search():
         vectors = [
             Vector.model_validate(x) for x in json.loads(current(con, "acme", "turn_vectors")[2])
         ]
-    best = max(vectors, key=query.similarity)
-    source = calls("acme", settings("acme"))[0]
-    assert best.version == source.version and best.source_id == source.id
-    return source.text[best.start : best.end]
+    sources = calls("acme", settings("acme"))
+    hits = retrieve(query, vectors, sources, k=1)
+    return hits[0].text if hits else "No match"
 
 
 def seed():

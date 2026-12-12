@@ -46,6 +46,10 @@ print(result.output_for_node("ticket_topics"))
 
 To register these assets in a project, pass the same assets and resources to `dg.Definitions`. Dagster can load their definitions without invoking any models.
 
+## Materialization events
+
+Open **Events** on a materialized asset to see [token usage, elapsed time and cache hits](/dagster/metadata). The two calling styles above produce the same metadata. You can add application counts, such as the number of tickets that need review, alongside it.
+
 ## Asset boundaries
 
 Separate datasets when their inputs change at different times. In the [customer follow-up demo](/start/demo), one asset extracts tasks from transcripts. Another resolves their status using later messages. A third filters the result according to a reminder policy.

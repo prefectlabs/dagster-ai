@@ -1,0 +1,48 @@
+---
+title: "Choosing an operation"
+sidebarTitle: "Overview"
+description: "Start with the result your next asset needs."
+---
+
+A support ticket says “Does pricing include a security review?” The routing table needs **one team**. The search index needs **every relevant topic**. Both start with the same sentence.
+
+`classify` chooses exactly one option. `label` returns all the options that apply. The distinction is visible in the Python result.
+
+```python {6,7}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+ticket = "Does pricing include a security review?"
+
+print(ai.classify(ticket, ["security", "billing", "other"]))
+print(ai.label(ticket, ["billing", "pricing", "security"]))
+```
+
+```text Output
+security
+['pricing', 'security']
+```
+
+The local example matches words in the ticket. A deployed model can use `instructions` to apply your routing policy. The downstream asset gets the same Python types in either case.
+
+## A vocabulary for AI pipelines
+
+| What you need | Operation | One input produces |
+| --- | --- | --- |
+| One normalized value | [`cast`](/functions/cast) | One value of type `T` |
+| All mentions of an entity | [`extract`](/modeling/fields) | A list of `T` |
+| One owner | [`classify`](/functions/classify) | A supplied choice |
+| All applicable topics | [`label`](/functions/label) | A subset in the original order |
+| An answer to a yes-or-no question | [`decide`](/functions/decide) | A Boolean |
+| Severity on an ordered scale | [`score`](/functions/score) | A number |
+| More columns on an existing record | [`enrich`](/start/decisions) | An extended record |
+| A shorter description | [`summarize`](/functions/summarize) | A string |
+| A search vector | [`embed`](/modeling/embeddings) | A vector with source coordinates |
+
+These operations follow the functional API developed at Prefect in [Marvin](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md). In Dagster, the output can become a dataset that other assets load, check and refresh independently.
+
+## Where the model goes
+
+Give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
+
+The [Dagster resource](/dagster/assets#resources) keeps those settings in one place. You can [override a model](/providers/generation) for a call or a decision field. Once the asset runs, its [materialization event](/dagster/metadata) shows the work it did.

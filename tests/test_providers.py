@@ -303,3 +303,27 @@ def test_provider_name_planning_without_credentials(model, monkeypatch):
     plan = ai.plan(Commitment)
     assert [s["model"] for s in plan] == [model, JEV]
     assert ai.stats.calls == 0
+
+
+def test_jev_score_and_confidence(transport):
+    ai, requests, replies = transport
+    replies.append(
+        response(
+            {
+                "q": {
+                    "type": "score",
+                    "score": 1.7,
+                    "confidence": 0.61,
+                    "probabilities": {"0": 0.0, "1": 0.3, "2": 0.7},
+                    "legend": {"0": "none", "1": "partial", "2": "outage"},
+                }
+            }
+        )
+    )
+    levels = ["none", "partial", "outage"]
+    answer = ai.score("abc", levels, details=True)
+    assert answer.value == 1.7 and answer.confidence == 0.61 and answer.probabilities["2"] == 0.7
+    assert requests[0][1]["json"]["questions"]["q"]["criteria"] == levels
+    assert ai.stats.input_tokens == 10 and ai.stats.output_tokens == 1
+    assert ai.score("abc", levels, min_confidence=0.7, details=True).value is None
+    assert len(requests) == 1

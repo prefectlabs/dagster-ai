@@ -3,7 +3,7 @@ title: "Data types"
 description: "Python objects for sources, predictions, provider requests and Dagster integration."
 ---
 
-The following types are available from `dagster_context`. User-defined records inherit from Pydantic’s `BaseModel`.
+The following types are available from `dagster_context`. Enrichment uses subclasses of Pydantic’s `BaseModel`. Cast and extract also accept scalar types and simple dataclasses.
 
 ## Sources and evidence
 
@@ -12,9 +12,16 @@ The following types are available from `dagster_context`. User-defined records i
 | `Source` | Required strings `id`, `version` and `text`. Optional `account=""` and `timestamp=0`. `local(text)` derives an ID from content. `cite(quote)` verifies a unique passage |
 | `Citation` | `source_id`, `version`, `start`, `end`, `quote`, `account` and `timestamp`. `verify(source)` returns a Boolean |
 | `Chunk` | `source`, `start`, `end` and computed `text` |
-| `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end` and `space`. `similarity(other)` returns a dot product after checking compatibility |
+| `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end`, `fingerprint`, `account`, `input_type` and `space`. `similarity(other)` returns a dot product after checking compatibility |
+| `Passage` | `source_id`, `version`, `account`, `start`, `end`, `text` and cosine `score` |
 
 Offsets use Python slice conventions. See [citation verification](/modeling/sources#citation-verification) for source revisions and [embeddings](/modeling/embeddings) for vector spaces.
+
+## Decision details
+
+`Decision[T]` holds an optional `value`, `resolved`, `reason`, `model`, `cached`, `p_yes`, `confidence` and `probabilities`. A resolved Boolean can be false. A resolved label set can be empty. See [confidence and review](/providers/decisions) for the signals available by operation.
+
+Use `Annotated[float, Rubric("low", "medium", "high")]` to define a [decision score](/functions/score) in a model. The levels are ordered and numbered from zero.
 
 ## Provider adapters
 
@@ -23,14 +30,14 @@ Use a [Pydantic AI model ID](/providers/generation) for a supported provider. Fo
 | Object | Contract |
 | --- | --- |
 | `Request` | An opaque `key`, `operation`, authorized `state`, `question`, `options`, `schema`, `timeout` and `max_tokens` |
-| `Reply` | The same `key` and a `value`. Optional `confidence`, `probabilities`, `tokens`, `revision` and `finish`. Successful finish is `"complete"` |
-| `Stats` | Per-model `requests`, per-field `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `tokens` and `estimated_cost`. Derived totals include `calls` and `generations` |
+| `Reply` | The same `key` and a `value`. Optional `confidence`, `probabilities`, `input_tokens`, `output_tokens`, `tokens`, `revision` and `finish`. Successful finish is `"complete"` |
+| `Stats` | Per-model `requests`, per-field `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `input_tokens`, `output_tokens`, `tokens` and `estimated_cost`. Derived totals include `calls` and `generations` |
 
 A [decision adapter](/providers/custom) returns a Boolean or probability for `decide`, a single option for `classify` and a mapping from every label to a membership answer for `label`. A generator returns a list of fact dictionaries. An embedder returns a nonempty list of finite numbers.
 
 ## Dagster integration
 
-`report(context, ai, count, rows, output)` attaches numeric metadata and a provenance digest to a Dagster asset event. Pass the input count, output rows and output class.
+[Model usage](/dagster/metadata) appears automatically on each single-asset output. Use `metadata_for(asset_key)` as a context manager for a selected output in a multi-asset. The optional `report(context, ai, count, rows, output)` helper adds the original demo’s unprefixed counters for an entire client and the supplied row counts.
 
 `extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` returns a partitioned asset definition. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset configured in YAML.
 

@@ -1,0 +1,56 @@
+---
+title: "Classify"
+description: "Route each input to exactly one of the available options."
+---
+
+A support desk can assign each ticket to one queue. `classify` returns a member of the choices you give it. Include a catch-all queue if the others cover only part of your inbox.
+
+```python {5}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+teams = ["billing", "security", "other"]
+print(ai.classify("Please review our billing terms", teams))
+```
+
+```text Output
+billing
+```
+
+A string enum works too. Passing the class gives you an enum member back. A `Literal` type supplies the allowed values directly.
+
+## Choices from an asset
+
+The queue directory might already live in a database. If a ticket belongs to the billing team, the next step needs its queue ID. Give `classify` the rows themselves and use `key` to select the name the decision model may see. The result is the original row, including the ID that stayed local.
+
+```python {13,14}
+import dagster as dg
+from dagster_context import AI
+
+@dg.asset
+def queues():
+    return [
+        {"name": "billing", "id": 42},
+        {"name": "security", "id": 73},
+    ]
+
+@dg.asset
+def queue_id(queues, ai: AI):
+    ticket = "Can I export my billing history?"
+    queue = ai.classify(ticket, queues, key=lambda row: row["name"])
+    return queue["id"]
+
+run = dg.materialize_to_memory(
+    [queues, queue_id],
+    resources={"ai": AI(decision_model="fixture:decisions-v1")},
+)
+print(run.output_for_node("queue_id"))
+```
+
+```text Output
+42
+```
+
+Each key must be a unique nonempty string. On a cache hit, Dagster Context looks up the selected key in the current rows. Changing an internal ID alone keeps the prediction reusable.
+
+For several topics per ticket, use [`label`](/functions/label). For a queue that requires manual review when two teams are equally likely, use a [confidence cutoff](/providers/decisions).

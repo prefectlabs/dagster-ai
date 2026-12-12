@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -105,6 +105,9 @@ class Vector(BaseModel):
     start: int
     end: int
     space: str
+    fingerprint: str = ""
+    input_type: str = "document"
+    account: str = ""
 
     def similarity(self, other: "Vector") -> float:
         if (self.space, self.dimensions) != (other.space, other.dimensions):
@@ -130,6 +133,8 @@ class Reply(BaseModel):
     value: Any
     confidence: float | None = Field(default=None, ge=0, le=1)
     probabilities: dict[str, float] | None = None
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
     tokens: int | None = Field(default=None, ge=0)
     revision: str = ""
     finish: str = "complete"
@@ -143,6 +148,8 @@ class Stats:
     unresolved: int = 0
     errors: int = 0
     elapsed_ms: float = 0
+    input_tokens: int | None = 0
+    output_tokens: int | None = 0
     tokens: int | None = 0
     estimated_cost: float | None = 0
 
@@ -153,3 +160,23 @@ class Stats:
     @property
     def generations(self):
         return self.judgments.get("generate", 0)
+
+
+V = TypeVar("V")
+
+
+@dataclass(frozen=True)
+class Decision(Generic[V]):
+    """Optional answer details. Missing evidence and a negative answer are distinct."""
+
+    value: V | None
+    model: str
+    cached: bool
+    confidence: float | None = None
+    probabilities: dict[str, float] | None = None
+    p_yes: float | dict[str, float | None] | None = None
+    reason: str | None = None
+
+    @property
+    def resolved(self) -> bool:
+        return self.value is not None

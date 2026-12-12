@@ -20,7 +20,7 @@ class DemoAI(AI):
 
 def client():
     return DemoAI(
-        generator="fixture:tasks-v1",
+        llm="fixture:tasks-v1",
         decision_model="fixture:decisions-v1",
         embedding_model="fixture:hash-v1",
         cache_path=str(ROOT / "cache.sqlite"),

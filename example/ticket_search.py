@@ -46,9 +46,6 @@ def ticket_index(context, tickets, ticket_topics):
         {
             "Table preview": dg.MetadataValue.md(preview),
             "Rows": len(rows),
-            "Embedding model": ai.embedding_model,
-            "Model calls": ai.stats.calls,
-            "Cache hits": ai.stats.hits,
         }
     )
     return len(rows)

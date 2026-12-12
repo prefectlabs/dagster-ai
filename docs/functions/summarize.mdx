@@ -1,0 +1,23 @@
+---
+title: "Summarize"
+description: "Write a short description for each document."
+---
+
+A queue can show a one-line preview alongside the original ticket. `summarize` returns one string per input and keeps the original order. Use `instructions` to specify the audience, length or facts to retain.
+
+```python {8}
+from dagster_context import AI
+
+ai = AI(llm="fixture:text-v1")
+tickets = [
+    "I need a copy of my invoice. Can you help?",
+    "My export is empty. I tried it twice.",
+]
+print(ai.summarize(tickets, instructions="Keep the main problem."))
+```
+
+```text Output
+['I need a copy of my invoice.', 'My export is empty.']
+```
+
+The local fixture takes the first sentence. A [language model](/providers/generation) can rewrite the text. Keep the source alongside the summary when people need to verify it. Use [`extract`](/modeling/fields) for individual facts with exact quotations.

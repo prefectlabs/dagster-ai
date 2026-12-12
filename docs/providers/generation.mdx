@@ -7,8 +7,8 @@ Dagster Context accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/mod
 
 | Setting | Purpose | Example |
 | --- | --- | --- |
-| `generator` | Find records and write open-ended fields | `openai:gpt-4o-mini` |
-| `decision_model` | Answer yes or no, choose one option, assign labels | `typesafe:jev-latest` |
+| `llm` | Find records and write open-ended fields | `openai:gpt-4o-mini` |
+| `decision_model` | Decide, classify, label and score | `typesafe:jev-latest` |
 | `embedding_model` | Compute vectors for documents and queries | `openai:text-embedding-3-small` |
 
 ## Configuration
@@ -24,7 +24,7 @@ decisions = "typesafe:jev-latest"
 vectors = "openai:text-embedding-3-small"
 
 ai = AI(
-    generator=writer,
+    llm=writer,
     decision_model=decisions,
     embedding_model=vectors,
     allow_external=True,
@@ -47,6 +47,33 @@ The package includes the OpenAI, Anthropic, Google and TypeSafe integrations. In
 uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
 ```
 
+## Overrides
+
+`model=` changes the model for a single call. `summarize` uses the LLM, `classify` the decision model and `embed` the embedding model. The following client uses the three local defaults for the ticket example and switches classifiers for one question.
+
+```python {4,5,6}
+from dagster_context import AI
+
+ai = AI(
+    llm="fixture:text-v1",
+    decision_model="fixture:decisions-v1",
+    embedding_model="fixture:tickets-v1",
+)
+ticket = "Billing history is missing. Please help."
+print(ai.summarize(ticket))
+teams = ["billing", "other"]
+print(ai.classify(ticket, teams, model="fixture:local-routing-v3"))
+print(ai.embed(ticket).values)
+```
+
+```text Output
+Billing history is missing.
+billing
+[1.0, 0.0, 0.0, 1.0]
+```
+
+For a mixed record, pass `llm` and `decision_model` separately. [Field settings](/modeling/routing) take priority over those defaults. Every override must meet the same provider and access rules.
+
 ## Structured generation
 
 A **generator** is the model that identifies records in a document and fills fields like a task description or a due date. The [extraction](/modeling/fields) schema determines what Pydantic AI requests as [structured output](https://pydantic.dev/docs/ai/core-concepts/output/).
@@ -58,7 +85,7 @@ from customer_intelligence.models import Commitment
 from dagster_context import AI
 
 ai = AI(
-    generator="fixture:tasks-v1",
+    llm="fixture:tasks-v1",
     decision_model="fixture:decisions-v1",
 )
 facts, decision = ai.plan(Commitment)

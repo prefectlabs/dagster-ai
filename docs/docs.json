@@ -24,19 +24,33 @@
             ]
           },
           {
-            "group": "Transformations",
+            "group": "AI operations",
             "pages": [
-              "providers/decisions",
+              "functions/overview",
+              "functions/cast",
               "modeling/fields",
+              "functions/classify",
+              "functions/label",
+              "functions/decide",
+              "functions/score",
               "start/decisions",
-              "modeling/embeddings",
+              "functions/summarize",
+              "modeling/embeddings"
+            ]
+          },
+          {
+            "group": "Working with data",
+            "pages": [
+              "modeling/collections",
               "modeling/sources",
-              "modeling/collections"
+              "providers/decisions",
+              "functions/retrieval"
             ]
           },
           {
             "group": "Dagster pipelines",
             "pages": [
+              "dagster/metadata",
               "start/demo",
               "dagster/storage",
               "dagster/checks",
@@ -53,7 +67,7 @@
             ]
           },
           {
-            "group": "Operations",
+            "group": "Running in production",
             "pages": [
               "operations/provenance",
               "operations/costs",

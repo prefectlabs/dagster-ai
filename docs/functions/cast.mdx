@@ -1,0 +1,57 @@
+---
+title: "Cast"
+description: "Normalize a free-form answer into one typed value."
+---
+
+A survey asks respondents how much they spent. One person writes “three hundred dollars.” The revenue table needs a number. `cast` interprets the whole answer as a single value of the requested type.
+
+```python {4}
+from dagster_context import AI
+
+ai = AI(llm="fixture:text-v1")
+print(ai.cast("three hundred dollars", float))
+```
+
+```text Output
+300.0
+```
+
+If the text contains several purchases and each should become its own row, use [`extract`](/modeling/fields). Both examples use a small local fixture that recognizes these sample inputs.
+
+## Structured values
+
+A single value can have several fields. A location column, for example, can hold the city and state together. Use a dataclass or Pydantic model to define the result.
+
+```python {10}
+from dataclasses import dataclass
+from dagster_context import AI
+
+@dataclass
+class Location:
+    city: str
+    state: str
+
+ai = AI(llm="fixture:text-v1")
+print(ai.cast("NYC", Location))
+```
+
+```text Output
+Location(city='New York', state='New York')
+```
+
+For a string, specify the format with `instructions`. Leaving out the target type selects `str`.
+
+```python {4}
+from dagster_context import AI
+
+ai = AI(llm="fixture:text-v1")
+print(ai.cast("NYC", instructions="Full city and state."))
+```
+
+```text Output
+New York, New York
+```
+
+## Closed sets
+
+A `bool` target requires a question in `instructions`. A string enum or `Literal` selects one option. A list of either selects a subset. These casts use [decision models](/providers/decisions), including when the type appears inside a record. A model response with the wrong number of records raises `InvalidResponse`.

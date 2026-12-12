@@ -40,7 +40,7 @@ Requests sent: 0
 
 `retries=1` permits one additional attempt after a transient failure. Once those attempts are exhausted, an optional `fallback` can answer the same question with the same authorized inputs. For a field, use the [`fallbacks` mapping](/operations/configuration). Every fallback must be an approved decision model with the required capability.
 
-An abstention, a malformed response or a denied request stops the operation. Consider provider and Dagster retry settings together when estimating the cost of a failed job.
+An abstention follows the [review policy](/providers/decisions). A second opinion on uncertainty requires `retry_uncertain=True` and a compatible fallback. A malformed response or a denied request stops the operation. Consider provider and Dagster retry settings together when estimating the cost of a failed job.
 
 ## Recovery in Dagster
 

@@ -14,7 +14,7 @@ from customer_intelligence.models import Commitment
 from dagster_context import AI, Source
 
 ai = AI(
-    generator="fixture:tasks-v1",
+    llm="fixture:tasks-v1",
     decision_model="fixture:decisions-v1",
 )
 call = Source(id="17", version="2", text="Good morning.")
@@ -28,6 +28,8 @@ print(entry["id"], entry["version"], entry["records"])
 17 2 []
 ```
 
+The `citations` list holds one group of verified source passages per record, even for primitive types like `float`. The manifest includes supporting text. Apply the same access controls as the original data.
+
 Each successful extraction replaces the current manifest for that type and scope. Supply the complete collection for the partition. An empty collection clears its current entries. A failed batch preserves the last successful manifest.
 
 Record IDs incorporate the source version and extracted facts. To match a task across revisions, use a reliable business key from the source system.
@@ -38,7 +40,8 @@ Record IDs incorporate the source version and extracted facts. To match a task a
 | --- | --- |
 | Source content or version | Recompute facts and affected decisions |
 | One decision’s criteria, options or model revision | Recompute that decision and any dependent fields whose inputs change |
-| Boolean threshold | Reapply the cutoff to the cached probability |
+| Shared instructions | Recompute the generation and decisions that received them |
+| Boolean threshold or minimum confidence | Reapply the cutoff to the cached probability |
 | Query versus document input | Compute the corresponding embedding |
 | Embedding model | Rebuild the vectors in the new space |
 | Client access scope | Use a separate cache namespace |
@@ -47,6 +50,6 @@ The cache key includes the authorized input values, source identity, model bindi
 
 ## Dagster metadata
 
-`report` attaches counts, elapsed time, model versions and a provenance digest to an asset event. The private SQLite `entries` table stores the corresponding trace under the `runs` kind. Use the same scope and digest to retrieve it.
+Every operation in an ordinary asset automatically attaches [model usage](/dagster/metadata) and opaque references under `ai/provenance`. With a persistent `cache_path`, the private SQLite `entries` table stores the corresponding traces under the `runs` kind. Use `ai.provenance(reference)` with the same cache path and access scope to look up one reference. Without a path, those traces live only in the client’s memory. The demo also uses `report` to store an aggregate trace for each scoped client.
 
 `ai.trace` exposes the current client’s attempt records. For Booleans and labels it preserves the probability of yes. A classification can include the option distribution and the provider’s confidence separately. Cached records and traces require [controlled storage](/operations/privacy).

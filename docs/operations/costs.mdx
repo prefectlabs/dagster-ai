@@ -49,4 +49,4 @@ A non-fixture request reserves the size of the serialized request in bytes plus 
 
 An adapter can supply `estimated_cost` per invocation. A configured `max_cost` blocks requests with unknown prices. The built-in Pydantic AI integrations leave price unknown. A missing usage report also leaves the token total unknown. Local fixtures report zero cost.
 
-Use provider-side billing controls for monetary limits. An SDK may retry internally, particularly for embeddings, so a client-side request count can differ from the provider’s billing records. The [Dagster metadata](/operations/provenance) reports the client’s counters.
+Use provider-side billing controls for monetary limits. An SDK may retry internally, particularly for embeddings, so a client-side request count can differ from the provider’s billing records. The [Dagster metadata](/dagster/metadata) reports the work performed in each asset. Its elapsed time measures public calls, so parallel requests in a single batch overlap.

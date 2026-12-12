@@ -11,7 +11,11 @@ Dagster Context accepts individual inputs and iterables. A string counts as one 
 
 | Operation | One input | Multiple inputs |
 | --- | --- | --- |
+| `cast` | `T` | `list[T]` |
 | `extract` | `list[T]` | One combined `list[T]` |
+| `extract.map` | Takes a collection | `list[list[T]]` |
+| `summarize` | `str` | `list[str]` |
+| `score` | `float` | `list[float]` |
 | `enrich` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
 | `classify` | `str` | `list[str]` |
@@ -38,6 +42,25 @@ print(topics)
 An extraction batch takes [versioned sources](/modeling/sources). The client processes each document independently. A document with no findings remains in the [source manifest](/operations/provenance), even though it contributes no rows to the result.
 
 Enrichment requires records of the same input type. Each record receives the same additional context. Use a separate batch per account to keep customer correspondence isolated.
+
+Use `extract.map` to keep one list per source. The empty middle list below keeps the amounts aligned with their receipts. A single batch updates the manifest for all three receipts.
+
+```python {9}
+from dagster_context import AI, Source
+
+ai = AI(llm="fixture:text-v1")
+receipts = [
+    Source(id="1", version="1", text="Paid $50 and $6 tax"),
+    Source(id="2", version="1", text="Payment pending"),
+    Source(id="3", version="1", text="Paid $12"),
+]
+amounts = ai.extract.map(receipts, float, instructions="Monetary")
+print(amounts)
+```
+
+```text Output
+[[50.0, 6.0], [], [12.0]]
+```
 
 ## Execution
 

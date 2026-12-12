@@ -22,3 +22,19 @@ def verify(ai: AI, candidate: Candidate, source: Source) -> None:
     assert_type(classify("x", choices=["a"]), str)
     assert_type(decide(["x"], question="?"), list[bool])
     assert_type(enrich([candidate], Reviewed), list[Reviewed])
+
+
+def verify_operations(ai: AI, source: Source) -> None:
+    from dagster_context import Decision, cast, extract, score, summarize
+
+    assert_type(ai.cast("text", int), int)
+    assert_type(cast(["text"], int), list[int])
+    assert_type(extract(source, float), list[float])
+    assert_type(ai.extract.map([source], int), list[list[int]])
+    assert_type(extract.map([source], instructions="Find emails"), list[list[str]])
+    assert_type(summarize(["one"]), list[str])
+    assert_type(ai.classify("x", ["one", "two"], details=True), Decision[str])
+    assert_type(ai.label(["x"], ["one", "two"], details=True), list[Decision[list[str]]])
+    assert_type(decide("text", "yes?", details=True), Decision[bool])
+    assert_type(ai.score("text", ["low", "high"]), float)
+    assert_type(score(["text"], ["low", "high"], details=True), list[Decision[float]])

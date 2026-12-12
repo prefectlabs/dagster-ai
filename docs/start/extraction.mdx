@@ -15,7 +15,7 @@ from dagster_context import label
 ticket = "Does pricing include a security review?"
 topics = label(
     ticket,
-    labels=["billing", "pricing", "security"],
+    ["billing", "pricing", "security"],
     decision_model="fixture:decisions-v1",
 )
 print(topics)
@@ -49,7 +49,7 @@ def tickets():
 def ticket_topics(tickets):
     return label(
         tickets,
-        labels=["billing", "pricing", "security"],
+        ["billing", "pricing", "security"],
         decision_model="fixture:decisions-v1",
     )
 
@@ -76,6 +76,14 @@ uv run --no-editable example/quickstart.py
 | Does pricing include a security review? | pricing, security |
 
 Add `"history"` to the list of labels in `example/quickstart.py` and run it again. The first ticket now has two topics.
+
+## Inspect model usage
+
+Each ticket has three possible topics. The model answers three questions in one call per ticket. Two tickets therefore produce **six decisions in two calls**. The local rules use zero tokens.
+
+Dagster Context attaches these numbers to the asset automatically. The in-memory run above ends when Python exits. The [persistent example](/recipes/semantic-search) keeps the same events available in the Dagster UI.
+
+![The ticket_topics event in Dagster shows two model calls, six decisions and zero generations](/images/ticket_topics.png)
 
 ## Store the results
 

@@ -14,6 +14,11 @@
 | Delegate model access to Pydantic AI. | Model IDs work with the provider dependencies and credentials for their role. The Decisions API preserves Noul probabilities and keyed choices. The worker checks the model class before dispatch. Tests exercise Pydantic AI clients with simulated network responses. |
 | Introduce one Dagster asset inside a real three-asset pipeline. | The welcome page shows the graph, labeling function and resulting rows. The two-asset quickstart runs in memory. Only the search recipe requires persistent storage. |
 | Store the ticket embedding in a DuckDB array. | A small fixed vocabulary makes the numbers and example queries reproducible. Cosine search scans the table. Trained retrieval quality and a physical vector index remain separate evaluation tasks. |
+| Carry forward Marvin’s result shapes. | One cast, many findings and original-object choices make downstream row counts and keys predictable. Preserve grouped empty results and keep evidence in the private manifest when the public type has no citation. |
+| Route each operation to one of three defaults. | An explicit LLM handles open fields, a decision model handles closed judgments and rubric scores, and an embedder supplies vectors. No implicit spending or generative fallback. Shared instructions affect both requests and cache keys. |
+| Keep confidence separate from probability. | A minimum confidence can hold back choices and scores. A Boolean uses probability of yes. Secondary decisions on uncertainty require opt-in. Thresholds require calibration. |
+| Emit usage per Dagster output. | Collect dispatched attempts in the public operation, then merge counts in Dagster’s output metadata. Unknown usage stays unknown. Explicit attribution avoids double charging multi-assets. Private trace retrieval requires the same storage and scope. |
+| Provide a small retrieval path. | Version checks, cosine ranking and byte-bounded JSON preserve evidence without a vector database. Large-scale search, reranking, access control and provider-specific token budgets belong to the deployment. Defer speech until an audio workflow needs it. |
 
 ## Before adoption
 

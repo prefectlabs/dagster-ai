@@ -1,19 +1,23 @@
 """Maintain typed information as Dagster assets."""
 
-from collections.abc import Iterable
-from typing import overload
+from collections.abc import Iterable, Sequence
+from typing import Literal, overload
 
 from pydantic import BaseModel
 
 from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
-from .client import AI, Input, T, chunk
+from .client import AI, Extraction, Input, T, V, _client, chunk
 from .component import ExtractComponent, extraction_asset, report
+from .plan import Rubric
+from .retrieval import Passage, pack, retrieve
+from .telemetry import metadata_for
 from .types import (
     BudgetExceeded,
     Chunk,
     Citation,
     ConfigurationError,
     ContextError,
+    Decision,
     ExecutionError,
     InvalidResponse,
     Reply,
@@ -25,13 +29,27 @@ from .types import (
     Vector,
 )
 
-
-def _client(kwargs):
-    return AI(**{k: kwargs.pop(k) for k in list(kwargs) if k in AI.model_fields})
+extract = Extraction()
 
 
-def extract(inputs: Input | Iterable[Source], output: type[T], **kwargs) -> list[T]:
-    return _client(kwargs).extract(inputs, output, **kwargs)
+@overload
+def cast(inputs: Input, target: type[V], **kwargs) -> V: ...
+@overload
+def cast(inputs: Iterable[Input], target: type[V], **kwargs) -> list[V]: ...
+@overload
+def cast(inputs: Input, *, instructions: str, **kwargs) -> str: ...
+@overload
+def cast(inputs: Iterable[Input], *, instructions: str, **kwargs) -> list[str]: ...
+def cast(inputs, target=str, *, instructions="", model=None, **kwargs):
+    return _client(kwargs).cast(inputs, target, instructions=instructions, model=model, **kwargs)
+
+
+@overload
+def summarize(inputs: Input, **kwargs) -> str: ...
+@overload
+def summarize(inputs: Iterable[Input], **kwargs) -> list[str]: ...
+def summarize(inputs, *, instructions="", model=None, **kwargs):
+    return _client(kwargs).summarize(inputs, instructions=instructions, model=model, **kwargs)
 
 
 @overload
@@ -43,27 +61,177 @@ def enrich(records, output, **kwargs):
 
 
 @overload
-def decide(inputs: Input, **kwargs) -> bool: ...
+def decide(inputs: Input, question: str, *, details: Literal[False] = ..., **kw) -> bool: ...
 @overload
-def decide(inputs: Iterable[Input], **kwargs) -> list[bool]: ...
-def decide(inputs, **kwargs):
-    return _client(kwargs).decide(inputs, **kwargs)
+def decide(
+    inputs: Iterable[Input], question: str, *, details: Literal[False] = ..., **kw
+) -> list[bool]: ...
+@overload
+def decide(inputs: Input, question: str, *, details: Literal[True], **kw) -> Decision[bool]: ...
+@overload
+def decide(
+    inputs: Iterable[Input], question: str, *, details: Literal[True], **kw
+) -> list[Decision[bool]]: ...
+def decide(
+    inputs,
+    question,
+    *,
+    instructions="",
+    details=False,
+    model=None,
+    fallback="",
+    threshold=None,
+    retry_uncertain=None,
+    **kw,
+):
+    """Answer a yes-or-no question. Use details=True for the probability of yes."""
+    return _client(kw).decide(
+        inputs,
+        question,
+        instructions=instructions,
+        details=details,
+        model=model,
+        fallback=fallback,
+        threshold=threshold,
+        retry_uncertain=retry_uncertain,
+        **kw,
+    )
 
 
 @overload
-def classify(inputs: Input, **kwargs) -> str: ...
+def classify(
+    inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+) -> V: ...
 @overload
-def classify(inputs: Iterable[Input], **kwargs) -> list[str]: ...
-def classify(inputs, **kwargs):
-    return _client(kwargs).classify(inputs, **kwargs)
+def classify(
+    inputs: Iterable[Input], choices: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+) -> list[V]: ...
+@overload
+def classify(
+    inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[True], **kw
+) -> Decision[V]: ...
+@overload
+def classify(
+    inputs: Iterable[Input], choices: Sequence[V] | type[V], *, details: Literal[True], **kw
+) -> list[Decision[V]]: ...
+def classify(
+    inputs,
+    choices,
+    *,
+    instructions="",
+    key=None,
+    question="Select exactly one option",
+    details=False,
+    model=None,
+    fallback="",
+    min_confidence=None,
+    retry_uncertain=None,
+    **kw,
+):
+    """Choose exactly one of the given objects. Only its key goes to the decision model."""
+    return _client(kw).classify(
+        inputs,
+        choices,
+        instructions=instructions,
+        key=key,
+        question=question,
+        details=details,
+        model=model,
+        fallback=fallback,
+        min_confidence=min_confidence,
+        retry_uncertain=retry_uncertain,
+        **kw,
+    )
 
 
 @overload
-def label(inputs: Input, **kwargs) -> list[str]: ...
+def label(
+    inputs: Input, labels: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+) -> list[V]: ...
 @overload
-def label(inputs: Iterable[Input], **kwargs) -> list[list[str]]: ...
-def label(inputs, **kwargs):
-    return _client(kwargs).label(inputs, **kwargs)
+def label(
+    inputs: Iterable[Input], labels: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
+) -> list[list[V]]: ...
+@overload
+def label(
+    inputs: Input, labels: Sequence[V] | type[V], *, details: Literal[True], **kw
+) -> Decision[list[V]]: ...
+@overload
+def label(
+    inputs: Iterable[Input], labels: Sequence[V] | type[V], *, details: Literal[True], **kw
+) -> list[Decision[list[V]]]: ...
+def label(
+    inputs,
+    labels,
+    *,
+    instructions="",
+    key=None,
+    question="Which labels apply?",
+    details=False,
+    model=None,
+    fallback="",
+    threshold=None,
+    retry_uncertain=None,
+    **kw,
+):
+    """Return every applicable label in vocabulary order, including an empty list."""
+    return _client(kw).label(
+        inputs,
+        labels,
+        instructions=instructions,
+        key=key,
+        question=question,
+        details=details,
+        model=model,
+        fallback=fallback,
+        threshold=threshold,
+        retry_uncertain=retry_uncertain,
+        **kw,
+    )
+
+
+@overload
+def score(
+    inputs: Input, levels: Sequence[str], *, details: Literal[False] = ..., **kw
+) -> float: ...
+@overload
+def score(
+    inputs: Iterable[Input], levels: Sequence[str], *, details: Literal[False] = ..., **kw
+) -> list[float]: ...
+@overload
+def score(
+    inputs: Input, levels: Sequence[str], *, details: Literal[True], **kw
+) -> Decision[float]: ...
+@overload
+def score(
+    inputs: Iterable[Input], levels: Sequence[str], *, details: Literal[True], **kw
+) -> list[Decision[float]]: ...
+def score(
+    inputs,
+    levels,
+    *,
+    instructions="",
+    question="Score against these ordered levels",
+    details=False,
+    model=None,
+    fallback="",
+    min_confidence=None,
+    retry_uncertain=None,
+    **kw,
+):
+    """Return the expected score over ordered levels starting at zero."""
+    return _client(kw).score(
+        inputs,
+        levels,
+        instructions=instructions,
+        question=question,
+        details=details,
+        model=model,
+        fallback=fallback,
+        min_confidence=min_confidence,
+        retry_uncertain=retry_uncertain,
+        **kw,
+    )
 
 
 @overload
@@ -76,6 +244,15 @@ def embed(inputs, **kwargs):
 
 __all__ = [
     "AI",
+    "Passage",
+    "pack",
+    "retrieve",
+    "Decision",
+    "Rubric",
+    "score",
+    "cast",
+    "summarize",
+    "metadata_for",
     "chunk",
     "Source",
     "Citation",

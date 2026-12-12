@@ -1,9 +1,9 @@
 """Compile a restricted generation schema and an ordered list of decisions."""
 
 import types
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
-from typing import Any, Literal, Union, get_args, get_origin
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -40,6 +40,18 @@ def finite(t):
     return ()
 
 
+@dataclass(frozen=True, init=False)
+class Rubric:
+    """Ordered levels for an Annotated float. The first level scores zero."""
+
+    levels: tuple[str, ...]
+
+    def __init__(self, *levels: str):
+        if len(levels) < 2:
+            raise ConfigurationError("score requires at least two levels")
+        object.__setattr__(self, "levels", vocabulary(levels))
+
+
 @dataclass
 class Step:
     field: str
@@ -61,6 +73,37 @@ class Plan:
     steps: list[Step] = field(default_factory=list)
     containers: dict[str, tuple[bool, bool]] = field(default_factory=dict)
     citations: list[str] = field(default_factory=list)
+    instruction: str = ""
+    internal_quote: bool = False
+    use_text: bool = False
+    scalar: bool = False
+    dataclass_type: Any = None
+
+    def generation_step(self, state):
+        return Step("generate", "generate", self.generator, tuple(state), self.instruction)
+
+    def convert(self, item):
+        if self.scalar:
+            return item.value
+        if self.dataclass_type:
+            return self.dataclass_type(**vars(item))
+        return item
+
+
+def target_model(target, instructions):
+    if target is str and not instructions.strip():
+        raise ConfigurationError("supply instructions for a string target")
+    if target in (str, float, int):
+        return create_model("Scalar", value=(target, ...)), True, None
+    if is_dataclass(target) and isinstance(target, type):
+        hints = get_type_hints(target, include_extras=True)
+        attrs = {f.name: (hints[f.name], ...) for f in fields(target) if f.init}
+        model = create_model(target.__name__, __module__=target.__module__, **attrs)
+        model.__qualname__ = target.__qualname__
+        return model, False, target
+    if not isinstance(target, type) or not issubclass(target, BaseModel):
+        raise ConfigurationError("expected a record or scalar target")
+    return target, False, None
 
 
 def compile_plan(
@@ -72,18 +115,20 @@ def compile_plan(
     field_inputs=None,
     questions=None,
     instructions="",
+    casting=False,
     generator=None,
     decision_model=None,
 ):
-    extracting = base is None
+    extracting = base is None and not casting
+    output, scalar, dataclass_type = target_model(output, instructions)
     prefix = output.__name__ + "."
     qualified = output.__module__ + "." + output.__qualname__ + "."
     if not isinstance(output, type) or not issubclass(output, BaseModel):
         raise ConfigurationError("expected Pydantic output model")
-    inherited = set() if extracting else set(base.model_fields)
+    inherited = set() if base is None else set(base.model_fields)
     if "context" in output.model_fields:
         raise ConfigurationError("context is reserved for authorized sources")
-    if not extracting and (
+    if base is not None and (
         not issubclass(output, base)
         or any(
             output.model_fields[k].annotation != v.annotation for k, v in base.model_fields.items()
@@ -109,7 +154,15 @@ def compile_plan(
     criteria = {**scoped(ai.questions), **scoped(questions, True)}
     fallbacks = scoped(ai.fallbacks)
     choices = scoped(ai.vocabularies)
-    plan = Plan(output)
+    plan = Plan(output, scalar=scalar, dataclass_type=dataclass_type)
+    action = (
+        "Extract zero or more records."
+        if extracting
+        else "Transform the entire input into exactly one record."
+        if casting
+        else "Produce exactly one extension record."
+    )
+    plan.instruction = (action + "\n" + instructions).strip()
     decisions = {}
     facts = set(inherited)
 
@@ -131,6 +184,12 @@ def compile_plan(
                 if inner is not str:
                     raise ConfigurationError(f"{key}: vocabulary requires str")
                 opts = vocabulary(choices[key])
+            rubrics = [rule for rule in info.metadata if isinstance(rule, Rubric)]
+            if rubrics:
+                if len(rubrics) != 1 or t is not float:
+                    raise ConfigurationError(f"{key}: use one rubric on a float")
+                decisions[key] = ("score", rubrics[0].levels, nullable, info.description)
+                continue
             if opts or t is bool:
                 operation = ("label" if many else "classify") if opts else "decide"
                 decisions[key] = (operation, opts, nullable, info.description)
@@ -139,6 +198,8 @@ def compile_plan(
                 if many:
                     raise ConfigurationError("use a single citation per field")
                 plan.citations.append(key)
+                if casting:
+                    raise ConfigurationError("use extract for records with citations")
                 if not extracting:
                     continue
                 prop = str
@@ -184,9 +245,25 @@ def compile_plan(
             if key not in decisions:
                 raise ConfigurationError(f"unknown decision field {prefix + key}")
     if extracting and not plan.citations:
-        raise ConfigurationError("extraction requires Citation evidence")
+        if not facts_type or "dc_evidence" in output.model_fields:
+            raise ConfigurationError("extraction needs an open field and reserves dc_evidence")
+        facts_type = create_model(
+            facts_type.__name__ + "WithEvidence",
+            __base__=facts_type,
+            dc_evidence=(
+                str,
+                Field(description="Exact unique source quote supporting this record"),
+            ),
+        )
+        plan.internal_quote = True
+        plan.citations.append("dc_evidence")
+    if casting and not facts_type:
+        if "text" in output.model_fields:
+            raise ConfigurationError("text is reserved for the source in decision-only casts")
+        plan.use_text = True
+        facts.add("text")
     if facts_type:
-        plan.generator = generator or ai.generator
+        plan.generator = generator or ai.llm or ai.generator
         plan.generated = create_model(
             "Batch",
             __config__=ConfigDict(extra="forbid", strict=True),
@@ -214,11 +291,11 @@ def compile_plan(
                 for p, (many, _) in plan.containers.items()
             )
         )
-        if not extracting:
+        if base is not None:
             implicit.append("context")
         inputs = tuple(projections.get(key, implicit))
         if not inputs or any(
-            i not in (facts | set(decisions) | ({"context"} if not extracting else set()))
+            i not in (facts | set(decisions) | ({"context"} if base is not None else set()))
             for i in inputs
         ):
             raise ConfigurationError(f"{key}: unknown or empty projection")

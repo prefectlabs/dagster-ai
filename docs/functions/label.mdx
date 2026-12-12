@@ -1,0 +1,23 @@
+---
+title: "Label"
+description: "Assign every applicable topic to a record."
+---
+
+A question about the price of a security review belongs in both topic feeds. `label` asks a separate yes-or-no question for each topic. It returns the matching labels in the order you supplied them.
+
+```python {6}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+tickets = ["Does pricing include a security review?", "Hello"]
+topics = ["billing", "pricing", "security"]
+print(ai.label(tickets, topics))
+```
+
+```text Output
+[['pricing', 'security'], []]
+```
+
+The second ticket received an empty list. Every topic had a negative answer. If a membership question is unresolved, the entire set is [unresolved](/providers/decisions#uncertainty).
+
+The [quickstart](/start/extraction) runs this operation in a Dagster asset. For a vocabulary supplied by another asset, use the same [`key` projection](/functions/classify#choices-from-an-asset) as `classify`.

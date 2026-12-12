@@ -15,7 +15,7 @@ from dagster_context import label
 def ticket_topics(tickets):
     return label(
         tickets,
-        labels=["billing", "pricing", "security"],
+        ["billing", "pricing", "security"],
         decision_model="fixture:decisions-v1",
     )
 ```
@@ -35,6 +35,12 @@ uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 313
 
 The query returns **Where can I see my billing history?** Open [Lineage](http://127.0.0.1:3138/asset-groups) or [the table preview](http://127.0.0.1:3138/assets/ticket_index?view=events). The offline embedding fixture uses four hand-coded features. The search ranks rows by cosine similarity. See the [DuckDB recipe](docs/recipes/semantic-search.mdx) for the query and storage layout.
 
+## AI operations in a pipeline
+
+The [operation guide](docs/functions/overview.mdx) follows the functional vocabulary developed at Prefect in Marvin. Use `cast` for one typed value, `extract` for every supported finding, `classify` for one choice and `label` for a subset. Use `decide` for yes or no, `score` for an ordered rubric and `enrich` to add fields. Write a preview with `summarize`, then `embed` the text and [retrieve passages](docs/functions/retrieval.mdx) for an agent.
+
+Dagster captures [usage metadata](docs/dagster/metadata.mdx) automatically. To inspect a cold call and a cache hit with Pydantic AI’s offline test model, run `source example/tickets.sh` followed by `uv run --no-editable example/usage.py`. The test model reports synthetic tokens and returns placeholder text.
+
 ## Model selection
 
 Use [Pydantic AI model IDs](docs/providers/generation.mdx) for structured generation, decisions and embeddings. Every inferred Boolean, classification and label set requires a decision model, including nested fields and fallbacks. No provider is enabled by default. This example configures the models without invoking them.
@@ -46,7 +52,7 @@ writer = "openai:gpt-4o-mini"
 decisions = "typesafe:jev-latest"
 vectors = "openai:text-embedding-3-small"
 ai = AI(
-    generator=writer,
+    llm=writer,
     decision_model=decisions,
     embedding_model=vectors,
     allowed_models=[writer, decisions, vectors],

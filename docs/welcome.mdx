@@ -5,9 +5,9 @@ mode: center
 description: "Context engineering with Dagster."
 ---
 
-**Dagster Context is a Python library for building AI data pipelines.** Extract facts from documents, classify records and build search indexes that your agents can query.
+**Dagster Context turns documents, messages and calls into datasets your agents can query.** Use Python functions like `extract`, `classify` and `embed` inside ordinary Dagster assets. Dagster records model usage on each run.
 
-A support agent can search for *past invoices* and find a ticket about *billing history*. The pipeline prepares that data once, when the tickets arrive.
+Imagine a support agent searching for *past invoices*. You want it to find a ticket about *billing history*. This pipeline prepares a searchable table as tickets arrive, so the agent can query it immediately.
 
 ![Dagster lineage from tickets through ticket_topics to the DuckDB ticket_index asset](/images/ticketgraph.png)
 
@@ -21,7 +21,7 @@ from dagster_context import label
 def ticket_topics(tickets):
     return label(
         tickets,
-        labels=["billing", "pricing", "security"],
+        ["billing", "pricing", "security"],
         decision_model="fixture:decisions-v1",
     )
 ```
@@ -36,6 +36,6 @@ The [quickstart](/start/extraction) builds the first two assets. [Semantic searc
 
 ## Python and Dagster
 
-Every transformation also works in plain Python. You can start with one call in a notebook, then use it inside any [Dagster asset](/dagster/assets). Dagster handles dependencies, storage and run history.
+The [operations](/functions/overview) work in plain Python. You can start with one call in a notebook, then use it inside any [Dagster asset](/dagster/assets). Dagster handles dependencies, storage and run history. Open the asset’s **Events** tab to see its [model usage](/dagster/metadata).
 
 For a pipeline that combines several data sources, the [customer follow-up demo](/start/demo) extracts commitments from calls, updates them from email and checks which reminders an agent can read.

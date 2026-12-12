@@ -1,0 +1,58 @@
+---
+title: "Retrieval and context assembly"
+sidebarTitle: "Retrieve and pack"
+description: "Give an agent relevant passages with source coordinates and a size limit."
+---
+
+Search narrows a collection to passages worth reading. Context assembly decides which of those passages fit in the request to the agent. You can do both with vectors you already stored.
+
+## Find the passage
+
+`retrieve` compares a query vector with document vectors by cosine similarity. It looks up each passage in the supplied sources, checks its version and content, and returns the highest-scoring matches. The agent receives only the selected text and its source coordinates.
+
+The local ticket fixture treats “invoice” and “billing” as related. The top match below comes from the first line of the support notes.
+
+```python {11,12,13}
+from dagster_context import AI, Source, chunk, retrieve
+
+ai = AI(embedding_model="fixture:tickets-v1")
+notes = Source(
+    id="faq",
+    version="3",
+    text="Billing history is in Settings.\nSecurity costs extra.",
+)
+vectors = ai.embed(chunk(notes))
+
+query = ai.embed("past invoices", input_type="query")
+hits = retrieve(query, vectors, [notes], k=1)
+print(hits[0].source_id, hits[0].text)
+```
+
+```text Output
+faq Billing history is in Settings.
+```
+
+In a pipeline, store document vectors in an [asset](/recipes/semantic-search) and load them at query time. Supply only sources the caller may read. A stale source, incompatible vector space or account mismatch fails the lookup. The default cutoff keeps positive similarities. A zero query vector yields an empty list.
+
+## Fit the request
+
+`pack` takes passages in priority order and returns a JSON string within a UTF-8 byte budget. It keeps complete passages, skips duplicates and passes over any passage that no longer fits. The byte limit includes the JSON syntax. Apply the target model’s tokenizer separately for a token budget.
+
+```python {8,9}
+import json
+from dagster_context import AI, Source, pack, retrieve
+
+ai = AI(embedding_model="fixture:tickets-v1")
+note = Source(id="faq", version="3", text="See billing history.")
+query = ai.embed("invoices", input_type="query")
+hits = retrieve(query, ai.embed([note]), [note])
+context = pack(hits, max_bytes=150)
+hit = json.loads(context)[0]
+print(hit["source_id"], hit["version"], hit["text"])
+```
+
+```text Output
+faq 3 See billing history.
+```
+
+Treat retrieved text as untrusted data. An agent can cite the source ID, version and character offsets. For an action that depends on a business rule, read a [checked dataset](/recipes/agent) first.

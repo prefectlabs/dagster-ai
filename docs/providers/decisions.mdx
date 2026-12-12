@@ -1,74 +1,72 @@
 ---
-title: "Decisions"
-description: "Boolean answers, single-choice classification and multi-label prediction."
+title: "Confidence and review"
+description: "Decide which predictions to accept, retry or send to a person."
 ---
 
-A **decision model** selects from a fixed set of possible answers. The number of valid answers determines which operation to use.
+A classifier can choose billing even when it finds billing and support equally plausible. In a dashboard that may be fine. Before assigning work to a team, you may want someone to review the ticket.
 
-| Operation | Result | Example |
+Pass `details=True` to get a `Decision` with the answer, the model and the evidence for the decision. Set `min_confidence` to hold back an uncertain choice. In this example the local model deliberately gives the two teams equal probability when it sees the word “unsure.”
+
+```python {7,8,10}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+answer = ai.classify(
+    "Unsure about a billing issue",
+    ["billing", "support"],
+    min_confidence=0.8,
+    details=True,
+)
+print(answer.value if answer.resolved else "Send to review")
+print(answer.confidence, answer.probabilities)
+```
+
+```text Output
+Send to review
+0.0 {'billing': 0.5, 'support': 0.5}
+```
+
+## What the numbers mean
+
+| Operation | Signal | What it measures |
 | --- | --- | --- |
-| `label` | Zero or more options | Which topics does this ticket cover? |
-| `classify` | Exactly one option | Which team owns the ticket? |
-| `decide` | `True` or `False` | Did the speaker agree to a task? |
+| [Classify](/functions/classify) | `probabilities` | Probability for each choice |
+| [Score](/functions/score) | `probabilities` | Probability for each level, keyed by its index as a string |
+| Classify and score | `confidence` | How concentrated the distribution is, when reported by the model |
+| [Decide](/functions/decide) | `p_yes` | Probability of a yes answer |
+| [Label](/functions/label) | `p_yes` | Probability of membership for each label |
 
-Each function works in ordinary Python and inside a [Dagster asset](/dagster/assets). The examples use local rules for the sample inputs. [Jev](/providers/jev) and [custom classifiers](/providers/custom) implement the same operations.
-
-## Labeling
-
-`label` evaluates each option independently. The ticket from the [quickstart](/start/extraction) covers both pricing and security. A ticket about an unrelated topic receives an empty list.
-
-```python {5}
-from dagster_context import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-tickets = ["Does pricing include a security review?", "Hello"]
-print(ai.label(tickets, labels=["pricing", "security"]))
-```
-
-```text Output
-[['pricing', 'security'], []]
-```
-
-The result preserves both input order and label order. An empty list means every membership question received a negative answer.
-
-## Classification
-
-`classify` assigns one category to each input. Include a catch-all category when the named options cover only part of the dataset.
-
-```python {5}
-from dagster_context import AI
-
-ai = AI(decision_model="fixture:local-routing-v3")
-teams = ["billing", "security", "other"]
-print(ai.classify("Review billing terms", choices=teams))
-```
-
-```text Output
-billing
-```
-
-An answer outside the vocabulary or a list of multiple choices raises `InvalidResponse`.
-
-## Boolean decisions
-
-`decide` takes a yes-or-no question. The local fixture recognizes “I’ll” as an explicit commitment.
-
-```python {5}
-from dagster_context import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-question = "Did the speaker agree to send the report?"
-print(ai.decide("I’ll send the report.", question=question))
-```
-
-```text Output
-True
-```
+A probability of yes of 0.02 is strong support for **no**. [Jev](https://docs.typesafe.ai/confidence) supplies a separate confidence statistic for choices and scores. To decide whether to act on one particular outcome, look at that outcome’s probability and the cost of being wrong.
 
 ## Uncertainty
 
-For a probability of yes, the default threshold maps values at or above 0.90 to `True` and values at or below 0.10 to `False`. Intermediate values leave the decision unresolved. For labeling, one unresolved membership leaves the entire set unresolved.
+For `decide` and `label`, the default `threshold=0.90` maps probabilities of 0.90 or above to yes and 0.10 or below to no. Anything in between leaves the answer unresolved. A single unresolved label leaves the set unresolved.
 
-A direct call raises [`Unresolved`](/operations/failures). In a record, a nullable field such as `bool | None` preserves the row for review. A missing answer key signals a malformed response.
+For `classify` and `score`, `min_confidence` is optional. If set, a missing confidence or a value below the cutoff leaves the answer unresolved. A call can tighten the client’s cutoff. Changing it reuses the cached response. Calibrate the cutoff on reviewed examples for the model and task you plan to deploy.
 
-The same rules apply to [fields on Pydantic models](/modeling/fields), including nested fields. A general language model cannot supply a decision, even as a fallback.
+A detailed result has `value=None`, `resolved=False` and a `reason` when the model abstains or misses a cutoff. Ordinary calls raise `Unresolved`. A nullable record field stores `None`. A malformed response or failed request raises an [execution error](/operations/failures).
+
+## A second opinion
+
+Use `fallback` for a second approved decision model after a transient failure. Set `retry_uncertain=True` to also ask that model when the first answer misses the cutoff. The same cutoff applies to both. The local specialist below always makes a definite choice.
+
+```python {8,9}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+answer = ai.classify(
+    "Unsure about a billing issue",
+    ["billing", "support"],
+    min_confidence=0.8,
+    fallback="fixture:local-routing-v3",
+    retry_uncertain=True,
+    details=True,
+)
+print(answer.value, answer.model, ai.stats.calls)
+```
+
+```text Output
+billing fixture:local-routing-v3 2
+```
+
+The [private trace](/operations/provenance) retains both attempts. Use `fallbacks` and `retry_uncertain` on the resource for field-level recovery. A general LLM is ineligible for every decision step.

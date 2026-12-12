@@ -1,0 +1,23 @@
+---
+title: "Decide"
+description: "Answer a yes-or-no question about each input."
+---
+
+A meeting transcript can contain both offers and suggestions. A reminder should go to someone who agreed to the work. `decide` takes an explicit question and returns a Boolean.
+
+```python {6}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+notes = ["I’ll send the report.", "Could someone send the report?"]
+question = "Did the speaker agree to send the report?"
+print(ai.decide(notes, question))
+```
+
+```text Output
+[True, False]
+```
+
+The offline fixture looks for “I’ll.” With a decision model like [Jev](/providers/jev), `details=True` gives you the probability of a yes answer. A low value supports a **no** answer. A value near the middle can leave the question open for [review](/providers/decisions).
+
+A Boolean field on a [Pydantic record](/modeling/fields#decision-fields) uses this same operation. Use `bool | None` when the record should survive an unresolved decision.

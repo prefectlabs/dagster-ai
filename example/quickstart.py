@@ -15,7 +15,7 @@ def tickets():
 def ticket_topics(tickets):
     return label(
         tickets,
-        labels=["billing", "pricing", "security"],
+        ["billing", "pricing", "security"],
         decision_model="fixture:decisions-v1",
     )
 

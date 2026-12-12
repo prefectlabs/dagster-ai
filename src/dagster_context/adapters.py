@@ -41,6 +41,7 @@ class StructuredGenerator(Generator):
 
 
 class PydanticDecision(DecisionAdapter):
+    capabilities = DecisionAdapter.capabilities | {"score"}
     external = True
 
     def invoke(self, request):

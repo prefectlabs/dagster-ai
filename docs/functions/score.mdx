@@ -1,0 +1,49 @@
+---
+title: "Score"
+description: "Measure severity or relevance against an ordered rubric."
+---
+
+Urgency has an order. A service outage has greater impact than a delay. Give `score` a description for each level, from lowest to highest. The first level is zero.
+
+```python {5}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+levels = ["No disruption", "Slower service", "Full outage"]
+print(ai.score("Customers report an outage.", levels))
+```
+
+```text Output
+2.0
+```
+
+The local fixture recognizes “outage.” [Jev](/providers/jev) returns an expected score, so an answer between two levels can be fractional. Use `details=True` to inspect the probability assigned to each level and the model’s confidence. Choose [classification](/functions/classify) when you need one of the actual level names.
+
+## A score column
+
+A `float` could be an amount stated in a ticket or a judgment about its urgency. An explicit `Rubric` tells [enrichment](/start/decisions) to send the field to a decision model for scoring.
+
+```python {10,15}
+from typing import Annotated
+from pydantic import BaseModel, Field
+from dagster_context import AI, Rubric
+
+class Ticket(BaseModel):
+    text: str
+
+class Triage(Ticket):
+    severity: Annotated[
+        float, Rubric("Normal", "Slow", "Unavailable")
+    ] = Field(description="How severe is the disruption?")
+
+ai = AI(decision_model="fixture:decisions-v1")
+ticket = Ticket(text="Service outage in all regions")
+row = ai.enrich(ticket, Triage)
+print(row.severity, ai.stats.generations)
+```
+
+```text Output
+2.0 0
+```
+
+An [asset check](/dagster/checks) can compare the scores against reference cases. The score itself is a reusable column.

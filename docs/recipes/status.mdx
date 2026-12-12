@@ -15,7 +15,7 @@ from customer_intelligence.pipeline import select, track
 from customer_intelligence.sources import calls, messages
 from dagster_context import AI
 
-ai = AI(account="acme", generator="fixture:tasks-v1",
+ai = AI(account="acme", llm="fixture:tasks-v1",
         decision_model="fixture:decisions-v1")
 source = calls("acme", {"call": "original"})
 items = ai.extract(source, Commitment)
@@ -39,4 +39,4 @@ Priya’s task is still open. Liv never accepted the suggested assignment. Nia r
 
 For completion and withdrawal, the demo locates a unique later message from the owner about the same subject. It constructs a [citation](/modeling/sources) from that message. Missing or ambiguous evidence blocks the update. When later messages conflict, the status becomes `uncertain` and the queue excludes the task.
 
-In a larger inbox, limit the candidate messages by account, time and owner before calling the model. If several messages remain plausible, a [classification](/providers/decisions#classification) can select one of their IDs or a declared “none” option.
+In a larger inbox, limit the candidate messages by account, time and owner before calling the model. If several messages remain plausible, a [classification](/functions/classify) can select one of their IDs or a declared “none” option.

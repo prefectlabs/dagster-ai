@@ -25,14 +25,16 @@ print(ai.label("Security review", labels=["security", "pricing"]))
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
-| `decision_model` | Unset | Boolean, classification and labeling model |
-| `generator` | Unset | Model for new records and open-ended fields |
+| `decision_model` | Unset | Boolean, classification, labeling and scoring model |
+| `llm` | Unset | Language model for open-ended work. `generator` is the original spelling |
 | `embedding_model` | Unset | Model for document and query vectors |
 | `field_models` | `{}` | Model IDs by decision field |
 | `questions` | `{}` | Criteria by field, overriding field descriptions |
 | `field_inputs` | Available facts | Permitted inputs for each decision |
 | `vocabularies` | `{}` | Fixed options for `str` and `list[str]` fields |
 | `fallbacks` | `{}` | Alternate decision models after transient failures |
+| `min_confidence` | `None` | Optional minimum confidence for classifications and scores |
+| `retry_uncertain` | `False` | Allow an approved fallback to answer an unresolved decision |
 | `threshold` | `0.90` | Boolean and per-label cutoff in the interval (0.5, 1] |
 
 A [field override](/modeling/routing) takes precedence over a default model. A call can override a client setting at the same level. It can narrow a field’s permitted inputs or raise the direct decision threshold.

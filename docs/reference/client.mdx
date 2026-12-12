@@ -19,27 +19,36 @@ print(ai.label("billing", labels=["billing"]))
 ['billing']
 ```
 
+## Casting and summaries
+
+`cast(inputs, target=str, *, instructions="", model=None)` returns one value per input. Use `int`, `float`, `str`, a dataclass or a Pydantic model. A string requires instructions. A Boolean requires an explicit question. Closed types use decision models. Use [extraction](/modeling/fields) for cited records.
+
+`summarize(inputs, *, instructions="", model=None)` returns one string per input. A collection produces a list in input order. Both functions accept a string, a `Source` or a collection of either.
+
 ## Decisions
 
 Each function accepts a string, a [`Source`](/reference/types) or an iterable of either. For a batch, the result is an ordered list of the single-input return type.
 
 | Call | Single result | Contract |
 | --- | --- | --- |
-| `decide(inputs, *, question)` | `bool` | Answer one explicit question |
-| `classify(inputs, *, choices)` | `str` | Select one declared choice |
-| `label(inputs, *, labels)` | `list[str]` | Return all applicable labels in vocabulary order |
+| `decide(inputs, question)` | `bool` | Answer one explicit question |
+| `classify(inputs, choices)` | `T` | Select one declared choice |
+| `label(inputs, labels)` | `list[T]` | Return all applicable labels in vocabulary order |
+| `score(inputs, levels)` | `float` | Expected score on two or more ordered levels starting at zero |
 
-`choices` and `labels` must be distinct, nonblank strings. Both operations accept an optional `question`. Use `model` to override the decision model for one call, `fallback` to select an approved alternative after transient failure and `threshold` to tighten the Boolean cutoff. See [uncertainty](/providers/decisions#uncertainty) for abstentions.
+Pass a sequence of strings, a string enum class, a string `Literal` or a sequence of objects with a `key` function. Each projected key must be a distinct nonblank string. `classify` and `label` return [the original objects](/functions/classify). Scoring takes a sequence of unique level descriptions.
+
+All four operations accept `question`, `instructions`, `model`, `fallback`, `retry_uncertain` and `details`. Use `threshold` for Boolean and label probabilities or `min_confidence` for classifications and scores. With `details=True` the return type becomes `Decision[T]` for the corresponding result type, or a list of those objects. See [confidence and review](/providers/decisions).
 
 ## Extraction
 
-`extract(inputs, output, **options)` returns `list[T]` when `output` is a Pydantic class `T` with a `Citation` field. Pass one string, one source or an iterable of versioned sources. The result combines findings in source order. A successful call with no findings returns `[]`.
+`extract(inputs, output=str, **options)` returns `list[T]` for a scalar, dataclass or Pydantic model. Supply `instructions` for strings. Evidence lives in the [manifest](/operations/provenance) and in any declared `Citation` fields. Pass one string, one source or an iterable of versioned sources. The result combines findings in source order. A successful call with no findings returns `[]`. Use `extract.map(sources, output, **options)` to return one list per versioned source.
 
 ## Enrichment
 
 `enrich(records, output, **options)` extends the input class with new fields. One record returns one instance of `output`. A homogeneous iterable returns a list of the same length.
 
-Both record operations accept `field_models`, `field_inputs`, `questions`, `instructions`, `generator` and `decision_model`. Enrichment also accepts `context` and `citation_resolver(path, row, sources)`. That callback returns a verified citation or `None`. The [status recipe](/recipes/status) applies this pattern to follow-up email.
+Record operations accept `field_models`, `field_inputs`, `questions`, `instructions`, `llm` and `decision_model`. The `model` shortcut overrides the LLM for open-ended work. Enrichment also accepts `context` and `citation_resolver(path, row, sources)`. That callback returns a verified citation or `None`. The [status recipe](/recipes/status) applies this pattern to follow-up email.
 
 ## Embeddings
 
@@ -47,14 +56,19 @@ Both record operations accept `field_models`, `field_inputs`, `questions`, `inst
 
 `embed(inputs, *, model=None, input_type="document")` returns a `Vector` for one string, source or chunk and `list[Vector]` for an iterable. Set `input_type="query"` to encode search text. See [embeddings](/modeling/embeddings) for comparison and storage.
 
+## Retrieval
+
+`retrieve(query, vectors, sources, *, k=5, min_score=0.0)` returns up to `k` passages with cosine similarity strictly above the cutoff. `pack(passages, *, max_bytes)` returns JSON with complete spans and their source coordinates. Both are deterministic [module functions](/functions/retrieval).
+
 ## Client methods
 
 | Method | Behavior |
 | --- | --- |
-| `ai.plan(output, base=None, **options)` | List operation stages, inputs, models and schema or decision criteria without inference. Supply `base` for enrichment |
+| `ai.plan(output, base=None, **options)` | List operation stages, inputs, models and schema or decision criteria without inference. Supply `base` for enrichment or `casting=True` for an open-ended cast |
 | `ai.for_partition(account)` | Create a client scoped to one account |
 | `ai.with_limits(**limits)` | Create a client with tighter limits and independent counters |
 | `ai.manifest(output)` | Return the most recent successful source manifest, or `None` |
+| `ai.provenance(reference)` | Retrieve a private trace by event reference in the current scope, or `None` |
 | `ai.purge(before=None)` | Delete cache, manifest and trace entries in scope, optionally before a Unix timestamp |
 
 `ai.stats` contains [usage counters](/operations/costs). `ai.trace` returns the [private record](/operations/provenance) of attempts and cache hits.

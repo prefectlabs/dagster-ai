@@ -42,4 +42,6 @@ Use a new revision when you change the rule, model weights, parameters or endpoi
 
 For a Boolean, return a Boolean or the probability of yes. For labels, return a mapping with a separate answer for every option. A provider can explicitly abstain with `None`. See [request and reply fields](/reference/types) for the full contract.
 
+For [scoring](/functions/score), explicitly include `"score"` in `capabilities`. Return a number between zero and the highest level index. Optional probabilities use the level indices as string keys. For scores and choices, supply `confidence` if the model reports it. Report token totals or the separate input and output counts when known.
+
 Adapters run as trusted Python code. Declare `external = True` for a network service, honor the request timeout and raise `TransientError` only for a retryable failure. The client can stop waiting for a thread, but the adapter must stop its own network request.

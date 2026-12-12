@@ -1,17 +1,32 @@
 ---
-title: "Extraction"
+title: "Extract"
 description: "Structured records from natural language."
 ---
 
-**Extraction** identifies instances of a Pydantic model in a source document. A single source can contain any number of records. For example, a call transcript might contain three commitments, a contract might contain dozens of obligations, and a meeting agenda might contain neither.
+A receipt might mention an order number and several amounts. `extract` finds all the values of interest and returns a list. The type tells it what to return. The instructions tell it which numbers count.
 
-`extract` takes the source and the model class and returns a list of validated instances. Each instance includes a [citation](/modeling/sources) to the passage that supports it.
+```python {5}
+from dagster_context import AI
+
+ai = AI(llm="fixture:text-v1")
+receipt = "Order 14 cost $300 with a $20 refund."
+amounts = ai.extract(receipt, float, instructions="Monetary only")
+print(amounts)
+```
+
+```text Output
+[300.0, 20.0]
+```
+
+If there are no amounts, the result is `[]`. For a single value that represents the whole input, use [cast](/functions/cast). The local fixture recognizes dollar amounts in this example.
+
+Each finding has a supporting quote in the [source manifest](/operations/provenance). Add a `Citation` field when you want the evidence in the result itself.
 
 ## Output schema
 
 The model describes a single record. Its fields specify the information to collect, and their types constrain the result. In a meeting transcript, a task can have an owner without a deadline, so `due` accepts `None`.
 
-The `generator` argument selects the model that finds tasks and fills in the text fields. This example uses the local task parser included with Dagster Context. Both tasks appear in the output, including the one without a deadline.
+The `llm` argument selects the model that finds tasks and fills in the text fields. This example uses the local task parser included with Dagster Context. Both tasks appear in the output, including the one without a deadline.
 
 ```python {13}
 from pydantic import BaseModel
@@ -26,7 +41,7 @@ class Task(BaseModel):
 notes = """Alex: I’ll prepare the report by Monday.
 Sam: I’ll review the draft."""
 
-tasks = extract(notes, Task, generator="fixture:tasks-v1")
+tasks = extract(notes, Task, llm="fixture:tasks-v1")
 for task in tasks:
     print(task.owner, task.due)
 ```
@@ -54,7 +69,7 @@ def transcript():
 @dg.asset
 def commitments(transcript):
     ai = AI(
-        generator="fixture:tasks-v1",
+        llm="fixture:tasks-v1",
         decision_model="fixture:decisions-v1",
     )
     return ai.extract(transcript, Commitment)
@@ -78,6 +93,7 @@ Dagster Context derives a separate request for each kind of work. A [generator](
 | `bool` | Explicit agreement | Yes or no |
 | `Literal["low", "high"]` | Priority | Classification |
 | `list[Literal["sales", "support"]]` | Departments involved | Labeling |
+| `Annotated[float, Rubric(...)]` | Impact level | [Scoring](/functions/score) |
 | `Citation` | Supporting passage | Exact match |
 
 A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [`vocabularies`](/modeling/routing) to supply a fixed set of options at runtime.
@@ -104,7 +120,7 @@ class Task(BaseModel):
 notes = """Alex: I’ll prepare the report by Monday.
 Sam: Maybe Jordan could review the draft?"""
 
-ai = AI(generator="fixture:tasks-v1",
+ai = AI(llm="fixture:tasks-v1",
         decision_model="fixture:decisions-v1")
 for task in ai.extract(notes, Task):
     print(task.owner, task.accepted)

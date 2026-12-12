@@ -21,11 +21,58 @@ class Tasks(Generator):
         return Reply(key=request.key, value=rows, tokens=0)
 
 
+class Text(Generator):
+    """A few inspectable input patterns for the introductory examples."""
+
+    def invoke(self, request):
+        text = request.state["text"]
+        properties = next(t for t in request.schema["$defs"].values() if "properties" in t)[
+            "properties"
+        ]
+        rows = []
+        if "dc_evidence" in properties:
+            if "email" in request.question.lower():
+                matches = re.findall(r"[\w.+-]+@[\w.-]+\.[a-z]+", text)
+            else:
+                pattern = (
+                    r"\$\d+(?:\.\d+)?"
+                    if "monetary" in request.question.lower()
+                    else r"\d+(?:\.\d+)?"
+                )
+                matches = re.findall(pattern, text)
+            for quote in matches:
+                field = next(k for k in properties if k != "dc_evidence")
+                raw = quote.removeprefix("$")
+                convert = {"number": float, "integer": int, "string": str}[
+                    properties[field]["type"]
+                ]
+                rows.append({field: convert(raw), "dc_evidence": quote})
+        elif request.question.startswith("Transform") and "Summarize the text" in request.question:
+            rows = [{"value": text.split(". ")[0].rstrip(".") + "."}]
+        elif text == "NYC":
+            place = {"city": "New York", "state": "New York"}
+            rows = [place if "city" in properties else {"value": "New York, New York"}]
+        elif text == "three hundred dollars":
+            rows = [{"value": 300}]
+        return Reply(key=request.key, value=rows, tokens=0)
+
+
 class Decisions(DecisionAdapter):
+    capabilities = DecisionAdapter.capabilities | {"score"}
+
     def invoke(self, request):
         state = request.state
         text = str(state.get("task", state.get("text", state))).lower()
         evidence = str(state.get("evidence", text)).lower()
+        if request.operation == "score":
+            idx = len(request.options) - 1 if "outage" in text else 0
+            return Reply(
+                key=request.key,
+                value=float(idx),
+                tokens=0,
+                confidence=1.0,
+                probabilities={str(i): float(i == idx) for i in range(len(request.options))},
+            )
         if request.operation == "decide":
             value = (
                 0.98
@@ -57,6 +104,18 @@ class Decisions(DecisionAdapter):
             )
         else:
             value = next((k for k in request.options if k.lower() in text), "other")
+        if request.operation == "classify" and value in request.options:
+            split = (
+                "unsure" in text and self.revision == "decisions-v1" and len(request.options) > 1
+            )
+            p = 1 / len(request.options) if split else 0.0
+            return Reply(
+                key=request.key,
+                value=value,
+                tokens=0,
+                confidence=0.0 if split else 1.0,
+                probabilities={k: p if split else float(k == value) for k in request.options},
+            )
         return Reply(key=request.key, value=value, tokens=0)
 
 
@@ -93,6 +152,7 @@ def fixtures():
         "fixture:" + name: cls(name, 0.0)
         for cls, names in (
             (Tasks, ["tasks-v1"]),
+            (Text, ["text-v1"]),
             (
                 Decisions,
                 [

@@ -7,9 +7,11 @@ from dataclasses import asdict
 from uuid import uuid4
 
 from .store import Store
+from .telemetry import capture
 from .types import (
     BudgetExceeded,
     ContextError,
+    Decision,
     ExecutionError,
     InvalidResponse,
     Reply,
@@ -50,8 +52,22 @@ def interpret(reply, step, threshold):
     if step.operation == "classify":
         if value is not None and (type(value) is not str or value not in step.options):
             raise InvalidResponse("expected one declared choice")
+    if (
+        step.operation == "score"
+        and value is not None
+        and (type(value) not in (int, float) or not 0 <= value <= len(step.options) - 1)
+    ):
+        raise InvalidResponse("score outside rubric")
+    if step.operation == "score" and value is not None:
+        value = float(value)
+    if step.operation in ("classify", "score"):
+        options = (
+            step.options
+            if step.operation == "classify"
+            else tuple(str(i) for i in range(len(step.options)))
+        )
         if reply.probabilities is not None:
-            if set(reply.probabilities) != set(step.options) or not math.isclose(
+            if set(reply.probabilities) != set(options) or not math.isclose(
                 sum(probability(p) for p in reply.probabilities.values()), 1, abs_tol=0.01
             ):
                 raise InvalidResponse("invalid choice distribution")
@@ -87,7 +103,7 @@ class Runtime:
         if ai.max_cost is not None and (cost is None or self.spend + cost > ai.max_cost):
             raise BudgetExceeded("unknown price or cost limit")
 
-    def attempt(self, adapter, name, step, req):
+    def attempt(self, adapter, name, step, req, trace):
         estimate = adapter.estimated_cost
         with self.lock:
             size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
@@ -97,6 +113,15 @@ class Runtime:
             self.capacity(1, reserve, estimate)
             self.reserved += reserve
             self.spend += estimate or 0
+            trace.update(
+                dispatched=True,
+                estimated_cost=estimate,
+                decisions=(
+                    len(step.options)
+                    if step.operation == "label"
+                    else int(step.operation in {"decide", "classify", "score"})
+                ),
+            )
             stats = self.stats
             stats.requests[name] = stats.requests.get(name, 0) + 1
             stats.judgments[step.field] = stats.judgments.get(step.field, 0) + (
@@ -116,19 +141,30 @@ class Runtime:
                 raise TransientError("timeout") from None
             if not isinstance(reply, Reply) or reply.key != req.key:
                 raise InvalidResponse("response key mismatch")
-            with self.lock:
-                stats.tokens = (
-                    None
-                    if stats.tokens is None or reply.tokens is None
-                    else stats.tokens + reply.tokens
-                )
-                if reply.tokens is not None and reply.tokens > reserve:
-                    raise BudgetExceeded("usage exceeded reservation")
+            used = reply.tokens
+            if reply.input_tokens is not None and reply.output_tokens is not None:
+                used = reply.input_tokens + reply.output_tokens
+                if reply.tokens is not None and reply.tokens != used:
+                    raise InvalidResponse("inconsistent token counts")
+            trace.update(
+                tokens=used,
+                input_tokens=0 if used == 0 else reply.input_tokens,
+                output_tokens=0 if used == 0 else reply.output_tokens,
+            )
+            if used is not None and used > reserve:
+                raise BudgetExceeded("usage exceeded reservation")
             return reply
         except ContextError:
             raise
         except Exception:
             raise ExecutionError("provider or response failure") from None
+        finally:
+            with self.lock:
+                for metric in ("input_tokens", "output_tokens", "tokens"):
+                    prior, delta = getattr(stats, metric), trace.get(metric)
+                    setattr(
+                        stats, metric, None if prior is None or delta is None else prior + delta
+                    )
 
     def prepare(self, step, state, identity, name, schema=None):
         ai = self.client
@@ -197,6 +233,9 @@ class Runtime:
         validate=None,
         threshold=None,
         with_revision=False,
+        details=False,
+        min_confidence=None,
+        retry_uncertain=False,
     ):
         ai = self.client
         for name in filter(None, [step.model, step.fallback]):
@@ -211,6 +250,7 @@ class Runtime:
                     revision=adapter.revision,
                     source=digest(identity),
                     operation=step.operation,
+                    schema=digest(schema)[:16] if schema else None,
                 )
                 try:
                     cached = self.store.get("cache", key)
@@ -220,7 +260,7 @@ class Runtime:
                         with self.lock:
                             self.stats.hits += 1
                     else:
-                        reply = self.attempt(adapter, name, step, req)
+                        reply = self.attempt(adapter, name, step, req, trace)
                     result = interpret(
                         reply, step, threshold if threshold is not None else ai.threshold
                     )
@@ -235,12 +275,34 @@ class Runtime:
                     )
                     if step.operation in ("decide", "label"):
                         trace["p_yes"] = reply.value
+                    cutoff = ai.min_confidence if min_confidence is None else min_confidence
+                    if (
+                        step.operation in ("classify", "score")
+                        and cutoff is not None
+                        and (reply.confidence is None or reply.confidence < cutoff)
+                    ):
+                        result = None
+                        trace["reason"] = (
+                            "missing confidence" if reply.confidence is None else "low confidence"
+                        )
                     if result is None:
-                        trace["reason"] = "abstention or threshold"
+                        trace.setdefault("reason", "abstention or threshold")
                         with self.lock:
                             self.stats.unresolved += 1
-                        if not step.nullable:
+                        if retry_uncertain and step.fallback and name != step.fallback:
+                            break
+                        if not step.nullable and not details:
                             raise Unresolved("required answer unresolved")
+                    if details:
+                        return Decision(
+                            value=result,
+                            model=name,
+                            cached=cached is not None,
+                            confidence=reply.confidence,
+                            probabilities=reply.probabilities,
+                            p_yes=trace.get("p_yes"),
+                            reason=trace.get("reason"),
+                        )
                     return (result, reply.revision) if with_revision else result
                 except ContextError as error:
                     trace["error"] = type(error).__name__
@@ -261,6 +323,9 @@ class Runtime:
                     with self.lock:
                         self.stats.elapsed_ms += trace["elapsed_ms"]
                         self.trace.append(trace)
+                        sink = capture.get()
+                        if sink is not None:
+                            sink.events.append(trace)
                         self.store.put("trace", uuid4().hex, trace)
         raise ExecutionError("no successful attempt")
 
@@ -269,5 +334,7 @@ class Runtime:
             raise BudgetExceeded("row limit")
         if not rows:
             return []
-        with ThreadPoolExecutor(max_workers=self.client.concurrency) as workers:
+        with ThreadPoolExecutor(
+            max_workers=self.client.concurrency, initializer=capture.set, initargs=(capture.get(),)
+        ) as workers:
             return list(workers.map(fn, rows))

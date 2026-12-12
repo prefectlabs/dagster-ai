@@ -10,6 +10,7 @@ description: "Boolean decisions, classification and labeling with TypeSafe’s d
 | `decide` | One Noul question | Probability of yes, converted to a Boolean |
 | `classify` | One Choice question | Exactly one option |
 | `label` | One Noul question per label in a single request | Every applicable label |
+| [`score`](/functions/score) | One Score question with ordered levels | Expected score |
 
 ## Model selection
 
@@ -64,4 +65,4 @@ fixture:local-routing-v3 ('task',)
 typesafe:jev-latest ('task',)
 ```
 
-The [trace](/operations/provenance) distinguishes Noul probabilities from the selected option’s confidence and the distribution over choices. An incomplete set of keyed answers raises `InvalidResponse`.
+With [`details=True`](/providers/decisions), direct calls return the signals Jev supplies. The [trace](/operations/provenance) distinguishes Noul probabilities from the selected option’s confidence and the distribution over choices. An incomplete set of keyed answers raises `InvalidResponse`.

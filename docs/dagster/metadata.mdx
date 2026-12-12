@@ -1,0 +1,74 @@
+---
+title: "Model usage in Dagster"
+sidebarTitle: "Model usage"
+description: "Inspect model calls, token counts and cache hits on an asset materialization."
+---
+
+Open an asset in Dagster and select **Events**. The materialization tells you which AI operations ran and what they consumed. Ordinary Python functions and the `AI` resource both attach this metadata automatically.
+
+Here an asset asked for the same summary twice. The first call used the model. The second reused its answer. The event counts 59 input tokens and 7 output tokens just once.
+
+![Dagster event with one model call, one hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
+
+This run uses Pydantic AI’s built-in test model. Its token counts are simulated, its output is a placeholder and its price is unknown. The [ticket example](/start/extraction#inspect-model-usage) uses local rules, so it reports zero tokens and zero cost.
+
+## Read the event in Python
+
+Dagster stores the counters on the asset. Tests and other tools can read them from the same event the UI displays. In this example a single ticket gets two labels in one request.
+
+```python {7,10,11}
+import dagster as dg
+from dagster_context import AI
+
+@dg.asset
+def topics():
+    ai = AI(decision_model="fixture:decisions-v1")
+    return ai.label("Billing and pricing", ["billing", "pricing"])
+
+run = dg.materialize_to_memory([topics])
+event = run.asset_materializations_for_node("topics")[0]
+print(event.metadata["ai/model_calls"].value)
+print(event.metadata["ai/decisions"].value)
+```
+
+```text Output
+1
+2
+```
+
+## What the counters include
+
+Each output starts with fresh totals. Calls through different clients in the same asset contribute to the same event. A hit adds no model calls, tokens or cost.
+
+| Metadata under `ai/` | Meaning |
+| --- | --- |
+| `operations`, `inputs`, `outputs` | Public operations and total items processed across those calls |
+| `model_calls`, `generation_calls`, `embedding_calls` | Adapter invocations including retries, with generation and embedding subtotals |
+| `decisions`, `cache_hits` | Individual judgments attempted and responses reused |
+| `elapsed_ms` | Sum of elapsed time for public operations, including validation and cache access. A parallel batch contributes its wall time once |
+| `input_tokens`, `output_tokens`, `tokens` | Usage reported by models. An unavailable count appears as `unknown` |
+| `estimated_cost` | Sum of configured per-request estimates, or `unknown` if any price is missing |
+| `min_confidence` | Lowest reported choice or score confidence, when available |
+| `unresolved`, `errors`, `failed_operations` | Unresolved attempts, execution errors and failed public calls. A successful fallback can leave a nonzero attempt count |
+| `model_usage` | Breakdown by model ID, including calls, tokens, cost, cache hits, decisions and errors |
+| `models`, `model_versions`, `prompt_versions`, `schema_versions` | Model IDs and revisions, prompt versions and generated schema fingerprints |
+| `provenance` | Opaque references to [private traces](/operations/provenance) |
+
+An unhandled failure leaves a failed step in Dagster. The operation logs a short count and timing summary. There is no successful materialization for that output. Raw prompts, document text, choices and predicted values stay out of automatic metadata.
+
+## Several models in one asset
+
+Find **ai/model_usage** in the event to see which model did the work. A single `extract` call might use an LLM to find commitments and a classifier to check who accepted. After changing the classifier, look for a cache hit under the LLM and new calls under the classifier. If only one provider reports a price, its estimate remains visible in the breakdown even though the total is unknown.
+
+## Multiple outputs
+
+When one function materializes several assets, use `with metadata_for("asset_name"):` around each set of calls to specify which output to charge. Dagster Context skips automatic attribution if several outputs are selected and no target is specified. Make the calls before yielding the corresponding output.
+
+## Reproduce the screenshot
+
+The usage example calls Pydantic AI’s test model with network inference disabled. Run it from the project root and inspect the printed counters or the [event history](http://127.0.0.1:3138/assets/ticket_summaries?view=events) in the [ticket instance](/recipes/semantic-search#inspect-the-run). This standalone probe appears as an external asset in that instance.
+
+```bash
+source example/tickets.sh
+uv run --no-editable example/usage.py
+```
