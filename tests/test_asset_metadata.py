@@ -160,6 +160,7 @@ def test_usage_by_model_preserves_known_costs_and_usage():
         return ai.decide("three", "c?")
 
     data = metadata(dg.materialize_to_memory([mixed]), "mixed")
+    assert data["ai/elapsed_ms"] == round(data["ai/elapsed_ms"], 3)
     assert data["ai/tokens"] == 33 and data["ai/estimated_cost"] == "unknown"
     priced = data["ai/model_usage"]["priced"]
     assert priced["cache_hits"] == 1 and priced["model_calls"] == 2

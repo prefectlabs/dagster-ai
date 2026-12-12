@@ -105,7 +105,7 @@ def _publish(ctx, output, ai, operation, measurement: Measurement, elapsed, fail
         data["ai/min_confidence"] = min(previous.get("ai/min_confidence", 1.0), min(confidence))
     data["ai/model_calls"] = totals["model_calls"]
     data["ai/cache_hits"] = totals["cache_hits"]
-    add("elapsed_ms", round(elapsed * 1000, 3))
+    data["ai/elapsed_ms"] = round(previous.get("ai/elapsed_ms", 0) + elapsed * 1000, 3)
     for metric in ("input_tokens", "output_tokens", "tokens", "estimated_cost"):
         data["ai/" + metric] = totals[metric]
     add("inputs", measurement.inputs)
