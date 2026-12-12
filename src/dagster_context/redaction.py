@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -170,6 +170,18 @@ _KINDS = {
     "secret": "SECRET",
 }
 _ALLOWED = frozenset(_KINDS.values()) | {"SSN", "CARD", "PRIVATE"}
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpanDetector(DecisionAdapter):
+    """Bind a local function returning (start, exclusive end, category) for each match."""
+
+    capabilities = frozenset({"detect"})
+    detect: Callable[[str], Iterable[Span]] = field(repr=False, compare=False)
+
+    def invoke(self, request: Request) -> Reply:
+        spans = [list(match) for match in self.detect(request.state["text"])]
+        return Reply(key=request.key, value=spans, output_tokens=0)
 
 
 @dataclass(frozen=True, kw_only=True)

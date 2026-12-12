@@ -22,6 +22,7 @@
 | Redact at ingestion and count replacements by category. | Local patterns and private terms keep matched text out of the first stored asset. Changed sources get new citation coordinates. An opt-in guard rejects recognized values at the model boundary. Patterns can miss identifying details, so teams still need to review their own data. |
 | Leave entity resolution and deduplication to the knowledge index. | The index can compare records across sources and manage identity over time. The transformation library preserves the source keys it receives. |
 | Separate detection from rewriting. | Local rules run first. Optional local span detection and per-line decisions can only add edits. Python applies them without paraphrasing. An abstention masks the line, which can discard useful facts. Errors stop the batch. External adapters cannot receive the partially cleaned text. |
+| Keep provider SDKs in the development group. | Applications install the Pydantic AI extras they need. A local detector can supply character offsets through `SpanDetector` without depending on a vendor. |
 
 ## Before adoption
 

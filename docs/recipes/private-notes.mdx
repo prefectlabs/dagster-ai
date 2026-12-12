@@ -91,6 +91,35 @@ With an empty cache, the first run makes one detection call and three line decis
 
 The [materialization event](/dagster/metadata) records counts. The private cache holds offsets, categories and probabilities for these decisions. Keep it under access control. Changing the pricing question invalidates the line decisions and leaves the detector’s result reusable.
 
+## Use your own detector
+
+You can run this pipeline without an OpenAI account, SDK or checkpoint. If your organization already has a local detector, wrap it with `SpanDetector`. The function receives a string and returns the start, exclusive end and category of each match.
+
+For example, a support team might keep customer account IDs out of search while leaving invoice numbers visible. This small detector recognizes the company’s account ID format.
+
+```python {9,10,11}
+import re
+from dagster_context import AI, SpanDetector
+
+def accounts(text):
+    for match in re.finditer(r"\bACCT-[0-9]{6}\b", text):
+        yield match.start(), match.end(), "ACCOUNT"
+
+class SupportAI(AI):
+    def adapters(self):
+        detector = SpanDetector("v1", detect=accounts)
+        return {"accounts": detector}
+
+note = "Invoice 4821 belongs to ACCT-123456."
+print(SupportAI().redact(note, detector="accounts"))
+```
+
+```text Output
+Invoice 4821 belongs to [ACCOUNT].
+```
+
+You can replace the function with a local model that returns the same [categories and offsets](/reference/types#local-redaction-adapters). Update the revision when its behavior changes so the cache uses the new results.
+
 ## Use a local privacy model
 
 [OpenAI Privacy Filter](https://github.com/openai/privacy-filter) is a specialized model that can run on your own machine. It locates names, addresses, dates, account numbers and other sensitive text. The Dagster Context adapter accepts a configured `opf.OPF` instance and uses its character offsets. It rejects a warning about changed input, a mismatched passage or an unknown label.

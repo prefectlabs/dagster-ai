@@ -481,7 +481,7 @@ source = { editable = "." }
 dependencies = [
     { name = "dagster" },
     { name = "pydantic" },
-    { name = "pydantic-ai-slim", extra = ["anthropic", "google", "openai", "typesafe"] },
+    { name = "pydantic-ai-slim" },
 ]
 
 [package.dev-dependencies]
@@ -490,6 +490,7 @@ dev = [
     { name = "dagster-dg-cli" },
     { name = "dagster-webserver" },
     { name = "mypy" },
+    { name = "pydantic-ai-slim", extra = ["anthropic", "google", "openai", "typesafe"] },
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -499,7 +500,7 @@ dev = [
 requires-dist = [
     { name = "dagster", specifier = "==1.13.33" },
     { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "pydantic-ai-slim", extras = ["anthropic", "google", "openai", "typesafe"], specifier = ">=2.81,<3" },
+    { name = "pydantic-ai-slim", specifier = ">=2.81,<3" },
 ]
 
 [package.metadata.requires-dev]
@@ -508,6 +509,7 @@ dev = [
     { name = "dagster-dg-cli", specifier = "==1.13.33" },
     { name = "dagster-webserver", specifier = "==1.13.33" },
     { name = "mypy" },
+    { name = "pydantic-ai-slim", extras = ["anthropic", "google", "openai", "typesafe"], specifier = ">=2.81,<3" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml" },
     { name = "ruff" },

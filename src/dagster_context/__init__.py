@@ -9,7 +9,7 @@ from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGener
 from .client import AI, Extraction, Input, T, V, _client, chunk
 from .component import ExtractComponent, extraction_asset, report
 from .plan import Rubric
-from .redaction import PrivacyFilter, SensitiveDataError, Text
+from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector, Text
 from .retrieval import Passage, pack, retrieve
 from .telemetry import metadata_for
 from .types import (
@@ -258,6 +258,7 @@ __all__ = [
     "redact",
     "SensitiveDataError",
     "PrivacyFilter",
+    "SpanDetector",
     "Passage",
     "pack",
     "retrieve",

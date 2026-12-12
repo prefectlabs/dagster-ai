@@ -25,4 +25,4 @@ The package imports as `dagster_context`. Examples that import `customer_intelli
 
 ## Model access
 
-The included `fixture:` models run locally and recognize a limited set of sample inputs. They require no credentials. For other models, supply [Pydantic AI model IDs](/providers/generation) directly to the `AI` client. Network access for inference requires explicit [configuration](/operations/configuration).
+The included `fixture:` models run locally and recognize a limited set of sample inputs. They require no credentials. The base package has no provider SDK requirements. For a hosted model, install the corresponding `pydantic-ai-slim` extra and supply [Pydantic AI model IDs](/providers/generation) directly to the `AI` client. Network access for inference requires explicit [configuration](/operations/configuration).

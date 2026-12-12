@@ -56,6 +56,8 @@ Dagster captures [usage metadata](docs/dagster/metadata.mdx) automatically. To i
 
 ## Model selection
 
+The base package requires no provider SDK. Install only the `pydantic-ai-slim` extras you use. The development checkout includes SDKs for offline integration tests.
+
 Use [Pydantic AI model IDs](docs/providers/generation.mdx) for structured generation, decisions and embeddings. Every inferred Boolean, classification and label set requires a decision model, including nested fields and fallbacks. No provider is enabled by default. This example configures the models without invoking them.
 
 ```python

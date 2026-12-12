@@ -13,7 +13,7 @@ Dagster Context accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/mod
 
 ## Configuration
 
-A client only needs the models it uses. The following example configures all three and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
+Install the `pydantic-ai-slim` extras for the providers you use. The base library requires no provider SDKs. The development environment includes OpenAI, Anthropic, Google and TypeSafe for offline integration tests. The following example configures all three and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
 
 ```python {4,5,6}
 from customer_intelligence.models import Commitment
@@ -41,7 +41,13 @@ decide typesafe:jev-latest
 
 An external call requires both `allow_external=True` and the model ID in `allowed_models`. Pydantic AI loads credentials from the provider environment at execution time. This configuration uses `OPENAI_API_KEY` and `TYPESAFE_API_KEY`. Keep credentials in the environment of the Dagster worker.
 
-The package includes the OpenAI, Anthropic, Google and TypeSafe integrations. Install the corresponding `pydantic-ai-slim` extra for other providers. For example, to add Cohere embeddings to a project using `uv`, run the following in that project.
+For the example above, install the OpenAI and TypeSafe extras in your project.
+
+```bash
+uv add 'pydantic-ai-slim[openai,typesafe]>=2.81,<3'
+```
+
+For Cohere embeddings, install the Cohere extra.
 
 ```bash
 uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
