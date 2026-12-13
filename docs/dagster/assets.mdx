@@ -79,3 +79,27 @@ Give two results separate assets when you want to refresh them at different time
 | Embedding model | `turn_vectors` |
 
 A dependency describes what an asset reads. A job, schedule, sensor or [agent request](/recipes/agent) starts a run. Within an asset, Dagster AI can [reuse unchanged predictions](/operations/provenance).
+
+## Show AI in Lineage
+
+Dagster shows an asset’s **kinds** beneath its name in the graph. [Components](/dagster/catalog) add `AI` and the operation automatically. For Python assets, pass the completed definitions to `with_ai_kinds` once. It finds the shared `AI` resources, even if you use a different resource name.
+
+```python {13}
+import dagster as dg
+from dagster_ai import AI
+from dagster_ai.assets import with_ai_kinds
+
+@dg.asset(kinds={"redact"})
+def cleaned(models: AI):
+    return models.redact("Email pat@example.com")
+
+defs = dg.Definitions(
+    assets=[cleaned],
+    resources={"models": AI()},
+)
+defs = with_ai_kinds(defs)
+```
+
+The graph shows `AI` and `redact` for `cleaned` before its first run. For a multi-asset, the marker applies to all outputs of the function. If you already use all three kind slots, the helper leaves them intact.
+
+When you create the client inside the function or build an index from saved vectors, Dagster can’t see that dependency at definition time. Use `@dg.asset(kinds={"AI", "search", "duckdb"})` to identify an AI search index explicitly. The [materialization event](/dagster/metadata) tells you whether the asset made any model calls.

@@ -9,7 +9,7 @@ from .decisions import ReviewColumn
 
 @dg.scaffold_with(ComponentScaffolder)
 class DecideComponent(ReviewColumn):
-    """Ask a yes-or-no question about each row and optionally keep the probability of yes."""
+    """Answer a yes-or-no question per row."""
 
     example = dict(
         asset_key="agreements",

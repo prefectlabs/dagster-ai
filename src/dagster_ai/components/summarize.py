@@ -7,7 +7,7 @@ from .base import ColumnAsset, ComponentScaffolder, control
 
 @dg.scaffold_with(ComponentScaffolder)
 class SummarizeComponent(ColumnAsset):
-    """Write a separate summary for each nonempty report."""
+    """Write one summary per row."""
 
     example = dict(
         asset_key="incident_summaries",

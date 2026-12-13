@@ -8,7 +8,7 @@ from .typed import TypedColumn, column_value
 
 @dg.scaffold_with(ComponentScaffolder)
 class CastComponent(TypedColumn):
-    """Convert each text into one typed value, such as a number or a list."""
+    """Convert text to a typed value."""
 
     example = dict(
         asset_key="survey_amounts",

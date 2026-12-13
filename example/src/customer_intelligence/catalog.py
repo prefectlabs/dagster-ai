@@ -41,9 +41,9 @@ class Inbox(dg.IOManager):
 inbox = dg.SourceAsset("inbox", io_manager_key="inbox_io")
 
 
-@dg.asset(kinds={"duckdb", "search"})
+@dg.asset(kinds={"AI", "duckdb", "search"})
 def search_index(searchable_tickets, ticket_topics):
-    """Persist text and document vectors for a separate query process."""
+    """Store topics and vectors for search."""
     topics = {row["id"]: row["topics"] for row in ticket_topics}
     if len(topics) != len(ticket_topics) or sorted(topics) != sorted(
         row["id"] for row in searchable_tickets

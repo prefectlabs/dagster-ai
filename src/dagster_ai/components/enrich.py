@@ -9,7 +9,7 @@ from .typed import record_type
 
 @dg.scaffold_with(ComponentScaffolder)
 class EnrichComponent(UpstreamAsset):
-    """Extend a batch of typed records while preserving every original field."""
+    """Add fields to existing records."""
 
     example = dict(
         asset_key="assigned_promises",

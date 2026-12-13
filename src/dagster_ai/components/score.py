@@ -10,7 +10,7 @@ from .decisions import ConfidenceColumn
 
 @dg.scaffold_with(ComponentScaffolder)
 class ScoreComponent(ConfidenceColumn):
-    """Rate each row on a scale of ordered descriptions starting at zero."""
+    """Rate each row on an ordered scale."""
 
     example = dict(
         asset_key="incident_severity",
