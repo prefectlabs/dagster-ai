@@ -4,7 +4,7 @@
 
 Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
 
-An [operation](docs/functions/overview.mdx) describes what a model should do and what the next step can expect. [`classify`](docs/functions/classify.mdx) chooses exactly one option, so its result can determine which branch of a pipeline runs next. [`label`](docs/functions/label.mdx) returns every match, so a record can appear in several groups or none at all. Because the options are known in advance, Dagster AI uses [decision models](docs/providers/generation.mdx#decision-models) to evaluate them directly, without generating text.
+A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](docs/functions/overview.mdx) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
 
 Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
 
