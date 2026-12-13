@@ -104,11 +104,18 @@ def survey():
     return [{"response": "three hundred dollars"}]
 
 
+@dg.asset
+def call_notes():
+    from dagster_ai import Source
+
+    return [Source(id="call-1", version="1", text="Alex: I’ll send the report by Friday.")]
+
+
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
     dg.Definitions(
-        assets=[inbox, survey, incidents, replies, search_index],
+        assets=[inbox, call_notes, survey, incidents, replies, search_index],
         resources={"ai": client(), "inbox_io": Inbox()},
     ),
 )

@@ -3,10 +3,14 @@
 import importlib
 import re
 from pathlib import Path
+from typing import Annotated
 
 import dagster as dg
-from pydantic import BaseModel
+from dagster.components.core.defs_module import ComponentPath
+from pydantic import BaseModel, model_validator
 
+from .components.base import AIAsset, control, key
+from .components.typed import record_type
 from .types import Source, digest
 
 
@@ -33,18 +37,34 @@ def report(context, ai, count, rows, output):
     context.add_output_metadata(metadata)
 
 
-def extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai"):
+def extraction_asset(
+    asset_key,
+    upstream_asset_key,
+    output,
+    partitions,
+    resource_key="ai",
+    *,
+    instructions="",
+    model=None,
+    decision_model=None,
+):
     @dg.asset(
-        name=asset_key,
-        ins={"sources": dg.AssetIn(key=dg.AssetKey(upstream_asset_key))},
+        key=key(asset_key),
+        kinds={"AI", "extract"},
+        ins={"sources": dg.AssetIn(key=key(upstream_asset_key))},
         required_resource_keys={resource_key},
         partitions_def=partitions,
         dagster_type=list[output],
         description="Extract typed records, verify source spans and route bounded judgments.",
     )
     def extracted(context, sources: list[Source]):
-        ai = getattr(context.resources, resource_key).for_partition(context.partition_key)
-        rows = ai.extract(sources, output)
+        ai = getattr(context.resources, resource_key)
+        if partitions is not None:
+            ai = ai.for_partition(context.partition_key)
+        rows = ai.extract(
+            sources, output, instructions=instructions, model=model, decision_model=decision_model
+        )
+        context.add_output_metadata({"dagster/row_count": len(rows)})
         report(context, ai, len(sources), rows, output)
         return rows
 
@@ -78,25 +98,54 @@ attributes:
 
 
 @dg.scaffold_with(ExtractScaffolder)
-class ExtractComponent(dg.Component, dg.Model, dg.Resolvable):
-    """Extract versioned text into typed records with a configured AI resource."""
+class ExtractComponent(AIAsset):
+    """Find typed records in versioned sources and verify the supporting text."""
 
-    asset_key: str
-    upstream_asset_key: str
-    output_type: str
-    resource_key: str = "ai"
-    partitions: str
+    example = dict(
+        asset_key="promises",
+        upstream_asset_key="call_notes",
+        output_type="Commitment",
+        model_id="fixture:tasks-v1",
+    )
+    upstream_asset_key: Annotated[str, control("Upstream asset")]
+    output_type: Annotated[str, control("Record schema")]
+    instructions: Annotated[str, control("Extraction instructions", multiline=True)] = ""
+    model_id: Annotated[str, control("Language model override", advanced=True)] = ""
+    decision_model: Annotated[str, control("Decision model override", advanced=True)] = ""
+
+    @model_validator(mode="after")
+    def validate_source(self):
+        if key(self.asset_key) == key(self.upstream_asset_key):
+            raise ValueError("Output and upstream assets must be different")
+        return self
 
     def build_defs(self, context: dg.ComponentLoadContext) -> dg.Definitions:
+        # Only a checked-in definition may use legacy project module paths.
+        local_file = isinstance(context.component_loc, ComponentPath)
         root = context.defs_module_name.split(".")[0]
-        output = resolve(self.output_type, root)
-        partitions = resolve(self.partitions, root)
-        if not issubclass(output, BaseModel) or not isinstance(partitions, dg.PartitionsDefinition):
-            raise ValueError("expected Pydantic model and Dagster partitions")
+        if local_file and "." in self.output_type:
+            output = resolve(self.output_type, root)
+            if not isinstance(output, type) or not issubclass(output, BaseModel):
+                raise ValueError("Expected a Pydantic record class")
+        else:
+            output = record_type(context, self.output_type)
+        if local_file and "." in self.partitions:
+            partitions = resolve(self.partitions, root)
+            if not isinstance(partitions, dg.PartitionsDefinition):
+                raise ValueError("Expected a Dagster partitions definition")
+        else:
+            partitions = self.partition_definition(context)
         return dg.Definitions(
             assets=[
                 extraction_asset(
-                    self.asset_key, self.upstream_asset_key, output, partitions, self.resource_key
+                    self.asset_key,
+                    self.upstream_asset_key,
+                    output,
+                    partitions,
+                    self.resource_key,
+                    instructions=self.instructions,
+                    model=self.model_id or None,
+                    decision_model=self.decision_model or None,
                 )
             ]
         )

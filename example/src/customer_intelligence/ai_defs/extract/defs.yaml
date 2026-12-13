@@ -1,0 +1,6 @@
+type: dagster_ai.ExtractComponent
+attributes:
+  asset_key: promises
+  upstream_asset_key: call_notes
+  output_type: Commitment
+  model_id: fixture:tasks-v1
