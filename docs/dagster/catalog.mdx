@@ -201,3 +201,19 @@ attributes:
   input_column: report
   instructions: Write one sentence for the status page.
 ```
+
+## Cast
+
+[Cast](/functions/cast) converts free-form text to one typed value in each row. An **LLM** handles conversions such as “three hundred dollars” to `300.0`. A **decision model** handles Boolean answers and the choices inside a record.
+
+Choose `str`, `int`, `float`, `bool`, `list[str]`, `list[int]` or `list[float]` as the result type. You can also name a Pydantic model in your project’s `SCHEMAS` registry. The resulting column holds a dictionary for each record.
+
+```yaml
+type: dagster_ai.CastComponent
+attributes:
+  asset_key: survey_amounts
+  upstream_asset_key: survey
+  input_column: response
+  output_column: amount
+  result_type: float
+```
