@@ -2,11 +2,13 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Dagster AI is a library for building data pipelines with language models, classifiers, and embeddings. Its [AI operations](docs/functions/overview.mdx) handle tasks like extracting records from documents, routing requests, and indexing text for search. Each operation works in a Python asset or as a [Dagster Component](docs/dagster/catalog.mdx).
+Dagster AI gives data pipelines a small vocabulary of [operations](docs/functions/overview.mdx) for working with language models, classifiers, and embeddings. **Each operation defines what the model gets to decide and what the rest of the pipeline can rely on.**
 
-**The pipeline controls which models run, what data they can see, and which results move downstream.** Dagster AI validates model responses and records model versions, token usage, and estimated costs in Dagster’s run history.
+Routing support tickets, categorizing expenses, and sorting articles into sections are all forms of [classification](docs/functions/classify.mdx). The pipeline supplies the options and the model chooses one per item. An invented team name fails validation. A real team can still be the wrong one, so an asset check can compare the model’s assignments with tickets a person has already routed.
 
-Dagster AI is the culmination of Prefect’s applied AI research, from [Marvin](https://pypi.org/project/marvin/)’s typed operations and [ControlFlow](https://github.com/prefect-archive/ControlFlow)’s task orchestration to our work with Prefect and Dagster customers running AI in production.
+[Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#text) applied this idea to four common tasks. *Classify* chooses among alternatives, *extract* finds records in a source, *cast* transforms text into a typed value, and *generate* creates new examples.
+
+[ControlFlow](https://github.com/prefect-archive/ControlFlow) made it possible to trace those tasks through a Prefect workflow. Dagster AI ties each operation to the data it produces. Whether it runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), the asset’s history shows which models ran, how long they took, and the estimated cost when pricing is available.
 
 ## A searchable support inbox
 

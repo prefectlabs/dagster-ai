@@ -6,7 +6,9 @@ mode: center
 icon: "grid-2"
 ---
 
-Choose an operation by the result your next asset needs. For example, if you supply team names as strings, `classify` returns one `str` and `label` returns a `list[str]`.
+The result a pipeline needs determines the operation. Converting an invoice into a single `Invoice` record is a [cast](/functions/cast). Finding each charge on the invoice is [extraction](/modeling/fields). A table of invoices keeps one row per document. A table of charges can have many.
+
+For tests, [generate](/functions/generate) can create a list of sample charges with the same fields. The difference is who determines the length of that list. With `extract`, it depends on how many charges the model finds. With `generate`, the caller specifies the count.
 
 The types below are for a single input. `T` stands for the type you request or the type of the choices you supply.
 
@@ -41,7 +43,7 @@ Each operation also has a [Dagster Component](/dagster/component-settings) with 
 
 ## One team, several topics
 
-Suppose a ticket asks “Does pricing include a security review?” You want one team to reply, but you want both topics to appear in a report. Use `classify` for the owner and `label` for the topics.
+“Does pricing include a security review?” needs one team to reply. A report on customer interests should count it under both pricing and security. `classify` returns a single team name for routing. `label` returns a list of topics for the report.
 
 ```python {6,7}
 from dagster_ai import AI
