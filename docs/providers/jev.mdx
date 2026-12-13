@@ -6,12 +6,11 @@ description: "Use TypeSafe’s Jev for all decisions or just the fields you choo
 
 [Jev](https://pydantic.dev/docs/ai/models/typesafe/) is one of the [decision models](/providers/generation#decision-models) you can configure through Pydantic AI. Set `decision_model="typesafe:jev-latest"` on the same resource you use for text and embeddings.
 
-## Preview the questions
+## Configuration
 
-The [example project](/start/install) extends a proposed task (`Candidate`) with three judgments (`Reviewed`). Call `plan` to see the questions Dagster AI would send, without sending the data.
+Install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Enable external calls and include the model ID in `allowed_models`. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
 
-```python {6}
-from customer_intelligence.models import Candidate, Reviewed
+```python {5}
 from dagster_ai import AI
 
 model = "typesafe:jev-latest"
@@ -20,18 +19,9 @@ ai = AI(
     allow_external=True,
     allowed_models=[model],
 )
-
-for step in ai.plan(Reviewed, Candidate):
-    print(step["field"], step["operation"])
 ```
 
-```text Output
-accepted decide
-team classify
-topics label
-```
-
-For live use, install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Calling `ai.enrich(candidate, Reviewed)` runs the three decisions. Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty).
+Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty) so you can evaluate changes against the same model.
 
 ## How Jev answers
 
@@ -46,30 +36,46 @@ Jev calls a yes-or-no question a *Noul*. A request can contain several of these,
 
 Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/providers/decisions) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.
 
-## Keep one decision local
+## Per-field selection
 
-Suppose you already have a team classifier. Route just `Reviewed.team` to that classifier and let Jev handle acceptance and topics. The [field inputs](/modeling/routing) in `CRM` let only the acceptance model see the evidence.
+Use `field_models` to send individual decisions to another model. Each model must appear in `allowed_models`, including a local classifier. The [plan](/modeling/routing#inspecting-inputs) shows which questions go to Jev before you send any data.
 
-```python {8}
-from customer_intelligence.models import CRM, Candidate, Reviewed
+Here Jev evaluates the Boolean field. The local classifier gets the category decision. Both can use only the text field as input.
+
+```python {19,20,29}
+from typing import Literal
+from pydantic import BaseModel, Field
 from dagster_ai import AI
+
+class Message(BaseModel):
+    text: str
+
+class Classified(Message):
+    urgent: bool = Field(
+        description="Does this require immediate action?"
+    )
+    category: Literal["billing", "other"] = Field(
+        description="Main topic"
+    )
 
 jev = "typesafe:jev-latest"
 local = "fixture:local-routing-v3"
 ai = AI(
     decision_model=jev,
-    field_models={"Reviewed.team": local},
-    field_inputs=CRM["field_inputs"],
+    field_models={"Classified.category": local},
+    field_inputs={
+        "Classified.urgent": ["text"],
+        "Classified.category": ["text"],
+    },
     allow_external=True,
     allowed_models=[jev, local],
 )
 
-for step in ai.plan(Reviewed, Candidate):
-    print(step["model"], step["inputs"])
+for step in ai.plan(Classified, Message):
+    print(step["field"], step["model"])
 ```
 
 ```text Output
-typesafe:jev-latest ('owner', 'task', 'evidence')
-fixture:local-routing-v3 ('task',)
-typesafe:jev-latest ('task',)
+urgent typesafe:jev-latest
+category fixture:local-routing-v3
 ```

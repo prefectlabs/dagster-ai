@@ -4,27 +4,36 @@ icon: "sliders"
 description: "Fields and YAML examples for all twelve AI Components."
 ---
 
-Each example defines one asset. The field names match the YAML that Dagster loads from `defs.yaml`. The [Components overview](/dagster/catalog) explains how to connect assets and register the shared AI resource.
+Each [AI Component](/dagster/catalog) defines one asset. Choose the operation based on the input you have and the result you want. The settings below use the names you can put in `defs.yaml` or pass to the corresponding Python class.
 
 ## Shared settings
 
-- Give the new asset a unique `asset_key`. For a key with several parts, separate them with `/`.
-- Set `upstream_asset_key` to the asset to load. Generate creates its own data and has no upstream input.
-- Keep `resource_key` set to `ai` unless the project registers its [AI resource](/dagster/catalog#configure-the-models) under a different name.
-- Leave `model_id` empty to use the default for the operation. For mixed records, `model_id` selects the LLM and `decision_model` selects the model for closed choices. Project policy applies to both.
+`asset_key` names the output. Use `/` between segments of a multipart key. `upstream_asset_key` names the input for every operation except Generate, which creates its own data.
+
+`resource_key` defaults to `ai`. Leave `model_id` unset to use the [resource’s default model](/dagster/catalog#configure-the-models) for the operation. For typed results that combine open fields and decisions, `model_id` selects the LLM and `decision_model` selects the decision model. Project access rules apply to both.
 
 ### Columns
 
-Column operations expect an ordered list of dictionaries. Choose a text field as `input_column` and a new name for `output_column`. Nulls stay null. The result keeps the original row order. Redact makes an exception for safety and keeps only explicitly selected fields.
+Column operations expect an ordered list of dictionaries. Each row must contain `input_column` with a string or null value. The Component skips nulls and writes null to each corresponding output column. The remaining results stay in input order.
+
+Choose a new name for `output_column` and any additional output columns. By default the Component preserves the rest of the row. [Redact](#redact) keeps only the extra columns you explicitly select.
 
 ### Record types and partitions
 
-For structured results, add a `dagster_ai_registry.py` module to the top-level Python package that contains your definitions. Map short names to approved types in `SCHEMAS`. This example supports [Extract](#extract) followed by [Enrich](#enrich).
+For structured results, map names to Pydantic models in `SCHEMAS` in `dagster_ai_registry.py`. Put this module in the top-level package containing your definitions. The Component resolves the name when it loads, so your project controls which types are available in the editor.
+
+[Extract](#extract) can produce a base type that [Enrich](#enrich) extends. Register both types if you use them in sequence.
 
 ```python
 from typing import Literal
-from pydantic import Field
-from customer_intelligence.models import Commitment
+from pydantic import BaseModel, Field
+from dagster_ai import Citation
+
+class Commitment(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
 
 class AssignedCommitment(Commitment):
     team: Literal["billing", "security", "other"] = Field(
@@ -37,7 +46,7 @@ SCHEMAS = {
 }
 ```
 
-To [process one account at a time](/dagster/partitions#components), add a `PARTITIONS` dictionary to the same module. Map each name to a Dagster partitions definition. Set `partitions` to the name and use matching upstream partitions. The AI client uses the partition key to isolate that account’s inputs and cache. Omit the field for unpartitioned data.
+Set `partitions` to a name in the same module’s `PARTITIONS` mapping to [scope model requests by account](/dagster/catalog#account-partitions). Leave it unset for unpartitioned data.
 
 ## Cast
 
@@ -57,9 +66,9 @@ attributes:
 
 ## Classify
 
-[Classify](/functions/classify) uses a **decision model** to choose one category for each row. Use it when a downstream step needs a single destination, such as the team responsible for a ticket. A ticket can have several topics and still go to one team.
+[Classify](/functions/classify) writes one of the strings in `choices` to each row. The **decision model** can also report confidence. Set `confidence_column` to retain that value and `min_confidence` to reject choices with low or missing confidence.
 
-Set `min_confidence` to hold back choices that fall below your cutoff or lack a confidence estimate. With `nullable` enabled, the team stays null until review. To try a second decision model first, specify `fallback` and enable `retry_uncertain`. [See how confidence works](/providers/decisions).
+An unresolved answer fails the asset by default. Enable `nullable` to write null instead. Set `fallback` to try another decision model after a transient error and `retry_uncertain` to include [uncertain answers](/providers/decisions).
 
 ```yaml
 type: dagster_ai.ClassifyComponent
@@ -81,7 +90,7 @@ attributes:
 
 [Decide](/functions/decide) adds a Boolean column you can use to filter rows. A **decision model** estimates the probability of yes. Enable `nullable` to store uncertain answers as null. Your next asset can route those rows to a reviewer. Otherwise, an unresolved answer fails the asset.
 
-For example, a team can schedule reminders for people who agreed to send a report. The example writes `False`, null and `True` for a refusal, an uncertain reply and a commitment. The optional `p_yes` column lets you inspect the probability behind each answer.
+Set `question` to the same yes-or-no question for every row. Use `threshold` to set the probability required to accept either answer and `probability_column` to retain the probability of yes.
 
 ```yaml
 type: dagster_ai.DecideComponent
@@ -99,7 +108,7 @@ attributes:
 
 [Embed](/modeling/embeddings) uses an **embedding model** to add a numeric vector to each row. Save the optional vector space column if another process will query the table. It identifies the model, revision and access scope. Check it before comparing the stored vectors with a query.
 
-Set `embedding_model` on the [shared resource](/dagster/catalog#configure-the-models) to configure both sides of a search. If you override `model_id` on Embed, pass that same ID as `model` to `ai.embed(query, input_type="query", model=...)`. In the local example, use `--query-model` with `--search`. The search checks both vector width and space, so it can catch a model change even if the number of dimensions stays the same.
+Set `embedding_model` on the [shared resource](/dagster/catalog#configure-the-models) to configure both sides of a search. If you override `model_id` on Embed, pass that same ID as `model` to `ai.embed(query, input_type="query", model=...)`. Matching dimensions alone cannot establish compatibility.
 
 ```yaml
 type: dagster_ai.EmbedComponent
@@ -114,7 +123,7 @@ attributes:
 
 [Enrich](/start/decisions) adds fields to records that already have a Pydantic type. Define an extended model in your project and register it in `SCHEMAS`. The operation preserves every original field, including citations. A **decision model** handles choices. You only need an **LLM** if you add open-ended fields.
 
-For example, you can route a commitment to a team without repeating the extraction. The example extends `Commitment` with a `team` field that allows billing, security or other. Changing the team list only requires rerunning the enrichment asset.
+Set `output_type` to the [registered subclass](#record-types-and-partitions) of the upstream record type. The new fields’ descriptions supply the decision questions. Use `instructions` for criteria that apply across fields.
 
 ```yaml
 type: dagster_ai.EnrichComponent
@@ -128,7 +137,7 @@ attributes:
 
 [Extract](/modeling/fields) finds every matching record in a collection of versioned `Source` objects. A single source can yield several records or none. An **LLM** identifies the records, and **decision models** evaluate any Boolean or categorical fields. Include a `Citation` field so reviewers can follow each record back to the exact words.
 
-For example, a call may contain several commitments. Select `Commitment` from the [project registry](#record-types-and-partitions) as the output type to get one row per commitment. For a project that groups calls by customer, see [partitioned extraction](/dagster/component).
+Set `output_type` to the [registered record type](#record-types-and-partitions) of one match. Use `instructions` to describe which matches to include. For account-specific sources, see [partitioned extraction](/dagster/component).
 
 ```yaml
 type: dagster_ai.ExtractComponent
@@ -143,7 +152,7 @@ attributes:
 
 [Generate](/functions/generate) creates a new asset of synthetic examples. You can test a downstream pipeline before you have real data. An **LLM** writes the open fields in one batch. If your record includes choices, a **decision model** evaluates them for each example.
 
-Choose the number of examples and describe what you want. The asset has no upstream input and records `ai/synthetic` in its metadata. The run fails if the model returns the wrong number of examples. The local fixture below knows three support questions.
+Set `n` to the required count and `instructions` to describe the examples. `result_type` defaults to `str`. The asset records `ai/synthetic` in its metadata and fails if the model returns the wrong number of examples.
 
 ```yaml
 type: dagster_ai.GenerateComponent
@@ -158,7 +167,7 @@ attributes:
 
 A **decision model** checks each option independently. [Label](/functions/label) adds a list column, so a row can match several topics or none. An empty list means the model ruled out every topic. A null input stays null.
 
-The example labels the cleaned questions on a separate branch. To add another topic, edit `labels` and run `ticket_topics` and `search_index` together. The index can reuse the stored vectors.
+List the allowed values in `labels` in the order you want them returned. The `threshold` applies to each label. An [unresolved label](/functions/label#uncertain-labels) leaves the entire set unresolved and fails the asset.
 
 ```yaml
 type: dagster_ai.LabelComponent
@@ -177,7 +186,7 @@ attributes:
 
 [Prompt](/functions/prompt) runs a custom instruction once for each row. Use an **LLM** to write text or fill in open fields of a record. A **decision model** answers Boolean questions and handles categories, including those inside a record.
 
-For example, to draft subject lines for an incident newsletter, write the instruction once and select the report column. Dagster AI sends each report as separate context. The instruction stays literal, so there’s no need to insert a template variable. The optional `result_type` accepts the same types as Cast.
+Put the instruction in `prompt`. Each row supplies separate context from `input_column`, so the prompt stays literal and needs no template variables. The optional `result_type` accepts the same types as [Cast](#cast).
 
 ```yaml
 type: dagster_ai.PromptComponent
@@ -193,7 +202,7 @@ attributes:
 
 [Redact](/functions/redact) uses **local rules** to mask sensitive text. It writes the cleaned text and only the extra columns you name in `keep_columns`. The input and output text column can share a name. The original value stays out of the result. Review every retained column for private values.
 
-To avoid storing a raw intermediate table, the example reads a synthetic inbox through an input manager. Its first stored asset contains the cleaned question and ticket ID. For an optional second pass, `detector` selects a local span detector and `question` describes which lines a local **decision model** should mask. Uncertain lines are masked too.
+For a second pass, `detector` selects a local span detector and `question` describes which lines a local **decision model** should mask. Uncertain lines are masked too. If raw inputs must stay out of storage, [redact at ingestion](/functions/redact#redaction-at-ingestion).
 
 ```yaml
 type: dagster_ai.RedactComponent
@@ -210,7 +219,7 @@ attributes:
 
 [Score](/functions/score) uses a **decision model** to rate each row on a scale you describe in words. The resulting numbers let you rank rows and set cutoffs. List the levels from lowest to highest, starting at zero. A model that reports an expected score can return a number between levels.
 
-An incident queue can use the highest ratings to prioritize outages. A separate confidence column tells you how certain the model is about each rating. Choose a decision model that supports scoring.
+Set `confidence_column` to keep confidence separate from the rating. With `min_confidence` set, a low or missing confidence leaves the rating unresolved. Enable `nullable` to write null in that case. Choose a decision model that supports scoring.
 
 ```yaml
 type: dagster_ai.ScoreComponent
@@ -230,7 +239,7 @@ attributes:
 
 [Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text. The original stays in the same row so a reviewer can check the summary. Use `instructions` to describe the audience, length or facts the summary should preserve.
 
-For example, an incident report can include detailed debugging notes. The status page needs a brief account of what customers experienced.
+Each input produces a separate summary. For a single summary across multiple rows, pass the collection to [`ai.prompt`](/functions/prompt) in a Python asset.
 
 ```yaml
 type: dagster_ai.SummarizeComponent

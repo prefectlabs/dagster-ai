@@ -6,13 +6,15 @@ A pipeline can extract records from documents, summarize conversations, or add e
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](docs/images/operations.svg)
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster AI records which models ran and how much work they did. When the data changes, the prediction cache can reuse responses for unchanged inputs.
 
-## Example
+## AI assets
 
-Two assets read the same `tickets` dataset. [`label`](docs/functions/label.mdx) returns a list of matching topics for each ticket. [`embed`](docs/modeling/embeddings.mdx) returns a vector that represents the meaning of each ticket.
+When two operations use the same input, you can give each one its own asset. That lets you change the model or settings for one operation and reuse the other’s results.
 
-Each asset can refresh independently. When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
+For example, two assets read the same `tickets` dataset. [`label`](docs/functions/label.mdx) returns a list of matching topics for each ticket. [`embed`](docs/modeling/embeddings.mdx) returns a vector that represents the meaning of each ticket.
+
+When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
 
 ### Python assets
 
@@ -72,24 +74,24 @@ Select `ticket_embeddings` and click **Materialize** to run just that asset agai
 
 ## Choose an AI operation
 
-The same operations work in a notebook, a Python asset, or a Dagster Component. The operation determines the shape of the result. For instance, `classify` picks one team to own a ticket and `label` returns every topic that applies.
+The same operations work in a notebook, a Python asset, or a Dagster Component. Choose one by the result you need. For example, `classify` picks a single value from your choices. `label` can return any subset of them, including an empty list.
 
-| Operation | Example | Model |
+| Operation | Result | Model |
 | --- | --- | --- |
-| [`cast`](docs/functions/cast.mdx) | Convert a survey response into a number | LLM or decision model by type |
-| [`classify`](docs/functions/classify.mdx) | Route a ticket to exactly one team | Decision model |
-| [`decide`](docs/functions/decide.mdx) | Check whether a customer agreed and flag uncertain replies | Decision model |
-| [`embed`](docs/modeling/embeddings.mdx) | Find earlier tickets about the same issue | Embedding model |
-| [`enrich`](docs/start/decisions.mdx) | Add a status to each existing task | LLM or decision model by field |
-| [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline | LLM + decision model as needed |
-| [`generate`](docs/functions/generate.mdx) | Create test data for a [ticket router](example/synthetic_tickets.py) | LLM + decision model as needed |
-| [`label`](docs/functions/label.mdx) | Tag every topic a customer mentioned | Decision model |
-| [`prompt`](docs/functions/prompt.mdx) | Write a typed [incident brief](example/incident_brief.py) | LLM or decision model by type |
-| [`redact`](docs/functions/redact.mdx) | Mask contact details before indexing | Local rules, optional decision model |
-| [`score`](docs/functions/score.mdx) | Rank tickets by severity | Decision model |
-| [`summarize`](docs/functions/summarize.mdx) | Write a one-line preview of each ticket | LLM |
+| [`cast`](docs/functions/cast.mdx) | One value of the requested type per input | LLM or decision model by type |
+| [`classify`](docs/functions/classify.mdx) | One of the supplied choices | Decision model |
+| [`decide`](docs/functions/decide.mdx) | A yes-or-no answer | Decision model |
+| [`embed`](docs/modeling/embeddings.mdx) | A vector for similarity search | Embedding model |
+| [`enrich`](docs/start/decisions.mdx) | The original record with additional fields | LLM or decision model by field |
+| [`extract`](docs/modeling/fields.mdx) | A list of matches supported by the source | LLM + decision model as needed |
+| [`generate`](docs/functions/generate.mdx) | A fixed number of synthetic examples | LLM + decision model as needed |
+| [`label`](docs/functions/label.mdx) | Every matching label in the supplied order | Decision model |
+| [`prompt`](docs/functions/prompt.mdx) | One answer to an instruction, as text or a typed value | LLM or decision model by type |
+| [`redact`](docs/functions/redact.mdx) | A copy with sensitive text masked | Local rules, optional decision model |
+| [`score`](docs/functions/score.mdx) | A numeric rating on an ordered scale | Decision model |
+| [`summarize`](docs/functions/summarize.mdx) | One summary per input | LLM |
 
-See [all operations](docs/functions/overview.mdx) or explore a [customer follow-up pipeline](docs/start/demo.mdx) that checks promises against later emails and keeps an agent’s reminder queue current.
+The [operation guide](docs/functions/overview.mdx) compares return types and model requirements. For runnable examples, try [generating a test set](example/synthetic_tickets.py), [writing a typed incident brief](example/incident_brief.py), or [tracking customer follow-ups](docs/start/demo.mdx).
 
 ## Configure models
 

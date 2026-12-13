@@ -1,6 +1,6 @@
 ---
 title: "Classify"
-description: "Choose exactly one option for each input."
+description: "Select one of the choices you supply for each input."
 icon: "tags"
 ---
 
@@ -8,109 +8,83 @@ import { Choices } from "/snippets/choices.mdx"
 
 <Badge color="purple">Decision model</Badge>
 
-`ai.classify()` asks a decision model to choose exactly one of the options you supply. Use it when each input needs a single outcome, such as which branch of a pipeline should process a record. If several options can apply at once, use [label](/functions/label).
+`ai.classify(text, choices)` asks a [decision model](/providers/generation#decision-models) to pick exactly one of the choices you supply. Use [label](/functions/label) when several answers can apply at once.
 
 <Choices />
 
-For example, a support ticket can mention several issues, but one team needs to own the reply. Give the model the team names and include `"other"` for tickets that need a different queue.
+The simplest choices are distinct, nonempty strings. Use `question` to say what the choice represents and `instructions` to explain how to choose between similar options. If “none of the above” is a valid answer, include it in the list.
 
-```python {6}
+```python {5}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-teams = ["billing", "security", "other"]
+categories = ["billing", "security", "other"]
+category = ai.classify("Billing help", categories)
 
-print(ai.classify("Please review our billing terms", teams))
+print(category)
 ```
 
 ```text Output
 billing
 ```
 
-The local model matches the word “billing.” If your team has a routing policy, pass it as `instructions`. You can also pass a string enum class to get back an enum member, or a `Literal` type to define the allowed strings.
+You can also pass a string `Literal` type or a string-valued enum class. With an enum, the result is a member of that enum. A [batch](/modeling/collections) returns one choice per input, in order.
 
-## Review uncertain choices
+## Choosing Python objects
 
-Suppose a ticket could go to either billing or support. You can leave it unassigned until someone reviews it. Set `min_confidence` to the lowest confidence you’ll accept and `nullable=True` to keep the ticket in the batch with a value of `None`.
+When your choices are Python objects, use `key` to control how the model sees them. Dagster AI calls `key` on each object to get a unique, nonempty string. The model selects a string and `classify` returns the corresponding object.
+
+For example, a category can have both a name and an ID. The model chooses between `"billing"` and `"security"` using just the names. Your code gets the original dictionary, including its ID.
+
+```python {11}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+categories = [
+    {"name": "billing", "id": 1},
+    {"name": "security", "id": 2},
+]
+selected = ai.classify(
+    "Billing help",
+    categories,
+    key=lambda category: category["name"],
+)
+
+print(selected)
+print(selected is categories[0])
+```
+
+```text Output
+{'name': 'billing', 'id': 1}
+True
+```
+
+Even on a [cache hit](/operations/provenance#cache-invalidation), the lookup uses the objects you passed to this call. Changing an ID alone leaves the model’s choices unchanged. [Label](/functions/label) uses the same lookup for every match.
+
+## Uncertain choices
+
+A model can abstain. You can also set `min_confidence` to reject answers with low or missing confidence. By default an unresolved choice raises `Unresolved`. Set `nullable=True` to keep the input’s position in a batch and return `None` for that choice.
 
 ```python {7,8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-teams = ai.classify(
+results = ai.classify(
     ["Billing question", "Unsure about billing"],
-    ["billing", "support"],
+    ["billing", "security", "other"],
     min_confidence=0.8,
     nullable=True,
 )
 
-print(teams)
+print(results)
 ```
 
 ```text Output
 ['billing', None]
 ```
 
-Here the sample model splits its vote evenly when it sees “unsure.” `"other"` is a routing decision. `None` means the ticket still needs one. [Inspect the probabilities](/providers/decisions) before choosing a cutoff for your own data.
-
-The [human review recipe](/recipes/human-review) saves those tickets for a reviewer and picks up their decisions in a later Dagster run.
+`"other"` would be a successful classification. `None` means the model left the choice unresolved. Use [`details=True`](/providers/decisions) to inspect confidence and probabilities or [route unresolved inputs for review](/recipes/human-review).
 
 ## Boolean classification
 
-For a yes-or-no question you can pass `bool` as the set of choices. This calls [decide](/functions/decide), which uses the probability of “yes.” `threshold` sets the probability required to accept either answer.
-
-```python {6,9}
-from dagster_ai import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-answers = ai.classify(
-    ["No.", "I’m unsure.", "I’ll send it."],
-    bool,
-    question="Did the speaker promise to send it?",
-    threshold=0.90,
-    nullable=True,
-)
-
-print(answers)
-```
-
-```text Output
-[False, None, True]
-```
-
-## Choices from an asset
-
-If a database already holds your teams, you can give `classify` the rows directly. The `key` function picks the name to show the model. You get the original row back, including any fields you kept local.
-
-This asset returns the ID of the billing queue. Only the queue names and the request go to the decision model.
-
-```python {14}
-import dagster as dg
-from dagster_ai import AI
-
-@dg.asset
-def queues():
-    return [
-        {"name": "billing", "id": 42},
-        {"name": "security", "id": 73},
-    ]
-
-@dg.asset
-def queue_id(queues, ai: AI):
-    ticket = "Can I export my billing history?"
-    queue = ai.classify(ticket, queues, key=lambda row: row["name"])
-    return queue["id"]
-
-run = dg.materialize_to_memory(
-    [queues, queue_id],
-    resources={"ai": AI(decision_model="fixture:decisions-v1")},
-)
-
-print(run.output_for_node("queue_id"))
-```
-
-```text Output
-42
-```
-
-Each key must be a unique, nonempty string. Dagster AI looks up the chosen name in the current rows even on a [cache hit](/operations/provenance). If the ID changes but the names stay the same, you can reuse the prediction.
+Passing `bool` as the choices delegates to [`decide`](/functions/decide). Supply a yes-or-no question and use `threshold` to set the probability required for either answer. The two operations share a cache entry for the same question and input.

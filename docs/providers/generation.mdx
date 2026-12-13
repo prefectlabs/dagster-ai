@@ -4,7 +4,7 @@ sidebarTitle: "Pydantic AI models"
 description: "Choose a default model for each kind of work and override it where you need to."
 ---
 
-If your pipeline only labels tickets, set `decision_model` and you’re ready to go. Add `llm` to write summaries or `embedding_model` to build a search index. Each setting takes a [Pydantic AI model ID](https://pydantic.dev/docs/ai/models/overview/) and can use a different provider.
+Dagster AI routes each operation to the model that handles its result type. Configure a default for each role you need on the [`AI` client](/operations/configuration). Each role accepts a [Pydantic AI model ID](https://pydantic.dev/docs/ai/models/overview/) and can use a different provider.
 
 | Setting | Work it handles |
 | --- | --- |
@@ -29,10 +29,9 @@ Dagster AI checks compatibility during planning and verifies the resolved Pydant
 
 ## Configure the resource
 
-Here’s how to combine two providers in the [customer demo](/start/demo). Calling `plan` shows which model will find commitments and which will check acceptance. It runs offline. The embedding model stays idle until you ask for vectors.
+To enable remote inference, set `allow_external=True` and list the exact IDs in `allowed_models`. Once you set the list it also applies to local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it. Creating the client makes no model requests.
 
-```python {9,10,11}
-from customer_intelligence.models import Commitment
+```python {8,9,10}
 from dagster_ai import AI
 
 writer = "openai:gpt-4o-mini"
@@ -46,14 +45,6 @@ ai = AI(
     allow_external=True,
     allowed_models=[writer, decisions, vectors],
 )
-
-for step in ai.plan(Commitment):
-    print(step["operation"], step["model"])
-```
-
-```text Output
-generate openai:gpt-4o-mini
-decide typesafe:jev-latest
 ```
 
 To run those models, install the matching `pydantic-ai-slim` extras and set `OPENAI_API_KEY` and `TYPESAFE_API_KEY` in the Dagster worker environment.
@@ -62,69 +53,34 @@ To run those models, install the matching `pydantic-ai-slim` extras and set `OPE
 uv add 'pydantic-ai-slim[openai,typesafe]>=2.81,<3'
 ```
 
-A remote request needs both `allow_external=True` and the exact model ID in `allowed_models`. Install only the SDKs you use. For example, if you switch to Cohere embeddings, add the Cohere extra.
-
-```bash
-uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
-```
+Install only the SDKs for the providers you use. [Plan a request](/modeling/routing#inspecting-inputs) to check model selection before sending data.
 
 For [offline tests](/dagster/testing), use `"test"` for the LLM or embedding model and a decision fixture for fixed choices.
 
-## Change a model for one call
+## Per-call overrides
 
-Pass `model=` to override the default for one operation. Here the ticket goes to a specialist classifier while the summary and vector use the usual models.
-
-```python {14}
-from dagster_ai import AI
-
-ai = AI(
-    llm="fixture:text-v1",
-    decision_model="fixture:decisions-v1",
-    embedding_model="fixture:tickets-v1",
-)
-ticket = "Billing history is missing. Please help."
-
-teams = ["billing", "other"]
-
-print(ai.summarize(ticket))
-
-print(ai.classify(ticket, teams, model="fixture:local-routing-v3"))
-print(ai.embed(ticket).values)
-```
-
-```text Output
-Billing history is missing.
-billing
-[1.0, 0.0, 0.0, 1.0]
-```
-
-For a mixed record, pass `llm` and `decision_model` separately. [Per-field settings](/modeling/routing) take precedence. The same access rules cover every override.
-
-## See what the LLM receives
-
-The `Commitment` record has five fields. Inspect the [structured output schema](https://pydantic.dev/docs/ai/core-concepts/output/) to see why the LLM only receives four of them.
+Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract` and `enrich`.
 
 ```python {8}
-from customer_intelligence.models import Commitment
 from dagster_ai import AI
 
-ai = AI(
-    llm="fixture:tasks-v1",
-    decision_model="fixture:decisions-v1",
-)
-facts, decision = ai.plan(Commitment)
-schema = facts["schema"]["$defs"]["CommitmentFacts"]
+ai = AI(decision_model="fixture:decisions-v1")
+choices = ["billing", "other"]
+specialist = "fixture:local-routing-v3"
 
-print(list(schema["properties"]))
-print(decision["field"], decision["operation"])
+answer = ai.classify(
+    "Billing help", choices, model=specialist
+)
+print(answer)
+print(ai.decision_model)
 ```
 
 ```text Output
-['owner', 'task', 'due', 'evidence']
-accepted decide
+billing
+fixture:decisions-v1
 ```
 
-`accepted` is a Boolean, so the decision model answers it separately. The LLM reads the source for extraction or the input record for enrichment. It supplies a quote for `evidence`. Dagster AI [checks the quote](/modeling/sources) and validates the record. The LLM has no application tools.
+[Per-field settings](/modeling/routing) take precedence over role defaults. For [structured results](https://pydantic.dev/docs/ai/core-concepts/output/), the generation schema contains only the fields the LLM needs to fill. A decision model evaluates the remaining fields. For example, a record with a description and a Boolean requires the LLM to supply the description and the decision model to answer a yes-or-no question.
 
 ## Embeddings
 

@@ -10,7 +10,7 @@ A search for *past invoices* matches “Where can I see my billing history?” e
 
 ## Build the table
 
-Run these commands from the repository root. The first selects a dedicated Dagster instance. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
+Run these commands from the repository root. The first selects a dedicated Dagster instance in `example/.state-tickets/home`. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
 
 ```bash
 source example/tickets.sh
@@ -27,7 +27,7 @@ Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding`
 
 ## Search the stored rows
 
-Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it and opens the table read-only. DuckDB can reuse every stored ticket vector.
+Build the table before running a search. Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it and opens the table read-only. DuckDB can reuse every stored ticket vector.
 
 ```bash
 uv run --no-editable example/ticket_search.py \
@@ -69,6 +69,12 @@ uv run --no-editable dagster dev \
 Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) for the table preview. Materialize `ticket_embeddings` again and check [its event](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) for **two cache hits and zero embedding calls**. Dagster loads the saved tickets from the filesystem and the example reuses the embeddings cached in SQLite.
 
 To change the topic list, materialize `ticket_topics` and `ticket_index` together. If you change the source tickets, refresh all four assets.
+
+To inspect token counts and cache hits on a summary, run the [usage example](/dagster/metadata) in the same environment. It requests the same summary twice with an offline test model. Open [ticket_summaries → Events](http://127.0.0.1:3138/assets/ticket_summaries?view=events) to compare model calls with cache hits.
+
+```bash
+uv run --no-editable example/usage.py
+```
 
 ## Use your own tickets
 

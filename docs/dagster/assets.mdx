@@ -2,88 +2,37 @@
 title: "AI in Python assets"
 sidebarTitle: "Python assets"
 icon: "python"
-description: "Call an AI operation inside a Dagster asset and share model settings across a project."
+description: "Share models across assets and track the work each operation performs."
 ---
 
 import { Resource } from "/snippets/assets.mdx"
 
-A Dagster **asset** is a dataset that a pipeline produces. A Python function describes how to build it. Running the function and saving its result is called **materialization**.
-
-Any [AI operation](/functions/overview) can run inside an ordinary `@dg.asset` function. The return value becomes the data available to the next asset. Dagster AI also adds [model usage](/dagster/metadata) to the materialization event.
-
-## A single operation
-
-Here the dataset is a list of topics for each message. The `label` function returns all the matching topics, so the first message appears under both billing and security. The example uses a local decision model that recognizes those words.
-
-```python {7}
-import dagster as dg
-from dagster_ai import label
-
-@dg.asset
-def ticket_topics():
-    messages = ["Billing and security", "Billing question"]
-    return label(
-        messages,
-        ["billing", "security"],
-        decision_model="fixture:decisions-v1",
-    )
-
-run = dg.materialize_to_memory([ticket_topics])
-
-print(run.output_for_node("ticket_topics"))
-```
-
-```text Output
-[['billing', 'security'], ['billing']]
-```
-
-`materialize_to_memory` runs the asset locally and keeps the results for the life of the run. In a project, an [I/O manager](/dagster/storage) can save those results for future runs.
-
-## Dependencies
-
-When the messages come from another asset, its name becomes a parameter of the function that consumes them. For example, `ticket_topics(tickets)` tells Dagster to load the dataset called `tickets`. Several assets can use the same input. In this [search pipeline](/recipes/semantic-search), both the topics and the embeddings depend on the cleaned messages.
-
-![The tickets asset feeds both the topics and embeddings for a search index](/images/ticketgraph.png)
-
-When the topic list changes, only `ticket_topics` and `ticket_index` need a refresh. Dagster can load the saved messages and vectors without reading the inbox or calling the embedding model again.
+You can call any [AI operation](/functions/overview) inside an existing `@dg.asset`. The operation returns the same Python value it would outside Dagster. Inside an asset, Dagster AI also records [model calls, token usage and cache hits](/dagster/metadata) on the output.
 
 ## Resources
 
-A **resource** holds configuration or a connection that several assets share. The `ai: AI` annotation tells Dagster to pass a configured client at runtime. The same function can now use a local model in tests and a different model in production.
+Use `AI` as a Dagster resource to keep model selection, access rules and request limits separate from the operation. A parameter annotated with `ai: AI` gives your asset the configured client. You can change the model for every asset that uses it by changing one resource definition.
 
-Dagster supplies both parameters when the asset runs. It loads `tickets` from the upstream asset and gets `ai` from the resources registered with the project.
+Here `tickets` supplies the text and `ai` supplies the decision model. The asset itself specifies the labels because they determine what the output means.
 
 <Resource />
 
-```python {8,9,14}
+```python {5,6}
 import dagster as dg
 from dagster_ai import AI
 
 @dg.asset
-def tickets():
-    return ["Billing and security", "Billing question"]
-
-@dg.asset
 def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, labels=["billing", "security"])
-
-result = dg.materialize_to_memory(
-    [tickets, ticket_topics],
-    resources={"ai": AI(decision_model="fixture:decisions-v1")},
-)
-
-print(result.output_for_node("ticket_topics"))
+    return ai.label(tickets, ["billing", "security"])
 ```
 
-```text Output
-[['billing', 'security'], ['billing']]
-```
+For a single call you can also import a function such as `label` from `dagster_ai` and pass its model explicitly. Both forms record usage.
 
 ## Register the resource in a project
 
-A project registers its assets and resources together in `dg.Definitions`. Here the same resource removes email addresses locally and handles the decision model for labeling. Loading the project makes no model calls.
+Register the client under the parameter name in `resources`. Set only the [model roles](/providers/generation) the assets need. In this pipeline, [redaction](/functions/redact) uses local rules. The resource supplies a decision model for labeling and rejects recognized sensitive values before dispatch.
 
-```python {14}
+```python {13,14,18}
 import dagster as dg
 from dagster_ai import AI
 
@@ -95,12 +44,18 @@ def tickets(ai: AI):
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "security"])
 
+client = AI(
+    decision_model="fixture:decisions-v1",
+    require_redaction=True,
+)
 defs = dg.Definitions(
     assets=[tickets, ticket_topics],
-    resources={"ai": AI(decision_model="fixture:decisions-v1")},
+    resources={"ai": client},
 )
 dg.Definitions.validate_loadable(defs)
 ```
+
+Loading these definitions makes no model requests. [AI Components](/dagster/catalog) can share the same resource. For account-specific data, use [`ai.for_partition`](/operations/privacy#account-scope) inside the asset to scope predictions to the current account.
 
 ## Show AI in Lineage
 
@@ -108,16 +63,8 @@ Use `@AI.asset` as shorthand for `@dg.asset(kinds={"AI"})` when you want to iden
 
 For an existing project, `dagster_ai.assets.with_ai_kinds(defs)` returns new definitions that mark the outputs of `@dg.asset` and `@dg.multi_asset` functions that require a shared `AI` resource. Dagster allows three kinds per asset. Both helpers preserve your existing kinds and add the AI kind when there’s room. [Components](/dagster/catalog) include the AI kind and the operation automatically.
 
-## Where to split a pipeline
+## Reusing predictions
 
-Two results belong in separate assets if they need to refresh at different times. In the [customer follow-up demo](/start/demo), a new email can complete a task without changing what anyone promised on the original call.
+Separate operations into assets when their results change independently. For example, labeling and embedding can both read the same text. If you change the labels, the saved embeddings remain valid. The [search recipe](/recipes/semantic-search) shows both branches.
 
-| Change | Assets to materialize |
-| --- | --- |
-| New transcript | `transcripts`, `follow_ups`, `commitment_status`, `reminder_queue` |
-| Acceptance model | `follow_ups`, `commitment_status`, `reminder_queue` |
-| New message | `account_messages`, `commitment_status`, `reminder_queue` |
-| Reminder policy | `reminder_queue` |
-| Embedding model | `turn_vectors` |
-
-A dependency describes what an asset reads. A [job](/dagster/automation) selects a group of assets. A schedule, sensor, or [agent request](/recipes/agent) can start a run. Within an asset, Dagster AI can [reuse unchanged predictions](/operations/provenance).
+When the labeling asset itself runs again, the [prediction cache](/operations/provenance#cache-invalidation) can reuse individual responses. Changing one document can require just one new prediction. Changing the allowed labels changes the question for every document.

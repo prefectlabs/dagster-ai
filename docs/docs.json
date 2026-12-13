@@ -41,15 +41,11 @@
             ]
           },
           {
-            "group": "Dagster",
+            "group": "AI assets",
             "pages": [
               "dagster/assets",
               "dagster/catalog",
               "dagster/component-settings",
-              "dagster/partitions",
-              "dagster/storage",
-              "dagster/checks",
-              "dagster/automation",
               "dagster/metadata",
               "dagster/testing"
             ]

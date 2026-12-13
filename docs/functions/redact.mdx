@@ -10,27 +10,27 @@ import { Redact } from "/snippets/text.mdx"
 
 `redact()` masks sensitive details in a copy of your text. Use it before storing a document or sending it to a model so you can keep the useful parts of the text while limiting what you share. The built-in rules run locally with no API key or model calls.
 
-<Redact />
+The rules replace matches with category markers and preserve the surrounding text. A single string returns a string, a [`Source`](/modeling/sources) returns a new source, and a batch keeps the input order.
 
-For example, replacing an email address with `[EMAIL]` keeps the customer’s billing request available for search without storing their address in the index.
+<Redact />
 
 ```python {5}
 from dagster_ai import redact
 
-ticket = "Send my billing history to pat@example.com."
+ticket = "Write to me at pat@example.com."
 
 print(redact(ticket))
 ```
 
 ```text Output
-Send my billing history to [EMAIL].
+Write to me at [EMAIL].
 ```
 
-For names and addresses, you can add a [local detector](/recipes/private-notes) that locates the exact words to mask. For a policy like “keep negotiated discounts out of search,” use a [decision model](/recipes/private-notes#choose-what-to-remove) to flag whole lines.
+For finer control, add a [local span detector](/recipes/private-notes#use-your-own-detector) to mark exact character ranges, or supply a `question` for a [local decision model](/recipes/private-notes#choose-what-to-remove) to evaluate each nonblank line. Both see the text after the initial rules. A positive or unresolved decision masks the entire line.
 
-## Redact as you read
+## Redaction at ingestion
 
-If Dagster should store only clean tickets, redact them **in the asset that reads the inbox**. Returning raw text from an upstream asset could save a copy before the redaction step runs.
+Redact data in the asset that first reads it when you want only the cleaned text to reach storage. Returning raw text from an upstream asset could save a copy before the redaction step runs.
 
 ```python {10}
 import dagster as dg
@@ -49,7 +49,7 @@ The [materialization event](/dagster/metadata) shows which categories matched an
 
 ![Dagster counts one email and one phone number removed with zero model calls](/images/redaction.png)
 
-## What the local rules cover
+## Built-in rules
 
 | Marker | Recognized text |
 | --- | --- |
@@ -62,7 +62,7 @@ The [materialization event](/dagster/metadata) shows which categories matched an
 
 These rules can miss sensitive text and mask harmless numbers. Check representative samples, especially for names, addresses, medical history and indirect identifiers. People may still be identifiable after masking. Limit access to the results and [assess disclosure risk](https://csrc.nist.gov/pubs/sp/800/188/final).
 
-## Mask terms you already know
+## Private terms
 
 Pass `terms` when you know the names or identifiers to remove. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
 

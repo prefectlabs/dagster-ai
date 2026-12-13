@@ -9,7 +9,7 @@ Put **human review between two Dagster runs**. The first asset saves the model�
 
 ## Set aside uncertain tickets
 
-Use [`ai.classify()`](/functions/classify#review-uncertain-choices) with a confidence cutoff and `nullable=True`. The local decision model recognizes “billing” in both tickets, but it splits its vote when it sees “unsure.” The second answer falls below the cutoff, so you get `None`.
+Use [`ai.classify()`](/functions/classify#uncertain-choices) with a confidence cutoff and `nullable=True`. The local decision model recognizes “billing” in both tickets, but it splits its vote when it sees “unsure.” The second answer falls below the cutoff, so you get `None`.
 
 ```python {10,11}
 from dagster_ai import AI

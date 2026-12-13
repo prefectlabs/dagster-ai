@@ -11,13 +11,15 @@ A pipeline can extract records from documents, summarize conversations, or add e
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](/images/operations.svg)
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](/dagster/assets) or a [Dagster Component](/dagster/catalog), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](/dagster/assets) or a [Dagster Component](/dagster/catalog), Dagster AI records which models ran and how much work they did. When the data changes, the [prediction cache](/operations/provenance#cache-invalidation) can reuse responses for unchanged inputs.
 
-## Example
+## AI assets
 
-Two assets read the same `tickets` dataset. [`label`](/functions/label) returns a list of matching topics for each ticket. [`embed`](/modeling/embeddings) returns a vector that represents the meaning of each ticket.
+When two operations use the same input, you can give each one its own asset. That lets you change the model or settings for one operation and reuse the other’s results.
 
-Each asset can refresh independently. When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
+For example, two assets read the same `tickets` dataset. [`label`](/functions/label) returns a list of matching topics for each ticket. [`embed`](/modeling/embeddings) returns a vector that represents the meaning of each ticket.
+
+When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
 
 <Tabs>
   <Tab title="Python assets" icon="python">
@@ -81,7 +83,7 @@ The [AI resource](/operations/configuration) sets default models for the pipelin
 
 Dagster automatically records [model usage](/dagster/metadata) on each asset. The **Events** tab shows which models ran, how long they took, and how many results came from the cache. A [private trace](/operations/provenance) connects each prediction to its inputs without putting the source text in the usage metadata.
 
-## Use cases
+## Recipes
 
 <CardGroup cols={2}>
   <Card title="Human review" icon="inbox" href="/recipes/human-review">
@@ -93,7 +95,7 @@ Dagster automatically records [model usage](/dagster/metadata) on each asset. Th
   <Card title="Context pipelines" icon="magnifying-glass" href="/recipes/semantic-search">
     A DuckDB table stores redacted messages, topics, and embeddings for semantic search.
   </Card>
-  <Card title="Synthetic test data" icon="flask" href="/functions/generate">
+  <Card title="Synthetic test data" icon="flask" href="/recipes/tickets#synthetic-inputs">
     A test pipeline generates examples that match a Python type so development can begin before production data is available.
   </Card>
 </CardGroup>

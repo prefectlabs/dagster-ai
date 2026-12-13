@@ -29,6 +29,21 @@ The latest approved version has one open task. The assistant can cite the origin
 
 ![One approved task and its source coordinates in the Dagster reminder queue](/images/queue.png)
 
+## Approved versions
+
+A model can produce a valid row that fails a [quality check](/start/demo#the-incorrect-reminder). The demo’s `LocalIO` manager saves each version in `example/.state/demo.duckdb` with its account, run ID and input fingerprint. The final check updates `approved` only after validating the queue and its upstream acceptance check.
+
+The reader verifies that the approved version is current and that its run succeeded. To inspect all staged versions, including ones the agent cannot read, query the demo database while the writer is idle.
+
+```sql
+SELECT account, run, json_array_length(payload) AS reminders
+FROM versions
+WHERE asset = 'reminder_queue'
+ORDER BY created DESC;
+```
+
+The demo coordinates local DuckDB access with a file lock. For distributed writers, use immutable input versions and update the approved version transactionally.
+
 ## Refresh stale data
 
 If `fresh` is false, ask Dagster to refresh the queue, poll for completion and read again. Keep the same tool instance until the worker finishes. Concurrent requests for the same account and input version share a handle.

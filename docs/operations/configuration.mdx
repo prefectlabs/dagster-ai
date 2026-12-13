@@ -5,7 +5,7 @@ description: "Set model defaults, access rules and execution limits on the AI re
 
 For one call, import an [operation](/functions/overview) from `dagster_ai` and pass settings as keyword arguments. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
 
-Here a decision model handles labels and the client can make at most ten requests.
+Model settings select which provider handles each kind of work. Execution settings apply across the client’s operations. Here the client can make ten requests in total, with at most two running at once.
 
 ```python {4,5}
 from dagster_ai import AI
@@ -17,7 +17,8 @@ ai = AI(
     timeout=5.0,
 )
 
-print(ai.label("Security review", labels=["security", "pricing"]))
+labels = ["security", "pricing"]
+print(ai.label("Security review", labels))
 ```
 
 ```text Output
@@ -58,7 +59,7 @@ A call can narrow the fields a model sees or raise the threshold for a direct de
 | `cache_epoch` | `"1"` | Change to invalidate cached responses |
 | `prompt_version` | `"1"` | Version of shared instructions |
 
-Use `ai.for_partition(account)` for a client restricted to one account. A client already bound to an account rejects a switch to another one. Your application still needs to [authorize the caller](/operations/privacy).
+Use [`ai.for_partition(account)`](/operations/privacy#account-scope) to restrict the client to one account.
 
 ## Execution limits
 
@@ -69,7 +70,3 @@ Use `ai.for_partition(account)` for a client restricted to one account. A client
 | `retries` | `0` | Extra attempts after a transient failure |
 
 `ai.with_limits(max_requests=4)` returns a client with tighter limits and fresh counters. You can’t raise a configured ceiling this way. Each client has its own allowance, so enforce shared budgets across jobs separately. See [costs and limits](/operations/costs) for rows, bytes, requests, tokens and estimated spend.
-
-## Dagster run configuration
-
-The [customer demo](/start/demo) exposes `ops.reminder_queue.config.overdue_only` as a Boolean run setting. It must agree with the current policy for the account. The demo updates that policy before running the queue. Keep credentials and model permissions in deployment configuration.

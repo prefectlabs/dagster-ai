@@ -6,7 +6,7 @@ Each Dagster AI operation has a Component. Configure one in a **Dagster+ locatio
 
 [Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse all 12 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
 
-## Try a context pipeline
+## Example pipeline
 
 Run these commands from the repository root. The examples use synthetic rows and local models. No provider key is required.
 
@@ -39,7 +39,7 @@ The [example code location](example/src/customer_intelligence/catalog.py) loads 
 | [Score](docs/dagster/component-settings.mdx#score) | Text column | Numeric rating with optional confidence |
 | [Summarize](docs/dagster/component-settings.mdx#summarize) | Text column | One short summary per row |
 
-## Add a Component to your project
+## Project configuration
 
 Install Dagster AI in the code location. Register the [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) and use a Component tree to load definitions. Run `dg list components` in that environment. For example, to add a vector column to an existing `tickets` asset, scaffold an Embed definition.
 

@@ -20,6 +20,8 @@ uv run python -m customer_intelligence.demo seed
 uv run dg dev --host 127.0.0.1 --port 3137
 ```
 
+Keep the same shell for the UI and the demo commands. The demo uses `example/.state/home` as its Dagster instance. A complete `seed` run continues through the [deliberate failure](#the-incorrect-reminder) and recovery.
+
 Open [reminder_queue → Events](http://127.0.0.1:3137/assets/reminder_queue?view=events) and pick the latest Acme event to see the row above.
 
 ## Asset graph
@@ -41,11 +43,15 @@ Open the [lineage view](http://127.0.0.1:3137/asset-groups) to follow the two in
 
 The call also includes a suggestion. “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal so you can inspect it, but it should never become a reminder.
 
-One model revision marks it as accepted. An independent [asset check](/dagster/checks) compares each prediction with the expected answer for the synthetic call.
+One model revision marks it as accepted. A [blocking check](/dagster/testing#prediction-quality) compares each prediction with the expected answer for the synthetic call. Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history** to see which revision failed.
+
+![One failed acceptance check between two successful runs](/images/check.png)
+
+Select **Show Markdown** in the failed evaluation’s metadata to compare the predictions with the quoted evidence.
 
 ![The check flags the proposal as a false positive and confirms the two actual promises](/images/evidence.png)
 
-Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. The failed check stops the status and queue steps. The corrected model repeats three acceptance decisions and reuses the original extraction.
+The failed check stops the status and queue steps. The corrected model repeats three acceptance decisions and reuses the original extraction. The failed version remains available for diagnosis, while the [agent](/recipes/agent#approved-versions) sees only approved reminders.
 
 ## A new email
 
@@ -65,7 +71,7 @@ Only the two accepted tasks need new status decisions. The transcript, search ve
 | Overdue-only policy | 0 | 0 | 0 | 0 |
 | Index build | 0 | 0 | 0 | 3 |
 
-The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. The last run restores the Friday cutoff.
+The demo’s `ops.reminder_queue.config.overdue_only` setting must match the current account policy. The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. The last run restores the Friday cutoff.
 
 ## Inspect the results
 

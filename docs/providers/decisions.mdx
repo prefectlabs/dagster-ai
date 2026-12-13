@@ -11,7 +11,7 @@ Set `min_confidence` to the lowest confidence you’ll accept. Move the cutoff t
 
 <Confidence />
 
-For example, a ticket might look equally likely to belong to billing or support. Pass `details=True` to inspect the answer and send the ticket to a person if the model misses the cutoff.
+Pass `details=True` to receive a `Decision`. Its `resolved` flag tells you whether the answer passed the cutoff. Check that flag before using `value`, since both `False` and an empty list of labels can be valid answers. The `model` and `cached` fields tell you where the answer came from.
 
 ```python {7,8}
 from dagster_ai import AI
@@ -33,45 +33,19 @@ Send to review
 0.0 {'billing': 0.5, 'support': 0.5}
 ```
 
-The local example gives both teams a probability of `0.5`. Its confidence in choosing between them is `0.0`, below the cutoff of `0.8`. Check `resolved` before using the answer. Both `False` and an empty list of labels can be resolved answers. Inspect `answer.model` and `answer.cached` to see which model supplied the answer and whether the client reused it.
+The local model assigns each option a probability of `0.5` and reports `0.0` confidence in the choice. `min_confidence` applies to that separate confidence value.
 
-## Yes, no or uncertain
-
-For a reminder queue, a refusal means you can skip the reminder. A vague reply might need review. Pass `nullable=True` to [decide](/functions/decide) to keep `False` and `None` separate.
-
-```python {6}
-from dagster_ai import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-messages = ["No.", "I’m unsure.", "I’ll send it."]
-question = "Did the speaker commit to sending it?"
-answers = ai.decide(messages, question, nullable=True)
-review = [
-    text
-    for text, answer in zip(messages, answers)
-    if answer is None
-]
-
-print(answers)
-print(review)
-```
-
-```text Output
-[False, None, True]
-['I’m unsure.']
-```
-
-## What the numbers mean
+## Decision signals
 
 | Operation | Signal | What it measures |
 | --- | --- | --- |
 | [Classify](/functions/classify) | `probabilities` | Probability for each choice |
 | [Score](/functions/score) | `probabilities` | Probability for each level, keyed by its index as a string |
-| Classify and score | `confidence` | How concentrated the distribution is, when reported by the model |
+| Classify and score | `confidence` | The model’s confidence in the result, when available |
 | [Decide](/functions/decide) | `p_yes` | Probability of a yes answer |
 | [Label](/functions/label) | `p_yes` | Probability of membership for each label |
 
-A `p_yes` of `0.02` strongly favors **no**. For a choice or score, the model may also report a separate confidence statistic. If you care about a particular outcome, check its probability. For example, a small chance of an outage may warrant investigation even when another category wins.
+A `p_yes` of `0.02` strongly favors **no**. For a choice or score, inspect `probabilities` when you care about the likelihood of a particular outcome. Different models can report confidence differently. [Evaluate cutoffs](/dagster/testing#prediction-quality) on reviewed examples for your model and task.
 
 ## Uncertainty
 
@@ -81,15 +55,15 @@ A `p_yes` of `0.02` strongly favors **no**. For a choice or score, the model may
 | `label` | Apply the same threshold to each label. One unresolved label leaves the whole set unresolved. |
 | Categorical `classify` and `score` | If you set `min_confidence`, a missing or lower confidence leaves the answer unresolved. |
 
-A call can tighten the client’s cutoff. You can try new cutoffs against cached responses without paying for new predictions. Choose a cutoff using reviewed examples from the task and model you plan to deploy.
+A call can tighten the client’s cutoff. You can try new cutoffs against cached responses without paying for new predictions.
 
 With `details=True`, an unresolved `Decision` has `value=None`, `resolved=False` and a `reason`. By default, an unresolved answer raises `Unresolved`. With `nullable=True`, `decide` and `classify` return `None` for each unresolved input. Nullable record fields also store `None`. A failed request or malformed reply still raises an [execution error](/operations/failures).
 
-## Ask a person
+## Human review
 
 If a reviewer needs to make the call, save the input ID and revision alongside the unresolved answer. Another asset can use the reviewer's decision when it arrives. The [human review recipe](/recipes/human-review) shows how to keep the rest of the batch moving and avoid repeating model calls.
 
-## Ask a second model
+## Fallback models
 
 Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
 

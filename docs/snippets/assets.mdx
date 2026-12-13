@@ -1,28 +1,23 @@
-export const Partitions = () => (
+export const AccountScope = () => (
   <div className="ai-figure">
     <svg viewBox="0 0 460 162" role="img"
-      aria-label="To rebuild Wednesday’s topics, Dagster loads Wednesday’s messages. The other days stay untouched.">
-      <text x="6" y="62" className="heading">Messages</text>
-      <text x="6" y="134" className="heading">Topics</text>
-      {["Mon","Tue","Wed","Thu","Fri"].map((day, i) => (
-        <g key={day} transform={`translate(${127+i*72} 0)`}>
-          <text y="22" textAnchor="middle" className={i===2 ? "accent" : "caption"}>{day}</text>
-          <rect className={i===2 ? "result" : "sheet"} x="-31" y="35" width="62" height="42" rx="8" />
-          <path className="lines" d="M-18 51 H17 M-18 61 H10" style={{stroke: i===2 ? "var(--accent)" : "var(--line)"}} />
-          {i === 2 ? (
-            <g>
-              <path className="route draw" pathLength="1" d="M0 77 V105 M-5 100 l5 5 5 -5" />
-              <g className="reveal">
-                <rect className="result" x="-31" y="107" width="62" height="42" rx="8" />
-                <path className="route" d="M9 125 a9 9 0 1 0 0 7 M9 118 v7 h-7" />
-              </g>
-            </g>
-          ) : (
-            <g>
-              <rect className="sheet" x="-31" y="107" width="62" height="42" rx="8" />
-              <path className="rule" style={{strokeWidth:2.5}} d="M-8 128 l5 5 11 -11" />
-            </g>
-          )}
+      aria-label="Identical requests use separate caches per account. The second Acme request reuses a prediction. Juniper needs a new model call.">
+      <text className="caption" x="73" y="20">Account</text>
+      <text className="caption" x="210" y="20">Input</text>
+      <text className="caption" x="380" y="20">Prediction</text>
+      {["acme", "acme", "juniper"].map((account, i) => (
+        <g key={i} transform={`translate(0 ${51 + i*46})`} style={{"--delay": `${i*0.16}s`}}>
+          <rect className="sheet" x="14" y="-17" width="255" height="34" rx="9" />
+          <path className="rule" d="M137 -17 V17" />
+          <text x="73" y="6" textAnchor="middle">{account}</text>
+          <text x="210" y="6" textAnchor="middle">“Billing”</text>
+          <path className="route draw" pathLength="1" d="M279 0 H307 M301 -5 l6 5 -6 5" />
+          <g className="reveal">
+            <rect className={i === 1 ? "result" : "sheet"} x="317" y="-17" width="126" height="34" rx="9" />
+            <text className={i === 1 ? "accent" : "heading"} x="380" y="6" textAnchor="middle">
+              {i === 1 ? "Cache hit" : "Model call"}
+            </text>
+          </g>
         </g>
       ))}
     </svg>

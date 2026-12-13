@@ -12,14 +12,16 @@ import { Cities } from "/snippets/records.mdx"
 
 <Cities />
 
-For example, a receipt might have an order number, a purchase amount and a refund. Ask for monetary values as floats to get the two amounts and skip the order number.
+Use `instructions` to specify what counts as a match. This matters when the source contains values of the same type with different meanings. Both an order number and a price are numbers, but only one is a monetary amount.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 receipt = "Order 14 cost $300 with a $20 refund."
-amounts = ai.extract(receipt, float, instructions="Monetary values")
+amounts = ai.extract(
+    receipt, float, instructions="Monetary values"
+)
 
 print(amounts)
 ```
@@ -28,13 +30,13 @@ print(amounts)
 [300.0, 20.0]
 ```
 
-The local example looks for dollar signs when the instructions include “monetary.” If you need one value for the entire input, use [cast](/functions/cast).
+The local fixture recognizes dollar amounts. Use [cast](/functions/cast) if you need one value for the entire input. For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
 
-## Find tasks and their owners
+## Structured records
 
-Define a Pydantic model when a match has several parts. Here the owner and task are required, but `due` allows `None` because someone can agree to do something without setting a deadline.
+Define a Pydantic model or dataclass for one match. An LLM finds the records and supplies the open-ended fields. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-An LLM finds the tasks and fills in the text fields. The example uses a local parser in its place. Include `Citation` to keep the supporting quote on each row. You can also find the evidence in the [source manifest](/operations/provenance).
+Dagster AI verifies a supporting quote against the source for each match. Add a [`Citation`](/modeling/sources) field to keep that evidence on the record. Otherwise, you can look up the quote in the [source manifest](/operations/provenance#source-manifests).
 
 ```python {13}
 from pydantic import BaseModel
@@ -64,21 +66,23 @@ Sam None
 
 Each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
 
-| Field | Example | Filled by |
+| Field | Result | Filled by |
 | --- | --- | --- |
-| `str` | Task description | LLM |
-| `int` or `float` | Quantity mentioned | LLM |
-| `bool` | Explicit agreement | Decision model · decide |
-| `Literal["low", "high"]` | Priority | Decision model · classify |
-| `list[Literal["sales", "support"]]` | Departments involved | Decision model · label |
-| `Annotated[float, Rubric(...)]` | Impact | Decision model · [score](/functions/score) |
-| `Citation` | Supporting passage | Python |
+| `str` | Free text | LLM |
+| `int` or `float` | A number from the source | LLM |
+| `bool` | A yes-or-no answer | Decision model · [decide](/functions/decide) |
+| `Literal["low", "high"]` | One allowed value | Decision model · [classify](/functions/classify) |
+| `list[Literal["sales", "support"]]` | All applicable values | Decision model · [label](/functions/label) |
+| `Annotated[float, Rubric(...)]` | A rating on a scale | Decision model · [score](/functions/score) |
+| `Citation` | A verified passage | LLM proposes the quote, Python locates it |
 
-A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [vocabularies](/modeling/routing) to set the options at runtime.
+A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [vocabularies](/modeling/routing#runtime-choices) to set the options at runtime.
 
 ## Decision fields
 
-“Could you send the report?” and “I’ll send the report” both mention a task. Add an `accepted` Boolean to distinguish the request from the promise. Its field description tells the decision model what counts as agreement.
+Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/providers/decisions#uncertainty).
+
+For example, a request and a promise can describe the same task. A Boolean field can capture whether the proposed owner agreed to it. Here the decision model can read the task and its supporting quote.
 
 ```python {9}
 from pydantic import BaseModel, Field
@@ -108,41 +112,7 @@ Alex True
 Jordan False
 ```
 
-Dagster AI leaves `accepted` out of the schema it sends to the LLM. The decision model gets each proposed task and its evidence. Make the field nullable to keep [uncertain answers](/providers/decisions#uncertainty) for review.
-
-## Extract records in Dagster
-
-The [example project](/start/demo) combines the task fields and the acceptance check in `Commitment`. A Dagster asset can return the records directly for another asset to load.
-
-```python {11}
-import dagster as dg
-from customer_intelligence.models import Commitment
-from dagster_ai import AI
-
-@dg.asset
-def transcript():
-    return "Alex: I’ll prepare the report by Monday."
-
-@dg.asset
-def commitments(transcript, ai: AI):
-    return ai.extract(transcript, Commitment)
-
-models = AI(
-    llm="fixture:tasks-v1",
-    decision_model="fixture:decisions-v1",
-)
-run = dg.materialize_to_memory(
-    [transcript, commitments], resources={"ai": models}
-)
-
-print(run.output_for_node("commitments")[0].task)
-```
-
-```text Output
-prepare the report
-```
-
-With [multiple sources](/modeling/collections), results follow source order. If you already have one row per task, [enrich](/start/decisions) can add just the missing fields.
+If you already have records, [enrich](/start/decisions) lets you run those decisions without repeating extraction.
 
 ## Nested models
 
