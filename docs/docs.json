@@ -19,8 +19,7 @@
             "pages": [
               "welcome",
               "start/install",
-              "start/extraction",
-              "dagster/assets"
+              "start/extraction"
             ]
           },
           {
@@ -42,11 +41,17 @@
             ]
           },
           {
-            "group": "Components",
+            "group": "Dagster",
             "pages": [
+              "dagster/assets",
               "dagster/catalog",
               "dagster/component-settings",
-              "dagster/component"
+              "dagster/partitions",
+              "dagster/storage",
+              "dagster/checks",
+              "dagster/automation",
+              "dagster/metadata",
+              "dagster/testing"
             ]
           },
           {
@@ -56,16 +61,6 @@
               "modeling/sources",
               "providers/decisions",
               "functions/retrieval"
-            ]
-          },
-          {
-            "group": "Dagster pipelines",
-            "pages": [
-              "dagster/metadata",
-              "start/demo",
-              "dagster/storage",
-              "dagster/checks",
-              "dagster/testing"
             ]
           },
           {
@@ -97,6 +92,8 @@
           {
             "group": "Customer calls",
             "pages": [
+              "start/demo",
+              "dagster/component",
               "recipes/status",
               "recipes/agent",
               "recipes/retrieval"
@@ -108,6 +105,7 @@
               "recipes/tickets",
               "recipes/human-review",
               "recipes/semantic-search",
+              "recipes/component-search",
               "recipes/private-notes"
             ]
           },

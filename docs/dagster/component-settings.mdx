@@ -1,10 +1,10 @@
 ---
 title: "Component settings"
 icon: "sliders"
-description: "Choose an operation, its inputs and the result you want Dagster to store."
+description: "Fields and YAML examples for all twelve AI Components."
 ---
 
-Each of the [twelve AI operations](/functions/overview) has a matching Component. Use the settings below in a form or copy the corresponding YAML into a Dagster project. If you’re new to Components, [build a searchable table](/dagster/catalog) first.
+Each example defines one asset. The field names match the YAML that Dagster loads from `defs.yaml`. The [Components overview](/dagster/catalog) explains how to connect assets and register the shared AI resource.
 
 ## Shared settings
 
@@ -37,7 +37,7 @@ SCHEMAS = {
 }
 ```
 
-To process one account at a time, add a `PARTITIONS` dictionary to the same module. Map each name to a Dagster partitions definition. Set `partitions` to the name and use matching upstream partitions. The AI client uses the partition key to isolate that account’s inputs and cache. Omit the field for unpartitioned data.
+To [process one account at a time](/dagster/partitions#components), add a `PARTITIONS` dictionary to the same module. Map each name to a Dagster partitions definition. Set `partitions` to the name and use matching upstream partitions. The AI client uses the partition key to isolate that account’s inputs and cache. Omit the field for unpartitioned data.
 
 ## Cast
 

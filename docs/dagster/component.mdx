@@ -1,10 +1,10 @@
 ---
 title: "Partitioned extraction"
 icon: "layer-group"
-description: "Define a partitioned extraction asset in YAML."
+description: "Extract commitments from customer calls one account at a time."
 ---
 
-Use `ExtractComponent` when your project already has a source asset, a Pydantic record type and an `AI` resource. Dagster builds an extraction asset with the same [model usage metadata](/dagster/metadata) as a Python asset.
+A customer call can produce several follow-up tasks. The [Extract Component](/dagster/component-settings#extract) reads each transcript and returns one typed record per commitment. [Account partitions](/dagster/partitions) let the team reprocess one customer’s calls without rerunning extraction for the others.
 
 ## Define the asset
 

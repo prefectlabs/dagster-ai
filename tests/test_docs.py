@@ -4,6 +4,7 @@ import ast
 import json
 import re
 import runpy
+from datetime import UTC, datetime
 from pathlib import Path
 
 import dagster as dg
@@ -37,6 +38,52 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     exec(compile(padded, str(page), "exec"), {"__name__": "__main__"})
     if match["output"] is not None:
         assert capsys.readouterr().out.rstrip() == match["output"]
+
+
+def test_daily_schedule_selects_the_previous_day():
+    guide = (DOCS / "dagster/automation.mdx").read_text()
+    namespace = {}
+    exec(EXAMPLES.search(guide)["code"], namespace)
+    schedule = namespace["defs"].resolve_schedule_def("daily_topics_schedule")
+    assert schedule.cron_schedule == "0 1 * * *"
+    context = dg.build_schedule_context(
+        scheduled_execution_time=datetime(2025, 1, 3, 1, tzinfo=UTC)
+    )
+    tick = schedule.evaluate_tick(context)
+    assert [request.partition_key for request in tick.run_requests] == ["2025-01-02"]
+
+
+def test_partitioned_component_uses_documented_registry(tmp_path, monkeypatch):
+    """Load the published registry and YAML the same way a Dagster project does."""
+    from importlib import import_module
+
+    guide = (DOCS / "dagster/partitions.mdx").read_text()
+    registry = list(EXAMPLES.finditer(guide))[-1]["code"]
+    component = re.search(r"```yaml[^\n]*\n(.*?)```", guide, re.S)[1]
+    package = tmp_path / "partition_example"
+    folder = package / "defs" / "topics"
+    folder.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (package / "defs" / "__init__.py").touch()
+    (package / "dagster_ai_registry.py").write_text(registry)
+    (folder / "defs.yaml").write_text(component)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    definitions = import_module("partition_example.defs")
+    accounts = import_module("partition_example.dagster_ai_registry").accounts
+    tree = dg.ComponentTree.from_module(definitions, project_root=package)
+
+    @dg.asset(partitions_def=accounts)
+    def tickets(context):
+        return [{"question": "Billing", "id": context.partition_key}]
+
+    run = dg.materialize_to_memory(
+        [tickets, *tree.build_defs().assets],
+        resources={"ai": AI(decision_model="fixture:decisions-v1")},
+        partition_key="juniper",
+    )
+    assert run.output_for_node("ticket_topics") == [
+        {"question": "Billing", "id": "juniper", "topics": ["billing"]}
+    ]
 
 
 def test_quickstart_matches_file():
