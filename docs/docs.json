@@ -11,7 +11,7 @@
   "navigation": {
     "anchors": [
       {
-        "anchor": "Guides",
+        "anchor": "Documentation",
         "icon": "book-open",
         "groups": [
           {
@@ -71,6 +71,7 @@
           {
             "group": "Model configuration",
             "pages": [
+              "operations/configuration",
               "providers/generation",
               "providers/jev",
               "providers/custom",
@@ -83,7 +84,8 @@
               "operations/provenance",
               "operations/costs",
               "operations/failures",
-              "operations/privacy"
+              "operations/privacy",
+              "reference/troubleshooting"
             ]
           }
         ]
@@ -110,24 +112,19 @@
             ]
           }
         ]
-      },
-      {
-        "anchor": "Reference",
-        "icon": "code",
-        "groups": [
-          {
-            "group": "Python API",
-            "pages": [
-              "reference/client",
-              "reference/types",
-              "operations/configuration",
-              "reference/troubleshooting"
-            ]
-          }
-        ]
       }
     ]
   },
+  "redirects": [
+    {
+      "source": "/reference/client",
+      "destination": "/functions/overview"
+    },
+    {
+      "source": "/reference/types",
+      "destination": "/modeling/fields"
+    }
+  ],
   "styling": {
     "codeblocks": {
       "theme": {

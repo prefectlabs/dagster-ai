@@ -115,7 +115,9 @@ print(SupportAI().redact(note, detector="accounts"))
 Invoice 4821 belongs to [ACCOUNT].
 ```
 
-You can substitute any local model that returns the same [offsets and categories](/reference/types#local-redaction-adapters). Change the revision when its behavior changes to avoid using old matches.
+Use one of the supported categories for each match. The detector accepts `PERSON`, `ADDRESS`, `EMAIL`, `PHONE`, `DATE`, `URL`, `ACCOUNT`, `CARD`, `SSN`, `SECRET` and `PRIVATE`. Return an empty list for no matches. Change the revision when the detector’s behavior changes to avoid using old matches.
+
+If you implement a [decision adapter](/providers/custom) directly, declare the `detect` capability and return a list of `[start, end, category]` lists in `Reply.value`. Count from zero in `request.state["text"]`. For both span and line decisions, set the revision on the adapter and omit `Reply.revision`, `Reply.probabilities` and matched text.
 
 ## Use a local privacy model
 

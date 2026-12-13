@@ -33,13 +33,15 @@ print(hits[0].source_id, hits[0].text)
 faq Billing history is in Settings.
 ```
 
-`retrieve` ranks by cosine similarity and checks each passage against its source version and content. By default it keeps positive matches. A zero query vector gives an empty list.
+`chunk` splits each [source](/modeling/sources) at line breaks and divides long lines into pieces of at most `size=512` characters by default. Each `Chunk` keeps the source and the `start` and `end` offsets of its text.
+
+`retrieve` ranks passages by cosine similarity and checks the source version and content fingerprint. By default it returns up to five matches (`k=5`) with a `score` strictly above `min_score=0.0`. A zero query vector gives an empty list.
 
 Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
 
 ## Limit the size of the request
 
-Pass the matches to `pack` in priority order. You get a JSON string with the text and the coordinates an agent needs to cite it. The byte budget includes the JSON syntax.
+Pass the matches to `pack` in priority order. For each `Passage`, the JSON string keeps `text`, `source_id`, `version`, `start` and `end` so the agent can cite it. The `account` and `score` stay local. The byte budget includes the JSON syntax.
 
 ```python {8}
 import json

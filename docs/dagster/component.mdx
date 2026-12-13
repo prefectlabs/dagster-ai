@@ -22,6 +22,8 @@ attributes:
 
 In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/component-settings#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
 
+If you already have the Python types in scope, import `extraction_asset` from `dagster_ai`. Calling `extraction_asset("follow_ups", "transcripts", Commitment, accounts)` builds the same asset. Pass `None` in place of `accounts` for an unpartitioned source.
+
 ## Scaffold a new definition
 
 In a Dagster project with the library installed, run these commands to find the Component and create a starter file. Dagster discovers the class through the `dagster_dg_cli.registry_modules` entry point.

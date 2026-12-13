@@ -27,7 +27,7 @@ Send to review
 0.0 {'billing': 0.5, 'support': 0.5}
 ```
 
-The local example gives both teams a probability of `0.5`. Its confidence in choosing between them is `0.0`, below the cutoff of `0.8`. Check `resolved` before using the answer.
+The local example gives both teams a probability of `0.5`. Its confidence in choosing between them is `0.0`, below the cutoff of `0.8`. Check `resolved` before using the answer. Both `False` and an empty list of labels can be resolved answers. Inspect `answer.model` and `answer.cached` to see which model supplied the answer and whether the client reused it.
 
 ## Yes, no or uncertain
 

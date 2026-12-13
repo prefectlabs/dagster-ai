@@ -3,7 +3,9 @@ title: "Client configuration"
 description: "Set model defaults, access rules and execution limits on the AI resource."
 ---
 
-Pass settings to `AI` once and share that client across calls. In Dagster, register it as a [resource](/dagster/assets#resources). Here a decision model handles labels and the client can make at most ten requests.
+For one call, import an [operation](/functions/overview) from `dagster_ai` and pass settings as keyword arguments. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
+
+Here a decision model handles labels and the client can make at most ten requests.
 
 ```python {4,5}
 from dagster_ai import AI

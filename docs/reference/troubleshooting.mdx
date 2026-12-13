@@ -5,14 +5,15 @@ description: "Find missing assets, diagnose rejected requests and explain unexpe
 
 ## The Dagster UI is empty
 
-The two-asset quickstart runs in memory. For a persistent UI, [build the ticket table](/recipes/semantic-search#build-the-table) or [seed the customer demo](/start/demo#first-run).
+The two-asset quickstart runs in memory. For a persistent UI, choose an example below and run its setup commands before starting Dagster.
 
 Each example uses a separate Dagster instance. In the shell where you start Dagster, compare `echo "$DAGSTER_HOME"` with the directory below. If you changed a definition and the watcher missed it, reload definitions or restart the server.
 
 | Example | Environment command | Expected directory | UI |
 | --- | --- | --- | --- |
-| [Tickets](/recipes/semantic-search) | `source example/tickets.sh` from the repository root | `example/.state-tickets/home` | [Lineage](http://127.0.0.1:3138/asset-groups) |
-| [Customer calls](/start/demo) | `source env.sh` from `example/` | `example/.state/home` | [Reminders](http://127.0.0.1:3137/assets/reminder_queue?view=events) |
+| [Tickets](/recipes/semantic-search#build-the-table) | `source example/tickets.sh` from the repository root | `example/.state-tickets/home` | [Lineage](http://127.0.0.1:3138/asset-groups) |
+| [Customer calls](/start/demo#first-run) | `source env.sh` from `example/` | `example/.state/home` | [Reminders](http://127.0.0.1:3137/assets/reminder_queue?view=events) |
+| [Component catalog](/dagster/catalog#run-the-example-locally) | `source example/catalog.sh` from the repository root | `example/.state-catalog/home` | [Lineage](http://127.0.0.1:3141/asset-groups) |
 
 ## DuckDB can’t find the ticket table
 

@@ -54,6 +54,6 @@ The cache key includes permitted input values, source identity, model binding an
 
 Look for `ai/provenance` alongside [model usage](/dagster/metadata) in the materialization event. Each opaque reference identifies a private trace. Pass it to `ai.provenance(reference)` from a client with the same cache path and access scope.
 
-Set `cache_path` to keep traces in SQLite between processes. The `entries` table stores them under the `runs` kind. Without a path they live in the client’s memory. The demo also uses `report` to store an aggregate trace per scoped client.
+Set `cache_path` to keep traces in SQLite between processes. The `entries` table stores them under the `runs` kind. Without a path they live in the client’s memory. The demo also calls `report(context, ai, count, rows, output)` to store a trace for the whole client and add unprefixed input, output and usage counts to the event.
 
 For the current client, `ai.trace` shows attempts and cache hits. Boolean and label decisions retain the probability of yes. Classifications can record the distribution and confidence separately. Restrict access to [cached records and traces](/operations/privacy).
