@@ -116,6 +116,7 @@ def compile_plan(
     questions=None,
     instructions="",
     casting=False,
+    prompting=False,
     generator=None,
     decision_model=None,
 ):
@@ -269,6 +270,7 @@ def compile_plan(
             __config__=ConfigDict(extra="forbid", strict=True),
             records=(list[facts_type], ...),
         )
+    include_context = base is not None or (prompting and facts_type is not None)
     pending = {}
     for key, (op, options, nullable, description) in decisions.items():
         model = routes.get(key, decision_model or ai.decision_model)
@@ -291,11 +293,11 @@ def compile_plan(
                 for p, (many, _) in plan.containers.items()
             )
         )
-        if base is not None:
+        if include_context:
             implicit.append("context")
         inputs = tuple(projections.get(key, implicit))
         if not inputs or any(
-            i not in (facts | set(decisions) | ({"context"} if base is not None else set()))
+            i not in (facts | set(decisions) | ({"context"} if include_context else set()))
             for i in inputs
         ):
             raise ConfigurationError(f"{key}: unknown or empty projection")

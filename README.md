@@ -61,6 +61,7 @@ Dagster Context builds on the Python API we developed at Prefect for [Marvin](ht
 
 | What you need | Operation | Example |
 | --- | --- | --- |
+| An instruction you build at run time | [`prompt`](docs/functions/prompt.mdx) | Write an [incident brief](example/incident_brief.py) with a typed subject and owning team |
 | Structured records from text | [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline |
 | One category | [`classify`](docs/functions/classify.mdx) | Route a ticket to one support team |
 | Zero or more categories | [`label`](docs/functions/label.mdx) | Tag all the topics a customer mentioned |

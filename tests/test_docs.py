@@ -1,7 +1,9 @@
 """The reader should be able to run each Python example in a fresh interpreter."""
 
 import ast
+import json
 import re
+import runpy
 from pathlib import Path
 
 import dagster as dg
@@ -98,3 +100,22 @@ def test_all_documentation_images_are_local_and_used():
     }
     assert paths == set((DOCS / "images").glob("*.png"))
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in paths)
+
+
+def test_ai_operation_navigation_matches_alphabetical_overview():
+    config = json.loads((DOCS / "docs.json").read_text())
+    groups = config["navigation"]["anchors"][0]["groups"]
+    pages = next(g["pages"] for g in groups if g["group"] == "AI operations")
+    overview = (DOCS / "functions/overview.mdx").read_text()
+    links = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
+    assert links == sorted(links)
+    assert pages == ["functions/overview", *(path for _, path in links)]
+
+
+def test_incident_brief_demo_matches_documented_output(tmp_path, monkeypatch, capsys):
+    (tmp_path / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    demo = runpy.run_path(str(ROOT / "example/incident_brief.py"), run_name="__main__")
+    dg.Definitions.validate_loadable(demo["defs"])
+    guide = (DOCS / "functions/prompt.mdx").read_text()
+    assert f"```text Output\n{capsys.readouterr().out}```" in guide

@@ -1,0 +1,136 @@
+---
+title: "Prompt"
+description: "Write an instruction at run time and choose the Python type of the answer."
+---
+
+A support team needs a subject line for an incident update. The wording depends on who will read it. Build the instruction in Python and pass the update as `context`.
+
+```python {6,7,8}
+from dagster_context import AI
+
+ai = AI(llm="fixture:text-v1")
+audience = "support team"
+update = "Invoice exports are delayed. Billing is on it."
+subject = ai.prompt(
+    f"Write a subject line for the {audience}.",
+    context=update,
+)
+print(subject)
+```
+
+```text Output
+Invoice exports are delayed
+```
+
+By default, `ai.prompt()` returns a string. Pass data as `context` to keep it separate from the instruction. A list of messages goes into one prompt. Use [summarize](/functions/summarize) for a separate summary of each message.
+
+The offline example takes the first sentence. To write original text, configure an [LLM through Pydantic AI](/providers/generation).
+
+## Request a typed result
+
+A downstream system may also need the name of the team handling the incident. Pass a Python type as `result_type`. The caller receives an instance of that type and can access its fields directly.
+
+```python {5,6,7,15,17}
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_context import AI
+
+class Brief(BaseModel):
+    subject: str
+    team: Literal["billing", "support"] = Field(
+        description="Who owns the incident?"
+    )
+
+ai = AI(
+    llm="fixture:text-v1",
+    decision_model="fixture:decisions-v1",
+)
+brief = ai.prompt(
+    "Prepare an incident brief.",
+    result_type=Brief,
+    context="Invoice exports are delayed. Billing is on it.",
+)
+print(brief.subject)
+print(brief.team)
+```
+
+```text Output
+Invoice exports are delayed
+billing
+```
+
+The LLM writes `subject`. The decision model picks `team` from the two permitted values. It can read the incident update and the generated subject. To limit what it sees, set [`field_inputs`](/modeling/routing) for `Brief.team`. The original update is available as `context`.
+
+## Build a Dagster asset
+
+In a context pipeline, the audience and the message can both come from an upstream asset. Dagster supplies the configured [AI resource](/dagster/assets#resources) when it runs the function.
+
+```python {16,17,18,19}
+from typing import Literal
+import dagster as dg
+from pydantic import BaseModel, Field
+from dagster_context import AI
+
+class Brief(BaseModel):
+    subject: str
+    team: Literal["billing", "support"] = Field(
+        description="Who owns the incident?"
+    )
+
+@dg.asset
+def incident_brief(incident_update, ai: AI) -> Brief:
+    """Route the incident and write a subject line."""
+    audience = incident_update["audience"]
+    return ai.prompt(
+        f"Write a subject for {audience} and pick a team.",
+        result_type=Brief,
+        context=incident_update["message"],
+    )
+```
+
+Run the complete example from the repository root after [installation](/start/install). It includes the source asset, the models, and a read of the [Dagster event](/dagster/metadata).
+
+```bash
+uv run --no-editable example/incident_brief.py
+```
+
+```text Output
+{'subject': 'Invoice exports are delayed', 'team': 'billing'}
+Generations 1
+Decisions 1
+```
+
+## Choose the result type
+
+| `result_type` | What comes back | Model |
+| --- | --- | --- |
+| `str` (default) | Text | LLM |
+| `int`, `float` | One number | LLM |
+| `list[str]` | Zero or more strings | LLM |
+| `bool` | `True` or `False` | Decision |
+| `bool \| None` | A Boolean or `None` for review | Decision |
+| String enum or `Literal` | One of the choices | Decision |
+| List of enum or literal choices | All matching choices | Decision |
+| Pydantic model or dataclass | A validated record | By field |
+
+Closed choices and Booleans always use a decision model, including nested fields and fallbacks. A prompt that only needs a decision can run without an LLM.
+
+```python {6}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+answer = ai.prompt(
+    "Did the customer agree to the change?",
+    result_type=bool | None,
+    context="I'm unsure.",
+)
+print(answer, ai.stats.generations)
+```
+
+```text Output
+None 0
+```
+
+A required answer raises `Unresolved` if the decision model abstains or misses its [confidence cutoff](/providers/decisions). An optional answer preserves the uncertainty. Errors from the provider still propagate.
+
+Use [extract](/modeling/fields) when each finding needs a supporting quote. For open-ended requests, `prompt` validates the shape of the response. It cannot verify the accuracy of generated text.

@@ -19,6 +19,14 @@ print(ai.label("billing", labels=["billing"]))
 ['billing']
 ```
 
+## Prompts
+
+[`ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None)`](/functions/prompt) runs one instruction and returns the requested Python type. The standalone `prompt` function also accepts client settings. A prompt requires a nonempty string.
+
+Pass data with `context`. A string, a [`Source`](/reference/types), a Pydantic record or a JSON collection supplies the input for a single answer. Build the instruction from trusted values. Keep untrusted content in `context` and [redact](/functions/redact) sensitive values before sending them to a provider.
+
+Use `model` to override the model for the requested operation. A Boolean, an enum, a string literal choice or a list of choices requires a decision model. For a mixed record, `model` controls generation and `decision_model` controls judgments. Per-field settings take precedence. A list of records requires an open field to determine the number of records. For a known collection of records, use [enrich](/start/decisions).
+
 ## Redaction
 
 `redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.

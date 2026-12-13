@@ -25,7 +25,10 @@ class Text(Generator):
     """A few inspectable input patterns for the introductory examples."""
 
     def invoke(self, request):
-        text = request.state["text"]
+        text = request.state.get("text", request.question.splitlines()[-1])
+        if not request.schema:
+            # The prompt tutorial uses the first sentence as a subject line.
+            return Reply(key=request.key, value=text.partition(". ")[0].rstrip("."), tokens=0)
         properties = next(t for t in request.schema["$defs"].values() if "properties" in t)[
             "properties"
         ]
@@ -49,6 +52,8 @@ class Text(Generator):
                 rows.append({field: convert(raw), "dc_evidence": quote})
         elif request.question.startswith("Transform") and "Summarize the text" in request.question:
             rows = [{"value": text.split(". ")[0].rstrip(".") + "."}]
+        elif "subject" in properties:
+            rows = [{"subject": text.partition(". ")[0].rstrip(".")}]
         elif text == "NYC":
             place = {"city": "New York", "state": "New York"}
             rows = [place if "city" in properties else {"value": "New York, New York"}]
