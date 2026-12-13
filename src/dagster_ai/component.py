@@ -54,7 +54,7 @@ def extraction_asset(
         required_resource_keys={resource_key},
         partitions_def=partitions,
         dagster_type=list[output],
-        description="Extract typed records, verify source spans and route bounded judgments.",
+        description="Find records and verify source evidence.",
     )
     def extracted(context, sources: list[Source]):
         ai = getattr(context.resources, resource_key)

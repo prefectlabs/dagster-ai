@@ -37,7 +37,7 @@ import dagster as dg
 
 from dagster_ai import AI
 
-@dg.asset(kinds={"python", "redaction"})
+@dg.asset(kinds={"AI", "python", "redact"})
 def tickets(ai: AI):
     """Remove customer contact details."""
     inbox = [

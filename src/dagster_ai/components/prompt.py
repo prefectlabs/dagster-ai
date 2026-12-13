@@ -9,7 +9,7 @@ from .typed import TypedColumn, column_value
 
 @dg.scaffold_with(ComponentScaffolder)
 class PromptComponent(TypedColumn):
-    """Run a fixed instruction once per row with the text as separate context."""
+    """Run one instruction per row."""
 
     example = dict(
         asset_key="incident_notices",

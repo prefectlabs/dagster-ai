@@ -9,7 +9,7 @@ from .base import ColumnAsset, ComponentScaffolder, control
 
 @dg.scaffold_with(ComponentScaffolder)
 class RedactComponent(ColumnAsset):
-    """Mask sensitive text and keep only explicitly selected columns."""
+    """Mask sensitive text in each row."""
 
     example = dict(
         asset_key="tickets",

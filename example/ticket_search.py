@@ -29,7 +29,7 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 
 
-@dg.asset(kinds={"duckdb", "search"})
+@dg.asset(kinds={"AI", "duckdb", "search"})
 def ticket_index(context, tickets, ticket_topics, ticket_embeddings):
     """Search tickets by meaning."""
     vectors = ticket_embeddings

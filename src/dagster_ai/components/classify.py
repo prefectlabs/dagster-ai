@@ -10,7 +10,7 @@ from .decisions import ConfidenceColumn
 
 @dg.scaffold_with(ComponentScaffolder)
 class ClassifyComponent(ConfidenceColumn):
-    """Choose one category per row, with optional review for uncertain predictions."""
+    """Choose one category per row."""
 
     example = dict(
         asset_key="assigned_tickets",

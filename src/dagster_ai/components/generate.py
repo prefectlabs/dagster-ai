@@ -9,7 +9,7 @@ from .typed import result_type
 
 @dg.scaffold_with(ComponentScaffolder)
 class GenerateComponent(AIAsset):
-    """Create a fixed number of synthetic examples in a new asset."""
+    """Create synthetic examples."""
 
     example = dict(
         asset_key="sample_questions",

@@ -10,7 +10,7 @@ from .decisions import DecisionColumn
 
 @dg.scaffold_with(ComponentScaffolder)
 class LabelComponent(DecisionColumn):
-    """Tag each row with every matching label in the supplied order."""
+    """Add all matching labels to each row."""
 
     example = dict(
         asset_key="ticket_topics",
