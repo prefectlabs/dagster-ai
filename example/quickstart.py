@@ -5,7 +5,7 @@ import dagster as dg
 from dagster_ai import AI
 
 
-@AI.asset(kinds={"python", "redact"})
+@dg.asset(kinds={"python", "redact", "AI"})
 def tickets(ai: AI):
     """Remove customer contact details."""
     inbox = [
@@ -15,7 +15,7 @@ def tickets(ai: AI):
     return ai.redact(inbox)
 
 
-@AI.asset(kinds={"label"})
+@dg.asset(kinds={"label", "AI"})
 def ticket_topics(tickets, ai: AI):
     """Label tickets by topic."""
     return ai.label(tickets, ["billing", "pricing", "security"])

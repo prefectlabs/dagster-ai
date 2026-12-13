@@ -23,7 +23,7 @@ After the Dagster logs, you’ll see the cleaned messages and the counts. Here�
 
 ## How the pipeline works
 
-An **asset** is a dataset. The [`@AI.asset` decorator](/dagster/assets#show-ai-in-lineage) tells Dagster which function builds the dataset and adds the AI badge to its graph. Dagster calls building an asset **materialization**.
+A [Dagster asset](/dagster/assets) is a dataset. The `@dg.asset` decorator tells Dagster which function builds it. Running the function and saving the result is called **materialization**.
 
 1. `tickets` reads the inbox and [redacts](/functions/redact) the email address and phone number locally. Only the cleaned text becomes the asset.
 2. `ticket_topics` receives those messages as `tickets`. [`ai.label`](/functions/label) returns a list of topics for each message. Python’s `Counter` adds up the mentions.
@@ -37,7 +37,7 @@ import dagster as dg
 
 from dagster_ai import AI
 
-@AI.asset(kinds={"python", "redact"})
+@dg.asset(kinds={"python", "redact", "AI"})
 def tickets(ai: AI):
     """Remove customer contact details."""
     inbox = [
@@ -46,7 +46,7 @@ def tickets(ai: AI):
     ]
     return ai.redact(inbox)
 
-@AI.asset(kinds={"label"})
+@dg.asset(kinds={"label", "AI"})
 def ticket_topics(tickets, ai: AI):
     """Label tickets by topic."""
     return ai.label(tickets, ["billing", "pricing", "security"])
