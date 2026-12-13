@@ -3,7 +3,7 @@ title: "Enrich"
 description: "Add new information to existing records."
 ---
 
-**Enrichment** extends a Pydantic model with additional fields. Each input produces one output of the extended type. Dagster Context preserves the original values and order and computes only the new fields.
+**Enrichment** extends a Pydantic model with additional fields. Each input produces one output of the extended type. Dagster AI preserves the original values and order and computes only the new fields.
 
 Use enrichment for tasks such as assigning a support ticket to a team, classifying an invoice or determining whether a commitment is still open. The input records can come from a database, an API or an earlier [extraction](/modeling/fields).
 
@@ -16,7 +16,7 @@ The example uses a local [classifier](/providers/custom) to assign the team. Bec
 ```python {9,14}
 from typing import Literal
 from pydantic import BaseModel, Field
-from dagster_context import AI
+from dagster_ai import AI
 
 class Task(BaseModel):
     task: str
@@ -44,7 +44,7 @@ The `context` argument supplies those additional [sources](/modeling/sources) to
 ```python {10,22}
 from typing import Literal
 from pydantic import BaseModel, Field
-from dagster_context import AI, Source
+from dagster_ai import AI, Source
 
 class Task(BaseModel):
     owner: str
@@ -81,7 +81,7 @@ A downstream asset can compute new fields from an existing table of tasks. The [
 ```python {11}
 import dagster as dg
 from customer_intelligence.models import CRM, Reviewed, candidate
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def candidates():

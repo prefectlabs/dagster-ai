@@ -3,10 +3,10 @@ title: "Python API"
 description: "Functions and methods for decisions, records, embeddings and client state."
 ---
 
-`dagster_context` exposes standalone functions and an `AI` client. The functions accept [client settings](/operations/configuration) as keyword arguments. A shared client retains the in-memory cache and cumulative counters across calls. In Dagster the client also serves as a [resource](/dagster/assets#resources).
+`dagster_ai` exposes standalone functions and an `AI` client. The functions accept [client settings](/operations/configuration) as keyword arguments. A shared client retains the in-memory cache and cumulative counters across calls. In Dagster the client also serves as a [resource](/dagster/assets#resources).
 
 ```python {4,6}
-from dagster_context import AI, label
+from dagster_ai import AI, label
 
 model = "fixture:decisions-v1"
 print(label("billing", labels=["billing"], decision_model=model))

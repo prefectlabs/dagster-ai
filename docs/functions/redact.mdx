@@ -6,7 +6,7 @@ description: "Remove sensitive text before you store a dataset or send it to a m
 A support agent needs to find tickets about billing. The customer’s email address adds nothing to that search. `redact` runs locally and replaces recognized values with markers that describe what was removed. By default it needs no API key and makes no model calls.
 
 ```python {4}
-from dagster_context import redact
+from dagster_ai import redact
 
 ticket = "Send my billing history to pat@example.com."
 print(redact(ticket))
@@ -26,7 +26,7 @@ In the [ticket pipeline](/start/extraction), the first asset reads a synthetic i
 
 ```python {10}
 import dagster as dg
-from dagster_context import redact
+from dagster_ai import redact
 
 @dg.asset
 def tickets():
@@ -59,7 +59,7 @@ These rules can miss sensitive text and overmatch harmless numbers. Names, stree
 When the application already knows which strings to remove, pass them as `terms`. Each term matches anywhere in the text, including inside a longer word. Overlapping matches produce one marker. Use actual values from a restricted local source at runtime. The names in this example are synthetic.
 
 ```python {4}
-from dagster_context import redact
+from dagster_ai import redact
 
 message = "Send the Project Quartz report to Pat Lee."
 print(redact(message, terms=["Pat Lee", "Project Quartz"]))
@@ -76,7 +76,7 @@ A new code path can accidentally pass the original ticket to a model. Set `requi
 The first call below stops before the model sees the ticket. The second call sends the redacted text. Only the second call counts toward model usage.
 
 ```python {5,9,13}
-from dagster_context import AI, SensitiveDataError
+from dagster_ai import AI, SensitiveDataError
 
 ai = AI(
     decision_model="fixture:decisions-v1",
@@ -102,7 +102,7 @@ The check covers the text, source identifiers, fields sent to the model, questio
 For a shared list of sensitive terms, override `AI.sensitive_terms()` to load them locally. Both `ai.redact` and the protected client then use them. A one-off `terms=` argument applies only to that redaction call.
 
 ```python {4,5}
-from dagster_context import AI
+from dagster_ai import AI
 
 class SupportAI(AI):
     def sensitive_terms(self):

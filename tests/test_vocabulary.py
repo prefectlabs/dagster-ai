@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field
 
-from dagster_context import (
+from dagster_ai import (
     AI,
     Citation,
     ConfigurationError,

@@ -3,7 +3,7 @@ title: "Batches"
 description: "Process multiple inputs in a single call."
 ---
 
-Dagster Context accepts individual inputs and iterables. A string counts as one input. Batch results preserve input order even when the underlying requests finish out of order.
+Dagster AI accepts individual inputs and iterables. A string counts as one input. Batch results preserve input order even when the underlying requests finish out of order.
 
 ## Result shapes
 
@@ -25,7 +25,7 @@ Dagster Context accepts individual inputs and iterables. A string counts as one 
 `T` is the requested output class. For labeling, an input with no matching topics retains its position in the batch.
 
 ```python {5}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 lines = ["I’ll send pricing by Friday.", "Good morning."]
@@ -46,7 +46,7 @@ Enrichment requires records of the same input type. Each record receives the sam
 Use `extract.map` to keep one list per source. The empty middle list below keeps the amounts aligned with their receipts. A single batch updates the manifest for all three receipts.
 
 ```python {9}
-from dagster_context import AI, Source
+from dagster_ai import AI, Source
 
 ai = AI(llm="fixture:text-v1")
 receipts = [

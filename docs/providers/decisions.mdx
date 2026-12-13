@@ -8,7 +8,7 @@ A classifier can choose billing even when it finds billing and support equally p
 Pass `details=True` to get a `Decision` with the answer, the model and the evidence for the decision. Set `min_confidence` to hold back an uncertain choice. In this example the local model deliberately gives the two teams equal probability when it sees the word “unsure.”
 
 ```python {7,8,10}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 answer = ai.classify(
@@ -31,7 +31,7 @@ Send to review
 When deciding whether to send a reminder, a confident refusal and a vague reply require different actions. A [nullable decision](/functions/decide) lets you route the vague replies to a person without losing the other results.
 
 ```python {5,6}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 messages = ["No.", "I’m unsure.", "I’ll send it."]
@@ -74,7 +74,7 @@ A detailed result has `value=None`, `resolved=False` and a `reason` when the mod
 Use `fallback` for a second approved decision model after a transient failure. Set `retry_uncertain=True` to also ask that model when the first answer misses the cutoff. The same cutoff applies to both. The local specialist below always makes a definite choice.
 
 ```python {8,9}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 answer = ai.classify(

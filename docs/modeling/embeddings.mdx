@@ -14,7 +14,7 @@ In the [support ticket pipeline](/start/extraction), this lets an agent find a t
 `embed` returns a `Vector` for one string or a list of vectors for a collection. Its `values` field contains the numbers to store in an embedding column.
 
 ```python {8}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
 tickets = [
@@ -34,10 +34,10 @@ The local fixture has four hand-coded features, in order **billing**, **pricing*
 
 ## Query vectors
 
-Set `input_type="query"` for the search phrase. Some models encode queries differently from documents. Dagster Context caches them separately.
+Set `input_type="query"` for the search phrase. Some models encode queries differently from documents. Dagster AI caches them separately.
 
 ```python {5,6}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
 docs = ai.embed(["billing history", "security review"])
@@ -57,7 +57,7 @@ An asset can add embeddings to rows from an upstream table. This example preserv
 
 ```python {10}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def tickets():
@@ -91,7 +91,7 @@ Use the same model revision and access scope for documents and queries. Store `V
 Set `embedding_model` to an [embedding model ID supported by Pydantic AI](https://pydantic.dev/docs/ai/guides/embeddings/). This configuration stays local until you call `embed`.
 
 ```python {5}
-from dagster_context import AI
+from dagster_ai import AI
 
 model = "openai:text-embedding-3-small"
 ai = AI(

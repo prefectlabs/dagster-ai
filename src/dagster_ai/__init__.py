@@ -1,4 +1,4 @@
-"""Maintain typed information as Dagster assets."""
+"""AI operations for data pipelines in Dagster."""
 
 from collections.abc import Iterable, Sequence
 from typing import Literal, overload

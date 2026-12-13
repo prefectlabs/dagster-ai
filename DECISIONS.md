@@ -2,6 +2,7 @@
 
 | Decision | Reason and tradeoff |
 |---|---|
+| Name the library Dagster AI and distribute it as `dagster-ai`. | The operations apply to reports and routing as well as context pipelines. The `dagster_ai` namespace covers Python imports and Dagster Components. This private prototype uses a clean rename. Rebuild any stored Python objects that depend on the old module path. |
 | Use an independent uv workspace and pin Dagster 1.13.33. | A downstream wheel and a local path dependency exercise ordinary public Dagster integration. Other versions remain untested. |
 | Compile the facts schema first. | Remove bounded fields before dispatch. Reject unsupported shapes and incompatible routes. Trusted adapter authors remain responsible for implementing the advertised capability honestly. |
 | Separate acceptance, resolution and queue policy. | A message refresh costs two status decisions for Acme. Bounded account context is easy to inspect but grows with every message. Narrow by task and time for larger accounts. |

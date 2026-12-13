@@ -5,7 +5,7 @@ from typing import Literal
 import dagster as dg
 from pydantic import BaseModel, Field
 
-from dagster_context import AI
+from dagster_ai import AI
 
 
 class Brief(BaseModel):

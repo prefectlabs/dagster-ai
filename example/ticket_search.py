@@ -8,7 +8,7 @@ import dagster as dg
 import duckdb
 from quickstart import ticket_topics, tickets
 
-from dagster_context import AI, ConfigurationError, Source
+from dagster_ai import AI, ConfigurationError, Source
 
 ROOT = Path(os.environ.get("TICKET_HOME", Path(__file__).parent / ".state-tickets"))
 DATABASE = ROOT / "tickets.duckdb"

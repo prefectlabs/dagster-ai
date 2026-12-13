@@ -8,7 +8,7 @@ A reminder system should distinguish “I can’t do it” from “I’m unsure.
 Pass `nullable=True` to get three possible results. `True` means yes, `False` means no and `None` means the model couldn’t decide.
 
 ```python {10}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 replies = [
@@ -41,7 +41,7 @@ Use `is None` to find the replies that need review. A check like `if not answer`
 Use `details=True` to see the probability and the interpreted answer together. This local fixture assigns fixed probabilities based on the words “unsure” and “I’ll.”
 
 ```python {7}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 answer = ai.decide(

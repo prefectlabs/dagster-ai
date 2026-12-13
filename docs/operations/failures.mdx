@@ -24,7 +24,7 @@ A successful extraction can produce zero records. A failed extraction raises an 
 The client checks a stage’s known work before dispatch. Here two distinct tickets require two requests and only one is available. Neither ticket reaches the model.
 
 ```python {6}
-from dagster_context import AI, BudgetExceeded
+from dagster_ai import AI, BudgetExceeded
 
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
 try:

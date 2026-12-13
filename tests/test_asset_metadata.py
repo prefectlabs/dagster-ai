@@ -4,7 +4,7 @@ import dagster as dg
 import pytest
 from pydantic_ai import models
 
-from dagster_context import (
+from dagster_ai import (
     AI,
     ConfigurationError,
     DecisionAdapter,

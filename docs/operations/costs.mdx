@@ -10,7 +10,7 @@ One request can answer several questions. A ticket with three possible labels re
 The first call below evaluates all three topics. The second call reuses the cached result. The client’s counters cover both calls.
 
 ```python {6,7}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
 labels = ["security", "pricing", "deadline"]

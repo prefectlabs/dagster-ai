@@ -6,7 +6,7 @@ description: "Defaults and overrides for the Python client and Dagster resource.
 `AI` stores the [model IDs](/providers/generation), data access rules and execution limits for a group of operations. In Dagster, register the same client as a [resource](/dagster/assets#resources).
 
 ```python {4,5}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(
     decision_model="fixture:decisions-v1",

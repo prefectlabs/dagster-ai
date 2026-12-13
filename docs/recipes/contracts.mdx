@@ -10,7 +10,7 @@ A contract system may already store stable clause identifiers. When an amendment
 The example limits the search to two amendments for the same contract. Each document names the clause it supersedes.
 
 ```python {10,14}
-from dagster_context import Source
+from dagster_ai import Source
 
 amendments = [
     Source(id="a1", version="1", text="Supersedes C2. Net 60."),

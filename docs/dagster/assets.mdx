@@ -5,7 +5,7 @@ description: "Run Python transformations as part of a data pipeline."
 
 An **asset** is a dataset that Dagster knows how to produce. It can represent a table, a file or a value passed between Python functions. The `@dg.asset` decorator defines an asset. Running its function to produce the data is called **materialization**.
 
-Every Dagster Context operation works in ordinary Python. Calling one inside an asset gives Dagster a dataset to store, refresh and check. The operation itself stays the same.
+Every Dagster AI operation works in ordinary Python. Calling one inside an asset gives Dagster a dataset to store, refresh and check. The operation itself stays the same.
 
 ## Dependencies
 
@@ -23,7 +23,7 @@ Set the model on the resource once. Each asset that declares `ai: AI` can then c
 
 ```python {9,10,14}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def tickets():
@@ -50,7 +50,7 @@ Use `dg.Definitions` to make a resource available to assets in the Dagster UI. H
 
 ```python {12,13,14}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def tickets(ai: AI):
@@ -83,4 +83,4 @@ Separate datasets when their inputs change at different times. In the [customer 
 | Reminder policy | `reminder_queue` |
 | Embedding model | `turn_vectors` |
 
-A dependency describes what an asset reads. A job, schedule, sensor or [agent request](/recipes/agent) initiates a run. Within a selected asset, Dagster Context can [reuse unchanged predictions](/operations/provenance).
+A dependency describes what an asset reads. A job, schedule, sensor or [agent request](/recipes/agent) initiates a run. Within a selected asset, Dagster AI can [reuse unchanged predictions](/operations/provenance).

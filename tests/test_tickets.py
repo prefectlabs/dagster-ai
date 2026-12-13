@@ -10,7 +10,7 @@ import dagster as dg
 import duckdb
 import pytest
 
-from dagster_context import AI, ConfigurationError
+from dagster_ai import AI, ConfigurationError
 
 ROOT = Path(__file__).parents[1]
 

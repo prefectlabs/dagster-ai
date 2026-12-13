@@ -4,7 +4,7 @@ sidebarTitle: "Pydantic AI models"
 description: "Model selection for generation, decisions and embeddings."
 ---
 
-Dagster Context accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/models/overview/) directly. The first part of an ID selects the provider. The second selects a model. You can use a different provider for each operation, including [individual decision fields](/modeling/routing).
+Dagster AI accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/models/overview/) directly. The first part of an ID selects the provider. The second selects a model. You can use a different provider for each operation, including [individual decision fields](/modeling/routing).
 
 | Setting | Purpose | Example |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Install the `pydantic-ai-slim` extras for the providers you use. The base librar
 
 ```python {4,5,6}
 from customer_intelligence.models import Commitment
-from dagster_context import AI
+from dagster_ai import AI
 
 writer = "openai:gpt-4o-mini"
 decisions = "typesafe:jev-latest"
@@ -59,7 +59,7 @@ uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
 `model=` changes the model for a single call. `summarize` uses the LLM, `classify` the decision model and `embed` the embedding model. The following client uses the three local defaults for the ticket example and switches classifiers for one question.
 
 ```python {4,5,6}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(
     llm="fixture:text-v1",
@@ -89,7 +89,7 @@ A `Commitment` has five fields. The model that discovers commitments receives fo
 
 ```python {8,9}
 from customer_intelligence.models import Commitment
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(
     llm="fixture:tasks-v1",
@@ -106,7 +106,7 @@ print(decision["field"], decision["operation"])
 accepted decide
 ```
 
-The generator receives the source text for extraction or the input record for enrichment. It returns a quote for `evidence`. Dagster Context verifies the [exact passage](/modeling/sources) and validates each record. No application tools are available to the generator.
+The generator receives the source text for extraction or the input record for enrichment. It returns a quote for `evidence`. Dagster AI verifies the [exact passage](/modeling/sources) and validates each record. No application tools are available to the generator.
 
 ## Decisions
 

@@ -5,7 +5,7 @@ import os
 import dagster as dg
 from pydantic_ai import models
 
-from dagster_context import AI
+from dagster_ai import AI
 
 
 @dg.asset

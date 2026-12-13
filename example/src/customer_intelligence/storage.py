@@ -10,7 +10,7 @@ import dagster as dg
 import duckdb
 from pydantic import TypeAdapter
 
-from dagster_context.types import digest
+from dagster_ai.types import digest
 
 ROOT = Path(os.environ.get("CONTEXT_HOME", Path(__file__).resolve().parents[2] / ".state"))
 DEFAULT = dict(model="jev-acceptance-v1", message="empty", policy="friday", call="original")

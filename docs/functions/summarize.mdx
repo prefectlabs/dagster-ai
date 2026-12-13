@@ -6,7 +6,7 @@ description: "Write a short description for each document."
 A queue can show a one-line preview alongside the original ticket. `summarize` returns one string per input and keeps the original order. Use `instructions` to specify the audience, length or facts to retain.
 
 ```python {8}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 tickets = [

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import dagster as dg
 
-from dagster_context import AI, Source, Unresolved, Vector, chunk, report
+from dagster_ai import AI, Source, Unresolved, Vector, chunk, report
 
 from .models import Commitment, TrackedCommitment
 from .sources import account_messages, accounts, calls, messages, transcripts

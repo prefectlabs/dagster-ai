@@ -5,7 +5,7 @@ import json
 import time
 from pathlib import Path
 
-from dagster_context import Vector, retrieve
+from dagster_ai import Vector, retrieve
 
 from .agent import ReminderTools
 from .models import Commitment, crm

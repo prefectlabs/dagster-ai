@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from dagster_context import AI, Citation
+from dagster_ai import AI, Citation
 
 
 class Commitment(BaseModel):

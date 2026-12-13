@@ -6,7 +6,7 @@ description: "Write an instruction at run time and choose the Python type of the
 A support team needs a subject line for an incident update. The wording depends on who will read it. Build the instruction in Python and pass the update as `context`.
 
 ```python {6,7,8}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 audience = "support team"
@@ -33,7 +33,7 @@ A downstream system may also need the name of the team handling the incident. Pa
 ```python {5,6,7,15,17}
 from typing import Literal
 from pydantic import BaseModel, Field
-from dagster_context import AI
+from dagster_ai import AI
 
 class Brief(BaseModel):
     subject: str
@@ -69,7 +69,7 @@ In a context pipeline, the audience and the message can both come from an upstre
 from typing import Literal
 import dagster as dg
 from pydantic import BaseModel, Field
-from dagster_context import AI
+from dagster_ai import AI
 
 class Brief(BaseModel):
     subject: str
@@ -116,7 +116,7 @@ Decisions 1
 Closed choices and Booleans always use a decision model, including nested fields and fallbacks. A prompt that only needs a decision can run without an LLM.
 
 ```python {6}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 answer = ai.prompt(

@@ -11,7 +11,7 @@ The [customer pipeline](/start/demo) stores proposals and accepted tasks separat
 
 ```python {6,7,8}
 from customer_intelligence.sources import CALL
-from dagster_context import AI, chunk, retrieve
+from dagster_ai import AI, chunk, retrieve
 
 ai = AI(embedding_model="fixture:hash-v1")
 turns = chunk(CALL)

@@ -1,14 +1,18 @@
-# Dagster Context
+# Dagster AI
 
-![Dagster context pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
+![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-**Build context pipelines with Dagster.** A context pipeline prepares the data an AI application needs and keeps it up to date as the source changes. With Dagster Context, you can extract facts, classify records, and embed text inside ordinary Dagster assets.
+**AI operations for data pipelines.** Extract action items from calls, classify support tickets, and build semantic search indexes in ordinary Dagster assets.
 
-For example, a support agent can search past tickets without processing the whole inbox on every request. Starting with a `tickets` asset of redacted messages, add topic labels and embeddings.
+Dagster AI brings the Python operations we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin) into Dagster. Each asset records which models ran, how many tokens they used, and how long they took.
+
+## Build a context pipeline
+
+A support agent can search past tickets without processing the whole inbox on every request. Start with a `tickets` asset containing redacted messages. Add one asset for topic labels and another for embeddings.
 
 ```python
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 
 @dg.asset
@@ -53,11 +57,11 @@ Start Dagster in the same terminal and open [Lineage](http://127.0.0.1:3138/asse
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster Context automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
+Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster AI automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
 
 ## Choose an AI operation
 
-Dagster Context builds on the Python API we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin). You can try an operation in a notebook, then use the same call in a Dagster asset when you want to store, check, or refresh the result.
+You can try an operation in a notebook, then use the same call in a Dagster asset when you want to store, check, or refresh the result.
 
 | What you need | Operation | Example |
 | --- | --- | --- |
@@ -109,7 +113,7 @@ export PYTHONPATH="$PWD/src:$PWD/example/src"
 uv run pytest -q
 uv run ruff check .
 uv run ruff format --check .
-MYPYPATH="$PYTHONPATH" uv run mypy src/dagster_context tests/typing_contract.py --ignore-missing-imports
+MYPYPATH="$PYTHONPATH" uv run mypy src/dagster_ai tests/typing_contract.py --ignore-missing-imports
 uv run python scripts/replay.py
 uv build --wheel --out-dir work/dist
 ```

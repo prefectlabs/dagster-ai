@@ -1,8 +1,8 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "almond",
-  "name": "Dagster Context",
-  "description": "Context engineering for AI applications. Build and maintain the data your agents need with Dagster.",
+  "name": "Dagster AI",
+  "description": "AI operations for data pipelines. Extract, classify, redact, and embed data in Dagster assets.",
   "colors": {
     "primary": "#4F46DB",
     "light": "#7DD3FC",
