@@ -3,11 +3,11 @@ title: "Partitions and storage"
 description: "Refresh one account at a time and reuse its saved data across runs."
 ---
 
-When Acme sends an email, you can update Acme’s reminders without processing any other customer. Use a **partition** for the subset you want to refresh and an **I/O manager** to save and reload its data.
+A **partition** is a slice of an asset you can refresh independently. An **I/O manager** saves the result so another asset can load it in a later run. Together they let you update just the part of a dataset affected by a change.
 
 ## Account partitions
 
-The [customer demo](/start/demo) uses the same two static partitions, `acme` and `juniper`, across all six assets. A status run for Acme loads only Acme’s tasks and messages. Calling `ai.for_partition(context.partition_key)` also keeps cached predictions separate by account.
+The [customer demo](/start/demo) uses the same two static partitions, `acme` and `juniper`, across all six assets. When Acme sends an email, a status run loads only Acme’s tasks and messages. Calling `ai.for_partition(context.partition_key)` also keeps cached predictions separate by account.
 
 ## I/O managers
 

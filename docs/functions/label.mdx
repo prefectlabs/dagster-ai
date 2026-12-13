@@ -6,9 +6,9 @@ icon: "list-check"
 
 <Badge color="purple">Decision model</Badge>
 
-Use `ai.label()` when a ticket can belong to several topics at once. A decision model answers yes or no for each topic. You get a list of matches in the order you supplied the options.
+Use `ai.label()` when an input can belong to several categories at once. A decision model considers each label independently and returns every match in the order you supplied the labels. If none apply, you get an empty list.
 
-Here the first ticket mentions both pricing and security. The greeting matches none of the topics.
+For example, a support team tracking customer interests should count a question about the price of a security review under both pricing and security. A simple greeting contributes to neither count.
 
 ```python {7}
 from dagster_ai import AI
@@ -24,7 +24,7 @@ print(ai.label(tickets, topics))
 [['pricing', 'security'], []]
 ```
 
-An empty list means the model ruled out **every** topic. If it can’t resolve even one topic, the entire set is [unresolved](/providers/decisions#uncertainty). Use `details=True` to see the probability for each label.
+An empty list means the model ruled out **every** label. If it can’t resolve even one label, the entire set is [unresolved](/providers/decisions#uncertainty). Use `details=True` to see the probability for each label.
 
 ## One topic or many
 

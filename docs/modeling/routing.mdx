@@ -3,7 +3,9 @@ title: "Models by field"
 description: "Choose a decision model for each field and control which inputs it sees."
 ---
 
-A team classifier only needs a task description. A model checking whether someone accepted the task also needs to know who spoke and what they said. Use `field_models` to choose the model and `field_inputs` to limit what it can read.
+Each decision field in a record can use a different model and a different set of inputs. Use `field_models` to choose a specialist for a field and `field_inputs` to share only the information it needs.
+
+For example, a team classifier can route a task from its description alone. A model checking whether someone accepted that task also needs to know who spoke and what they said.
 
 ## Field paths
 

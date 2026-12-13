@@ -6,9 +6,9 @@ icon: "circle-check"
 
 <Badge color="purple">Decision model</Badge>
 
-`ai.decide()` returns `True` or `False`. If you need to distinguish “no” from “I’m not sure,” set `nullable=True`. You’ll get `None` when the decision model abstains or misses your cutoff.
+`ai.decide()` asks a decision model a yes-or-no question about each input. Use the resulting `True` or `False` to decide which rows to keep or which action to take.
 
-For example, a reminder queue should include people who agreed to send a report. You can skip a refusal and flag an ambiguous reply for a person to check.
+For example, you might send a reminder only to people who agreed to send a report. You can skip a clear refusal, but a vague reply may need a person to check it. Set `nullable=True` to keep those uncertain answers separate as `None`.
 
 ```python {11}
 from dagster_ai import AI

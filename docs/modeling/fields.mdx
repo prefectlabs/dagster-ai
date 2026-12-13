@@ -6,9 +6,9 @@ icon: "magnifying-glass"
 
 <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
 
-Use `ai.extract()` to find every amount on a receipt, every task in a transcript, or every obligation in a contract. Give it the type of **one** match. You get a list, which can be empty.
+`ai.extract()` finds every occurrence of the information you want in a document. Use it when you know what each record should look like but don’t know how many the text contains. Give it the type of **one** match and you’ll get a list, which can be empty.
 
-For example, ask for dollar amounts as floats so you can add them up. The instructions tell the model to skip the order number.
+For example, a receipt might have an order number, a purchase amount and a refund. Ask for monetary values as floats to get the two amounts and skip the order number.
 
 ```python {5}
 from dagster_ai import AI

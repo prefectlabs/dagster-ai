@@ -6,11 +6,15 @@ icon: "vector-square"
 
 <Badge color="green">Embedding model</Badge>
 
-Use `ai.embed()` to find tickets about *billing history* when someone searches for *past invoices*. An embedding model turns each ticket and the search phrase into lists of numbers called **vectors**. Comparing the vectors lets you find a match even when the words differ.
+`ai.embed()` turns text into a **vector**, a list of numbers that represents its meaning. An embedding model gives similar texts similar vectors, so you can find related documents even when they use different words.
+
+For search, store a vector alongside each document. When someone searches, embed their query with the same model and compare its vector with the ones you stored. You only need to process the documents again when they or the model change.
 
 ## Embed the tickets
 
-Pass a single string to get a `Vector` or a list of strings to get one vector per item. Store the numbers in `vector.values` alongside the text. [Redact sensitive details](/functions/redact) before embedding.
+Suppose a customer searches for *past invoices*. You want the ticket about *billing history* to come up first. Start by embedding the [redacted tickets](/functions/redact) you want to search.
+
+Pass a single string to get a `Vector` or a list of strings to get one vector per item. The numbers to store in your table are in `vector.values`.
 
 ```python {9}
 from dagster_ai import AI
@@ -36,6 +40,8 @@ You can read this example’s four numbers directly. The local model checks for 
 
 Set `input_type="query"` for the search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
+Here `similarity` computes the dot product of the query vector and each ticket vector. A higher value means a closer match in this example. The local model maps *past* to history and *invoices* to billing, so both words point to the first ticket.
+
 ```python {5,7}
 from dagster_ai import AI
 
@@ -50,7 +56,7 @@ print([query.similarity(doc) for doc in docs])
 [2.0, 0.0]
 ```
 
-The first ticket wins. The local model maps *past* to history and *invoices* to billing. Both dimensions contribute to the dot product that `similarity` returns. The [DuckDB recipe](/recipes/semantic-search) uses cosine similarity, which also accounts for vector length.
+The [DuckDB recipe](/recipes/semantic-search) uses cosine similarity, which also accounts for vector length.
 
 ## Add the column in Dagster
 

@@ -3,7 +3,9 @@ title: "Confidence and review"
 description: "Send uncertain answers to a person or ask a second decision model."
 ---
 
-If a ticket looks equally likely to belong to billing or support, you may want a person to route it. Set `min_confidence` to hold back uncertain choices and `details=True` to inspect the [decision model’s](/providers/generation#decision-models) answer before assigning the ticket.
+A [decision model](/providers/generation#decision-models) can report how confident it is in a classification or score. Use that signal to decide which answers your pipeline can accept automatically and which need review.
+
+For example, a ticket might look equally likely to belong to billing or support. Set `min_confidence` to hold back uncertain choices and `details=True` to inspect the answer. If the model misses the cutoff, you can send the ticket to a person before assigning it.
 
 ```python {7,8}
 from dagster_ai import AI

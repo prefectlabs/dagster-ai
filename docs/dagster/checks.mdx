@@ -3,11 +3,11 @@ title: "Asset checks"
 description: "Stop an incorrect prediction from reaching a downstream asset."
 ---
 
-A meeting transcript can mention a task that nobody agreed to do. Before adding it to a reminder queue, use a **blocking asset check** to catch cases where the model mistook a suggestion for a promise.
+An **asset check** tests whether a dataset meets a requirement you define. Make the check **blocking** when a failure should stop downstream assets from using the result. For predictions, a useful check is to compare the model’s answers with examples a person has reviewed.
 
 ## Compare predictions with reviewed answers
 
-In the [sample call](/start/demo), someone suggests that Liv prepare a migration plan. She never agrees. The expected answer for her task is `False`. This check compares the model’s answers with independent labels for that call.
+The [customer demo](/start/demo) checks that the model can distinguish a suggestion from a promise before building a reminder queue. Someone suggests that Liv prepare a migration plan, but she never agrees. The check expects `False` for her task and `True` for the two people who volunteered.
 
 ```python {4,9}
 import dagster as dg

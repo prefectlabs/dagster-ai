@@ -6,9 +6,9 @@ icon: "play"
 
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-Use `ai.prompt()` when you want to describe a task in your own words. By default an LLM returns a string. You can build the instruction at run time and pass the data it should work on separately as `context`.
+`ai.prompt()` takes an instruction in your own words and returns one answer. Use it when the task depends on information you only have at run time. By default you get text. Set `result_type` to receive a Python value your next asset can use directly.
 
-For example, you might write a different subject line for the support team than you would for customers. Here the audience goes into the instruction and the incident update goes into `context`.
+For example, an incident update may need a different subject line for customers than for the support team. Put the audience in the instruction and pass the update separately as `context`. That way you can reuse the same update for both audiences.
 
 ```python {6,8}
 from dagster_ai import AI
@@ -32,7 +32,9 @@ The offline example uses the first sentence. To write a new subject line, [confi
 
 ## Typed results
 
-A ticketing system might also need the team handling the incident. Give `result_type` a Pydantic model and you can read the subject and team directly from the returned object.
+Pass a Pydantic model as `result_type` when you want to use several parts of an answer independently. Each field’s type determines which model supplies its value.
+
+For an incident brief, the LLM writes the subject line and a decision model chooses the team from two allowed values. You can display the subject and route the incident using the same result.
 
 ```python {17}
 from typing import Literal
@@ -64,7 +66,7 @@ Invoice exports are delayed
 billing
 ```
 
-The LLM writes `subject`. A decision model chooses `team` from the two allowed values. It can use both the original update and the subject. [Field inputs](/modeling/routing) let you restrict which of those it can read.
+By default, the team decision can use both the original update and the subject. [Field inputs](/modeling/routing) let you restrict which of those it can read.
 
 ## A prompt in Dagster
 

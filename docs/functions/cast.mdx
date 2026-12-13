@@ -6,7 +6,9 @@ icon: "right-to-bracket"
 
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-Use `ai.cast()` to turn free-form answers into a column you can work with. If a survey respondent writes “three hundred dollars,” you can ask for a `float` and use the result in a sum.
+`ai.cast()` converts each input into one value of the Python type you choose. Use it to put free-form responses into a consistent format so you can calculate totals, compare values or group rows.
+
+For example, a survey might ask how much someone spent. Casting “three hundred dollars” to a `float` gives you `300.0`, which you can add to the other responses.
 
 ```python {5}
 from dagster_ai import AI

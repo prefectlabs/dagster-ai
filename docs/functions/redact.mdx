@@ -6,7 +6,9 @@ icon: "eraser"
 
 <Badge color="gray">Local rules</Badge> <Badge color="purple">Optional decision model</Badge>
 
-Use `redact()` to replace contact details and other recognized values with markers like `[EMAIL]`. The built-in rules run locally with no API key or model calls.
+`redact()` masks sensitive details in a copy of your text. Use it before storing a document or sending it to a model so you can keep the useful parts of the text while limiting what you share. The built-in rules run locally with no API key or model calls.
+
+For example, replacing an email address with `[EMAIL]` keeps the customer’s billing request available for search without storing their address in the index.
 
 ```python {5}
 from dagster_ai import redact

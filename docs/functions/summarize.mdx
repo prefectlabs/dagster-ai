@@ -6,9 +6,9 @@ icon: "compress"
 
 <Badge color="blue">LLM</Badge>
 
-`ai.summarize()` asks an LLM for one summary per input. Use `instructions` to tell it who will read the summary, how long it should be, and which details to keep.
+`ai.summarize()` asks an LLM for one summary per input. You can give readers a quick way to scan a collection while keeping each summary alongside its source. Use `instructions` to describe the audience, length and details to keep.
 
-For a support queue, you might want a one-line preview of each customer’s problem. The summaries come back in ticket order, so you can put them beside the originals.
+For example, a support queue can show a one-line preview of each customer’s problem. Pass the ticket messages together and you’ll get the previews back in ticket order.
 
 ```python {9}
 from dagster_ai import AI

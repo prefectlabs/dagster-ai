@@ -3,7 +3,9 @@ title: "Costs and limits"
 description: "Count requests, decisions and cache hits, then set limits for a run."
 ---
 
-A model can check three labels in one request. If you ask about the same ticket again, a cache hit can answer all three questions without a second request.
+One model request can answer several questions, and a cached answer can save you a request entirely. The client tracks requests, individual decisions and cache hits separately so you can see how much work a rerun actually required.
+
+For example, a model can check three labels for one ticket in a single request. With a one-request budget, you can still label that ticket twice because the second call reuses the first answer.
 
 ```python {8,10}
 from dagster_ai import AI

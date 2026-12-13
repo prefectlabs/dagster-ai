@@ -1,12 +1,18 @@
 ---
 title: "Score"
-description: "Rate each item on a scale you define."
+description: "Rank and filter records by qualities like relevance or urgency."
 icon: "gauge"
 ---
 
 <Badge color="purple">Decision model</Badge>
 
-To sort tickets by severity, give `ai.score()` the levels from least to most severe. A [decision model](/providers/generation#decision-models) returns a number for each ticket.
+`ai.score()` asks a [decision model](/providers/generation#decision-models) to rate each input on a scale you describe in words. You can use the resulting numbers to rank records or set a cutoff for which rows move on to the next asset.
+
+Define at least two levels, from lowest to highest. Dagster AI numbers them starting at zero.
+
+## Ticket severity
+
+To prioritize a support queue, you could rate tickets by how much they disrupt service. On the scale below, a routine question scores `0`, slower service scores `1`, and a full outage scores `2`. The scores come back in ticket order, so you can add them as a column and sort the queue by severity.
 
 ```python {7}
 from dagster_ai import AI
@@ -24,13 +30,15 @@ print(scores)
 [0.0, 2.0]
 ```
 
-The scale starts at zero, so a profile question scores `0` and a full outage scores `2`. This local example uses keywords.
+The local example gives the highest score to tickets containing “outage” and the lowest score to everything else.
 
-A model that reports an expected score can return a value between levels. If it splits the probability evenly between “Slower service” and “Full outage,” the score is `1.5`. Use [classify](/functions/classify) when the column should contain one of the level names.
+A decision model can also return a fractional score. If it assigns equal probability to “Slower service” and “Full outage,” the expected score is halfway between `1` and `2`, or `1.5`. Use [classify](/functions/classify) when you need exactly one of the level names.
 
 ## Score and confidence
 
-A high score means the issue is severe. [Confidence](/providers/decisions) tells you how sure the model is about that rating. Pass `details=True` to inspect both, along with the probability for each level when the model provides it.
+The score tells you where an input falls on your scale. [Confidence](/providers/decisions) tells you how certain the model is about that rating. A model can be just as confident about a routine question as it is about an outage.
+
+Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
 
 ```python {5}
 from dagster_ai import AI
@@ -46,9 +54,11 @@ print(rating.value, rating.confidence)
 2.0 1.0
 ```
 
-## A score column
+## Scoring a field
 
-To add severity to an existing ticket table, annotate the new column with `Rubric`. That tells [enrich](/start/decisions) to ask a decision model for a rating. A plain `float` would ask an LLM to supply a number from the text.
+When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [enrich](/start/decisions) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
+
+Here the ticket already contains everything the decision model needs to rate severity. Adding the field takes zero LLM calls.
 
 ```python {11}
 from typing import Annotated
@@ -74,5 +84,3 @@ print(row.severity, ai.stats.generations)
 ```text Output
 2.0 0
 ```
-
-The ticket scores `2.0`. Adding a rating took zero LLM calls because the decision model could use the existing text.

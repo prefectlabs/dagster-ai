@@ -6,9 +6,9 @@ icon: "table-columns"
 
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-Use `ai.enrich()` when you already have the rows and want to fill in a few more fields. For example, you can assign each task to a team and keep the original task description.
+`ai.enrich()` adds fields to records you already have. It returns one record per input, preserving the original values and order. Only the new fields need a model, so you can refresh them without repeating the work that produced the rows.
 
-Extend your Pydantic model with a `team` field. The `Literal` type gives the decision model a list of teams to choose from. The field description tells it how to pick one.
+For example, to assign each task to a team, extend your Pydantic model with a `team` field. The `Literal` type gives the decision model a list of teams to choose from. The field description tells it how to pick one.
 
 ```python {9,14}
 from typing import Literal
@@ -33,7 +33,7 @@ print(result)
 task='Review billing terms' team='billing'
 ```
 
-Each input produces one instance of the extended type. Only the new fields need a model. This example runs entirely on a decision model. Adding a free-text field such as a summary would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
+Choosing a team takes only a decision model. Adding a free-text field such as a summary would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
 
 ## Use later messages to update a task
 

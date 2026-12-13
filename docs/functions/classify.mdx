@@ -6,7 +6,9 @@ icon: "tags"
 
 <Badge color="purple">Decision model</Badge>
 
-Use `ai.classify()` to assign a ticket to one team. Give the decision model the teams you can route to, and it returns the chosen name. Include `"other"` if some tickets belong outside those queues.
+`ai.classify()` asks a decision model to choose exactly one of the options you supply. Use it when each input needs a single outcome, such as which branch of a pipeline should process a record. If several options can apply at once, use [label](/functions/label).
+
+For example, a support ticket can mention several issues, but one team needs to own the reply. Give the model the team names and include `"other"` for tickets that need a different queue.
 
 ```python {6}
 from dagster_ai import AI
@@ -21,7 +23,7 @@ print(ai.classify("Please review our billing terms", teams))
 billing
 ```
 
-The local model matches the word “billing.” When you have a routing policy, pass it as `instructions`. You can also pass a string enum class to get back an enum member, or a `Literal` type to define the allowed strings. Use [label](/functions/label) when several choices can apply.
+The local model matches the word “billing.” If your team has a routing policy, pass it as `instructions`. You can also pass a string enum class to get back an enum member, or a `Literal` type to define the allowed strings.
 
 ## Review uncertain choices
 
