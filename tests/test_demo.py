@@ -14,11 +14,6 @@ from customer_intelligence.sources import calls, messages
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
-    home = tmp_path / "home"
-    home.mkdir()
-    (home / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
-    monkeypatch.setenv("CONTEXT_HOME", str(tmp_path))
-    monkeypatch.setenv("DAGSTER_HOME", str(home))
     monkeypatch.setattr(storage, "ROOT", tmp_path)
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     return tmp_path

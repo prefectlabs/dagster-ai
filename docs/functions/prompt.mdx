@@ -1,6 +1,7 @@
 ---
 title: "Prompt"
 description: "Write an instruction at run time and choose the Python type of the answer."
+icon: "play"
 ---
 
 A support team needs a subject line for an incident update. The wording depends on who will read it. Build the instruction in Python and pass the update as `context`.
@@ -133,4 +134,4 @@ None 0
 
 A required answer raises `Unresolved` if the decision model abstains or misses its [confidence cutoff](/providers/decisions). An optional answer preserves the uncertainty. Errors from the provider still propagate.
 
-Use [extract](/modeling/fields) when each finding needs a supporting quote. For open-ended requests, `prompt` validates the shape of the response. It cannot verify the accuracy of generated text.
+Use [generate](/functions/generate) for a fixed number of synthetic examples. Use [extract](/modeling/fields) when each finding needs a supporting quote. For open-ended requests, `prompt` validates the shape of the response. It cannot verify the accuracy of generated text.

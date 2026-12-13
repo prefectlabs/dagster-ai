@@ -5,6 +5,7 @@ import dagster as dg
 
 from dagster_ai import AI, Source, Unresolved, Vector, chunk, report
 
+from . import defs
 from .models import Commitment, TrackedCommitment
 from .sources import account_messages, accounts, calls, messages, transcripts
 from .storage import ROOT, LocalIO, current, db, settings
@@ -218,8 +219,11 @@ def build(component=False):
         asset_checks=[acceptance_reference, approved_reminders],
         resources={"ai": client(), "io_manager": LocalIO()},
     )
+    # The installed demo includes its defs package but no project-level pyproject.toml.
     extraction = (
-        dg.load_from_defs_folder(path_within_project=Path(__file__))
+        dg.ComponentTree.from_module(
+            defs, project_root=Path(__file__).resolve().parent
+        ).build_defs()
         if component
         else dg.Definitions(assets=[follow_ups])
     )

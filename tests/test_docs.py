@@ -29,11 +29,6 @@ def examples():
 
 @pytest.mark.parametrize(("page", "match"), list(examples()))
 def test_example(page, match, tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("CONTEXT_HOME", str(tmp_path))
-    home = tmp_path / "home"
-    home.mkdir()
-    (home / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
-    monkeypatch.setenv("DAGSTER_HOME", str(home))
     monkeypatch.chdir(tmp_path)
     code = match["code"]
     for line in re.findall(r"\d+", match["meta"]):
@@ -54,10 +49,8 @@ def test_quickstart_matches_file():
 @pytest.mark.parametrize(
     "page", [DOCS / "welcome.mdx", ROOT / "README.md"], ids=["welcome", "readme"]
 )
-def test_first_example_with_an_existing_asset(page, tmp_path, monkeypatch):
+def test_first_example_with_an_existing_asset(page):
     """Run the published example exactly as a reader adding assets to a project would."""
-    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
-    (tmp_path / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
     namespace = {}
     code = EXAMPLES.search(page.read_text())["code"]
     exec(compile(code, str(page), "exec"), namespace)
@@ -110,12 +103,20 @@ def test_ai_operation_navigation_matches_alphabetical_overview():
     links = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
     assert links == sorted(links)
     assert pages == ["functions/overview", *(path for _, path in links)]
+    for page in pages:
+        frontmatter = (DOCS / f"{page}.mdx").read_text().split("---")[1]
+        assert "icon:" in frontmatter, page
 
 
-def test_incident_brief_demo_matches_documented_output(tmp_path, monkeypatch, capsys):
-    (tmp_path / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
-    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+def test_incident_brief_demo_matches_documented_output(capsys):
     demo = runpy.run_path(str(ROOT / "example/incident_brief.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
     guide = (DOCS / "functions/prompt.mdx").read_text()
+    assert f"```text Output\n{capsys.readouterr().out}```" in guide
+
+
+def test_generated_ticket_demo_matches_guide(capsys):
+    demo = runpy.run_path(str(ROOT / "example/synthetic_tickets.py"), run_name="__main__")
+    dg.Definitions.validate_loadable(demo["defs"])
+    guide = (DOCS / "functions/generate.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide

@@ -7,6 +7,17 @@ from .adapters import DecisionAdapter, Embedder, Generator
 from .types import Reply, digest
 
 
+class OfflineModels(Generator, Embedder):
+    """Pydantic AI's local test models exercise the regular provider path."""
+
+    capabilities = Generator.capabilities | Embedder.capabilities
+
+    def invoke(self, request):
+        from .providers import invoke
+
+        return invoke("test", request)
+
+
 class Tasks(Generator):
     def invoke(self, request):
         rows = []
@@ -54,12 +65,32 @@ class Text(Generator):
             rows = [{"value": text.split(". ")[0].rstrip(".") + "."}]
         elif "subject" in properties:
             rows = [{"subject": text.partition(". ")[0].rstrip(".")}]
+        elif properties.get("value", {}).get("type") == "array":
+            numbers = {"one": 1, "two": 2, "three": 3, "four": 4}
+            words = re.findall(r"\w+", text.lower())
+            if words and all(word in numbers for word in words):
+                rows = [{"value": [numbers[word] for word in words]}]
         elif text == "NYC":
             place = {"city": "New York", "state": "New York"}
             rows = [place if "city" in properties else {"value": "New York, New York"}]
         elif text == "three hundred dollars":
             rows = [{"value": 300}]
         return Reply(key=request.key, value=rows, tokens=0)
+
+
+class Examples(Generator):
+    """Replay up to three synthetic support questions as strings or named records."""
+
+    def invoke(self, request):
+        questions = (
+            "Can I change my billing address?",
+            "Where can I find your security report?",
+            "Do you offer annual pricing?",
+        )
+        size = request.schema["properties"]["records"]["minItems"]
+        fields = next(iter(request.schema["$defs"].values()))["properties"]
+        key = "question" if "question" in fields else "value"
+        return Reply(key=request.key, value=[{key: q} for q in questions[:size]], tokens=0)
 
 
 class Decisions(DecisionAdapter):
@@ -81,7 +112,9 @@ class Decisions(DecisionAdapter):
         if request.operation == "decide":
             value = (
                 0.98
-                if "faulty" in self.revision or re.search(r"i[’']ll\b", evidence)
+                if "faulty" in self.revision
+                or re.search(r"i[’']ll\b", evidence)
+                or evidence.strip() in {"yes", "true"}
                 else (0.5 if "unsure" in evidence else 0.02)
             )
         elif request.operation == "label":
@@ -180,13 +213,14 @@ class TicketEmbedder(Embedder):
 
 
 def fixtures():
-    return {
+    return {"test": OfflineModels("test")} | {
         "fixture:" + name: cls(name, 0.0)
         for cls, names in (
             (PrivateSpans, ["pii-v1"]),
             (Discounts, ["discounts-v1"]),
             (Tasks, ["tasks-v1"]),
             (Text, ["text-v1"]),
+            (Examples, ["examples-v1"]),
             (
                 Decisions,
                 [

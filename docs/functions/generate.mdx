@@ -1,0 +1,87 @@
+---
+title: "Generate"
+description: "Create a fixed number of synthetic examples for a pipeline."
+icon: "sparkles"
+---
+
+You can try a ticket router before you have access to the support inbox. Give `generate` a description of the questions a customer might ask and the number of examples you need. The result is a list you can pass straight to the router.
+
+This example replays two questions from a local fixture. You can switch to a [language model](/providers/generation) to create new examples from your instructions.
+
+```python {4}
+from dagster_ai import AI
+
+ai = AI(llm="fixture:examples-v1")
+tickets = ai.generate(n=2, instructions="Support questions")
+for ticket in tickets:
+    print(ticket)
+```
+
+```text Output
+Can I change my billing address?
+Where can I find your security report?
+```
+
+## Reuse a test set
+
+Keep the questions in one Dagster asset and the predictions in another. When you change the routing policy, you can rerun just the second asset against the same questions. That makes it easy to see which tickets changed teams.
+
+```python {6,11}
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def sample_tickets(ai: AI) -> list[str]:
+    return ai.generate(n=2, instructions="Support questions")
+
+@dg.asset
+def assigned_teams(sample_tickets: list[str], ai: AI) -> list[str]:
+    teams = ["billing", "security", "other"]
+    return ai.classify(sample_tickets, teams)
+```
+
+Run the complete example from the repository root after [installation](/start/install). It supplies the [AI resource](/dagster/assets#resources), builds both assets in memory and reads the call counts from their [Dagster events](/dagster/metadata).
+
+```bash
+uv run --no-editable example/synthetic_tickets.py
+```
+
+```text Output
+billing → Can I change my billing address?
+security → Where can I find your security report?
+generate calls 1
+classify calls 2
+```
+
+The [local models](/dagster/testing) let you check how work is divided. The language model creates both examples in one request. The decision model makes one prediction per question. To measure accuracy, compare those predictions with answers someone has reviewed independently.
+
+## Typed examples
+
+Pass a Python type as the first argument to describe **one example**. A Pydantic model lets you combine generated text with fields that require a decision. Here the language model writes only the question. A decision model reads each question and chooses the team.
+
+```python {6,7,15}
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_ai import AI
+
+class Ticket(BaseModel):
+    question: str
+    team: Literal["billing", "security", "other"] = Field(
+        description="Owning team"
+    )
+
+ai = AI(
+    llm="fixture:examples-v1",
+    decision_model="fixture:decisions-v1",
+)
+tickets = ai.generate(Ticket, n=2)
+print(tickets[0].model_dump())
+```
+
+```text Output
+{'question': 'Can I change my billing address?', 'team': 'billing'}
+```
+
+The result always contains exactly `n` items, even when you use the default of one. A missing or extra row raises `InvalidResponse` before the batch enters the cache. Repeating the same request can reuse the [cached batch](/operations/costs).
+
+Use [extract](/modeling/fields) when the rows must come from a source document. Use [prompt](/functions/prompt) for a custom instruction where the model can decide how many items to return.

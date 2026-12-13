@@ -54,6 +54,8 @@ For Cohere embeddings, install the Cohere extra.
 uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
 ```
 
+For [offline tests](/dagster/testing), select `"test"` as the LLM or embedding model. These bindings run locally without credentials.
+
 ## Overrides
 
 `model=` changes the model for a single call. `summarize` uses the LLM, `classify` the decision model and `embed` the embedding model. The following client uses the three local defaults for the ticket example and switches classifiers for one question.

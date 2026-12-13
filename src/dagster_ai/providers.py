@@ -6,6 +6,7 @@ from functools import lru_cache, partial
 
 from pydantic_ai import Agent, StructuredDict, exceptions, models
 from pydantic_ai import Embedder as AIEmbedder
+from pydantic_ai.embeddings import TestEmbeddingModel
 from pydantic_ai.models.decision import (
     ChoiceAnswer,
     ChoiceQuestion,
@@ -131,7 +132,7 @@ async def _decide(model: DecisionModel, request: Request) -> Reply:
 async def _run(name: str, request: Request) -> Reply:
     async with asyncio.timeout(request.timeout):
         if request.operation == "embed":
-            embedder = AIEmbedder(name)
+            embedder = AIEmbedder(TestEmbeddingModel() if name == "test" else name)
             result = await embedder.embed(
                 request.state["text"],
                 input_type="query" if request.question == "query" else "document",

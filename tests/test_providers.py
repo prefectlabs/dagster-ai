@@ -3,6 +3,7 @@ import json
 import httpx2 as httpx
 import pytest
 from customer_intelligence.models import Commitment
+from pydantic_ai import models
 
 from dagster_ai import (
     AI,
@@ -18,7 +19,7 @@ EMBED = "openai:text-embedding-3-small"
 
 
 @pytest.fixture
-def transport(monkeypatch):
+def transport(monkeypatch, offline_models):
     requests = []
     replies = []
 
@@ -32,22 +33,24 @@ def transport(monkeypatch):
         return response
 
     monkeypatch.setattr(httpx.AsyncClient, "send", respond)
-    monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
+    # Pydantic AI must build real provider requests to exercise the wire format.
+    # Only lift its guard once the transport is replaced. The socket guard stays on.
     monkeypatch.setenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai")
     monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("TYPESAFE_API_KEY", "dummy-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "dummy-secret")
-    return (
-        AI(
-            allow_external=True,
-            allowed_models=[JEV, WRITER, EMBED],
-            decision_model=JEV,
-            generator=WRITER,
-            embedding_model=EMBED,
-        ),
-        requests,
-        replies,
-    )
+    with models.override_allow_model_requests(True):
+        yield (
+            AI(
+                allow_external=True,
+                allowed_models=[JEV, WRITER, EMBED],
+                decision_model=JEV,
+                generator=WRITER,
+                embedding_model=EMBED,
+            ),
+            requests,
+            replies,
+        )
 
 
 def response(answers):
@@ -275,9 +278,8 @@ def test_missing_integration(transport):
     assert not transport[1]
 
 
-def test_pydantic_ai_offline_test_model(monkeypatch):
+def test_pydantic_ai_offline_test_model():
     from pydantic import BaseModel
-    from pydantic_ai import models
 
     class Row(BaseModel):
         id: int
@@ -285,8 +287,7 @@ def test_pydantic_ai_offline_test_model(monkeypatch):
     class AnnotatedRow(Row):
         notes: str
 
-    monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
-    ai = AI(generator="test", allow_external=True, allowed_models=["test"])
+    ai = AI(generator="test")
     with models.override_allow_model_requests(False):
         annotated = ai.enrich(Row(id=7), AnnotatedRow)
     assert annotated.id == 7 and annotated.notes
@@ -388,12 +389,11 @@ def test_prompt_routes_boolean_to_jev_without_llm(transport):
 
 def test_structured_prompts_with_pydantic_ai_offline():
     from pydantic import BaseModel
-    from pydantic_ai import models
 
     class Title(BaseModel):
         title: str
 
-    ai = AI(allow_external=True, allowed_models=["test"])
+    ai = AI()
     with models.override_allow_model_requests(False):
         assert isinstance(ai.prompt("Write a title", model="test", result_type=Title), Title)
         assert ai.prompt("Write a title", model="test")

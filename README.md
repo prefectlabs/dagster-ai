@@ -66,6 +66,8 @@ You can try an operation in a notebook, then use the same call in a Dagster asse
 | What you need | Operation | Example |
 | --- | --- | --- |
 | An instruction you build at run time | [`prompt`](docs/functions/prompt.mdx) | Write an [incident brief](example/incident_brief.py) with a typed subject and owning team |
+| Synthetic data | [`generate`](docs/functions/generate.mdx) | Try a [ticket router](example/synthetic_tickets.py) before connecting a live inbox |
+| Normalized values | [`cast`](docs/functions/cast.mdx) | Convert a survey response into a number or a list of numbers |
 | Structured records from text | [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline |
 | One category | [`classify`](docs/functions/classify.mdx) | Route a ticket to one support team |
 | Zero or more categories | [`label`](docs/functions/label.mdx) | Tag all the topics a customer mentioned |
@@ -105,7 +107,7 @@ npm run docs
 <details>
 <summary>Run the tests and build the package</summary>
 
-The tests run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process.
+The [offline tests](docs/dagster/testing.mdx) run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process. They require no provider credentials. Use `AI(llm="test", embedding_model="test")` for Pydantic AI’s local test models.
 
 ```bash
 uv sync --locked --all-packages
