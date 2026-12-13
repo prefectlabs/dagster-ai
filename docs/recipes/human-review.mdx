@@ -1,0 +1,98 @@
+---
+title: "Human review"
+description: "Route clear cases immediately and let a person decide who owns the rest."
+---
+
+“My billing page will not load.” Should billing take the ticket, or should support investigate a broken page? When the model can’t pick a team confidently, you can set that ticket aside and keep the rest of the queue moving.
+
+Put **human review between two Dagster runs**. The first asset saves the model’s predictions, leaving uncertain assignments blank. A second asset routes every ticket with an assigned team. A reviewer can resolve a ticket hours later, and the next routing run picks up the decision. No worker waits for a reply, and routing never calls a model.
+
+## Set aside uncertain tickets
+
+Use [`ai.classify()`](/functions/classify#review-uncertain-choices) with a confidence cutoff and `nullable=True`. The local decision model recognizes “billing” in both tickets, but it splits its vote when it sees “unsure.” The second answer falls below the cutoff, so you get `None`.
+
+```python {10,11}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+tickets = [
+    "Where is my billing history?",
+    "Unsure who handles this. My billing page will not load.",
+]
+teams = ai.classify(
+    tickets, ["billing", "support"],
+    min_confidence=0.8,
+    nullable=True,
+)
+
+print(teams)
+```
+
+```text Output
+['billing', None]
+```
+
+To try the whole pipeline, run the following commands from the [repository root](/start/install). The setup script creates a fresh Dagster instance and a local SQLite database for the two synthetic tickets. **Use the same terminal for the rest of the recipe.**
+
+```bash
+source example/review.sh
+uv run --no-editable example/human_review.py triage
+```
+
+The `ticket_triage` asset saves both predictions. The command prints only the tickets waiting for a person.
+
+```json
+[
+  {
+    "id": 42,
+    "revision": 1,
+    "subject": "Unsure who handles this. My billing page will not load."
+  }
+]
+```
+
+## Route the clear cases
+
+Try routing the tickets while the question is still open. Only ticket 41 goes to billing. Dagster records one assignment and one withheld ticket on `assigned_tickets`.
+
+```bash
+uv run --no-editable example/human_review.py route
+```
+
+![The first Dagster event shows one assigned ticket and one withheld for review.](/images/review-before.png)
+
+## Record a review
+
+A page failing to load needs technical support. Record that choice for the exact revision you read. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
+
+```bash
+uv run --no-editable example/human_review.py review 42 \
+  --revision 1 --team support --reviewer Morgan
+```
+
+## Pick up the decision
+
+Run only the downstream asset again. It reads the saved assignments from `$DAGSTER_HOME/review.sqlite`. You’ll see both tickets, with Morgan listed as the reviewer for ticket 42. Ticket 41 keeps its original prediction.
+
+```bash
+uv run --no-editable example/human_review.py route
+```
+
+Start Dagster and open [assigned_tickets → Events](http://127.0.0.1:3142/assets/assigned_tickets?view=events) to compare the two [materializations](/dagster/metadata). Both tickets now have a team. The `human_reviewed` count tells you that one assignment came from a person.
+
+```bash
+uv run --no-editable dagster dev \
+  -f example/human_review.py -h 127.0.0.1 -p 3142
+```
+
+![The second Dagster event shows two assignments, one human review and no withheld tickets.](/images/review-after.png)
+
+To start over, stop the server and run `source example/review.sh` again. Each session uses a new temporary directory. To resume one later, save the path from `echo "$DAGSTER_HOME"` and export it in the new terminal.
+
+## Handle edits
+
+What if the customer edits the ticket while you’re reading it? The example increments the revision whenever the subject changes. The review command checks the ticket ID, revision and pending status in a single database statement. An outdated answer or a second review of the same revision fails. Run `triage` again to see the current queue.
+
+Routing also checks the revision, so an edit takes the old assignment out of the next result immediately. Triage only classifies revisions it hasn’t seen before. The original prediction and the human decision stay in separate tables.
+
+For a shared review queue, take the reviewer’s identity from your sign-in system. This local example trusts the name you supply. Use stable ticket IDs and include every input that can change the answer in your revision, including the routing policy if it changes.

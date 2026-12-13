@@ -79,6 +79,10 @@ A call can tighten the client’s cutoff. You can try new cutoffs against cached
 
 With `details=True`, an unresolved `Decision` has `value=None`, `resolved=False` and a `reason`. By default, an unresolved answer raises `Unresolved`. With `nullable=True`, `decide` and `classify` return `None` for each unresolved input. Nullable record fields also store `None`. A failed request or malformed reply still raises an [execution error](/operations/failures).
 
+## Ask a person
+
+If a reviewer needs to make the call, save the input ID and revision alongside the unresolved answer. Another asset can use the reviewer's decision when it arrives. The [human review recipe](/recipes/human-review) shows how to keep the rest of the batch moving and avoid repeating model calls.
+
 ## Ask a second model
 
 Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
