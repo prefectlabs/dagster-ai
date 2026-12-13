@@ -5,9 +5,11 @@ mode: center
 description: "AI operations for data pipelines"
 ---
 
-**Add AI to any Dagster asset with a Python function call.** Extract line items from invoices, route requests to the right team or add embeddings to a table for semantic search. Dagster AI validates the results and records model usage on the asset.
+**Extract, classify, and summarize belong in the same vocabulary as filter, join, and aggregate.**
 
-Years of building [Marvin](https://github.com/PrefectHQ/marvin) at Prefect taught us to design [AI operations](/functions/overview) around what your code needs back. Give `classify` a set of choices and you get exactly one. Give `extract` a Python type and you get a list of matching records.
+[Marvin](https://github.com/PrefectHQ/marvin) gave common language model tasks a name and a return type. Dagster AI builds on that idea with [twelve AI operations](/functions/overview) you can use in [Python assets](/dagster/assets) or configure as [Dagster Components](/dagster/catalog).
+
+Take a support ticket. Use `classify` to pick one team to answer it, `label` to find every topic it mentions, or `extract` to get a record for each product. You choose the model, decide when to send uncertain answers for review, and track usage on each asset.
 
 ![A Dagster pipeline removes contact details from tickets, then labels and embeds them in parallel for a DuckDB search index](/images/ticketgraph.png)
 
