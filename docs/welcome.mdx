@@ -1,15 +1,15 @@
 ---
-title: "Dagster Context"
+title: "Dagster AI"
 sidebarTitle: "Welcome"
 mode: center
-description: "Context engineering with Dagster"
+description: "AI operations for data pipelines"
 ---
 
-**Build AI pipelines with ordinary Dagster assets.** Extract action items from calls, classify support tickets, or turn a document archive into a searchable knowledge base.
+Extract action items from calls, classify support tickets, or build a searchable knowledge base. **Dagster AI** brings the [Python operations](/functions/overview) we developed for [Marvin](https://github.com/PrefectHQ/marvin) to ordinary Dagster assets.
 
 ![Dagster lineage showing redacted tickets branching into topic labels and embeddings, then joining in a DuckDB search index](/images/ticketgraph.png)
 
-The [support pipeline](/recipes/semantic-search) lets you filter tickets by topic and search by meaning. A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket.
+This [context pipeline](/recipes/semantic-search) lets a support agent filter tickets by topic and search by meaning. A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket.
 
 ## Add AI to a Dagster asset
 
@@ -17,7 +17,7 @@ An **asset** is a dataset Dagster can build and refresh. These two assets each r
 
 ```python {6,10}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def ticket_topics(tickets, ai: AI):
@@ -34,7 +34,7 @@ def ticket_embeddings(tickets, ai: AI):
 
 ## Track model usage in Dagster
 
-When you add a new support topic, rerun `ticket_topics` and rebuild the search table with the saved embeddings. Open **Events** on an AI asset to see [model calls, token usage, elapsed time and cache hits](/dagster/metadata). Dagster Context records these automatically.
+When you add a new support topic, rerun `ticket_topics` and rebuild the search table with the saved embeddings. Open **Events** on an AI asset to see [model calls, token usage, elapsed time and cache hits](/dagster/metadata). Dagster AI records these automatically.
 
 ## What else can you build?
 

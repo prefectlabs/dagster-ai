@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from dagster_context import AI, ConfigurationError, Source, chunk, pack, retrieve
+from dagster_ai import AI, ConfigurationError, Source, chunk, pack, retrieve
 
 
 def test_retrieval_with_budget_and_evidence():

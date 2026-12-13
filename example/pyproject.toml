@@ -2,11 +2,11 @@
 name = "customer-intelligence"
 version = "0.1.0"
 requires-python = ">=3.11,<3.14"
-dependencies = ["dagster-context", "duckdb>=1.3"]
+dependencies = ["dagster-ai", "duckdb>=1.3"]
 classifiers = ["Private :: Do Not Upload"]
 
 [tool.uv.sources]
-dagster-context = {workspace = true}
+dagster-ai = {workspace = true}
 
 [build-system]
 requires = ["hatchling"]

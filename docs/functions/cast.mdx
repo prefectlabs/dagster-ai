@@ -6,7 +6,7 @@ description: "Normalize a free-form answer into one typed value."
 A survey asks respondents how much they spent. One person writes “three hundred dollars.” The revenue table needs a number. `cast` interprets the whole answer as a single value of the requested type.
 
 ```python {4}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 print(ai.cast("three hundred dollars", float))
@@ -24,7 +24,7 @@ A single value can have several fields. A location column, for example, can hold
 
 ```python {10}
 from dataclasses import dataclass
-from dagster_context import AI
+from dagster_ai import AI
 
 @dataclass
 class Location:
@@ -42,7 +42,7 @@ Location(city='New York', state='New York')
 For a string, specify the format with `instructions`. Leaving out the target type selects `str`.
 
 ```python {4}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 print(ai.cast("NYC", instructions="Full city and state."))

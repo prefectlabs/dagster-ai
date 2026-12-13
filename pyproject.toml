@@ -1,7 +1,7 @@
 [project]
-name = "dagster-context"
+name = "dagster-ai"
 version = "0.1.0.dev0"
-description = "Context engineering for AI applications with Dagster"
+description = "AI operations for data pipelines in Dagster"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "dagster==1.13.33",
@@ -12,7 +12,7 @@ dependencies = [
 classifiers = ["Private :: Do Not Upload"]
 
 [project.entry-points."dagster_dg_cli.registry_modules"]
-dagster_context = "dagster_context"
+dagster_ai = "dagster_ai"
 
 [build-system]
 requires = ["hatchling"]

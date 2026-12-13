@@ -29,7 +29,7 @@ An email has a recognizable format. A name depends on context. Whether a sentenc
 The rewrite combines the matches. A negative decision can’t restore a name or email. Text outside the matches stays exactly as written, including line breaks.
 
 ```python {10,11}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:discounts-v1")
 note = (
@@ -54,10 +54,10 @@ These fixtures replay a narrow example offline. The detector recognizes the samp
 
 ## Handle uncertainty
 
-What if the note simply says “Discount?” The decision model in this example abstains. Dagster Context hides the line and counts the unresolved decision, so you can monitor how often the policy removes potentially useful information.
+What if the note simply says “Discount?” The decision model in this example abstains. Dagster AI hides the line and counts the unresolved decision, so you can monitor how often the policy removes potentially useful information.
 
 ```python {4,5}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:discounts-v1")
 question = "Does this line disclose a negotiated discount?"
@@ -99,7 +99,7 @@ For example, a support team might keep customer account IDs out of search while 
 
 ```python {9,10,11}
 import re
-from dagster_context import AI, SpanDetector
+from dagster_ai import AI, SpanDetector
 
 def accounts(text):
     for match in re.finditer(r"\bACCT-[0-9]{6}\b", text):
@@ -122,12 +122,12 @@ You can replace the function with a local model that returns the same [categorie
 
 ## Use a local privacy model
 
-[OpenAI Privacy Filter](https://github.com/openai/privacy-filter) is a specialized model that can run on your own machine. It locates names, addresses, dates, account numbers and other sensitive text. The Dagster Context adapter accepts a configured `opf.OPF` instance and uses its character offsets. It rejects a warning about changed input, a mismatched passage or an unknown label.
+[OpenAI Privacy Filter](https://github.com/openai/privacy-filter) is a specialized model that can run on your own machine. It locates names, addresses, dates, account numbers and other sensitive text. The Dagster AI adapter accepts a configured `opf.OPF` instance and uses its character offsets. It rejects a warning about changed input, a mismatched passage or an unknown label.
 
 Install the [official OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. This example defines a client factory. Calling it loads the optional package. Pass the pinned model revision as `revision` and update it when you change the weights or decoding settings.
 
 ```python {8,9,10}
-from dagster_context import AI, PrivacyFilter
+from dagster_ai import AI, PrivacyFilter
 
 def local_client(checkpoint, revision):
     from opf import OPF

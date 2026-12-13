@@ -9,7 +9,7 @@ from pathlib import Path
 import dagster as dg
 import pytest
 
-from dagster_context import AI
+from dagster_ai import AI
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"

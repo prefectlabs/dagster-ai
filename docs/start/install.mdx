@@ -1,9 +1,9 @@
 ---
 title: "Installation"
-description: "Install Dagster Context in a local Python environment."
+description: "Install Dagster AI in a local Python environment."
 ---
 
-Dagster Context supports Python 3.11–3.13. The private checkout includes the `dagster_context` package, a separate `customer_intelligence` example project and a shared `uv` lockfile for Dagster 1.13.33.
+Dagster AI supports Python 3.11–3.13. The private checkout includes the `dagster_ai` package, a separate `customer_intelligence` example project and a shared `uv` lockfile for Dagster 1.13.33.
 
 ## From source
 
@@ -18,10 +18,18 @@ uv sync --locked --all-packages --no-editable
 To add the library to another Python project, point `uv` at the checkout. Replace the example path with the local repository path.
 
 ```bash
-uv add /path/to/dagster-context
+uv add /path/to/dagster-ai
 ```
 
-The package imports as `dagster_context`. Examples that import `customer_intelligence` also require the [example project](/start/demo).
+The distribution is `dagster-ai`. Import the resource with `from dagster_ai import AI`. Examples that import `customer_intelligence` also require the [example project](/start/demo).
+
+## Updating an existing checkout
+
+If you used the earlier prototype, run `uv sync --locked --all-packages --no-editable` again. Update Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component). Restart Dagster so workers load the new package. If a stored Python object still refers to the previous module path, materialize its producing asset again before running downstream assets.
+
+## Dagster AI and Dagster+ AI
+
+This library runs AI operations inside your data pipelines. [Dagster+ AI](https://dagster.io/docs/guides/labs/dagster-ai) helps diagnose pipeline failures. You can use the Python library with open source Dagster.
 
 ## Model access
 

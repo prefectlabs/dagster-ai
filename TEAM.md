@@ -1,6 +1,6 @@
 # Context engineering is data engineering
 
-*Dagster Context · A proposal for the Dagster team*
+*Dagster AI · A proposal for the Dagster team*
 
 ## 1. Where does Dagster come in?
 
@@ -12,7 +12,7 @@ Think about what it takes to put a number on a dashboard. Someone has to figure 
 
 Now take the same company and give it a support agent. The agent needs to know what customers have asked, which answers are current, and what it’s allowed to see. That information is part of what we call the agent’s context.
 
-I think preparing and maintaining that context is one of the most interesting data engineering problems we can help people solve. I’m proposing a Python library called Dagster Context. I want to show you where the idea came from, what we’ve built so far, and how we could decide whether to support it.
+I think preparing and maintaining that context is one of the most interesting data engineering problems we can help people solve. I’m proposing a Python library called Dagster AI. I want to show you where the idea came from, what we’ve built so far, and how we could decide whether to support it.
 
 ## 2. The second consumer
 
@@ -40,9 +40,9 @@ Those names tell the next person what they can do with the result. Can I join it
 
 I’ve wanted a home for that work for a long time. And I think it belongs in the place where we already define what our data means and who can use it.
 
-## 4. Dagster Context
+## 4. Dagster AI
 
-That’s the idea behind **Dagster Context**. The prototype is a spiritual successor to Marvin. You can try those operations in a notebook, then put the very same calls inside an ordinary Dagster asset.
+That’s the idea behind **Dagster AI**. The prototype is a spiritual successor to Marvin. You can try those operations in a notebook, then put the very same calls inside an ordinary Dagster asset.
 
 Go back to the inbox. We can remove contact details as we read the tickets, before we store a copy or call a model. We can label each ticket once and give the product team a table they can query. For the assistant, we can add an embedding, a column of numbers that lets us search for related text even when the words are different.
 
@@ -60,7 +60,7 @@ To investigate, I want to find the run that produced the report. I want to know 
 
 We already have a precedent. Dagster’s OpenAI integration records model usage on assets. A shared vocabulary lets us go further. When we know the operation is `label`, we can distinguish the number of tickets we processed from the number of judgments we made and the number of requests we paid for. Every team would get those answers without writing its own instrumentation.
 
-The prototype records usage, model versions and references to the decisions behind a run. We’d still need to keep the historical ticket data and labeling policy to replay that comparison. That’s a good division of labor. Pydantic AI connects to providers. Dagster Context supplies the operations and records what they did. Dagster manages the datasets and their dependencies. We can try this as an optional package without changing Dagster core.
+The prototype records usage, model versions and references to the decisions behind a run. We’d still need to keep the historical ticket data and labeling policy to replay that comparison. That’s a good division of labor. Pydantic AI connects to providers. Dagster AI supplies the operations and records what they did. Dagster manages the datasets and their dependencies. We can try this as an optional package without changing Dagster core.
 
 ## 6. The test is what happens when the data changes
 

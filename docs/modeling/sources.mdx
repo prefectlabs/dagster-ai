@@ -11,12 +11,12 @@ For a single string, [`extract`](/modeling/fields) derives a local identifier fr
 
 ## Citation verification
 
-During extraction, the generator proposes a quotation. Dagster Context locates the quote in the source and records the corresponding character offsets. The model never supplies the offsets.
+During extraction, the generator proposes a quotation. Dagster AI locates the quote in the source and records the corresponding character offsets. The model never supplies the offsets.
 
 `Source.cite` performs the same verification directly. The resulting citation includes the quote, source ID, version, account, timestamp and offsets.
 
 ```python {9}
-from dagster_context import Source
+from dagster_ai import Source
 
 call = Source(
     id="call-17",

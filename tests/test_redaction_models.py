@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import dagster as dg
 import pytest
 
-from dagster_context import (
+from dagster_ai import (
     AI,
     BudgetExceeded,
     ConfigurationError,

@@ -10,7 +10,7 @@ description: "Configure an extraction asset in YAML."
 The [example project](/start/demo) includes a YAML alternative to the Python `follow_ups` asset. Both have the same key, input, partitions and downstream checks. Load one definition per code location.
 
 ```yaml
-type: dagster_context.ExtractComponent
+type: dagster_ai.ExtractComponent
 attributes:
   asset_key: follow_ups
   upstream_asset_key: transcripts
@@ -28,7 +28,7 @@ The library registers the Component through the `dagster_dg_cli.registry_modules
 ```bash
 uv run dg list components
 uv run dg scaffold defs \
-  dagster_context.ExtractComponent extraction
+  dagster_ai.ExtractComponent extraction
 ```
 
 The scaffold uses the configured `root_module` to populate `defs/extraction/defs.yaml`. Set the model and partitions paths to objects in that package. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs` to validate the result.

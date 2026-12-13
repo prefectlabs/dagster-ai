@@ -18,7 +18,7 @@ Dagster stores the counters on the asset. Tests and other tools can read them fr
 
 ```python {6,10}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def topics(ai: AI):
@@ -66,7 +66,7 @@ Find **ai/model_usage** in the event to see which model did the work. A single `
 
 ## Multiple outputs
 
-When one function materializes several assets, use `with metadata_for("asset_name"):` around each set of calls to specify which output to charge. Dagster Context skips automatic attribution if several outputs are selected and no target is specified. Make the calls before yielding the corresponding output.
+When one function materializes several assets, use `with metadata_for("asset_name"):` around each set of calls to specify which output to charge. Dagster AI skips automatic attribution if several outputs are selected and no target is specified. Make the calls before yielding the corresponding output.
 
 ## Reproduce the screenshot
 

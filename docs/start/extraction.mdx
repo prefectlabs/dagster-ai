@@ -36,7 +36,7 @@ from collections import Counter
 
 import dagster as dg
 
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset(kinds={"python", "redaction"})
 def tickets(ai: AI):
@@ -79,7 +79,7 @@ Add `"history"` to the list of possible topics and rerun the script. The report 
 
 In this example the model answers three membership questions in one request per ticket. That gives you **six decisions in two calls**. The local rules use zero tokens.
 
-Dagster Context records these counts automatically. The script uses `materialize_to_memory`, so its results last only for the Python process. The [persistent example](/recipes/semantic-search) runs the same assets and keeps their events available in Dagster.
+Dagster AI records these counts automatically. The script uses `materialize_to_memory`, so its results last only for the Python process. The [persistent example](/recipes/semantic-search) runs the same assets and keeps their events available in Dagster.
 
 ![The ticket_topics event shows two calls, six decisions and zero generations](/images/ticket_topics.png)
 

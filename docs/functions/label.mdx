@@ -6,7 +6,7 @@ description: "Assign every applicable topic to a record."
 A question about the price of a security review belongs in both topic feeds. `label` asks a separate yes-or-no question for each topic. It returns the matching labels in the order you supplied them.
 
 ```python {6}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 tickets = ["Does pricing include a security review?", "Hello"]

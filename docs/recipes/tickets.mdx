@@ -12,7 +12,7 @@ The [quickstart](/start/extraction) assigns every matching topic to a ticket. Ro
 ```python {10,13,19}
 from typing import Literal
 from pydantic import BaseModel, Field
-from dagster_context import AI
+from dagster_ai import AI
 
 class Ticket(BaseModel):
     id: int

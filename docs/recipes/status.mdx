@@ -13,7 +13,7 @@ The `track` function in `customer_intelligence.pipeline` applies [enrichment](/s
 from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
 from customer_intelligence.sources import calls, messages
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(account="acme", llm="fixture:tasks-v1",
         decision_model="fixture:decisions-v1")

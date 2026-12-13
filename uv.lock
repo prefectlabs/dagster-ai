@@ -10,7 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "customer-intelligence",
-    "dagster-context",
+    "dagster-ai",
 ]
 
 [[package]]
@@ -390,7 +390,7 @@ name = "customer-intelligence"
 version = "0.1.0"
 source = { editable = "example" }
 dependencies = [
-    { name = "dagster-context" },
+    { name = "dagster-ai" },
     { name = "duckdb" },
 ]
 
@@ -402,7 +402,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dagster-context", editable = "." },
+    { name = "dagster-ai", editable = "." },
     { name = "duckdb", specifier = ">=1.3" },
 ]
 
@@ -452,30 +452,7 @@ wheels = [
 ]
 
 [[package]]
-name = "dagster-cloud-cli"
-version = "1.13.33"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "click" },
-    { name = "dagster-shared" },
-    { name = "github3-py" },
-    { name = "gitpython" },
-    { name = "jinja2" },
-    { name = "packaging" },
-    { name = "pyyaml" },
-    { name = "questionary" },
-    { name = "requests" },
-    { name = "setuptools" },
-    { name = "typer" },
-    { name = "validators" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/0c/e854a4392ad3cc628384b40baaa87b343e25e09cad77381fe5062b268ff6/dagster_cloud_cli-1.13.33.tar.gz", hash = "sha256:5add1ed16c2fb2edf389bfedcdf660d604e8578cd18cb6867741e08aeed241d2", size = 177316, upload-time = "2026-12-10T17:15:11.437Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/5d/fe5bf2991b6348778f7ae4780ec91f0972bf3541ae071af070fd15d9ee62/dagster_cloud_cli-1.13.33-py3-none-any.whl", hash = "sha256:f5714cd99f7f67e8f5c9846ed0b7e350c44fc9c967ebead14c5d0ded58068afb", size = 127716, upload-time = "2026-12-10T17:15:09.986Z" },
-]
-
-[[package]]
-name = "dagster-context"
+name = "dagster-ai"
 version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
@@ -515,6 +492,29 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml" },
     { name = "ruff" },
+]
+
+[[package]]
+name = "dagster-cloud-cli"
+version = "1.13.33"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "dagster-shared" },
+    { name = "github3-py" },
+    { name = "gitpython" },
+    { name = "jinja2" },
+    { name = "packaging" },
+    { name = "pyyaml" },
+    { name = "questionary" },
+    { name = "requests" },
+    { name = "setuptools" },
+    { name = "typer" },
+    { name = "validators" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ed/0c/e854a4392ad3cc628384b40baaa87b343e25e09cad77381fe5062b268ff6/dagster_cloud_cli-1.13.33.tar.gz", hash = "sha256:5add1ed16c2fb2edf389bfedcdf660d604e8578cd18cb6867741e08aeed241d2", size = 177316, upload-time = "2026-12-10T17:15:11.437Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/5d/fe5bf2991b6348778f7ae4780ec91f0972bf3541ae071af070fd15d9ee62/dagster_cloud_cli-1.13.33-py3-none-any.whl", hash = "sha256:f5714cd99f7f67e8f5c9846ed0b7e350c44fc9c967ebead14c5d0ded58068afb", size = 127716, upload-time = "2026-12-10T17:15:09.986Z" },
 ]
 
 [[package]]

@@ -7,7 +7,7 @@ from customer_intelligence.models import CRM, Candidate, Commitment, Reviewed, c
 from customer_intelligence.sources import CALL
 from pydantic import BaseModel, Field
 
-from dagster_context import (
+from dagster_ai import (
     AI,
     BudgetExceeded,
     Citation,

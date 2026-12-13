@@ -11,7 +11,7 @@ Dagster lineage identifies the datasets behind an asset. A [citation](/modeling/
 
 ```python {9}
 from customer_intelligence.models import Commitment
-from dagster_context import AI, Source
+from dagster_ai import AI, Source
 
 ai = AI(
     llm="fixture:tasks-v1",

@@ -1,4 +1,4 @@
-type: dagster_context.ExtractComponent
+type: dagster_ai.ExtractComponent
 attributes:
   asset_key: follow_ups
   upstream_asset_key: transcripts

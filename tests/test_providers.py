@@ -4,7 +4,7 @@ import httpx2 as httpx
 import pytest
 from customer_intelligence.models import Commitment
 
-from dagster_context import (
+from dagster_ai import (
     AI,
     ConfigurationError,
     ExecutionError,
@@ -243,7 +243,7 @@ def test_different_reported_embedding_revisions(transport):
 def test_decision_field_and_fallback_rejected_before_any_call(transport):
     from pydantic import BaseModel, Field
 
-    from dagster_context import Citation
+    from dagster_ai import Citation
 
     class Details(BaseModel):
         task: str

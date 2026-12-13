@@ -6,7 +6,7 @@ description: "Route each input to exactly one of the available options."
 A support desk can assign each ticket to one queue. `classify` returns a member of the choices you give it. Include a catch-all queue if the others cover only part of your inbox.
 
 ```python {5}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 teams = ["billing", "security", "other"]
@@ -24,7 +24,7 @@ A string enum works too. Passing the class gives you an enum member back. A `Lit
 A routing model may have too little information to pick a team. Set `min_confidence` to the lowest confidence you will accept and `nullable=True` to keep an uncertain ticket unassigned.
 
 ```python {7,8}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 teams = ai.classify(
@@ -47,7 +47,7 @@ In the sample, “unsure” makes the local model split its vote evenly. `None` 
 Pass `bool` with a question to classify a statement as true or false. This is shorthand for [`decide`](/functions/decide). A Boolean uses the probability of yes, so set `threshold` to control the width of the uncertain range.
 
 ```python {6,8,9}
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 answers = ai.classify(
@@ -70,7 +70,7 @@ The queue directory might already live in a database. If a ticket belongs to the
 
 ```python {13,14}
 import dagster as dg
-from dagster_context import AI
+from dagster_ai import AI
 
 @dg.asset
 def queues():
@@ -96,6 +96,6 @@ print(run.output_for_node("queue_id"))
 42
 ```
 
-Each key must be a unique nonempty string. On a cache hit, Dagster Context looks up the selected key in the current rows. Changing an internal ID alone keeps the prediction reusable.
+Each key must be a unique nonempty string. On a cache hit, Dagster AI looks up the selected key in the current rows. Changing an internal ID alone keeps the prediction reusable.
 
 For several topics per ticket, use [`label`](/functions/label). For a queue that requires manual review when two teams are equally likely, use a [confidence cutoff](/providers/decisions).

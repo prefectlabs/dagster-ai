@@ -2,7 +2,7 @@ from collections import Counter
 
 import dagster as dg
 
-from dagster_context import AI
+from dagster_ai import AI
 
 
 @dg.asset(kinds={"python", "redaction"})

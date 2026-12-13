@@ -3,7 +3,7 @@ title: "Local classifiers"
 description: "Python adapters for existing classifiers and business rules."
 ---
 
-A **decision adapter** connects an existing classifier to Dagster Context. It declares its supported operations and implements `invoke`. Providers supported by [Pydantic AI](/providers/generation) accept model IDs directly.
+A **decision adapter** connects an existing classifier to Dagster AI. It declares its supported operations and implements `invoke`. Providers supported by [Pydantic AI](/providers/generation) accept model IDs directly.
 
 ## Team routing
 
@@ -12,7 +12,7 @@ The classifier below reads the text of a task. It chooses the security team when
 Register the classifier under a name in `AI.adapters`. You can then use that name anywhere you would supply a classification model.
 
 ```python {6,9,13}
-from dagster_context import AI, DecisionAdapter, Reply
+from dagster_ai import AI, DecisionAdapter, Reply
 
 class TeamRouter(DecisionAdapter):
     capabilities = frozenset({"classify"})

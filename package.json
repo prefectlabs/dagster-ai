@@ -1,5 +1,5 @@
 {
-  "name": "dagster-context-private-docs",
+  "name": "dagster-ai-private-docs",
   "private": true,
   "scripts": {
     "docs": "cd docs && mint dev --no-open --no-telemetry --port 3187",

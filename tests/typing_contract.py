@@ -4,7 +4,7 @@ from typing import assert_type
 
 from customer_intelligence.models import Candidate, Reviewed
 
-from dagster_context import AI, Source, Vector, classify, decide, enrich, label
+from dagster_ai import AI, Source, Vector, classify, decide, enrich, label
 
 
 def verify(ai: AI, candidate: Candidate, source: Source) -> None:
@@ -25,7 +25,7 @@ def verify(ai: AI, candidate: Candidate, source: Source) -> None:
 
 
 def verify_operations(ai: AI, source: Source) -> None:
-    from dagster_context import Decision, cast, extract, score, summarize
+    from dagster_ai import Decision, cast, extract, score, summarize
 
     assert_type(ai.cast("text", int), int)
     assert_type(cast(["text"], int), list[int])
@@ -41,7 +41,7 @@ def verify_operations(ai: AI, source: Source) -> None:
 
 
 def verify_redaction(ai: AI, source: Source) -> None:
-    from dagster_context import redact
+    from dagster_ai import redact
 
     assert_type(redact("hello"), str)
     assert_type(ai.redact(source), Source)
@@ -63,7 +63,7 @@ def verify_nullable(ai: AI, source: Source) -> None:
 def verify_prompt(ai: AI) -> None:
     from typing import Literal
 
-    from dagster_context import prompt
+    from dagster_ai import prompt
 
     assert_type(ai.prompt("Write an update"), str)
     assert_type(ai.prompt("What changed?", result_type=list[str]), list[str])

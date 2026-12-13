@@ -9,7 +9,7 @@ from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
 from pydantic import BaseModel, Field
 
-from dagster_context import AI, Citation, Source
+from dagster_ai import AI, Citation, Source
 
 
 class Known(BaseModel):

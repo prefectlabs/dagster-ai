@@ -21,7 +21,7 @@ Set `decision_model` to a TypeSafe model ID. The [example project](/start/instal
 
 ```python {4,6}
 from customer_intelligence.models import Candidate, Reviewed
-from dagster_context import AI
+from dagster_ai import AI
 
 model = "typesafe:jev-latest"
 ai = AI(
@@ -47,7 +47,7 @@ An existing classifier can route tasks locally while Jev evaluates acceptance an
 
 ```python {8,9}
 from customer_intelligence.models import CRM, Candidate, Reviewed
-from dagster_context import AI
+from dagster_ai import AI
 
 jev = "typesafe:jev-latest"
 local = "fixture:local-routing-v3"

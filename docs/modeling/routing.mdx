@@ -13,7 +13,7 @@ Each key pairs an output class with a field. The example uses three offline mode
 
 ```python {6,11,16}
 from customer_intelligence.models import Reviewed, candidate
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(
     field_models={
@@ -45,7 +45,7 @@ Use `plan` before you send any records. It takes the output class first and the 
 
 ```python {5}
 from customer_intelligence.models import CRM, Candidate, Reviewed
-from dagster_context import AI
+from dagster_ai import AI
 
 ai = AI(**CRM)
 for step in ai.plan(Reviewed, Candidate):
