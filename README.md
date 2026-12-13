@@ -2,11 +2,11 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s use of typed functions to express common AI tasks. The model supplies the judgment, and the function defines what the rest of the pipeline can rely on.
+Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
 
-Each [operation](docs/functions/overview.mdx) defines a result, such as a value from a fixed set or a list of records with a particular schema. Dagster AI validates the result before returning it. Downstream steps can filter, join, and aggregate the data without knowing which model produced it or how it was prompted.
+An [operation](docs/functions/overview.mdx) describes what a model should do and what the next step can expect. [`classify`](docs/functions/classify.mdx) chooses exactly one option, so its result can determine which branch of a pipeline runs next. [`label`](docs/functions/label.mdx) returns every match, so a record can appear in several groups or none at all. Because the options are known in advance, Dagster AI uses [decision models](docs/providers/generation.mdx#decision-models) to evaluate them directly, without generating text.
 
-Operations run in [Python assets](docs/dagster/assets.mdx) or as [Dagster Components](docs/dagster/catalog.mdx). Dagster tracks the models, token usage, and estimated cost behind each dataset.
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
 
 ## Example
 
