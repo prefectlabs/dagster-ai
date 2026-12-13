@@ -1,15 +1,40 @@
 ---
 title: "AI Components"
-description: "Build AI assets from a form or a YAML file using the models your project already provides."
+sidebarTitle: "Build an AI asset"
+icon: "cubes"
+description: "Add an AI operation to your Dagster pipeline from a form or a YAML file."
 ---
 
-A Component defines a Dagster asset from settings you can save and edit. Choose an operation, give the result an asset key and select its input. The project supplies the `AI` resource and the I/O manager, so the asset uses the same model permissions, cache and [usage reporting](/dagster/metadata) as a Python asset.
+A **Component** lets you define a Dagster asset by choosing an operation and the data it should run on. You can add a search index, tag incoming messages or summarize each report without writing a new Python function for every step.
 
-## First asset
+For example, a support team wants to find old tickets by meaning. **Redact** removes contact details. **Label** adds topics for filtering. **Embed** makes a search for *past invoices* match a question about *billing history*.
 
-In a location with the Dagster+ Component editor enabled, choose **Embed** to make a table searchable. Set the upstream asset to `tickets`, the text column to `question` and the output asset to `searchable_tickets`. Each row gains an `embedding` column. Saving defines the asset. Materializing it computes the vectors.
+![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
 
-You can also save these settings in `defs.yaml`. With the package installed, `dg scaffold defs dagster_ai.EmbedComponent searchable_tickets` creates a starting file in a Dagster project.
+Each box can run on its own. Add a topic and you can update the labels and search index without paying to embed the same tickets again.
+
+## Add an embedding column
+
+The [Embed Component](/dagster/component-settings#embed) adds a vector to each row. Suppose your `tickets` asset returns a list of dictionaries and each dictionary has a `question` field.
+
+In a project with the Dagster+ Component editor enabled, choose **Embed**. In the form, enter these values.
+
+| Field | Value | What it controls |
+| --- | --- | --- |
+| Upstream asset | `tickets` | Where Dagster loads each row |
+| Text column | `question` | Which text to send to the embedding model |
+| Output asset | `searchable_tickets` | The new asset in Lineage |
+| Embedding column | `embedding` | Where to store the vector in each row |
+| Vector space column | `space` | How to check that search queries use a compatible model |
+
+You can also put the same settings in a `defs.yaml` file. This works in open source Dagster. With the [package installed](/start/install), create the file inside your Dagster project.
+
+```bash
+dg scaffold defs dagster_ai.EmbedComponent \
+  searchable_tickets
+```
+
+The scaffold uses the default name for the embedding column.
 
 ```yaml
 type: dagster_ai.EmbedComponent
@@ -20,28 +45,74 @@ attributes:
   space_column: space
 ```
 
-The optional `space_column` lets a search process check that a query uses the same model revision and access scope as the stored documents. The materialization records the vector space and dimensions without copying text into the event.
+Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](#configure-the-models) and the [I/O manager](/dagster/storage) that saves the rows.
 
-## Local example
+## Run the example locally
 
-The checkout includes a separate code location with synthetic data. It uses the same component definitions as the forms. From the repository root, build the index, search it from a second process and rerun just the embedding asset.
+The checkout includes all [twelve Components](/dagster/component-settings), synthetic inputs and local models. Run the following commands from the repository root. The first process builds the assets and saves the index in DuckDB. The next one searches the stored table.
 
 ```bash
 uv sync --locked --all-packages --no-editable
 source example/catalog.sh
 uv run --no-editable python -m customer_intelligence.catalog
-uv run --no-editable python -m customer_intelligence.catalog --search "past invoices"
-uv run --no-editable python -m customer_intelligence.catalog --asset searchable_tickets
-uv run --no-editable dagster dev -m customer_intelligence.catalog -p 3141
+uv run --no-editable python -m customer_intelligence.catalog \
+  --search "past invoices"
 ```
 
-The query finds the billing history question. Open [Lineage](http://127.0.0.1:3141/asset-groups) to see the dependencies and [Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events) to see two cache hits on the rerun. The example keeps its own history and DuckDB table under `example/.state-catalog`. Open source Dagster can load the YAML directly.
+```text Output
+Where can I see my billing history? [EMAIL]
+```
 
-## Project setup
+The local embedding model recognizes a few synonyms so you can try the example without credentials. The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches the embedding model.
 
-Register the [AI resource](/dagster/assets#register-the-resource-in-a-project) under `ai` or specify a different `resource_key`. Load the project’s definitions folder and merge the resources with the resulting definitions. The following example builds the equivalent asset from Python and runs it in memory.
+To inspect a rerun, materialize the embedding asset again and refresh the index.
 
-```python {8,14}
+```bash
+uv run --no-editable python -m customer_intelligence.catalog \
+  --asset searchable_tickets --asset search_index
+uv run --no-editable dagster dev \
+  -m customer_intelligence.catalog -h 127.0.0.1 -p 3141
+```
+
+Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). The second run found both questions in the cache. You should see two cache hits and zero model calls.
+
+## Change the topics
+
+Add `history` to `labels` in `example/src/customer_intelligence/ai_defs/label/defs.yaml`. In a terminal at the repository root, rerun these two assets.
+
+```bash
+source example/catalog.sh
+uv run --no-editable python -m customer_intelligence.catalog \
+  --asset ticket_topics --asset search_index
+```
+
+The billing question now has two labels, `billing` and `history`. The index joins the updated topics to the saved embeddings by ticket ID. If you change the questions themselves, refresh both branches.
+
+## Configure the models
+
+The project owner registers one [AI resource](/dagster/assets#register-the-resource-in-a-project). You only need to configure the models your assets use. The catalog uses these three local defaults.
+
+```python
+from dagster_ai import AI
+
+ai = AI(
+    llm="fixture:text-v1",
+    decision_model="fixture:decisions-v1",
+    embedding_model="fixture:tickets-v1",
+)
+```
+
+- **Language models** write summaries and other open-ended text.
+- **Decision models** choose categories, answer yes-or-no questions and rate items on a scale.
+- **Embedding models** create vectors for documents and search queries. Use the same model for both. If you change models, rebuild the document vectors.
+
+Set `resource_key` if the resource has a name other than `ai`. Leave model overrides empty to use the defaults. The worker controls [which models are allowed](/operations/configuration), credentials and network access.
+
+## Try a Component in Python
+
+You can test a Component in memory before adding it to a project. This example runs Embed on a single row and prints the original ID and the new vector.
+
+```python {8,17}
 import dagster as dg
 from dagster_ai import AI, EmbedComponent
 
@@ -69,219 +140,4 @@ print(row["id"], row["embedding"])
 1 [1.0, 0.0, 0.0, 1.0]
 ```
 
-## Row and model settings
-
-Column operations take an ordered list of dictionaries. They check every row before dispatch, keep null inputs null and preserve row order. Choose unused output column names. Use `/` between segments of an asset key.
-
-Set the model defaults once on the [AI resource](/providers/generation). Each Component uses the default for its operation. You only need the models your assets use.
-
-```python
-from dagster_ai import AI
-
-ai = AI(
-    llm="fixture:text-v1",
-    decision_model="fixture:decisions-v1",
-    embedding_model="fixture:tickets-v1",
-)
-```
-
-For example, Summarize uses `llm`, Label uses `decision_model` and Embed uses `embedding_model`. Use the same embedding model for indexing documents and searching them. If you change it, rebuild the document vectors before serving queries.
-
-Leave the model override empty to use the resource default. The `model_id` field can select a model the resource permits. Credentials and network permissions belong on the worker.
-
-For account partitions, define a `PARTITIONS` dictionary in `dagster_ai_registry.py` under your project’s root Python package. Map each approved name to a Dagster partitions definition. Set `partitions` to that name and use matching upstream partitions. Each partition key scopes the client to that account. Leave it blank for an unpartitioned asset.
-
-## Redact
-
-[Redact](/functions/redact) writes the masked text and only the extra columns you name in `keep_columns`. The input and output text column can share a name. The original value stays out of the result. Review every retained column for private values.
-
-To avoid storing a raw intermediate table, the example reads a synthetic inbox through an input manager. Its first stored asset contains the cleaned question and ticket ID. For an optional second pass, `detector` selects a local span detector and `question` describes which lines to mask. Uncertain lines are masked too.
-
-```yaml
-type: dagster_ai.RedactComponent
-attributes:
-  asset_key: tickets
-  upstream_asset_key: inbox
-  input_column: question
-  output_column: question
-  keep_columns:
-  - id
-```
-
-## Label
-
-A **decision model** checks each option independently. [Label](/functions/label) adds a list column, so a row can match several topics or none. An empty list means the model ruled out every topic. A null input stays null.
-
-The example labels the cleaned questions on a separate branch. To add another topic, edit `labels` and run `ticket_topics` and `search_index` together. The index can reuse the stored vectors.
-
-```yaml
-type: dagster_ai.LabelComponent
-attributes:
-  asset_key: ticket_topics
-  upstream_asset_key: tickets
-  input_column: question
-  labels:
-  - billing
-  - pricing
-  - security
-  output_column: topics
-```
-
-## Decide
-
-[Decide](/functions/decide) adds a Boolean column you can use to filter rows. A **decision model** estimates the probability of yes. Enable `nullable` to send uncertain answers to a review queue. Otherwise, an unresolved answer fails the asset.
-
-For example, a team can schedule reminders for people who agreed to send a report. The example writes `False`, null and `True` for a refusal, an uncertain reply and a commitment. The optional `p_yes` column lets you inspect the probability behind each answer.
-
-```yaml
-type: dagster_ai.DecideComponent
-attributes:
-  asset_key: agreements
-  upstream_asset_key: replies
-  input_column: text
-  question: Did the speaker agree to send the report?
-  output_column: agreed
-  nullable: true
-  probability_column: p_yes
-```
-
-## Classify
-
-[Classify](/functions/classify) uses a **decision model** to choose one category for each row. Use it when a downstream step needs a single destination, such as the team responsible for a ticket. A ticket can have several topics and still go to one team.
-
-Set `min_confidence` to hold back choices that fall below your cutoff or lack a confidence estimate. With `nullable` enabled, the team stays null until review. To try a second decision model first, specify `fallback` and enable `retry_uncertain`. [See how confidence works](/providers/decisions).
-
-```yaml
-type: dagster_ai.ClassifyComponent
-attributes:
-  asset_key: assigned_tickets
-  upstream_asset_key: tickets
-  input_column: question
-  choices:
-  - billing
-  - security
-  - other
-  output_column: team
-  min_confidence: 0.8
-  confidence_column: confidence
-  nullable: true
-```
-
-## Score
-
-[Score](/functions/score) uses a **decision model** to rate each row on a scale you describe in words. The resulting numbers let you rank rows and set cutoffs. List the levels from lowest to highest, starting at zero. A model that reports an expected score can return a number between levels.
-
-An incident queue can use the highest ratings to prioritize outages. A separate confidence column tells you how certain the model is about each rating. Choose a decision model that supports scoring.
-
-```yaml
-type: dagster_ai.ScoreComponent
-attributes:
-  asset_key: incident_severity
-  upstream_asset_key: incidents
-  input_column: report
-  levels:
-  - No disruption
-  - Slower service
-  - Full outage
-  output_column: severity
-  confidence_column: confidence
-```
-
-## Summarize
-
-[Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text. The original stays in the same row so a reviewer can check the summary. Use `instructions` to describe the audience, length or facts the summary should preserve.
-
-For example, an incident report can include detailed debugging notes. The status page needs a brief account of what customers experienced.
-
-```yaml
-type: dagster_ai.SummarizeComponent
-attributes:
-  asset_key: incident_summaries
-  upstream_asset_key: incidents
-  input_column: report
-  instructions: Write one sentence for the status page.
-```
-
-## Cast
-
-[Cast](/functions/cast) converts free-form text to one typed value in each row. An **LLM** handles conversions such as “three hundred dollars” to `300.0`. A **decision model** handles Boolean answers and the choices inside a record.
-
-Choose `str`, `int`, `float`, `bool`, `list[str]`, `list[int]` or `list[float]` as the result type. You can also name a Pydantic model in your project’s `SCHEMAS` registry. The resulting column holds a dictionary for each record.
-
-```yaml
-type: dagster_ai.CastComponent
-attributes:
-  asset_key: survey_amounts
-  upstream_asset_key: survey
-  input_column: response
-  output_column: amount
-  result_type: float
-```
-
-## Prompt
-
-[Prompt](/functions/prompt) runs a custom instruction once for each row. Use an **LLM** to write text or fill in open fields of a record. A **decision model** answers Boolean questions and handles categories, including those inside a record.
-
-For example, to draft subject lines for an incident newsletter, write the instruction once and select the report column. Dagster AI sends each report as separate context. The instruction stays literal, so there’s no need to insert a template variable. The optional `result_type` accepts the same types as Cast.
-
-```yaml
-type: dagster_ai.PromptComponent
-attributes:
-  asset_key: incident_notices
-  upstream_asset_key: incidents
-  input_column: report
-  prompt: Write an email subject for the incident.
-  output_column: subject
-```
-
-## Generate
-
-[Generate](/functions/generate) creates a new asset of synthetic examples. You can test a downstream pipeline before you have real data. An **LLM** writes the open fields in one batch. If your record includes choices, a **decision model** evaluates them for each example.
-
-Choose the number of examples and describe what you want. The asset has no upstream input and records `ai/synthetic` in its metadata. The run fails if the model returns the wrong number of examples. The local fixture below knows three support questions.
-
-```yaml
-type: dagster_ai.GenerateComponent
-attributes:
-  asset_key: sample_questions
-  instructions: Write three customer support questions.
-  n: 3
-  model_id: fixture:examples-v1
-```
-
-## Extract
-
-[Extract](/modeling/fields) finds every matching record in a collection of versioned `Source` objects. A single source can yield several records or none. An **LLM** identifies the records, and **decision models** evaluate any Boolean or categorical fields. Include a `Citation` field so reviewers can follow each record back to the exact words.
-
-For example, a call may contain several commitments. In `customer_intelligence/dagster_ai_registry.py`, the project makes a record type available under a short name.
-
-```python
-from customer_intelligence.models import Commitment
-
-SCHEMAS = {"Commitment": Commitment}
-```
-
-Select `Commitment` in the form. For an existing partitioned project, see [extraction in YAML](/dagster/component).
-
-```yaml
-type: dagster_ai.ExtractComponent
-attributes:
-  asset_key: promises
-  upstream_asset_key: call_notes
-  output_type: Commitment
-  model_id: fixture:tasks-v1
-```
-
-## Enrich
-
-[Enrich](/start/decisions) adds fields to records that already have a Pydantic type. Define an extended model in your project and register it in `SCHEMAS`. The operation preserves every original field, including citations. A **decision model** handles choices. You only need an **LLM** if you add open-ended fields.
-
-For example, you can route a commitment to a team without repeating the extraction. The example extends `Commitment` with a `team` field that allows billing, security or other. Changing the team list only requires rerunning the enrichment asset.
-
-```yaml
-type: dagster_ai.EnrichComponent
-attributes:
-  asset_key: assigned_promises
-  upstream_asset_key: promises
-  output_type: AssignedCommitment
-```
+For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources and defines the DuckDB asset in Python.

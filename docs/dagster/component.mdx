@@ -1,5 +1,6 @@
 ---
 title: "Partitioned extraction"
+icon: "layer-group"
 description: "Define a partitioned extraction asset in YAML."
 ---
 
@@ -19,7 +20,7 @@ attributes:
   partitions: customer_intelligence.sources.accounts
 ```
 
-In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/catalog#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
+In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/component-settings#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
 
 ## Scaffold a new definition
 
@@ -31,7 +32,7 @@ uv run dg scaffold defs \
   dagster_ai.ExtractComponent extraction
 ```
 
-The scaffold starts with the [unpartitioned catalog example](/dagster/catalog#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
+The scaffold starts with the [unpartitioned catalog example](/dagster/component-settings#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
 
 ## Try the example
 

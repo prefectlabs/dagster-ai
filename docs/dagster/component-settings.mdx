@@ -1,0 +1,240 @@
+---
+title: "Component settings"
+icon: "sliders"
+description: "Choose an operation, its inputs and the result you want Dagster to store."
+---
+
+Each of the [twelve AI operations](/functions/overview) has a matching Component. Use the settings below in a form or copy the corresponding YAML into a Dagster project. If you’re new to Components, [build a searchable table](/dagster/catalog) first.
+
+## Shared settings
+
+- Give the new asset a unique `asset_key`. For a key with several parts, separate them with `/`.
+- Set `upstream_asset_key` to the asset to load. Generate creates its own data and has no upstream input.
+- Keep `resource_key` set to `ai` unless the project registers its [AI resource](/dagster/catalog#configure-the-models) under a different name.
+- Leave `model_id` empty to use the default for the operation. For mixed records, `model_id` selects the LLM and `decision_model` selects the model for closed choices. Project policy applies to both.
+
+### Columns
+
+Column operations expect an ordered list of dictionaries. Choose a text field as `input_column` and a new name for `output_column`. Nulls stay null. The result keeps the original row order. Redact makes an exception for safety and keeps only explicitly selected fields.
+
+### Record types and partitions
+
+For structured results, add a `dagster_ai_registry.py` module to the top-level Python package that contains your definitions. Map short names to approved types in `SCHEMAS`. This example supports [Extract](#extract) followed by [Enrich](#enrich).
+
+```python
+from typing import Literal
+from pydantic import Field
+from customer_intelligence.models import Commitment
+
+class AssignedCommitment(Commitment):
+    team: Literal["billing", "security", "other"] = Field(
+        description="Which team handles the task?"
+    )
+
+SCHEMAS = {
+    "Commitment": Commitment,
+    "AssignedCommitment": AssignedCommitment,
+}
+```
+
+To process one account at a time, add a `PARTITIONS` dictionary to the same module. Map each name to a Dagster partitions definition. Set `partitions` to the name and use matching upstream partitions. The AI client uses the partition key to isolate that account’s inputs and cache. Omit the field for unpartitioned data.
+
+## Cast
+
+[Cast](/functions/cast) converts free-form text to one typed value in each row. An **LLM** handles conversions such as “three hundred dollars” to `300.0`. A **decision model** handles Boolean answers and the choices inside a record.
+
+Choose `str`, `int`, `float`, `bool`, `list[str]`, `list[int]` or `list[float]` as the result type. You can also name a Pydantic model in your project’s `SCHEMAS` registry. The resulting column holds a dictionary for each record.
+
+```yaml
+type: dagster_ai.CastComponent
+attributes:
+  asset_key: survey_amounts
+  upstream_asset_key: survey
+  input_column: response
+  output_column: amount
+  result_type: float
+```
+
+## Classify
+
+[Classify](/functions/classify) uses a **decision model** to choose one category for each row. Use it when a downstream step needs a single destination, such as the team responsible for a ticket. A ticket can have several topics and still go to one team.
+
+Set `min_confidence` to hold back choices that fall below your cutoff or lack a confidence estimate. With `nullable` enabled, the team stays null until review. To try a second decision model first, specify `fallback` and enable `retry_uncertain`. [See how confidence works](/providers/decisions).
+
+```yaml
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  choices:
+  - billing
+  - security
+  - other
+  output_column: team
+  min_confidence: 0.8
+  confidence_column: confidence
+  nullable: true
+```
+
+## Decide
+
+[Decide](/functions/decide) adds a Boolean column you can use to filter rows. A **decision model** estimates the probability of yes. Enable `nullable` to store uncertain answers as null. Your next asset can route those rows to a reviewer. Otherwise, an unresolved answer fails the asset.
+
+For example, a team can schedule reminders for people who agreed to send a report. The example writes `False`, null and `True` for a refusal, an uncertain reply and a commitment. The optional `p_yes` column lets you inspect the probability behind each answer.
+
+```yaml
+type: dagster_ai.DecideComponent
+attributes:
+  asset_key: agreements
+  upstream_asset_key: replies
+  input_column: text
+  question: Did the speaker agree to send the report?
+  output_column: agreed
+  nullable: true
+  probability_column: p_yes
+```
+
+## Embed
+
+[Embed](/modeling/embeddings) uses an **embedding model** to add a numeric vector to each row. Save the optional vector space column if another process will query the table. It identifies the model, revision and access scope. Check it before comparing the stored vectors with a query.
+
+```yaml
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
+
+## Enrich
+
+[Enrich](/start/decisions) adds fields to records that already have a Pydantic type. Define an extended model in your project and register it in `SCHEMAS`. The operation preserves every original field, including citations. A **decision model** handles choices. You only need an **LLM** if you add open-ended fields.
+
+For example, you can route a commitment to a team without repeating the extraction. The example extends `Commitment` with a `team` field that allows billing, security or other. Changing the team list only requires rerunning the enrichment asset.
+
+```yaml
+type: dagster_ai.EnrichComponent
+attributes:
+  asset_key: assigned_promises
+  upstream_asset_key: promises
+  output_type: AssignedCommitment
+```
+
+## Extract
+
+[Extract](/modeling/fields) finds every matching record in a collection of versioned `Source` objects. A single source can yield several records or none. An **LLM** identifies the records, and **decision models** evaluate any Boolean or categorical fields. Include a `Citation` field so reviewers can follow each record back to the exact words.
+
+For example, a call may contain several commitments. Select `Commitment` from the [project registry](#record-types-and-partitions) as the output type to get one row per commitment. For a project that groups calls by customer, see [partitioned extraction](/dagster/component).
+
+```yaml
+type: dagster_ai.ExtractComponent
+attributes:
+  asset_key: promises
+  upstream_asset_key: call_notes
+  output_type: Commitment
+  model_id: fixture:tasks-v1
+```
+
+## Generate
+
+[Generate](/functions/generate) creates a new asset of synthetic examples. You can test a downstream pipeline before you have real data. An **LLM** writes the open fields in one batch. If your record includes choices, a **decision model** evaluates them for each example.
+
+Choose the number of examples and describe what you want. The asset has no upstream input and records `ai/synthetic` in its metadata. The run fails if the model returns the wrong number of examples. The local fixture below knows three support questions.
+
+```yaml
+type: dagster_ai.GenerateComponent
+attributes:
+  asset_key: sample_questions
+  instructions: Write three customer support questions.
+  n: 3
+  model_id: fixture:examples-v1
+```
+
+## Label
+
+A **decision model** checks each option independently. [Label](/functions/label) adds a list column, so a row can match several topics or none. An empty list means the model ruled out every topic. A null input stays null.
+
+The example labels the cleaned questions on a separate branch. To add another topic, edit `labels` and run `ticket_topics` and `search_index` together. The index can reuse the stored vectors.
+
+```yaml
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+  - billing
+  - pricing
+  - security
+  output_column: topics
+```
+
+## Prompt
+
+[Prompt](/functions/prompt) runs a custom instruction once for each row. Use an **LLM** to write text or fill in open fields of a record. A **decision model** answers Boolean questions and handles categories, including those inside a record.
+
+For example, to draft subject lines for an incident newsletter, write the instruction once and select the report column. Dagster AI sends each report as separate context. The instruction stays literal, so there’s no need to insert a template variable. The optional `result_type` accepts the same types as Cast.
+
+```yaml
+type: dagster_ai.PromptComponent
+attributes:
+  asset_key: incident_notices
+  upstream_asset_key: incidents
+  input_column: report
+  prompt: Write an email subject for the incident.
+  output_column: subject
+```
+
+## Redact
+
+[Redact](/functions/redact) uses **local rules** to mask sensitive text. It writes the cleaned text and only the extra columns you name in `keep_columns`. The input and output text column can share a name. The original value stays out of the result. Review every retained column for private values.
+
+To avoid storing a raw intermediate table, the example reads a synthetic inbox through an input manager. Its first stored asset contains the cleaned question and ticket ID. For an optional second pass, `detector` selects a local span detector and `question` describes which lines a local **decision model** should mask. Uncertain lines are masked too.
+
+```yaml
+type: dagster_ai.RedactComponent
+attributes:
+  asset_key: tickets
+  upstream_asset_key: inbox
+  input_column: question
+  output_column: question
+  keep_columns:
+  - id
+```
+
+## Score
+
+[Score](/functions/score) uses a **decision model** to rate each row on a scale you describe in words. The resulting numbers let you rank rows and set cutoffs. List the levels from lowest to highest, starting at zero. A model that reports an expected score can return a number between levels.
+
+An incident queue can use the highest ratings to prioritize outages. A separate confidence column tells you how certain the model is about each rating. Choose a decision model that supports scoring.
+
+```yaml
+type: dagster_ai.ScoreComponent
+attributes:
+  asset_key: incident_severity
+  upstream_asset_key: incidents
+  input_column: report
+  levels:
+  - No disruption
+  - Slower service
+  - Full outage
+  output_column: severity
+  confidence_column: confidence
+```
+
+## Summarize
+
+[Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text. The original stays in the same row so a reviewer can check the summary. Use `instructions` to describe the audience, length or facts the summary should preserve.
+
+For example, an incident report can include detailed debugging notes. The status page needs a brief account of what customers experienced.
+
+```yaml
+type: dagster_ai.SummarizeComponent
+attributes:
+  asset_key: incident_summaries
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Write one sentence for the status page.
+```

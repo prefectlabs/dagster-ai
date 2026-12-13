@@ -30,6 +30,10 @@ def ticket_embeddings(tickets, ai: AI):
 
 Dagster passes both functions the same messages and a shared [`AI` resource](docs/dagster/assets.mdx#resources). Configure the models once. When you add a new topic, rerun `ticket_topics` and reuse the saved embeddings.
 
+## Build the same pipeline with Components
+
+Each operation has a [Dagster Component](COMPONENTS.md). In a project with the Dagster+ editor enabled, choose **Embed**, select the text column and name the output asset. You can also [run the complete catalog locally](docs/dagster/catalog.mdx) from YAML. Both approaches use the same AI resource and record model usage in Dagster.
+
 ## Try it locally
 
 From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It uses synthetic tickets and local rules, including a small set of synonyms for search. You don’t need an API key.
