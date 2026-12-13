@@ -12,7 +12,7 @@ from typing_extensions import TypeForm
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .fixtures import fixtures
-from .plan import Step, compile_plan, finite, unwrap, vocabulary
+from .plan import Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, Text, derived, review
 from .runtime import Runtime
@@ -28,6 +28,7 @@ from .types import (
     Unresolved,
     Vector,
     digest,
+    vocabulary,
 )
 
 T = TypeVar("T", bound=BaseModel)

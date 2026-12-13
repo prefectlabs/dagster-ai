@@ -7,7 +7,7 @@ from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from .types import Citation, ConfigurationError
+from .types import Citation, ConfigurationError, Rubric, vocabulary
 
 
 def unwrap(annotation):
@@ -19,37 +19,12 @@ def unwrap(annotation):
     return annotation, False
 
 
-def vocabulary(values):
-    if isinstance(values, str):
-        raise ConfigurationError("supply a vocabulary, not a string")
-    values = tuple(v.value if isinstance(v, Enum) else v for v in values)
-    if (
-        not values
-        or any(type(v) is not str or not v.strip() for v in values)
-        or len(set(values)) != len(values)
-    ):
-        raise ConfigurationError("expected distinct nonempty string options")
-    return values
-
-
 def finite(t):
     if get_origin(t) is Literal:
         return vocabulary(get_args(t))
     if isinstance(t, type) and issubclass(t, Enum):
         return vocabulary(t)
     return ()
-
-
-@dataclass(frozen=True, init=False)
-class Rubric:
-    """Ordered levels for an Annotated float. The first level scores zero."""
-
-    levels: tuple[str, ...]
-
-    def __init__(self, *levels: str):
-        if len(levels) < 2:
-            raise ConfigurationError("score requires at least two levels")
-        object.__setattr__(self, "levels", vocabulary(levels))
 
 
 @dataclass

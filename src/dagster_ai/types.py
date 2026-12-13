@@ -3,6 +3,7 @@
 import hashlib
 import json
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,6 +35,31 @@ class BudgetExceeded(ExecutionError):
 
 class TransientError(ExecutionError):
     pass
+
+
+def vocabulary(values):
+    if isinstance(values, str):
+        raise ConfigurationError("supply a vocabulary, not a string")
+    values = tuple(v.value if isinstance(v, Enum) else v for v in values)
+    if (
+        not values
+        or any(type(v) is not str or not v.strip() for v in values)
+        or len(set(values)) != len(values)
+    ):
+        raise ConfigurationError("expected distinct nonempty string options")
+    return values
+
+
+@dataclass(frozen=True, init=False)
+class Rubric:
+    """Ordered levels for an Annotated float. The first level scores zero."""
+
+    levels: tuple[str, ...]
+
+    def __init__(self, *levels: str):
+        if len(levels) < 2:
+            raise ConfigurationError("score requires at least two levels")
+        object.__setattr__(self, "levels", vocabulary(levels))
 
 
 def digest(value: Any) -> str:

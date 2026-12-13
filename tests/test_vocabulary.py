@@ -14,7 +14,6 @@ from dagster_ai import (
     Generator,
     InvalidResponse,
     Reply,
-    Rubric,
     Source,
     Unresolved,
     cast,
@@ -25,6 +24,7 @@ from dagster_ai import (
     score,
     summarize,
 )
+from dagster_ai.types import Rubric
 
 MODEL = "fixture:decisions-v1"
 WRITER = "fixture:text-v1"
@@ -294,3 +294,11 @@ def test_unsupported_casts_fail_before_dispatch(target):
     with pytest.raises(ConfigurationError):
         ai.cast("one", target)
     assert ai.stats.calls == 0
+
+
+def test_rubric_is_a_field_type_with_a_compatible_direct_import():
+    import dagster_ai
+    from dagster_ai import Rubric as previous
+
+    assert previous is Rubric
+    assert "Rubric" not in dagster_ai.__all__
