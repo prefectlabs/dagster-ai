@@ -130,3 +130,25 @@ attributes:
   nullable: true
   probability_column: p_yes
 ```
+
+## Classify
+
+[Classify](/functions/classify) uses a **decision model** to choose one category for each row. Use it when a downstream step needs a single destination, such as the team responsible for a ticket. A ticket can have several topics and still go to one team.
+
+Set `min_confidence` to hold back choices that fall below your cutoff or lack a confidence estimate. With `nullable` enabled, the team stays null until review. To try a second decision model first, specify `fallback` and enable `retry_uncertain`. [See how confidence works](/providers/decisions).
+
+```yaml
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  choices:
+  - billing
+  - security
+  - other
+  output_column: team
+  min_confidence: 0.8
+  confidence_column: confidence
+  nullable: true
+```
