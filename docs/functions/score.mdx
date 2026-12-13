@@ -1,30 +1,56 @@
 ---
 title: "Score"
-description: "Measure severity or relevance against an ordered rubric."
+description: "Rate each item on a scale you define."
 icon: "gauge"
 ---
 
-Urgency has an order. A service outage has greater impact than a delay. Give `score` a description for each level, from lowest to highest. The first level is zero.
+<Badge color="purple">Decision model</Badge>
+
+To sort tickets by severity, give `ai.score()` the levels from least to most severe. A [decision model](/providers/generation#decision-models) returns a number for each ticket.
+
+```python {7}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+levels = ["No disruption", "Slower service", "Full outage"]
+tickets = ["How do I update my profile?", "Outage in all regions"]
+
+scores = ai.score(tickets, levels)
+
+print(scores)
+```
+
+```text Output
+[0.0, 2.0]
+```
+
+The scale starts at zero, so a profile question scores `0` and a full outage scores `2`. This local example uses keywords.
+
+A model that reports an expected score can return a value between levels. If it splits the probability evenly between “Slower service” and “Full outage,” the score is `1.5`. Use [classify](/functions/classify) when the column should contain one of the level names.
+
+## Score and confidence
+
+A high score means the issue is severe. [Confidence](/providers/decisions) tells you how sure the model is about that rating. Pass `details=True` to inspect both, along with the probability for each level when the model provides it.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 levels = ["No disruption", "Slower service", "Full outage"]
-print(ai.score("Customers report an outage.", levels))
+rating = ai.score("Outage in all regions", levels, details=True)
+
+print(rating.value, rating.confidence)
 ```
 
 ```text Output
-2.0
+2.0 1.0
 ```
-
-The local fixture recognizes “outage.” [Jev](/providers/jev) returns an expected score, so an answer between two levels can be fractional. Use `details=True` to inspect the probability assigned to each level and the model’s confidence. Choose [classification](/functions/classify) when you need one of the actual level names.
 
 ## A score column
 
-A `float` could be an amount stated in a ticket or a judgment about its urgency. An explicit `Rubric` tells [enrichment](/start/decisions) to send the field to a decision model for scoring.
+To add severity to an existing ticket table, annotate the new column with `Rubric`. That tells [enrich](/start/decisions) to ask a decision model for a rating. A plain `float` would ask an LLM to supply a number from the text.
 
-```python {10,15}
+```python {11}
 from typing import Annotated
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Rubric
@@ -34,12 +60,14 @@ class Ticket(BaseModel):
 
 class Triage(Ticket):
     severity: Annotated[
-        float, Rubric("Normal", "Slow", "Unavailable")
+        float,
+        Rubric("No disruption", "Slower service", "Full outage"),
     ] = Field(description="How severe is the disruption?")
 
 ai = AI(decision_model="fixture:decisions-v1")
 ticket = Ticket(text="Service outage in all regions")
 row = ai.enrich(ticket, Triage)
+
 print(row.severity, ai.stats.generations)
 ```
 
@@ -47,4 +75,4 @@ print(row.severity, ai.stats.generations)
 2.0 0
 ```
 
-An [asset check](/dagster/checks) can compare the scores against reference cases. The score itself is a reusable column.
+The ticket scores `2.0`. Adding a rating took zero LLM calls because the decision model could use the existing text.

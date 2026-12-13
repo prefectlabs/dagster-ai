@@ -1,15 +1,15 @@
 ---
 title: "Transcript search"
-description: "Find a relevant passage even when it contains no accepted task."
+description: "Find the original words behind a proposed task."
 ---
 
-The [customer pipeline](/start/demo) stores proposals and accepted tasks separately from its search index. A search for *migration* should find the original suggestion. A reminder for that work would require evidence of acceptance.
+A search for *migration* should find the suggestion to prepare a migration plan, even though nobody agreed to it. Keep the transcript searchable independently of the [approved reminder queue](/recipes/agent).
 
-## Passage search
+## Search one speaker turn at a time
 
-`chunk` splits a transcript into passages at line breaks. The example uses one line per speaker turn. Each passage retains its source and character offsets.
+Use `chunk` to split the call at line breaks. Here each line contains one speaker turn. Embed the turns and the query, then ask [`retrieve`](/functions/retrieval) for the closest passage. It checks the source fingerprint and keeps the character offsets with the match.
 
-```python {6,7,8}
+```python {8}
 from customer_intelligence.sources import CALL
 from dagster_ai import AI, chunk, retrieve
 
@@ -18,6 +18,7 @@ turns = chunk(CALL)
 vectors = ai.embed(turns)
 query = ai.embed("migration", input_type="query")
 hits = retrieve(query, vectors, [turns[0].source], k=1)
+
 print(hits[0].text)
 ```
 
@@ -25,10 +26,10 @@ print(hits[0].text)
 Marco: Maybe Liv could put together a migration plan?
 ```
 
-The [retrieval helper](/functions/retrieval) verifies the stored source fingerprint and returns the matching passage. The local fixture hashes words into normalized vectors. It measures word overlap and can produce collisions. For semantic retrieval with a trained model, use a [Pydantic AI embedding model](/modeling/embeddings#model-compatibility).
+The local model hashes words into normalized vectors. It measures word overlap and can produce collisions. For matches based on meaning, choose a [trained embedding model](/modeling/embeddings#model-compatibility).
 
-## Independent refreshes
+## Reuse the transcript index
 
-The `turn_vectors` asset depends only on `transcripts`. New email changes task status without rebuilding the index. A revised transcript requires new vectors for its current version.
+In the [customer pipeline](/start/demo), `turn_vectors` depends only on `transcripts`. New email can change the status of a task without rebuilding the index. A revised transcript needs vectors for its current version.
 
-In the example project, the `search` command verifies the source ID and version before slicing out the passage. The [DuckDB recipe](/recipes/semantic-search) shows how to put vectors and text in the same table.
+The demo’s `search` command verifies the source ID and version before reading the passage. To store the vectors alongside their text, see the [DuckDB recipe](/recipes/semantic-search).

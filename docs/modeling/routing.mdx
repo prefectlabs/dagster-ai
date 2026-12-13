@@ -1,25 +1,23 @@
 ---
 title: "Models by field"
-description: "Model selection and input permissions for individual fields."
+description: "Choose a decision model for each field and control which inputs it sees."
 ---
 
-`field_models` assigns a model to each decision field. `field_inputs` limits the data each model receives. For example, a team classifier can read a task description while only the acceptance model receives the conversation that led to it.
+A team classifier only needs a task description. A model checking whether someone accepted the task also needs to know who spoke and what they said. Use `field_models` to choose the model and `field_inputs` to limit what it can read.
 
 ## Field paths
 
-The [example project](/start/install) includes a `Candidate` with an ID, owner, task and evidence. Its `Reviewed` class adds three fields. A Boolean records acceptance, a single choice assigns a team and a list holds all relevant topics.
+The [example project](/start/install) extends `Candidate` with three fields on `Reviewed`. Each key below names the output class and one field. This example uses local models. You can also use [Pydantic AI decision model IDs](/providers/generation#decision-models).
 
-Each key pairs an output class with a field. The example uses three offline models. You can also supply [Pydantic AI decision model IDs](/providers/jev) directly.
-
-```python {6,11,16}
+```python {5,10}
 from customer_intelligence.models import Reviewed, candidate
 from dagster_ai import AI
 
 ai = AI(
     field_models={
-        "Reviewed.accepted": "fixture:jev-acceptance-v1",
+        "Reviewed.accepted": "fixture:decisions-v1",
         "Reviewed.team": "fixture:local-routing-v3",
-        "Reviewed.topics": "fixture:jev-topics-v2",
+        "Reviewed.topics": "fixture:resolution-v1",
     },
     field_inputs={
         "Reviewed.accepted": ["owner", "task", "evidence"],
@@ -28,6 +26,7 @@ ai = AI(
     },
 )
 review = ai.enrich(candidate, Reviewed)
+
 print(review.accepted, review.team, review.topics)
 print("Generations:", ai.stats.generations)
 ```
@@ -37,17 +36,20 @@ True security ['security']
 Generations: 0
 ```
 
-All three answers have a fixed set of possibilities. A decision model can supply each of them, so the client needs no generator. You can [replace just the team classifier](/providers/custom) and reuse the other two answers.
+The three new fields are a Boolean, a single choice and a set of labels. All three use decision models, so the LLM call count is zero. You can [replace the team classifier](/providers/custom) and keep the other two answers.
+
+For a nested field, follow the path from the output class, as in `Reviewed.routing.team`. If two classes share a name, use the full path, such as `customer_intelligence.models.Reviewed.team`.
 
 ## Inspecting inputs
 
-Use `plan` before you send any records. It takes the output class first and the input class second. The example uses `CRM`, the project’s saved configuration for the same three fields. Planning reads the classes and settings without sending data to a model.
+Pass the output class first and the input class second to `plan`. Here `CRM` holds the saved configuration. You can check exactly which fields each model receives before sending any records.
 
-```python {5}
+```python {6}
 from customer_intelligence.models import CRM, Candidate, Reviewed
 from dagster_ai import AI
 
 ai = AI(**CRM)
+
 for step in ai.plan(Reviewed, Candidate):
     print(step["field"], step["operation"], step["inputs"])
 ```
@@ -58,16 +60,16 @@ team classify ('task',)
 topics label ('task',)
 ```
 
-Without `field_inputs` a decision sees available facts and, during enrichment, the supplied context. A call can narrow a client’s list of fields. Asking for extra fields fails before the request.
+By default, a decision sees available facts and any context supplied during enrichment. A call can narrow the resource’s list of allowed fields. Asking for extra fields fails before dispatch.
 
-## Dependent answers
+## Use one answer in another decision
 
-If the topic question depends on which team handles a task, include `team` in the inputs for `Reviewed.topics`. The client then asks for the team first. If you replace the team classifier and it returns the same answer, the topic model can [reuse its result](/operations/provenance). Circular dependencies fail during planning.
+If topics depend on the assigned team, include `team` in the inputs for `Reviewed.topics`. Dagster AI asks for the team first. If a new classifier chooses the same team, the topic model can [reuse its result](/operations/provenance). A circular dependency fails during planning.
 
-## Overrides
+## Override a model or question
 
-A field setting on the call takes precedence over the same field setting on the client. Without a field setting the client uses the call’s `decision_model` or its own default. The selected model must support that operation and be [allowed to receive the data](/operations/privacy). These checks also apply to fallbacks.
+Dagster AI looks for a field setting on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy).
 
-Use the full name, such as `customer_intelligence.models.Reviewed.team`, when two classes share a name. For nested fields, follow the path from the output class, as in `Reviewed.routing.team`.
+For a question, set `questions` on the call or client. Otherwise the field description supplies it. Shared `instructions` accompany the question or supply it when the field has no description.
 
-A question can come from `questions` on the call or client, then the field description. Shared `instructions` accompany the question, or supply it when the field has no description. For a plain string or list of strings, `vocabularies={"Reviewed.team": ["security", "other"]}` would restrict the field to the named options. Use this setting on `str` or `list[str]` fields whose options live outside the class.
+For `str` or `list[str]` fields whose choices come from a database, pass `vocabularies` at runtime. For example, `vocabularies={"Reviewed.team": ["security", "other"]}` restricts the team to two choices.

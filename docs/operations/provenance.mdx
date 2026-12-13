@@ -1,15 +1,15 @@
 ---
 title: "Provenance and reuse"
-description: "Trace a prediction to its inputs and reuse unchanged results."
+description: "Trace an answer back to its source and see which results a rerun can reuse."
 ---
 
-Dagster lineage identifies the datasets behind an asset. A [citation](/modeling/sources) identifies the passage behind one record. The private model trace records which model and inputs produced an individual answer.
+To investigate a surprising answer, start with Dagster lineage for the input dataset, follow the row’s [citation](/modeling/sources) to the original passage, then check the private trace for the model and inputs behind the prediction.
 
 ## Source manifests
 
-`ai.manifest(T)` returns the most recent complete extraction for a record type in the client’s scope. A document with no matching records still has an entry. The following example distinguishes a processed call with no commitments from a missing source.
+Did the model find no commitments, or did the call never get processed? Check `ai.manifest(Commitment)`. A processed source has an entry even when it produced zero rows.
 
-```python {9}
+```python {11}
 from customer_intelligence.models import Commitment
 from dagster_ai import AI, Source
 
@@ -18,8 +18,10 @@ ai = AI(
     decision_model="fixture:decisions-v1",
 )
 call = Source(id="17", version="2", text="Good morning.")
+
 print(ai.extract([call], Commitment))
 entry = ai.manifest(Commitment)[0]
+
 print(entry["id"], entry["version"], entry["records"])
 ```
 
@@ -28,11 +30,11 @@ print(entry["id"], entry["version"], entry["records"])
 17 2 []
 ```
 
-The `citations` list holds one group of verified source passages per record, even for primitive types like `float`. The manifest includes supporting text. Apply the same access controls as the original data.
+The manifest records the most recent complete extraction for that type and client scope. Its `citations` list holds a group of verified passages per result, even for a type like `float`. Apply the same access controls as the source because the manifest contains supporting text.
 
-Each successful extraction replaces the current manifest for that type and scope. Supply the complete collection for the partition. An empty collection clears its current entries. A failed batch preserves the last successful manifest.
+Supply the entire collection for the partition. A successful extraction replaces the current manifest, an empty collection clears it, and a failure leaves the last successful version in place.
 
-Record IDs incorporate the source version and extracted facts. To match a task across revisions, use a reliable business key from the source system.
+Record IDs depend on the source version and extracted facts. Use a stable business key from your source system to track a task across revisions.
 
 ## Cache invalidation
 
@@ -46,10 +48,12 @@ Record IDs incorporate the source version and extracted facts. To match a task a
 | Embedding model | Rebuild the vectors in the new space |
 | Client access scope | Use a separate cache namespace |
 
-The cache key includes the authorized input values, source identity, model binding, revision, prompt version and relevant schema or question. Change `cache_epoch` to invalidate prior entries deliberately.
+The cache key includes permitted input values, source identity, model binding and revision, prompt version and the relevant schema or question. Change `cache_epoch` to invalidate old entries deliberately.
 
 ## Dagster metadata
 
-Every operation in an ordinary asset automatically attaches [model usage](/dagster/metadata) and opaque references under `ai/provenance`. With a persistent `cache_path`, the private SQLite `entries` table stores the corresponding traces under the `runs` kind. Use `ai.provenance(reference)` with the same cache path and access scope to look up one reference. Without a path, those traces live only in the client’s memory. The demo also uses `report` to store an aggregate trace for each scoped client.
+Look for `ai/provenance` alongside [model usage](/dagster/metadata) in the materialization event. Each opaque reference identifies a private trace. Pass it to `ai.provenance(reference)` from a client with the same cache path and access scope.
 
-`ai.trace` exposes the current client’s attempt records. For Booleans and labels it preserves the probability of yes. A classification can include the option distribution and the provider’s confidence separately. Cached records and traces require [controlled storage](/operations/privacy).
+Set `cache_path` to keep traces in SQLite between processes. The `entries` table stores them under the `runs` kind. Without a path they live in the client’s memory. The demo also uses `report` to store an aggregate trace per scoped client.
+
+For the current client, `ai.trace` shows attempts and cache hits. Boolean and label decisions retain the probability of yes. Classifications can record the distribution and confidence separately. Restrict access to [cached records and traces](/operations/privacy).

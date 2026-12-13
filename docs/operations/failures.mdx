@@ -1,9 +1,9 @@
 ---
 title: "Failures and recovery"
-description: "Error handling for incomplete predictions, unavailable providers and failed runs."
+description: "Handle missing results, uncertain answers and failed requests separately."
 ---
 
-A successful extraction can produce zero records. A failed extraction raises an exception and leaves the previous source manifest intact. Downstream assets can use that distinction to avoid replacing a valid dataset with an empty one after an outage.
+An empty list from `extract` means the operation succeeded and found no matches. A failed extraction raises an exception and preserves the previous manifest. Let the exception stop the asset so a provider outage can’t overwrite a valid dataset with an empty one.
 
 ## Outcomes
 
@@ -21,12 +21,13 @@ A successful extraction can produce zero records. A failed extraction raises an 
 
 ## Batch limits
 
-The client checks a stage’s known work before dispatch. Here two distinct tickets require two requests and only one is available. Neither ticket reaches the model.
+Two different tickets need two requests. With only one request left, the client rejects the stage before sending either ticket.
 
-```python {6}
+```python {7}
 from dagster_ai import AI, BudgetExceeded
 
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
+
 try:
     ai.label(["security", "pricing"], labels=["security"])
 except BudgetExceeded:
@@ -39,12 +40,12 @@ Requests sent: 0
 
 ## Retries and fallback
 
-`retries=1` permits one additional attempt after a transient failure. Once those attempts are exhausted, an optional `fallback` can answer the same question with the same authorized inputs. For a field, use the [`fallbacks` mapping](/operations/configuration). Every fallback must be an approved decision model with the required capability.
+Set `retries=1` for one more attempt after a transient failure. If it also fails, `fallback` can ask a second approved decision model the same question with the same permitted inputs. Use the [`fallbacks` mapping](/operations/configuration) for individual fields.
 
-An abstention follows the [review policy](/providers/decisions). A second opinion on uncertainty requires `retry_uncertain=True` and a compatible fallback. A malformed response or a denied request stops the operation. Consider provider and Dagster retry settings together when estimating the cost of a failed job.
+An abstention follows your [review policy](/providers/decisions). To get a second opinion on uncertain answers, supply a compatible fallback and enable `retry_uncertain=True`. A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
 
 ## Recovery in Dagster
 
-Keep the [cache](/operations/provenance) across runs to reuse validated intermediate results. If the model returned an incorrect prediction, select a corrected revision and rerun the affected asset and its checks.
+Keep the [cache](/operations/provenance) across runs to reuse validated work. For a wrong prediction, choose a corrected model revision and rerun the affected asset and its checks.
 
-In the [customer demo](/start/demo#the-incorrect-reminder), a blocking check detects one incorrect acceptance. The corrected run reuses extraction and repeats three acceptance decisions. The agent can read the new queue once its approval and producing run both succeed.
+In the [customer demo](/start/demo#the-incorrect-reminder), a blocking check catches a false acceptance. The next run reuses extraction and repeats only the three acceptance decisions. The agent can read the new queue after approval and a successful run.

@@ -1,13 +1,11 @@
 ---
 title: "Confidence and review"
-description: "Decide which predictions to accept, retry or send to a person."
+description: "Send uncertain answers to a person or ask a second decision model."
 ---
 
-A classifier can choose billing even when it finds billing and support equally plausible. In a dashboard that may be fine. Before assigning work to a team, you may want someone to review the ticket.
+If a ticket looks equally likely to belong to billing or support, you may want a person to route it. Set `min_confidence` to hold back uncertain choices and `details=True` to inspect the [decision model’s](/providers/generation#decision-models) answer before assigning the ticket.
 
-Pass `details=True` to get a `Decision` with the answer, the model and the evidence for the decision. Set `min_confidence` to hold back an uncertain choice. In this example the local model deliberately gives the two teams equal probability when it sees the word “unsure.”
-
-```python {7,8,10}
+```python {7,8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -17,6 +15,7 @@ answer = ai.classify(
     min_confidence=0.8,
     details=True,
 )
+
 print(answer.value if answer.resolved else "Send to review")
 print(answer.confidence, answer.probabilities)
 ```
@@ -26,11 +25,13 @@ Send to review
 0.0 {'billing': 0.5, 'support': 0.5}
 ```
 
+The local example gives both teams a probability of `0.5`. Its confidence in choosing between them is `0.0`, below the cutoff of `0.8`. Check `resolved` before using the answer.
+
 ## Yes, no or uncertain
 
-When deciding whether to send a reminder, a confident refusal and a vague reply require different actions. A [nullable decision](/functions/decide) lets you route the vague replies to a person without losing the other results.
+For a reminder queue, a refusal means you can skip the reminder. A vague reply might need review. Pass `nullable=True` to [decide](/functions/decide) to keep `False` and `None` separate.
 
-```python {5,6}
+```python {6}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -38,8 +39,11 @@ messages = ["No.", "I’m unsure.", "I’ll send it."]
 question = "Did the speaker commit to sending it?"
 answers = ai.decide(messages, question, nullable=True)
 review = [
-    text for text, answer in zip(messages, answers) if answer is None
+    text
+    for text, answer in zip(messages, answers)
+    if answer is None
 ]
+
 print(answers)
 print(review)
 ```
@@ -59,19 +63,23 @@ print(review)
 | [Decide](/functions/decide) | `p_yes` | Probability of a yes answer |
 | [Label](/functions/label) | `p_yes` | Probability of membership for each label |
 
-A probability of yes of 0.02 is strong support for **no**. [Jev](https://docs.typesafe.ai/confidence) supplies a separate confidence statistic for choices and scores. To decide whether to act on one particular outcome, look at that outcome’s probability and the cost of being wrong.
+A `p_yes` of `0.02` strongly favors **no**. For a choice or score, the model may also report a separate confidence statistic. If you care about a particular outcome, check its probability. For example, a small chance of an outage may warrant investigation even when another category wins.
 
 ## Uncertainty
 
-For `decide`, `classify` with `bool` and `label`, the default `threshold=0.90` maps probabilities of 0.90 or above to yes and 0.10 or below to no. Anything in between leaves the answer unresolved. A single unresolved label leaves the set unresolved.
+| Operation | How Dagster AI applies the cutoff |
+| --- | --- |
+| `decide` and Boolean `classify` | With the default `threshold=0.90`, accept yes at 0.90 or above and no at 0.10 or below. Anything between needs review. |
+| `label` | Apply the same threshold to each label. One unresolved label leaves the whole set unresolved. |
+| Categorical `classify` and `score` | If you set `min_confidence`, a missing or lower confidence leaves the answer unresolved. |
 
-For categorical `classify` and `score`, `min_confidence` is optional. If set, a missing confidence or a value below the cutoff leaves the answer unresolved. A call can tighten the client’s cutoff. Changing it reuses the cached response. Calibrate the cutoff on reviewed examples for the model and task you plan to deploy.
+A call can tighten the client’s cutoff. You can try new cutoffs against cached responses without paying for new predictions. Choose a cutoff using reviewed examples from the task and model you plan to deploy.
 
-A detailed result has `value=None`, `resolved=False` and a `reason` when the model abstains or misses a cutoff. Ordinary calls raise `Unresolved`. With `nullable=True`, `decide` and `classify` return `None` for each unresolved input. A nullable record field stores `None`. A malformed response or failed request raises an [execution error](/operations/failures).
+With `details=True`, an unresolved `Decision` has `value=None`, `resolved=False` and a `reason`. By default, an unresolved answer raises `Unresolved`. With `nullable=True`, `decide` and `classify` return `None` for each unresolved input. Nullable record fields also store `None`. A failed request or malformed reply still raises an [execution error](/operations/failures).
 
-## A second opinion
+## Ask a second model
 
-Use `fallback` for a second approved decision model after a transient failure. Set `retry_uncertain=True` to also ask that model when the first answer misses the cutoff. The same cutoff applies to both. The local specialist below always makes a definite choice.
+Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
 
 ```python {8,9}
 from dagster_ai import AI
@@ -85,6 +93,7 @@ answer = ai.classify(
     retry_uncertain=True,
     details=True,
 )
+
 print(answer.value, answer.model, ai.stats.calls)
 ```
 
@@ -92,4 +101,4 @@ print(answer.value, answer.model, ai.stats.calls)
 billing fixture:local-routing-v3 2
 ```
 
-The [private trace](/operations/provenance) retains both attempts. Use `fallbacks` and `retry_uncertain` on the resource for field-level recovery. A general LLM is ineligible for every decision step.
+The [private trace](/operations/provenance) keeps both attempts. To apply this policy to individual fields, set `fallbacks` and `retry_uncertain` on the resource.

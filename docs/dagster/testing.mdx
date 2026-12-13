@@ -1,17 +1,15 @@
 ---
 title: "Testing AI assets"
-description: "Exercise your pipeline without API keys or paid model calls."
+description: "Test model calls, asset outputs and usage metadata without a provider account."
 ---
 
-A ticket router can fail even when the model picks the right team. The pipeline might drop a row, write an empty vector or call a model twice. You can catch these problems in a unit test by giving the asset a local [AI resource](/dagster/assets#resources).
+To test an AI asset offline, give it a local [AI resource](/dagster/assets#resources). Use Pydantic AI’s test models when you care about the shape of the output. Use a decision fixture when the answer itself matters.
 
 ## Check the output shape
 
-Set `llm="test"` to use Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/). It creates placeholder values from the schema Dagster AI sends to the model. Set `embedding_model="test"` for local, fixed-size vectors. Both work with external inference disabled.
+This example uses pytest to catch a missing vector or an inconsistent column width. Set `llm="test"` for Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/), which generates placeholders from the output schema. Set `embedding_model="test"` for fixed-size vectors.
 
-The test below generates three sample questions and embeds them. The assertions check that each question has a vector and the vectors fit the same column. You can copy the function into a pytest file.
-
-```python {4,6,7}
+```python {4}
 from dagster_ai import AI
 
 def test_search_inputs():
@@ -26,13 +24,13 @@ def test_search_inputs():
 test_search_inputs()
 ```
 
-These vectors all contain the same values. To test how results rank, use inputs with known matches and distinct vectors, as in the [semantic search example](/recipes/semantic-search).
+The test vectors are identical. To test search ranking, use distinct vectors and queries with known matches, as in the [semantic search recipe](/recipes/semantic-search).
 
-## Check an asset
+## Check a routing decision
 
-When a test depends on the actual answer, choose a fixture that recognizes your examples. The local decision fixture matches topic words, so a question about billing goes to the billing team. Run the asset in memory to check the return value and its [usage metadata](/dagster/metadata).
+Run the asset in memory and inspect both its output and [model usage](/dagster/metadata). The local decision fixture recognizes topic words, so the test can verify that a billing question reaches the billing team.
 
-```python {11,14,16}
+```python {14,16}
 import dagster as dg
 from dagster_ai import AI
 
@@ -51,11 +49,11 @@ event = run.asset_materializations_for_node("teams")[0]
 assert event.metadata["ai/generation_calls"].value == 0
 ```
 
-The `test` model supports generation and embeddings. Decisions require a [decision model](/providers/decisions). To simulate abstentions or specific probabilities, use a [custom decision adapter](/providers/custom) with fixed replies.
+The `"test"` binding covers generation and embeddings. For decisions, use a [decision model](/providers/generation#decision-models) or supply a [custom adapter](/providers/custom) with fixed probabilities and abstentions.
 
 ## Block provider calls
 
-Pydantic AI can reject requests to live models across a test. Put the guard in a pytest fixture so it also covers code that creates its own client. Dagster AI’s external model policy still applies.
+Put Pydantic AI’s request guard in a pytest fixture. It also covers code that creates its own client inside the test process.
 
 ```python {6}
 import pytest
@@ -67,8 +65,8 @@ def offline_models():
         yield
 ```
 
-The guard applies to the Python process running the fixture. Configure separate workers independently. For tests of specific generated responses, Pydantic AI’s [FunctionModel](https://pydantic.dev/docs/ai/guides/testing/#unit-testing-with-functionmodel) lets you inspect the request and supply a reply. Dagster AI uses it in the repository’s `tests/test_offline.py` to check field descriptions and the schema sent to the model.
+Configure separate workers independently. Dagster AI’s external model policy still applies. To inspect the exact request and return your own generated answer, see Pydantic AI’s [FunctionModel](https://pydantic.dev/docs/ai/guides/testing/#unit-testing-with-functionmodel). The repository uses it in `tests/test_offline.py` to check the schema and field descriptions.
 
-## Measure quality separately
+## Measure routing quality
 
-A passing unit test shows that your code handles the replies you supplied. For a routing quality check, keep a separate set of questions with reviewer-approved teams. Compare predictions against those teams and count uncertain answers separately so a change in the [confidence threshold](/providers/decisions) stays visible.
+Keep a separate set of tickets with independently reviewed team assignments. Compare predictions with those assignments and count uncertain answers separately. You’ll see when a change to the [confidence cutoff](/providers/decisions) sends more work to review.

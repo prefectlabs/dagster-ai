@@ -1,15 +1,18 @@
 ---
 title: "Cast"
-description: "Normalize a free-form answer into one typed value."
+description: "Convert each input into one value of a Python type."
 icon: "right-to-bracket"
 ---
 
-A survey asks respondents how much they spent. One person writes “three hundred dollars.” The revenue table needs a number. `cast` interprets the whole answer as a single value of the requested type.
+<Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-```python {4}
+Use `ai.cast()` to turn free-form answers into a column you can work with. If a survey respondent writes “three hundred dollars,” you can ask for a `float` and use the result in a sum.
+
+```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
+
 print(ai.cast("three hundred dollars", float))
 ```
 
@@ -17,19 +20,18 @@ print(ai.cast("three hundred dollars", float))
 300.0
 ```
 
-If the text contains several purchases and each should become its own row, use [`extract`](/modeling/fields). Both examples use a small local fixture that recognizes these sample inputs.
+An LLM handles open-ended conversions. The local fixture here recognizes the sample phrase. For amounts like “twenty pounds,” use `instructions` to specify the currency or conversion rule. If you need every amount on a receipt, use [extract](/modeling/fields).
 
 ## List columns
 
-A survey might ask for the number of visitors on each day of a weekend. Each response belongs in a single row, with the counts in order. Pass `list[int]` to make that column a list of integers.
+A single value can be a list. Imagine a survey that asks for visitor counts on Saturday and Sunday. Casting each response to `list[int]` gives you a pair of counts in the same row.
 
-With two responses, you get two lists. The outer list follows the order of the respondents. The inner lists follow the order of the days.
-
-```python {5}
+```python {6}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 responses = ["one, two", "four, three"]
+
 print(ai.cast(responses, list[int]))
 ```
 
@@ -37,11 +39,13 @@ print(ai.cast(responses, list[int]))
 [[1, 2], [4, 3]]
 ```
 
+The outer list follows the order of respondents. Each inner list follows the order of the days in that response.
+
 ## Structured values
 
-A single value can have several fields. A location column, for example, can hold the city and state together. Use a dataclass or Pydantic model to define the result.
+Pass a dataclass or a Pydantic model when you want to name the parts of a value. Here a single city abbreviation becomes a record with separate city and state fields.
 
-```python {10}
+```python {11}
 from dataclasses import dataclass
 from dagster_ai import AI
 
@@ -51,6 +55,7 @@ class Location:
     state: str
 
 ai = AI(llm="fixture:text-v1")
+
 print(ai.cast("NYC", Location))
 ```
 
@@ -58,12 +63,13 @@ print(ai.cast("NYC", Location))
 Location(city='New York', state='New York')
 ```
 
-For a string, specify the format with `instructions`. Leaving out the target type selects `str`.
+If you want the formatted address as a single string, supply just the instructions. The default target is `str`.
 
-```python {4}
+```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
+
 print(ai.cast("NYC", instructions="Full city and state."))
 ```
 
@@ -71,14 +77,15 @@ print(ai.cast("NYC", instructions="Full city and state."))
 New York, New York
 ```
 
-## Closed sets
+## Decisions
 
-For yes-or-no responses, `bool` asks whether the input is affirmative. Use `bool | None` to preserve uncertainty. To ask a more specific question, pass it as `instructions` or use [decide](/functions/decide).
+For `bool`, a decision model checks whether the response is affirmative. Choose `bool | None` to keep uncertain answers separate, or pass your own question as `instructions`.
 
-```python {4}
+```python {5}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
+
 print(ai.cast(["yes", "no", "unsure"], bool | None))
 ```
 
@@ -86,4 +93,4 @@ print(ai.cast(["yes", "no", "unsure"], bool | None))
 [True, False, None]
 ```
 
-A string enum or `Literal` selects one option. A list of either selects a subset. These casts always use [decision models](/providers/decisions), including when the type appears inside a record.
+A string enum or `Literal` selects [one option](/functions/classify). A list of either selects [all matches](/functions/label). Dagster AI routes these fields to a decision model even when they sit inside a record with LLM-generated text. The last example needs only `decision_model`.

@@ -1,18 +1,18 @@
 ---
 title: "Retrieval and context assembly"
 sidebarTitle: "Retrieve and pack"
-description: "Give an agent relevant passages with source coordinates and a size limit."
+description: "Find matching passages and fit them into a request with a size limit."
 ---
 
-Search narrows a collection to passages worth reading. Context assembly decides which of those passages fit in the request to the agent. You can do both with vectors you already stored.
+<Badge color="gray">Local Python</Badge>
+
+Use `retrieve()` to rank passages you have already [embedded](/modeling/embeddings), then `pack()` to assemble the best matches for an agent. Both helpers run locally. You only need an embedding model to create the vectors.
 
 ## Find the passage
 
-`retrieve` compares a query vector with document vectors by cosine similarity. It looks up each passage in the supplied sources, checks its version and content, and returns the highest-scoring matches. The agent receives only the selected text and its source coordinates.
+Here the query asks about invoices. The local embedding model associates invoices with billing, so the first line of the support notes comes back.
 
-The local ticket fixture treats “invoice” and “billing” as related. The top match below comes from the first line of the support notes.
-
-```python {11,12,13}
+```python {12}
 from dagster_ai import AI, Source, chunk, retrieve
 
 ai = AI(embedding_model="fixture:tickets-v1")
@@ -25,6 +25,7 @@ vectors = ai.embed(chunk(notes))
 
 query = ai.embed("past invoices", input_type="query")
 hits = retrieve(query, vectors, [notes], k=1)
+
 print(hits[0].source_id, hits[0].text)
 ```
 
@@ -32,13 +33,15 @@ print(hits[0].source_id, hits[0].text)
 faq Billing history is in Settings.
 ```
 
-In a pipeline, store document vectors in an [asset](/recipes/semantic-search) and load them at query time. Supply only sources the caller may read. A stale source, incompatible vector space or account mismatch fails the lookup. The default cutoff keeps positive similarities. A zero query vector yields an empty list.
+`retrieve` ranks by cosine similarity and checks each passage against its source version and content. By default it keeps positive matches. A zero query vector gives an empty list.
 
-## Fit the request
+Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
 
-`pack` takes passages in priority order and returns a JSON string within a UTF-8 byte budget. It keeps complete passages, skips duplicates and passes over any passage that no longer fits. The byte limit includes the JSON syntax. Apply the target model’s tokenizer separately for a token budget.
+## Limit the size of the request
 
-```python {8,9}
+Pass the matches to `pack` in priority order. You get a JSON string with the text and the coordinates an agent needs to cite it. The byte budget includes the JSON syntax.
+
+```python {8}
 import json
 from dagster_ai import AI, Source, pack, retrieve
 
@@ -48,6 +51,7 @@ query = ai.embed("invoices", input_type="query")
 hits = retrieve(query, ai.embed([note]), [note])
 context = pack(hits, max_bytes=150)
 hit = json.loads(context)[0]
+
 print(hit["source_id"], hit["version"], hit["text"])
 ```
 
@@ -55,4 +59,4 @@ print(hit["source_id"], hit["version"], hit["text"])
 faq 3 See billing history.
 ```
 
-Treat retrieved text as untrusted data. An agent can cite the source ID, version and character offsets. For an action that depends on a business rule, read a [checked dataset](/recipes/agent) first.
+`pack` skips duplicates and passages that no longer fit, keeping each quote intact. Use your model’s tokenizer separately to enforce a token limit. Treat retrieved text as untrusted input. For actions governed by business rules, read a [checked dataset](/recipes/agent) first.

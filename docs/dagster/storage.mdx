@@ -1,19 +1,19 @@
 ---
 title: "Partitions and storage"
-description: "Persist intermediate results for independent refreshes."
+description: "Refresh one account at a time and reuse its saved data across runs."
 ---
 
-Dagster partitions divide an asset into independently materializable subsets. In a customer pipeline, partitioning by account allows a new message to update one customer’s records while leaving all other accounts unchanged.
+When Acme sends an email, you can update Acme’s reminders without processing any other customer. Use a **partition** for the subset you want to refresh and an **I/O manager** to save and reload its data.
 
 ## Account partitions
 
-The [example project](/start/demo) uses the same static partitions, `acme` and `juniper`, across all six assets. A status run for Acme loads only Acme’s tasks and messages. The client also calls `ai.for_partition(context.partition_key)` to isolate cached predictions by account.
+The [customer demo](/start/demo) uses the same two static partitions, `acme` and `juniper`, across all six assets. A status run for Acme loads only Acme’s tasks and messages. Calling `ai.for_partition(context.partition_key)` also keeps cached predictions separate by account.
 
 ## I/O managers
 
-An I/O manager stores an asset’s return value and reconstructs it when a downstream asset runs. This makes it possible to run a status update in a new process using tasks from a previous run.
+A Dagster I/O manager stores an asset’s return value and reconstructs it for downstream assets, even in a later process. The demo’s `LocalIO` manager serializes each typed list with Pydantic and writes it to the `versions` table in `example/.state/demo.duckdb`.
 
-The example’s `LocalIO` manager serializes each typed list with Pydantic and writes it to the `versions` table in `example/.state/demo.duckdb`. Each version records the account, asset key, producing run and a fingerprint of the inputs. The following query lists the history of the reminder queue. Run it while the local writer is idle.
+Each version records the account, asset key, producing run and a fingerprint of the inputs. To see the history of the reminder queue, run this query while the local writer is idle.
 
 ```sql
 SELECT account, run, json_array_length(payload) AS reminders
@@ -24,8 +24,8 @@ ORDER BY created DESC;
 
 ## Approved versions
 
-An I/O manager can finish a write before a [blocking check](/dagster/checks) fails. For that reason the demo separates stored versions from versions approved for consumption. The final check writes to `approved` only after validating the queue and its upstream acceptance check.
+A [blocking check](/dagster/checks) can fail after the I/O manager saves a version. Keep that version for diagnosis. The demo updates `approved` only after the final check validates the queue and its upstream acceptance check.
 
-The [agent reader](/recipes/agent) verifies the approved version against current inputs and the producing run’s status. A changed message, model or policy makes a previous answer stale.
+The [agent reader](/recipes/agent) also verifies the producing run succeeded and the inputs are current. A changed message, model or policy makes the old answer stale.
 
-The example coordinates local DuckDB access with a POSIX file lock. For distributed writers, use a transactional store with immutable input versions and a conditional update of the approved version.
+The demo coordinates local DuckDB access with a POSIX file lock. For distributed writers, use a transactional store with immutable input versions and a conditional update of the approved version.

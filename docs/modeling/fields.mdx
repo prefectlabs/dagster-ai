@@ -1,17 +1,22 @@
 ---
 title: "Extract"
-description: "Structured records from natural language."
+description: "Find structured records in natural language, with a quote for each match."
 icon: "magnifying-glass"
 ---
 
-A receipt might mention an order number and several amounts. `extract` finds all the values of interest and returns a list. The type tells it what to return. The instructions tell it which numbers count.
+<Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
+
+Use `ai.extract()` to find every amount on a receipt, every task in a transcript, or every obligation in a contract. Give it the type of **one** match. You get a list, which can be empty.
+
+For example, ask for dollar amounts as floats so you can add them up. The instructions tell the model to skip the order number.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 receipt = "Order 14 cost $300 with a $20 refund."
-amounts = ai.extract(receipt, float, instructions="Monetary only")
+amounts = ai.extract(receipt, float, instructions="Monetary values")
+
 print(amounts)
 ```
 
@@ -19,15 +24,13 @@ print(amounts)
 [300.0, 20.0]
 ```
 
-If there are no amounts, the result is `[]`. For a single value that represents the whole input, use [cast](/functions/cast). The local fixture recognizes dollar amounts in this example.
+The local example looks for dollar signs when the instructions include “monetary.” If you need one value for the entire input, use [cast](/functions/cast).
 
-Each finding has a supporting quote in the [source manifest](/operations/provenance). Add a `Citation` field when you want the evidence in the result itself.
+## Find tasks and their owners
 
-## Output schema
+Define a Pydantic model when a match has several parts. Here the owner and task are required, but `due` allows `None` because someone can agree to do something without setting a deadline.
 
-The model describes a single record. Its fields specify the information to collect, and their types constrain the result. In a meeting transcript, a task can have an owner without a deadline, so `due` accepts `None`.
-
-The `llm` argument selects the model that finds tasks and fills in the text fields. This example uses the local task parser included with Dagster AI. Both tasks appear in the output, including the one without a deadline.
+An LLM finds the tasks and fills in the text fields. The example uses a local parser in its place. Include `Citation` to keep the supporting quote on each row. You can also find the evidence in the [source manifest](/operations/provenance).
 
 ```python {13}
 from pydantic import BaseModel
@@ -43,6 +46,7 @@ notes = """Alex: I’ll prepare the report by Monday.
 Sam: I’ll review the draft."""
 
 tasks = extract(notes, Task, llm="fixture:tasks-v1")
+
 for task in tasks:
     print(task.owner, task.due)
 ```
@@ -52,11 +56,59 @@ Alex Monday
 Sam None
 ```
 
-## Extraction in Dagster
+## Field types
 
-The same call can run inside any [Dagster asset](/dagster/assets). The upstream asset produces the text. The downstream asset produces a list of records that other assets can load independently.
+Each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
 
-The [example project](/start/demo) defines `Commitment` with the four fields above and an additional Boolean, `accepted`. The `AI` client uses the local task parser to find each record and a decision model to check acceptance.
+| Field | Example | Filled by |
+| --- | --- | --- |
+| `str` | Task description | LLM |
+| `int` or `float` | Quantity mentioned | LLM |
+| `bool` | Explicit agreement | Decision model · decide |
+| `Literal["low", "high"]` | Priority | Decision model · classify |
+| `list[Literal["sales", "support"]]` | Departments involved | Decision model · label |
+| `Annotated[float, Rubric(...)]` | Impact | Decision model · [score](/functions/score) |
+| `Citation` | Supporting passage | Python |
+
+A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [vocabularies](/modeling/routing) to set the options at runtime.
+
+## Decision fields
+
+“Could you send the report?” and “I’ll send the report” both mention a task. Add an `accepted` Boolean to distinguish the request from the promise. Its field description tells the decision model what counts as agreement.
+
+```python {9}
+from pydantic import BaseModel, Field
+from dagster_ai import AI, Citation
+
+class Task(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+    accepted: bool | None = Field(
+        description="Did the owner agree?"
+    )
+
+notes = """Alex: I’ll prepare the report by Monday.
+Sam: Maybe Jordan could review the draft?"""
+
+ai = AI(llm="fixture:tasks-v1",
+        decision_model="fixture:decisions-v1")
+
+for task in ai.extract(notes, Task):
+    print(task.owner, task.accepted)
+```
+
+```text Output
+Alex True
+Jordan False
+```
+
+Dagster AI leaves `accepted` out of the schema it sends to the LLM. The decision model gets each proposed task and its evidence. Make the field nullable to keep [uncertain answers](/providers/decisions#uncertainty) for review.
+
+## Extract records in Dagster
+
+The [example project](/start/demo) combines the task fields and the acceptance check in `Commitment`. A Dagster asset can return the records directly for another asset to load.
 
 ```python {11}
 import dagster as dg
@@ -78,6 +130,7 @@ models = AI(
 run = dg.materialize_to_memory(
     [transcript, commitments], resources={"ai": models}
 )
+
 print(run.output_for_node("commitments")[0].task)
 ```
 
@@ -85,57 +138,8 @@ print(run.output_for_node("commitments")[0].task)
 prepare the report
 ```
 
-## Field types
-
-Dagster AI derives a separate request for each kind of work. A [generator](/providers/generation) identifies records and supplies open-ended values. A [decision model](/providers/decisions) answers questions with a fixed set of possible answers. Python verifies each quotation and constructs its citation.
-
-| Field type | Example | Operation |
-| --- | --- | --- |
-| `str` | Task description | Generation |
-| `int` or `float` | Quantity mentioned | Generation |
-| `bool` | Explicit agreement | Yes or no |
-| `Literal["low", "high"]` | Priority | Classification |
-| `list[Literal["sales", "support"]]` | Departments involved | Labeling |
-| `Annotated[float, Rubric(...)]` | Impact level | [Scoring](/functions/score) |
-| `Citation` | Supporting passage | Exact match |
-
-A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text. Use [`vocabularies`](/modeling/routing) to supply a fixed set of options at runtime.
-
-## Decision fields
-
-A transcript can mention an assignment without recording anyone’s agreement. Adding a Boolean field lets the same record represent both a proposal and an accepted task. A field description supplies the acceptance criterion. A nullable Boolean also preserves [uncertainty](/providers/decisions#uncertainty).
-
-Dagster AI removes `accepted` from the generation schema before it sends the request. The decision model receives the proposed task and its evidence, then answers the question for each record.
-
-```python {9,18}
-from pydantic import BaseModel, Field
-from dagster_ai import AI, Citation
-
-class Task(BaseModel):
-    owner: str
-    task: str
-    due: str | None
-    evidence: Citation
-    accepted: bool | None = Field(
-        description="Did the owner agree?"
-    )
-
-notes = """Alex: I’ll prepare the report by Monday.
-Sam: Maybe Jordan could review the draft?"""
-
-ai = AI(llm="fixture:tasks-v1",
-        decision_model="fixture:decisions-v1")
-for task in ai.extract(notes, Task):
-    print(task.owner, task.accepted)
-```
-
-```text Output
-Alex True
-Jordan False
-```
+With [multiple sources](/modeling/collections), results follow source order. If you already have one row per task, [enrich](/start/decisions) can add just the missing fields.
 
 ## Nested models
 
-The same rules apply inside nested Pydantic models. A required group of decision fields has a known shape. An optional group or a list of nested records also needs a factual field, such as a description, so the generator can establish which records exist. Use [field paths](/modeling/routing) to select a model for a nested decision.
-
-For [multiple sources](/modeling/collections), `extract` combines the records in source order. A source with no matches contributes zero records. If the records already exist, [enrichment](/start/decisions) adds fields while preserving their number and order.
+The same rules apply inside nested Pydantic models. A required group can contain only decisions. For an optional group or a list of records, include a factual field such as a description so the LLM can establish which records exist. Use [field paths](/modeling/routing) to choose a model for a nested decision.

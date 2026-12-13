@@ -1,15 +1,36 @@
 ---
-title: "Choosing an operation"
+title: "AI operations"
 sidebarTitle: "Overview"
-description: "Start with the result your next asset needs."
+description: "Compare the results and model requirements of all twelve AI operations."
 icon: "grid-2"
 ---
 
-Dagster AI gives you Python functions for applying language models, decision models and embedding models to your data. You can try one in a notebook and use the same call in a [Dagster asset](/dagster/assets) when another part of your pipeline needs the result.
+Use the same Python call in a notebook or a [Dagster asset](/dagster/assets). Pick the operation by what you want to put in the next column.
 
-A support ticket says “Does pricing include a security review?” The routing table needs **one team**. A report on customer questions needs **every relevant topic**. Both start with the same sentence.
+| Operation | Result | Model |
+| --- | --- | --- |
+| [`cast`](/functions/cast) | One typed value per input | LLM or decision model |
+| [`classify`](/functions/classify) | Exactly one choice | Decision model |
+| [`decide`](/functions/decide) | Yes or no, with optional review | Decision model |
+| [`embed`](/modeling/embeddings) | A vector for search | Embedding model |
+| [`enrich`](/start/decisions) | New fields on each row | LLM or decision model |
+| [`extract`](/modeling/fields) | Every matching record | LLM + decision model as needed |
+| [`generate`](/functions/generate) | A fixed number of examples | LLM + decision model as needed |
+| [`label`](/functions/label) | Zero or more matching choices | Decision model |
+| [`prompt`](/functions/prompt) | Text or a typed answer | LLM or decision model |
+| [`redact`](/functions/redact) | A copy with sensitive text masked | Local rules, optional decision model |
+| [`score`](/functions/score) | A number on your scale | Decision model |
+| [`summarize`](/functions/summarize) | A shorter version of the text | LLM |
 
-`classify` chooses exactly one option. `label` returns all the options that apply. The distinction is visible in the Python result.
+## How the type selects the model
+
+An **LLM** writes text and supplies open-ended values like the amount on an invoice. A **decision model** answers a question with a fixed set of possible answers. An **embedding model** turns text into a vector you can compare with other vectors.
+
+With `cast`, `prompt` and `enrich`, the type selects the model. A Boolean or a choice takes only a decision model. A record can use both kinds of model. For example, an LLM can find a task in a transcript and a decision model can check whether anyone agreed to do it. [See how field types work](/modeling/fields#field-types).
+
+## One team, several topics
+
+Suppose a ticket asks “Does pricing include a security review?” You want one team to reply, but you want both topics to appear in a report. Use `classify` for the owner and `label` for the topics.
 
 ```python {6,7}
 from dagster_ai import AI
@@ -26,29 +47,6 @@ security
 ['pricing', 'security']
 ```
 
-The local example matches words in the ticket. A deployed model can use `instructions` to apply your routing policy. The downstream asset gets the same Python types in either case.
+Both calls use the same decision model. The `fixture:` prefix selects a local example that matches keywords. You can [configure models](/providers/generation) once on the Dagster resource and [override them for individual fields](/modeling/routing).
 
-## A vocabulary for AI pipelines
-
-| Operation | What you need | One input produces |
-| --- | --- | --- |
-| [`cast`](/functions/cast) | One normalized value | One value of type `T` |
-| [`classify`](/functions/classify) | One owner | A supplied choice |
-| [`decide`](/functions/decide) | An answer to a yes-or-no question | A Boolean, optionally `None` for review |
-| [`embed`](/modeling/embeddings) | A search vector | A vector with source coordinates |
-| [`enrich`](/start/decisions) | More columns on an existing record | An extended record |
-| [`extract`](/modeling/fields) | All mentions of an entity | A list of `T` |
-| [`generate`](/functions/generate) | Synthetic examples | Exactly `n` values of type `T` |
-| [`label`](/functions/label) | All applicable topics | A subset in the original order |
-| [`prompt`](/functions/prompt) | A task you describe at run time | Text or your chosen Python type |
-| [`redact`](/functions/redact) | Text with contact details removed | A redacted copy |
-| [`score`](/functions/score) | Severity on an ordered scale | A number |
-| [`summarize`](/functions/summarize) | A shorter description | A string |
-
-These operations follow the functional API developed at Prefect in [Marvin](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md). In Dagster, the output can become a dataset that other assets load, check and refresh independently.
-
-## Where the model goes
-
-[Redaction](/functions/redact) uses local rules by default. You can add a [privacy detector or a line decision](/recipes/private-notes). For inference, give `AI` a default for each kind of work you use. An LLM writes open-ended values. A decision model selects among known possibilities. An embedding model represents text as a vector. A pipeline that only routes tickets needs just a decision model.
-
-The [Dagster resource](/dagster/assets#resources) keeps those settings in one place. You can [override a model](/providers/generation) for a call or a decision field. Once the asset runs, its [materialization event](/dagster/metadata) shows the work it did.
+These operations grew out of the Python API we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md). In Dagster, other assets can load the results, run checks and refresh them independently.

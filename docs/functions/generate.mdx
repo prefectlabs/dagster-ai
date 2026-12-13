@@ -1,18 +1,21 @@
 ---
 title: "Generate"
-description: "Create a fixed number of synthetic examples for a pipeline."
+description: "Create a batch of synthetic examples that match a Python type."
 icon: "sparkles"
 ---
 
-You can try a ticket router before you have access to the support inbox. Give `generate` a description of the questions a customer might ask and the number of examples you need. The result is a list you can pass straight to the router.
+<Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
 
-This example replays two questions from a local fixture. You can switch to a [language model](/providers/generation) to create new examples from your instructions.
+Use `ai.generate()` to try a pipeline before you have production data. Pass the number of examples you need as `n`. The LLM creates them in one batch, and you get a list of exactly that length.
+
+For a ticket router, start with two questions you might find in a support inbox. This local fixture replays sample questions so you can run the example without an API key.
 
 ```python {4}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:examples-v1")
 tickets = ai.generate(n=2, instructions="Support questions")
+
 for ticket in tickets:
     print(ticket)
 ```
@@ -24,7 +27,7 @@ Where can I find your security report?
 
 ## Reuse a test set
 
-Keep the questions in one Dagster asset and the predictions in another. When you change the routing policy, you can rerun just the second asset against the same questions. That makes it easy to see which tickets changed teams.
+Put the questions in one Dagster asset and the routing decisions in another. You can then change the routing policy and rerun the second asset against the same questions. Compare the assignments to see which tickets changed teams.
 
 ```python {6,11}
 import dagster as dg
@@ -40,7 +43,7 @@ def assigned_teams(sample_tickets: list[str], ai: AI) -> list[str]:
     return ai.classify(sample_tickets, teams)
 ```
 
-Run the complete example from the repository root after [installation](/start/install). It supplies the [AI resource](/dagster/assets#resources), builds both assets in memory and reads the call counts from their [Dagster events](/dagster/metadata).
+Run the complete example from the repository root after [installation](/start/install). It registers the [AI resource](/dagster/assets#resources), builds both assets in memory and reads the model calls from their [Dagster events](/dagster/metadata).
 
 ```bash
 uv run --no-editable example/synthetic_tickets.py
@@ -53,13 +56,13 @@ generate calls 1
 classify calls 2
 ```
 
-The [local models](/dagster/testing) let you check how work is divided. The language model creates both examples in one request. The decision model makes one prediction per question. To measure accuracy, compare those predictions with answers someone has reviewed independently.
+The first call produces both questions. The next two assign one team per question. For an [accuracy check](/dagster/testing), have someone review the expected teams independently.
 
 ## Typed examples
 
-Pass a Python type as the first argument to describe **one example**. A Pydantic model lets you combine generated text with fields that require a decision. Here the language model writes only the question. A decision model reads each question and chooses the team.
+Pass the type of **one example** as the first argument. For this `Ticket` model, the LLM writes the question. A decision model reads each generated question and picks the team. That gives you a batch of tickets with the same fields your application uses.
 
-```python {6,7,15}
+```python {15}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -75,6 +78,7 @@ ai = AI(
     decision_model="fixture:decisions-v1",
 )
 tickets = ai.generate(Ticket, n=2)
+
 print(tickets[0].model_dump())
 ```
 
@@ -82,6 +86,6 @@ print(tickets[0].model_dump())
 {'question': 'Can I change my billing address?', 'team': 'billing'}
 ```
 
-The result always contains exactly `n` items, even when you use the default of one. A missing or extra row raises `InvalidResponse` before the batch enters the cache. Repeating the same request can reuse the [cached batch](/operations/costs).
+The default `n=1` still returns a list. If the model supplies too many or too few rows, Dagster AI raises `InvalidResponse` before caching the batch. Repeating the same request can reuse a [cached result](/operations/costs).
 
-Use [extract](/modeling/fields) when the rows must come from a source document. Use [prompt](/functions/prompt) for a custom instruction where the model can decide how many items to return.
+For examples grounded in a document, use [extract](/modeling/fields). For a request where the number of results can vary, use [prompt](/functions/prompt).

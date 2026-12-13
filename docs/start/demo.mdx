@@ -1,34 +1,15 @@
 ---
 title: "Customer follow-ups"
-description: "Maintain a checked reminder queue from calls and email."
+description: "Build a reminder queue from customer calls and update it when new email arrives."
 ---
 
-This demo builds a reminder queue that an AI assistant can read. A customer call tells us what people promised. Later email tells us which promises they kept. Dagster maintains the queue as either source changes.
+On a call with Acme, the account team promises a security packet and a pricing sheet by Friday. A later email confirms delivery of the pricing sheet. An assistant reading the queue should now find just one reminder.
 
-**Who still owes Acme something by Friday?** Two people on the account team made promises during a call. Priya promised a security packet. Nia promised a pricing sheet. Later, Nia emailed to confirm delivery. The reminder queue now contains one row.
-
-![The approved reminder for the security packet, due Friday, with a reference to the call](/images/queue.png)
-
-The demo uses synthetic conversations, local models and real Dagster runs. If the demo is running, open [reminder_queue → Events](http://127.0.0.1:3137/assets/reminder_queue?view=events). The latest Acme event shows the row above.
-
-## Asset graph
-
-The [Dagster lineage view](http://127.0.0.1:3137/asset-groups) shows how the queue depends on two sources. A separate branch builds a search index over the original conversation.
-
-![Transcripts supply both follow_ups and turn_vectors. Messages join follow_ups to produce status and reminders.](/images/lineage.png)
-
-| Asset | Contents |
-| --- | --- |
-| `transcripts` | Customer calls, partitioned by account |
-| `follow_ups` | Proposed tasks, owners, deadlines and evidence of acceptance |
-| `account_messages` | Later messages from the same account |
-| `commitment_status` | Tasks updated with completion or withdrawal evidence |
-| `reminder_queue` | Accepted, open tasks due by the cutoff |
-| `turn_vectors` | One embedding per speaker turn for [retrieval](/recipes/retrieval) |
+![The remaining security packet reminder with a Friday deadline and the original promise](/images/queue.png)
 
 ## First run
 
-From a fresh checkout, run the following commands at the repository root. `seed` runs the entire scenario, including one intentional failure and its recovery. For an existing demo, skip `seed` to keep the current history.
+Run these commands from the repository root. The demo uses synthetic conversations, local models and real Dagster runs. The `seed` command includes a deliberate failure and recovery. Skip it if you already have history you want to keep.
 
 ```bash
 cd example
@@ -39,23 +20,38 @@ uv run python -m customer_intelligence.demo seed
 uv run dg dev --host 127.0.0.1 --port 3137
 ```
 
-To start over, stop the server and run `uv run python -m customer_intelligence.demo reset` in the same shell. This archives the previous `.state` directory. Run `seed` once, then restart the server. The new run IDs appear in `.state/results.json`.
+Open [reminder_queue → Events](http://127.0.0.1:3137/assets/reminder_queue?view=events) and pick the latest Acme event to see the row above.
+
+## Asset graph
+
+Open the [lineage view](http://127.0.0.1:3137/asset-groups) to follow the two inputs. The call tells you who agreed to what. Later messages tell you which tasks are still open. A separate branch makes the conversation searchable.
+
+![The transcript feeds tasks and vectors. Messages and tasks feed the status and reminder assets.](/images/lineage.png)
+
+| Asset | Contents |
+| --- | --- |
+| `transcripts` | Customer calls, partitioned by account |
+| `follow_ups` | Proposed tasks, owners, deadlines and evidence of acceptance |
+| `account_messages` | Later messages from the same account |
+| `commitment_status` | Tasks updated with completion or withdrawal evidence |
+| `reminder_queue` | Accepted, open tasks due by the cutoff |
+| `turn_vectors` | One embedding per speaker turn for [retrieval](/recipes/retrieval) |
 
 ## The incorrect reminder
 
-The first call includes a third potential task. Marco asks, “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal, but the queue excludes it.
+The call also includes a suggestion. “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal so you can inspect it, but it should never become a reminder.
 
-One model revision incorrectly marks the proposal as accepted. An independent [asset check](/dagster/checks) compares the predictions with the expected answers for the synthetic call.
+One model revision marks it as accepted. An independent [asset check](/dagster/checks) compares each prediction with the expected answer for the synthetic call.
 
-![The reference comparison shows a false positive for Liv and correct predictions for the two speakers who volunteered](/images/evidence.png)
+![The check flags the proposal as a false positive and confirms the two actual promises](/images/evidence.png)
 
-Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. The failed check prevents the status and queue steps from running. The corrected model repeats the three acceptance decisions and reuses the original extraction.
+Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. The failed check stops the status and queue steps. The corrected model repeats three acceptance decisions and reuses the original extraction.
 
 ## A new email
 
-When Nia’s message arrives, the [agent](/recipes/agent) detects that the approved queue is stale. It requests a refresh for Acme. Dagster reloads the stored commitments and runs only `account_messages`, `commitment_status` and `reminder_queue` plus the queue check.
+When the delivery confirmation arrives, the [assistant](/recipes/agent) detects a stale queue and requests a refresh for Acme. Dagster reloads the commitments, runs `account_messages`, `commitment_status` and `reminder_queue`, then checks the new queue.
 
-The two accepted tasks need new status decisions. The transcript and search vectors remain unchanged. A separate customer, Juniper, has a similar task and receives no updates.
+Only the two accepted tasks need new status decisions. The transcript, search vectors and a similar task for another customer, Juniper, stay untouched.
 
 ## Model calls by run
 
@@ -69,11 +65,11 @@ The two accepted tasks need new status decisions. The transcript and search vect
 | Overdue-only policy | 0 | 0 | 0 | 0 |
 | Index build | 0 | 0 | 0 | 3 |
 
-Switching to overdue-only on Thursday excludes both Friday tasks. That change requires only a Python filter. The final run restores the Friday cutoff.
+The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. The last run restores the Friday cutoff.
 
 ## Inspect the results
 
-In another terminal, run the following from the repository root. `read` returns the approved reminder and its evidence. `plan` shows the field assignments. `crm` classifies an existing task with zero generations. `search` retrieves Marco’s suggestion from the transcript.
+In another terminal, start at the repository root. Use `read` to see the approved reminder and its evidence, `plan` to inspect the models assigned to each field, `crm` to classify an existing task without generation and `search` to find the suggestion in the transcript.
 
 ```bash
 cd example
@@ -84,4 +80,8 @@ uv run python -m customer_intelligence.demo crm
 uv run python -m customer_intelligence.demo search
 ```
 
-The [Python assets](/dagster/assets) live in `example/src/customer_intelligence/pipeline.py`. The [Component](/dagster/component) defines the same extraction asset in YAML.
+See the [Python assets](/dagster/assets) in `example/src/customer_intelligence/pipeline.py` or define the same extraction asset in [YAML](/dagster/component).
+
+## Start over
+
+Stop the server and run `uv run python -m customer_intelligence.demo reset` from the same shell. This archives the previous `.state` directory. Run `seed` once and restart the server. The new run IDs appear in `.state/results.json`.

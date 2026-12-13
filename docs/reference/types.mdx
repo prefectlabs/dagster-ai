@@ -1,9 +1,9 @@
 ---
 title: "Data types"
-description: "Python objects for sources, predictions, provider requests and Dagster integration."
+description: "Inspect evidence, model replies and Dagster integration types."
 ---
 
-The following types are available from `dagster_ai`. Enrichment uses subclasses of Pydantic’s `BaseModel`. Cast and extract also accept scalar types and simple dataclasses.
+Import these types from `dagster_ai`. Use Pydantic `BaseModel` subclasses for enrichment. Casting and extraction also accept scalar types and simple dataclasses.
 
 ## Sources and evidence
 
@@ -15,17 +15,19 @@ The following types are available from `dagster_ai`. Enrichment uses subclasses 
 | `Vector` | `source_id`, `version`, `model`, `dimensions`, `values`, `start`, `end`, `fingerprint`, `account`, `input_type` and `space`. `similarity(other)` returns a dot product after checking compatibility |
 | `Passage` | `source_id`, `version`, `account`, `start`, `end`, `text` and cosine `score` |
 
-Offsets use Python slice conventions. See [citation verification](/modeling/sources#citation-verification) for source revisions and [embeddings](/modeling/embeddings) for vector spaces.
+Offsets follow Python slice conventions. See [citation verification](/modeling/sources#citation-verification) for source revisions and [embedding compatibility](/modeling/embeddings#model-compatibility) for vector spaces.
 
 ## Decision details
 
-`Decision[T]` holds an optional `value`, `resolved`, `reason`, `model`, `cached`, `p_yes`, `confidence` and `probabilities`. A resolved Boolean can be false. A resolved label set can be empty. See [confidence and review](/providers/decisions) for the signals available by operation.
+Check `Decision[T].resolved` before using `value`. A resolved Boolean can be `False`, and a resolved label list can be empty. An unresolved result has `value=None` and a `reason`.
 
-Use `Annotated[float, Rubric("low", "medium", "high")]` to define a [decision score](/functions/score) in a model. The levels are ordered and numbered from zero.
+The remaining fields are `model`, `cached`, `p_yes`, `confidence` and `probabilities`. See [confidence and review](/providers/decisions) for which signals each operation returns.
+
+To put a [decision score](/functions/score) in a record, use `Annotated[float, Rubric("low", "medium", "high")]`. The levels are ordered and start at zero.
 
 ## Provider adapters
 
-Use a [Pydantic AI model ID](/providers/generation) for a supported provider. For a custom implementation, subclass `DecisionAdapter`, `Generator` or `Embedder` and implement `invoke(request: Request) -> Reply`. Each adapter takes a revision string and optional `estimated_cost`. Register the instance in `AI.adapters()` under a name outside the reserved `fixture:` namespace.
+For a supported provider, pass a [Pydantic AI model ID](/providers/generation). To connect your own implementation, subclass `DecisionAdapter`, `Generator` or `Embedder` and implement `invoke(request: Request) -> Reply`. Each adapter takes a revision and optional `estimated_cost`. Register it in `AI.adapters()` under a name outside the reserved `fixture:` namespace.
 
 | Object | Contract |
 | --- | --- |
@@ -33,20 +35,22 @@ Use a [Pydantic AI model ID](/providers/generation) for a supported provider. Fo
 | `Reply` | The same `key` and a `value`. Optional `confidence`, `probabilities`, `input_tokens`, `output_tokens`, `tokens`, `revision` and `finish`. Successful finish is `"complete"` |
 | `Stats` | Per-model `requests`, per-field `judgments`, `hits`, `unresolved`, `errors`, `elapsed_ms`, `input_tokens`, `output_tokens`, `tokens` and `estimated_cost`. Derived totals include `calls` and `generations` |
 
-A [decision adapter](/providers/custom) returns a Boolean or probability for `decide`, a single option for `classify` and a mapping from every label to a membership answer for `label`. A generator returns a list of fact dictionaries. An embedder returns a nonempty list of finite numbers.
+A [decision adapter](/providers/custom) returns a Boolean or probability for `decide`, one option for `classify`, a membership answer for every option for `label` and a numeric rating for `score`. A generator returns a list of fact dictionaries. An embedder returns a nonempty list of finite numbers.
 
 ### Local redaction adapters
 
-A [detector](/recipes/private-notes) is a local `DecisionAdapter` with the `detect` capability. Return a list of `[start, end, category]` lists in `Reply.value`. Index the Python string in `request.state["text"]` from zero. The end is exclusive. Allowed categories are `PERSON`, `ADDRESS`, `EMAIL`, `PHONE`, `DATE`, `URL`, `ACCOUNT`, `CARD`, `SSN`, `SECRET` and `PRIVATE`. An empty list means no matches.
+A [span detector](/recipes/private-notes) is a local `DecisionAdapter` with the `detect` capability. Put a list of `[start, end, category]` lists in `Reply.value`. Index `request.state["text"]` from zero and exclude the end position. Return `[]` for no matches.
 
-A line policy uses the `decide` capability. Return a Boolean, a probability of yes or `None` for an abstention. For both adapter types, set the revision on the adapter and omit `Reply.revision` and `Reply.probabilities`. Never include matched text in the response.
+Allowed categories are `PERSON`, `ADDRESS`, `EMAIL`, `PHONE`, `DATE`, `URL`, `ACCOUNT`, `CARD`, `SSN`, `SECRET` and `PRIVATE`.
+
+A line policy uses `decide`. Return a Boolean, the probability of yes or `None` to abstain. For both adapter types, set the revision on the adapter, omit `Reply.revision` and `Reply.probabilities` and keep matched text out of the response.
 
 ## Dagster integration
 
-[Model usage](/dagster/metadata) appears automatically on each single-asset output. Use `metadata_for(asset_key)` as a context manager for a selected output in a multi-asset. The optional `report(context, ai, count, rows, output)` helper adds the original demo’s unprefixed counters for an entire client and the supplied row counts.
+[Model usage](/dagster/metadata) appears automatically on single-asset outputs. For multiple outputs, use `metadata_for(asset_key)` as a context manager. The optional `report(context, ai, count, rows, output)` helper adds the demo’s unprefixed client counters and row counts.
 
-`extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` returns a partitioned asset definition. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset configured in YAML.
+`extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` builds a partitioned asset. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset described in YAML.
 
 ## Exceptions
 
-`ContextError` is the common base for `ConfigurationError`, `SensitiveDataError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only transient failures are eligible for automatic [retries](/operations/failures).
+`ContextError` is the base class for `ConfigurationError`, `SensitiveDataError`, `Unresolved` and `ExecutionError`. Execution errors include `BudgetExceeded`, `InvalidResponse` and `TransientError`. Only transient failures qualify for automatic [retries](/operations/failures).

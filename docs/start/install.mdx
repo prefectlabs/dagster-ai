@@ -1,36 +1,36 @@
 ---
 title: "Installation"
-description: "Install Dagster AI in a local Python environment."
+description: "Run the examples from a checkout or add Dagster AI to your own project."
 ---
 
-Dagster AI supports Python 3.11–3.13. The private checkout includes the `dagster_ai` package, a separate `customer_intelligence` example project and a shared `uv` lockfile for Dagster 1.13.33.
+Use Python 3.11–3.13 and `uv`. The private repository includes the `dagster_ai` library and a separate example project, `customer_intelligence`.
 
-## From source
+## Run the examples
 
-Run the following command from the repository root. It installs both packages and their dependencies in the project’s virtual environment. The [quickstart](/start/extraction) runs locally with the included sample data.
+From the repository root, install both packages into the same virtual environment. The lockfile pins Dagster to 1.13.33.
 
 ```bash
 uv sync --locked --all-packages --no-editable
 ```
 
-## Existing projects
+You can now [run the quickstart](/start/extraction). Models with a `fixture:` prefix are small local implementations tailored to the sample inputs. They work without credentials.
 
-To add the library to another Python project, point `uv` at the checkout. Replace the example path with the local repository path.
+## Add the library to an existing project
+
+From your project directory, point `uv` at your local copy of the repository.
 
 ```bash
 uv add /path/to/dagster-ai
 ```
 
-The distribution is `dagster-ai`. Import the resource with `from dagster_ai import AI`. Examples that import `customer_intelligence` also require the [example project](/start/demo).
+The package name is `dagster-ai`. Import the resource with `from dagster_ai import AI`. To follow examples that import `customer_intelligence`, use the full checkout as described above.
 
-## Updating an existing checkout
+You can use Dagster AI with open source Dagster. The similarly named [Dagster+ AI](https://dagster.io/docs/guides/labs/dagster-ai) helps diagnose pipeline failures.
 
-If you used the earlier prototype, run `uv sync --locked --all-packages --no-editable` again. Update Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component). Restart Dagster so workers load the new package. If a stored Python object still refers to the previous module path, materialize its producing asset again before running downstream assets.
+## Connect a model
 
-## Dagster AI and Dagster+ AI
+When you're ready to try your own data, install the `pydantic-ai-slim` extra for your provider and [configure model IDs](/providers/generation) on the `AI` resource. The base package leaves provider SDKs optional. You must explicitly [enable external requests](/operations/configuration).
 
-This library runs AI operations inside your data pipelines. [Dagster+ AI](https://dagster.io/docs/guides/labs/dagster-ai) helps diagnose pipeline failures. You can use the Python library with open source Dagster.
+## Update an earlier checkout
 
-## Model access
-
-The included `fixture:` models run locally and recognize a limited set of sample inputs. They require no credentials. The base package has no provider SDK requirements. For a hosted model, install the corresponding `pydantic-ai-slim` extra and supply [Pydantic AI model IDs](/providers/generation) directly to the `AI` client. Network access for inference requires explicit [configuration](/operations/configuration).
+Run the sync command again. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.

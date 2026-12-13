@@ -1,13 +1,29 @@
 ---
 title: "Batches"
-description: "Process multiple inputs in a single call."
+description: "Process several inputs together and keep results aligned with the original rows."
 ---
 
-Dagster AI accepts individual inputs and iterables. A string counts as one input. Batch results preserve input order even when the underlying requests finish out of order.
+Pass a list of tickets to `ai.label()` and you’ll get one list of topics per ticket, in the same order. Even a ticket with no matching topics keeps its place.
+
+```python {5}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+lines = ["I’ll send pricing by Friday.", "Good morning."]
+topics = ai.label(lines, labels=["pricing", "deadline"])
+
+print(topics)
+```
+
+```text Output
+[['pricing', 'deadline'], []]
+```
+
+A string counts as one input. You can pass an iterable for a batch. Requests can finish out of order without changing the order of your results.
 
 ## Result shapes
 
-[Extraction](/modeling/fields) can produce several records per source. It combines those records into a single list. [Enrichment](/start/decisions), decisions and [embeddings](/modeling/embeddings) return one result per input.
+Most operations return one result per input. [Extraction](/modeling/fields) can find many matches per source. In the table, `T` means the type you asked for. The decision rows show the default result with string choices.
 
 | Operation | One input | Multiple inputs |
 | --- | --- | --- |
@@ -22,28 +38,9 @@ Dagster AI accepts individual inputs and iterables. A string counts as one input
 | `label` | `list[str]` | `list[list[str]]` |
 | `embed` | `Vector` | `list[Vector]` |
 
-`T` is the requested output class. For labeling, an input with no matching topics retains its position in the batch.
+## Keep receipts separate
 
-```python {5}
-from dagster_ai import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-lines = ["I’ll send pricing by Friday.", "Good morning."]
-topics = ai.label(lines, labels=["pricing", "deadline"])
-print(topics)
-```
-
-```text Output
-[['pricing', 'deadline'], []]
-```
-
-## Source boundaries
-
-An extraction batch takes [versioned sources](/modeling/sources). The client processes each document independently. A document with no findings remains in the [source manifest](/operations/provenance), even though it contributes no rows to the result.
-
-Enrichment requires records of the same input type. Each record receives the same additional context. Use a separate batch per account to keep customer correspondence isolated.
-
-Use `extract.map` to keep one list per source. The empty middle list below keeps the amounts aligned with their receipts. A single batch updates the manifest for all three receipts.
+Use `extract.map` when you need one list per [source](/modeling/sources). The second receipt below has no amounts. Its empty list keeps the third result aligned with the third receipt.
 
 ```python {9}
 from dagster_ai import AI, Source
@@ -55,6 +52,7 @@ receipts = [
     Source(id="3", version="1", text="Paid $12"),
 ]
 amounts = ai.extract.map(receipts, float, instructions="Monetary")
+
 print(amounts)
 ```
 
@@ -62,6 +60,10 @@ print(amounts)
 [[50.0, 6.0], [], [12.0]]
 ```
 
-## Execution
+For a combined list, use `extract`. Both methods process documents independently and keep every source in the [manifest](/operations/provenance), even those with no findings.
 
-The [client](/operations/configuration) limits concurrent requests and verifies each response key before assembling the result. A [failed batch](/operations/failures) raises an exception. Validated responses remain available for a retry.
+[Enrichment](/start/decisions) takes records of the same input type. Every row sees the same extra context, so split batches by account before supplying customer correspondence.
+
+## Concurrency and retries
+
+The [client](/operations/configuration) limits concurrent requests and checks each response key before assembling the result. A [failed batch](/operations/failures) raises an exception. Validated answers can still be reused on retry.

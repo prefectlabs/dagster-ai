@@ -1,18 +1,14 @@
 ---
 title: "Enrich"
-description: "Add new information to existing records."
+description: "Add columns to existing records without changing the original values or row order."
 icon: "table-columns"
 ---
 
-**Enrichment** extends a Pydantic model with additional fields. Each input produces one output of the extended type. Dagster AI preserves the original values and order and computes only the new fields.
+<Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-Use enrichment for tasks such as assigning a support ticket to a team, classifying an invoice or determining whether a commitment is still open. The input records can come from a database, an API or an earlier [extraction](/modeling/fields).
+Use `ai.enrich()` when you already have the rows and want to fill in a few more fields. For example, you can assign each task to a team and keep the original task description.
 
-## Extending a model
-
-A task tracker already contains the text of each task. Adding a `team` field makes it possible to route tasks to separate work queues. The `Literal` type defines the available teams. Its field description specifies how to choose one.
-
-The example uses a local [classifier](/providers/custom) to assign the team. Because all the new values come from a fixed set of choices, the operation requires no generator.
+Extend your Pydantic model with a `team` field. The `Literal` type gives the decision model a list of teams to choose from. The field description tells it how to pick one.
 
 ```python {9,14}
 from typing import Literal
@@ -29,6 +25,7 @@ class RoutedTask(Task):
 
 ai = AI(decision_model="fixture:local-routing-v3")
 result = ai.enrich(Task(task="Review billing terms"), RoutedTask)
+
 print(result)
 ```
 
@@ -36,11 +33,11 @@ print(result)
 task='Review billing terms' team='billing'
 ```
 
-## Additional context
+Each input produces one instance of the extended type. Only the new fields need a model. This example runs entirely on a decision model. Adding a free-text field such as a summary would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
 
-Some fields depend on information outside the original record. For example, a task description tells you what the owner agreed to do. A later message can establish whether the owner completed it.
+## Use later messages to update a task
 
-The `context` argument supplies those additional [sources](/modeling/sources) to the decision model. In a batch, each record has access to the same sources. Group records by account before passing in customer correspondence.
+A task description can tell you what someone promised. To check whether they followed through, pass the follow-up messages as `context`.
 
 ```python {10,22}
 from typing import Literal
@@ -75,9 +72,11 @@ Alex open
 Sam completed
 ```
 
-## Enrichment in Dagster
+Every row in the batch sees the same [sources](/modeling/sources). Group rows and messages by account before calling `enrich`.
 
-A downstream asset can compute new fields from an existing table of tasks. The [example project](/start/demo) defines a `Candidate` record and a `Reviewed` extension. The asset below receives the candidates from Dagster and returns the same rows with acceptance, team and topics.
+## Add a downstream asset
+
+The [example project](/start/demo) stores possible commitments as `Candidate` records. The `Reviewed` class extends each candidate with acceptance, team and topics. This asset can rerun those decisions without extracting the tasks again.
 
 ```python {11}
 import dagster as dg
@@ -89,10 +88,13 @@ def candidates():
     return [candidate]
 
 @dg.asset
-def reviews(candidates):
-    return AI(**CRM).enrich(candidates, Reviewed)
+def reviews(candidates, ai: AI):
+    return ai.enrich(candidates, Reviewed)
 
-run = dg.materialize_to_memory([candidates, reviews])
+run = dg.materialize_to_memory(
+    [candidates, reviews], resources={"ai": AI(**CRM)}
+)
+
 print(run.output_for_node("reviews")[0].team)
 ```
 
@@ -100,6 +102,4 @@ print(run.output_for_node("reviews")[0].team)
 security
 ```
 
-## Updating fields
-
-The extended class inherits all the original fields. To recompute a derived value, run `enrich` on the original records with the new context. The [commitments recipe](/recipes/status) uses this pattern to update status independently of extraction and attach a citation to a completed task.
+To refresh a derived field, run `enrich` on the original records with the latest context. The [status recipe](/recipes/status) also attaches a citation so you can see which message confirmed completion.

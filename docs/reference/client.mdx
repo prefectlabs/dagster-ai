@@ -1,16 +1,17 @@
 ---
 title: "Python API"
-description: "Functions and methods for decisions, records, embeddings and client state."
+description: "Look up function signatures, return types and model requirements."
 ---
 
-`dagster_ai` exposes standalone functions and an `AI` client. The functions accept [client settings](/operations/configuration) as keyword arguments. A shared client retains the in-memory cache and cumulative counters across calls. In Dagster the client also serves as a [resource](/dagster/assets#resources).
+Import a function from `dagster_ai` for a single call. Use `AI` to share [settings](/operations/configuration), an in-memory cache and counters across calls. The same client serves as a [Dagster resource](/dagster/assets#resources).
 
 ```python {4,6}
 from dagster_ai import AI, label
 
 model = "fixture:decisions-v1"
-print(label("billing", labels=["billing"], decision_model=model))
 ai = AI(decision_model=model)
+
+print(label("billing", labels=["billing"], decision_model=model))
 print(ai.label("billing", labels=["billing"]))
 ```
 
@@ -19,37 +20,13 @@ print(ai.label("billing", labels=["billing"]))
 ['billing']
 ```
 
-## Prompts
-
-[`ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None)`](/functions/prompt) runs one instruction and returns the requested Python type. The standalone `prompt` function also accepts client settings. A prompt requires a nonempty string.
-
-Pass data with `context`. A string, a [`Source`](/reference/types), a Pydantic record or a JSON collection supplies the input for a single answer. Build the instruction from trusted values. Keep untrusted content in `context` and [redact](/functions/redact) sensitive values before sending them to a provider.
-
-Use `model` to override the model for the requested operation. A Boolean, an enum, a string literal choice or a list of choices requires a decision model. For a mixed record, `model` controls generation and `decision_model` controls judgments. Per-field settings take precedence. A list of records requires an open field to determine the number of records. For a known collection of records, use [enrich](/start/decisions).
-
-## Synthetic examples
-
-[`ai.generate(target=str, n=1, instructions="", *, context=None, model=None, decision_model=None)`](/functions/generate) returns a list of exactly `n` examples. The standalone `generate` function also accepts client settings. Use a positive integer up to `max_rows`. A request outside that budget fails before dispatch. A response with the wrong count raises `InvalidResponse`.
-
-Pass one item type, such as `int`, `float`, `str`, a dataclass or a Pydantic model. String examples require `instructions`. Supply optional reference data as `context`. The LLM receives it separately from the instructions and writes the open fields in one batch. Each record needs at least one open field. Decision models evaluate closed fields against each generated row. Use `model` for the LLM and `decision_model` for the decisions, subject to [field overrides](/modeling/routing).
-
-## Redaction
-
-`redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.
-
-For [model-assisted redaction](/recipes/private-notes), `detector` names a local adapter that returns sensitive spans. A `question` activates one decision per nonblank line. It uses the client’s decision model unless you supply `model`. Only a confident negative answer keeps a line. Pass `threshold` to tighten the cutoff. The line count across inputs must fit `max_rows`. The default call with no detector or question uses rules alone.
-
-`PrivacyFilter(revision, engine=...)` binds a local [OpenAI Privacy Filter](/recipes/private-notes#use-a-local-privacy-model) engine. Its optional dependencies and checkpoint are managed by your application.
-
-## Casting and summaries
-
-`cast(inputs, target=str, *, instructions="", model=None)` returns one value per input. Use `int`, `float`, `str`, a list of these scalars, a dataclass or a Pydantic model. A string requires instructions. A Boolean tests for an affirmative answer unless you supply a question. Closed types use decision models. A nullable Boolean or category can return `None` on uncertainty. See [cast](/functions/cast) for examples. Use [extraction](/modeling/fields) for cited records.
-
-`summarize(inputs, *, instructions="", model=None)` returns one string per input. A collection produces a list in input order. Both functions accept a string, a `Source` or a collection of either.
+Standalone functions take client settings as keyword arguments. See the [operation guide](/functions/overview) for runnable examples by task.
 
 ## Decisions
 
-Each function accepts a string, a [`Source`](/reference/types) or an iterable of either. For a batch, the result is an ordered list of the single-input return type.
+**Model** · [Decision model](/providers/generation#decision-models) only, including fallbacks.
+
+Each function accepts a string, a [`Source`](/reference/types) or an iterable of either. A batch returns a list in input order.
 
 | Call | Single result | Contract |
 | --- | --- | --- |
@@ -60,31 +37,97 @@ Each function accepts a string, a [`Source`](/reference/types) or an iterable of
 | `label(inputs, labels)` | `list[T]` | Return all applicable labels in vocabulary order |
 | `score(inputs, levels)` | `float` | Expected score on two or more ordered levels starting at zero |
 
-For [Boolean classification](/functions/classify#boolean-classification), pass `bool` as the choices argument and supply a question or instructions. This uses the same threshold and decision route as `decide`.
+For [Boolean classification](/functions/classify#boolean-classification), pass `bool` as `choices` and supply a question or instructions. The model and cutoff work just as they do for `decide`.
 
-For categories, pass a sequence of strings, a string enum class, a string `Literal` or a sequence of objects with a `key` function. Each projected key must be a distinct nonblank string. `classify` and `label` return [the original objects](/functions/classify). Scoring takes a sequence of unique level descriptions.
+For categories, pass strings, a string enum class, a string `Literal` or objects with a `key` function. Each key must be a distinct nonblank string. `classify` and `label` return [the original objects](/functions/classify#choices-from-an-asset). Give `score` unique descriptions ordered from lowest to highest.
 
-All four operations accept `question`, `instructions`, `model`, `fallback`, `retry_uncertain` and `details`. Use `threshold` for Boolean and label probabilities or `min_confidence` for classifications and scores. With `details=True` the return type becomes `Decision[T]` for the corresponding result type, or a list of those objects. See [confidence and review](/providers/decisions).
+All four functions accept `question`, `instructions`, `model`, `fallback`, `retry_uncertain` and `details`. Use `threshold` for Boolean and label probabilities and `min_confidence` for choices and scores. With `details=True` each result becomes a [`Decision[T]`](/providers/decisions).
 
-## Extraction
+## Prompt
 
-`extract(inputs, output=str, **options)` returns `list[T]` for a scalar, dataclass or Pydantic model. Supply `instructions` for strings. Evidence lives in the [manifest](/operations/provenance) and in any declared `Citation` fields. Pass one string, one source or an iterable of versioned sources. The result combines findings in source order. A successful call with no findings returns `[]`. Use `extract.map(sources, output, **options)` to return one list per versioned source.
+[`ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None)`](/functions/prompt)
 
-## Enrichment
+**Model** · LLM for text and other open values. Decision model for Booleans and choices.
 
-`enrich(records, output, **options)` extends the input class with new fields. One record returns one instance of `output`. A homogeneous iterable returns a list of the same length.
+Supply a nonempty instruction to get one answer of `result_type`. A string, `Source`, Pydantic record or JSON collection in `context` provides data for that one answer. Build instructions from trusted values. Keep untrusted data in `context` and [redact](/functions/redact) it as needed.
 
-Record operations accept `field_models`, `field_inputs`, `questions`, `instructions`, `llm` and `decision_model`. The `model` shortcut overrides the LLM for open-ended work. Enrichment also accepts `context` and `citation_resolver(path, row, sources)`. That callback returns a verified citation or `None`. The [status recipe](/recipes/status) applies this pattern to follow-up email.
+`model` overrides the model for the requested operation. For a mixed record, `model` controls generation and `decision_model` controls judgments. [Field overrides](/modeling/routing) take precedence. A list of records needs an open-ended field to establish the number of rows. For a known collection of rows, use [enrich](/start/decisions).
 
-## Embeddings
+## Generate
 
-`chunk(inputs, *, size=512)` splits a string, source or iterable of sources at line boundaries and then at the character limit. It returns `list[Chunk]`. This helper is available as a module function.
+[`ai.generate(target=str, n=1, instructions="", *, context=None, model=None, decision_model=None)`](/functions/generate)
 
-`embed(inputs, *, model=None, input_type="document")` returns a `Vector` for one string, source or chunk and `list[Vector]` for an iterable. Set `input_type="query"` to encode search text. See [embeddings](/modeling/embeddings) for comparison and storage.
+**Model** · LLM to create examples, plus a decision model for judgment fields.
+
+Returns exactly `n` items in a list. Pass a positive integer up to `max_rows`. An oversized request fails before dispatch. An incorrect result count raises `InvalidResponse`.
+
+Supply the type of one example, such as `int`, `float`, `str`, a dataclass or a Pydantic model. Strings require `instructions`. Use `context` for optional reference data. The LLM writes open-ended fields in one batch. Each record needs at least one such field. Decision models evaluate the remaining judgments per row. Use `model` for the LLM and `decision_model` for decisions.
+
+## Cast
+
+[`ai.cast(inputs, target=str, *, instructions="", model=None)`](/functions/cast)
+
+**Model** · LLM for open values, decision model for Booleans and choices.
+
+Returns one typed value per input. Pass a string, `Source` or collection of either. Targets include `int`, `float`, `str`, lists of these scalars, dataclasses and Pydantic models. A string result requires instructions. A Boolean tests for an affirmative answer unless you supply a question. A nullable Boolean or category can return `None` on uncertainty.
+
+## Summarize
+
+[`ai.summarize(inputs, *, instructions="", model=None)`](/functions/summarize)
+
+**Model** · LLM.
+
+Returns one string for a string or `Source`, or a list of summaries in input order for a collection.
+
+## Extract
+
+[`ai.extract(inputs, output=str, **options)`](/modeling/fields)
+
+**Model** · LLM to find records, plus a decision model for judgments.
+
+Returns `list[T]` for a scalar, dataclass or Pydantic model. Supply `instructions` for strings. Pass one string, one source or an iterable of versioned sources. Results follow source order. With no matches, the result is `[]`. Use `ai.extract.map(sources, output, **options)` for one list per versioned source.
+
+Evidence appears in the [manifest](/operations/provenance) and in any declared `Citation` fields.
+
+## Enrich
+
+[`ai.enrich(records, output, **options)`](/start/decisions)
+
+**Model** · Only the new fields need models. Use an LLM for open values and a decision model for judgments.
+
+Extend the input class with new fields. One record returns one instance of `output`. A homogeneous iterable returns a list of the same length.
+
+Both `extract` and `enrich` accept `field_models`, `field_inputs`, `questions`, `instructions`, `llm` and `decision_model`. The `model` shortcut overrides the LLM. Enrichment also accepts `context` and a `citation_resolver(path, row, sources)` callback that returns a verified citation or `None`. See the [status recipe](/recipes/status).
+
+## Redact
+
+[`ai.redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)`](/functions/redact)
+
+**Model** · Local rules by default. Optional local detector and decision model.
+
+Returns a masked copy of a string or `Source`, or a list in input order. Pass literal `terms` to cover known sensitive values. Set `AI(require_redaction=True)` for an additional check at the model boundary.
+
+For [model-assisted redaction](/recipes/private-notes), `detector` names a local adapter that locates sensitive spans. A `question` activates a decision per nonblank line using the client’s decision model or the `model` override. Only a confident negative answer keeps a line. Use `threshold` to tighten the cutoff. The total line count must fit `max_rows`.
+
+`PrivacyFilter(revision, engine=...)` binds a [local privacy model](/recipes/private-notes#use-a-local-privacy-model). Your application supplies the optional dependencies and checkpoint.
+
+## Embed
+
+[`ai.embed(inputs, *, model=None, input_type="document")`](/modeling/embeddings)
+
+**Model** · Embedding model.
+
+Returns a `Vector` for one string, source or chunk and `list[Vector]` for an iterable. Set `input_type="query"` for search text.
 
 ## Retrieval
 
-`retrieve(query, vectors, sources, *, k=5, min_score=0.0)` returns up to `k` passages with cosine similarity strictly above the cutoff. `pack(passages, *, max_bytes)` returns JSON with complete spans and their source coordinates. Both are deterministic [module functions](/functions/retrieval).
+**Model** · These [standalone functions](/functions/retrieval) run locally without a model.
+
+| Function | Result |
+| --- | --- |
+| `chunk(inputs, *, size=512)` | `list[Chunk]` split first at line boundaries, then at the character limit. Accepts a string, source or iterable of sources. |
+| `retrieve(query, vectors, sources, *, k=5, min_score=0.0)` | Up to `k` passages with cosine similarity strictly above the cutoff |
+| `pack(passages, *, max_bytes)` | JSON containing complete passages and source coordinates within the byte limit |
 
 ## Client methods
 
@@ -97,4 +140,4 @@ Record operations accept `field_models`, `field_inputs`, `questions`, `instructi
 | `ai.provenance(reference)` | Retrieve a private trace by event reference in the current scope, or `None` |
 | `ai.purge(before=None)` | Delete cache, manifest and trace entries in scope, optionally before a Unix timestamp |
 
-`ai.stats` contains [usage counters](/operations/costs). `ai.trace` returns the [private record](/operations/provenance) of attempts and cache hits.
+Use `ai.stats` for [usage counters](/operations/costs) and `ai.trace` for [private records](/operations/provenance) of attempts and cache hits.

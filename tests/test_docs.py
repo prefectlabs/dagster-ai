@@ -108,6 +108,26 @@ def test_ai_operation_navigation_matches_alphabetical_overview():
         assert "icon:" in frontmatter, page
 
 
+def test_operation_guides_and_indexes_agree_on_model_requirements():
+    overview = (DOCS / "functions/overview.mdx").read_text()
+    readme = (ROOT / "README.md").read_text()
+    roles = {"llm", "decision model", "embedding model", "local rules"}
+
+    def model_roles(text):
+        return {role for role in roles if role in text.lower()}
+
+    links = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
+    assert links
+    for name, path in links:
+        page = (DOCS / f"{path}.mdx").read_text()
+        badges = " ".join(re.findall(r"<Badge [^>]+>([^<]+)</Badge>", page))
+        expected = model_roles(badges)
+        assert expected, name
+        for index in (overview, readme):
+            row = next(line for line in index.splitlines() if line.startswith(f"| [`{name}`]"))
+            assert model_roles(row.split("|")[-2]) == expected, name
+
+
 def test_incident_brief_demo_matches_documented_output(capsys):
     demo = runpy.run_path(str(ROOT / "example/incident_brief.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])

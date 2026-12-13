@@ -1,49 +1,53 @@
 ---
 title: "Troubleshooting"
-description: "Diagnose missing assets, rejected models and unexpected results."
+description: "Find missing assets, diagnose rejected requests and explain unexpected reruns."
 ---
 
-## Empty Dagster UI
+## The Dagster UI is empty
 
-The project has two independent Dagster instances. Each shell needs the environment for the example it runs. Check `echo "$DAGSTER_HOME"` against the table below.
+The two-asset quickstart runs in memory. For a persistent UI, [build the ticket table](/recipes/semantic-search#build-the-table) or [seed the customer demo](/start/demo#first-run).
+
+Each example uses a separate Dagster instance. In the shell where you start Dagster, compare `echo "$DAGSTER_HOME"` with the directory below. If you changed a definition and the watcher missed it, reload definitions or restart the server.
 
 | Example | Environment command | Expected directory | UI |
 | --- | --- | --- | --- |
 | [Tickets](/recipes/semantic-search) | `source example/tickets.sh` from the repository root | `example/.state-tickets/home` | [Lineage](http://127.0.0.1:3138/asset-groups) |
 | [Customer calls](/start/demo) | `source env.sh` from `example/` | `example/.state/home` | [Reminders](http://127.0.0.1:3137/assets/reminder_queue?view=events) |
 
-The two-asset quickstart keeps its data in memory. Run the four-asset [ticket example](/recipes/semantic-search#build-the-table) to populate the UI. If the file watcher misses a change, reload definitions or restart the server.
+## DuckDB can’t find the ticket table
 
-## Missing DuckDB table
-
-Run `uv run --no-editable example/ticket_search.py` once without a search phrase. The build creates the table. Subsequent commands with a search phrase open it read-only. If a query reports an incompatible vector space, rebuild the table with the same embedding model used for queries.
+Run `uv run --no-editable example/ticket_search.py` once without a search phrase to build the table. Passing a phrase opens it read-only. If the query reports an incompatible vector space, rebuild the table with the same embedding model you use for queries.
 
 ## SensitiveDataError
 
-A [protected call](/functions/redact#protect-model-calls) matched a sensitive pattern. Check the source, including its ID, account and version, the actual fields in the request, instructions and answer choices. A model can also return a sensitive value in a response. Debug with synthetic substitutes. Keep raw text out of logs.
+A [protected call](/functions/redact#protect-model-calls) matched a sensitive pattern. Check the source ID, account, version, input fields, instructions and answer choices. The response can also contain sensitive text. Reproduce the problem with synthetic values so private text stays out of logs.
 
-## Rejected model
+## The client rejects a model
 
-Verify the [Pydantic AI model ID](/providers/generation), installed provider extra and worker credentials. External calls require `allow_external=True` and a matching `allowed_models` entry. When the list is nonempty, include any local models in use as well.
+Check the [model ID](/providers/generation), provider extra and worker credentials. Remote calls need `allow_external=True` and an exact entry in `allowed_models`. A nonempty list must include any local models you use too.
 
-A Boolean, classification or label field requires a decision model. Check nested fields and fallbacks for an accidental chat model. Use `ai.plan(Output, Input)` for enrichment or `ai.plan(Output)` for extraction to inspect the selected models and inputs.
+Booleans, classifications, labels and scores all need decision models. Check nested fields and fallbacks. Use `ai.plan(Output, Input)` for enrichment or `ai.plan(Output)` for extraction to see the selected models and inputs.
 
-## Rejected field
+## The client rejects a field
 
-Check the class name, field path, type and description. A list of strings requires a fixed vocabulary to behave as labels. Give ambiguous decisions a question. For optional values, use a concrete type with `None`. An extraction schema also needs a `Citation` field.
+Check the class name, field path, type and description. For a list of strings, supply a fixed vocabulary to get label decisions. Give ambiguous decisions an explicit question. For optional fields, pair a concrete type with `None`.
 
-## Unexpected model calls
+During extraction, include a field that identifies the record, such as the task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/operations/provenance) even when you omit it. The name `dc_evidence` is reserved for that automatic field.
 
-Compare the cache path, client scope, prompt version, model revision, source version, projected inputs and vocabulary. A new in-memory client starts empty. A new message supplied to every accepted task invalidates every status decision in that batch. Narrow the context to the affected tasks if the application has reliable task identifiers.
+## A rerun made unexpected model calls
 
-## Failed demo run
+A new in-memory client starts with an empty cache. For a persistent cache, compare the path, access scope, prompt version, model revision, source version, permitted inputs and vocabulary.
 
-One failure is deliberate. A complete seed continues through recovery and restores the Friday queue. If the cold-run counts differ, check whether the demo was already seeded. Use `read` or `search` for the existing state. For a clean rebuild, stop the server and follow the [reset instructions](/start/demo#first-run).
+If you supply a new message to every accepted task, every status decision in the batch sees a changed input. Narrow the context to affected tasks when you have reliable identifiers.
 
-## Stale result after a successful materialization
+## The demo shows a failed run
 
-A staged version can exist before a blocking check finishes. Verify the approved version, producing run and upstream check results. Rebuild missing inputs before selecting downstream assets. Only the approval step should promote a staged dataset.
+The [failure scenario](/start/demo#the-incorrect-reminder) deliberately tests a wrong prediction. A complete seed continues through recovery and restores the Friday queue. If the first-run counts differ, check whether you already seeded the demo. Use `read` or `search` to inspect existing state, or [start over](/start/demo#start-over).
 
-## Missing Component
+## A materialized result is still stale
 
-Run `uv run dg list components` from the downstream environment. Verify that the installed package exposes the `dagster_dg_cli.registry_modules` entry point. The [Component](/dagster/component) resolves model and partition references under the project’s root package. If an editable installation fails to import, reinstall with `uv sync --no-editable` and run with `uv run --no-editable`.
+A stored version can exist before a blocking check finishes. Check the approved version, producing run and upstream checks. Rebuild missing inputs before selecting downstream assets. Only the approval step should promote a staged version.
+
+## The Component is missing
+
+Run `uv run dg list components` in the downstream environment. Check that the installed package exposes `dagster_dg_cli.registry_modules`. The [Component](/dagster/component) resolves model and partition references under the project’s root package. If an editable install fails to import, use `uv sync --no-editable` and `uv run --no-editable`.

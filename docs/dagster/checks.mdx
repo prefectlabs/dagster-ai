@@ -1,15 +1,13 @@
 ---
 title: "Asset checks"
-description: "Validate model predictions before downstream use."
+description: "Stop an incorrect prediction from reaching a downstream asset."
 ---
 
-A **prediction** is a value in a dataset. An **asset check** evaluates whether that dataset meets a requirement. For example, a model can predict that a speaker accepted a task. A check can compare that prediction with an independently labeled example.
+A meeting transcript can mention a task that nobody agreed to do. Before adding it to a reminder queue, use a **blocking asset check** to catch cases where the model mistook a suggestion for a promise.
 
-## Blocking checks
+## Compare predictions with reviewed answers
 
-A blocking Dagster check prevents downstream assets from running when it fails with error severity. This is useful when an incorrect prediction could trigger an action.
-
-The [sample transcript](/start/demo) includes a suggestion that Liv prepare a migration plan. The reference labels identify Liv as the proposed owner and record that she never agreed. This check compares the predicted acceptance values with the labels for that particular call.
+In the [sample call](/start/demo), someone suggests that Liv prepare a migration plan. She never agrees. The expected answer for her task is `False`. This check compares the model’s answers with independent labels for that call.
 
 ```python {4,9}
 import dagster as dg
@@ -24,16 +22,16 @@ def accepted_tasks(follow_ups: list[Commitment]):
     return dg.AssetCheckResult(passed=passed)
 ```
 
-Register checks with `dg.Definitions(asset_checks=[...])` alongside the assets. The example project also verifies the [source citations](/modeling/sources) and selects the reference labels for the current account and transcript version.
+Register the check in `dg.Definitions(asset_checks=[...])` alongside your assets. A failed blocking check with error severity stops downstream steps. In the demo, the check also verifies [citations](/modeling/sources) and selects labels for the account and transcript version being tested.
 
-## Failure history
+## Inspect a failure
 
-Open [the acceptance check](http://127.0.0.1:3137/assets/follow_ups?view=checks) in the running demo and select **Execution history**. The failed evaluation includes the expected and observed values. Its run shows which downstream steps Dagster blocked.
+In the running demo, open the [acceptance check](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. Choose the failed evaluation to see which steps Dagster blocked.
 
-![Dagster shows one failed acceptance check between successful runs](/images/check.png)
+![One failed acceptance check between two successful runs](/images/check.png)
 
-Open the failed row’s metadata and select **Show Markdown**. For Liv, the expected value is `False` and the prediction is `True`. The quotation shows that Marco made the suggestion.
+In the failed row’s metadata, choose **Show Markdown**. The model predicted `True` for Liv. The quote shows who actually made the suggestion.
 
-![Reference comparison for the three candidates, including the error for Liv](/images/evidence.png)
+![Expected and observed acceptance for three tasks, including the incorrect prediction for Liv](/images/evidence.png)
 
-The project retains the failed materialization for diagnosis. Only a [checked version](/dagster/storage) can supply reminders to an agent. The comparison includes synthetic quotes for demonstration. Keep production evidence in access-controlled storage.
+The failed materialization is still available for diagnosis. Only an [approved version](/dagster/storage) can supply reminders to an agent. These quotes are synthetic. Keep real evidence in access-controlled storage.

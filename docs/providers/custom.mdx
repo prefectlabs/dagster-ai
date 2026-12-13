@@ -1,17 +1,15 @@
 ---
 title: "Local classifiers"
-description: "Python adapters for existing classifiers and business rules."
+description: "Use an existing classifier or a Python rule as a decision model."
 ---
 
-A **decision adapter** connects an existing classifier to Dagster AI. It declares its supported operations and implements `invoke`. Providers supported by [Pydantic AI](/providers/generation) accept model IDs directly.
+Wrap your classifier in a `DecisionAdapter` to use it with `ai.classify()` and [decision fields](/modeling/routing). If your provider already supports [Pydantic AI decision models](/providers/generation#decision-models), you can give the resource its model ID directly.
 
-## Team routing
+## Route tasks by keyword
 
-The classifier below reads the text of a task. It chooses the security team when the word “security” appears and sends everything else to general review. Echoing the request key lets the client match each reply to its input when several calls run at once.
+The rule below sends security tasks to a specialist and everything else to general review. Declare the operation it supports, implement `invoke` and register the adapter as `"teams"`. Returning the request key lets Dagster AI match each reply to its input when calls finish out of order.
 
-Register the classifier under a name in `AI.adapters`. You can then use that name anywhere you would supply a classification model.
-
-```python {6,9,13}
+```python {6,13}
 from dagster_ai import AI, DecisionAdapter, Reply
 
 class TeamRouter(DecisionAdapter):
@@ -27,6 +25,7 @@ class TeamAI(AI):
         return {"teams": TeamRouter("1", estimated_cost=0.0)}
 
 ai = TeamAI(decision_model="teams")
+
 print(ai.classify("Security packet", choices=["security", "other"]))
 ```
 
@@ -34,14 +33,21 @@ print(ai.classify("Security packet", choices=["security", "other"]))
 security
 ```
 
-A direct call puts the input in `request.state["text"]`. For a [decision on a field](/modeling/routing), the keys in `state` are the names you allowed. If you supply `["task"]`, read `request.state["task"]` instead.
+For a direct call, read `request.state["text"]`. For a field decision, read the names allowed by `field_inputs`. For example, `["task"]` puts the description in `request.state["task"]`.
 
-## Adapter behavior
+## Return an answer
 
-Use a new revision when you change the rule, model weights, parameters or endpoint. That lets the [cache](/operations/provenance) recognize which answers it can still use. Unknown token counts and prices should stay `None`.
+| Operation | What to put in `Reply.value` |
+| --- | --- |
+| `decide` | A Boolean or the probability of yes |
+| `classify` | One of the supplied choices |
+| `label` | A mapping with an answer for every option |
+| `score` | A number between zero and the highest level index |
 
-For a Boolean, return a Boolean or the probability of yes. For labels, return a mapping with a separate answer for every option. A provider can explicitly abstain with `None`. See [request and reply fields](/reference/types) for the full contract.
+Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings. For choices and scores, include `confidence` when available. The [reply reference](/reference/types) also covers total and separate token counts. Leave unknown usage and prices as `None`.
 
-For [scoring](/functions/score), explicitly include `"score"` in `capabilities`. Return a number between zero and the highest level index. Optional probabilities use the level indices as string keys. For scores and choices, supply `confidence` if the model reports it. Report token totals or the separate input and output counts when known.
+## Keep responses current
 
-Adapters run as trusted Python code. Declare `external = True` for a network service, honor the request timeout and raise `TransientError` only for a retryable failure. The client can stop waiting for a thread, but the adapter must stop its own network request.
+Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/provenance) uses the revision to identify reusable answers.
+
+Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.

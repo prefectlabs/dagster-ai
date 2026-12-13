@@ -1,9 +1,9 @@
 ---
 title: "Client configuration"
-description: "Defaults and overrides for the Python client and Dagster resource."
+description: "Set model defaults, access rules and execution limits on the AI resource."
 ---
 
-`AI` stores the [model IDs](/providers/generation), data access rules and execution limits for a group of operations. In Dagster, register the same client as a [resource](/dagster/assets#resources).
+Pass settings to `AI` once and share that client across calls. In Dagster, register it as a [resource](/dagster/assets#resources). Here a decision model handles labels and the client can make at most ten requests.
 
 ```python {4,5}
 from dagster_ai import AI
@@ -14,6 +14,7 @@ ai = AI(
     concurrency=2,
     timeout=5.0,
 )
+
 print(ai.label("Security review", labels=["security", "pricing"]))
 ```
 
@@ -22,6 +23,8 @@ print(ai.label("Security review", labels=["security", "pricing"]))
 ```
 
 ## Model settings
+
+Set only the [models](/providers/generation) you use. There’s no implicit LLM. A [field override](/modeling/routing) takes priority over a default. At the same level, a setting on the call takes priority over the client.
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
@@ -37,7 +40,7 @@ print(ai.label("Security review", labels=["security", "pricing"]))
 | `retry_uncertain` | `False` | Allow an approved fallback to answer an unresolved decision |
 | `threshold` | `0.90` | Boolean and per-label cutoff in the interval (0.5, 1] |
 
-A [field override](/modeling/routing) takes precedence over a default model. A call can override a client setting at the same level. It can narrow a field’s permitted inputs or raise the direct decision threshold.
+A call can narrow the fields a model sees or raise the threshold for a direct decision.
 
 ## Data access and storage
 
@@ -53,14 +56,18 @@ A [field override](/modeling/routing) takes precedence over a default model. A c
 | `cache_epoch` | `"1"` | Change to invalidate cached responses |
 | `prompt_version` | `"1"` | Version of shared instructions |
 
-`ai.for_partition(account)` builds a client for a single account. Clients with an existing account restriction reject attempts to switch accounts. The calling application remains responsible for [authorization](/operations/privacy).
+Use `ai.for_partition(account)` for a client restricted to one account. A client already bound to an account rejects a switch to another one. Your application still needs to [authorize the caller](/operations/privacy).
 
 ## Execution limits
 
-`concurrency=4` limits parallel adapter calls. `timeout=30.0` limits the wait in seconds per attempt. `retries=0` disables automatic retries. The [cost reference](/operations/costs) covers rows, requests, bytes, tokens and spend.
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `concurrency` | `4` | Maximum simultaneous adapter calls |
+| `timeout` | `30.0` | Seconds to wait per attempt |
+| `retries` | `0` | Extra attempts after a transient failure |
 
-`ai.with_limits(max_requests=4)` creates a client with tighter limits and fresh counters. It rejects increases to configured ceilings. Each client has an independent allowance. Enforce a shared budget outside the client for multiple jobs.
+`ai.with_limits(max_requests=4)` returns a client with tighter limits and fresh counters. You can’t raise a configured ceiling this way. Each client has its own allowance, so enforce shared budgets across jobs separately. See [costs and limits](/operations/costs) for rows, bytes, requests, tokens and estimated spend.
 
 ## Dagster run configuration
 
-The [demo](/start/demo) exposes the Boolean setting `ops.reminder_queue.config.overdue_only`. It must agree with the current policy stored for that account. The demo changes the stored policy before running the queue. Keep credentials and model permissions in deployment configuration.
+The [customer demo](/start/demo) exposes `ops.reminder_queue.config.overdue_only` as a Boolean run setting. It must agree with the current policy for the account. The demo updates that policy before running the queue. Keep credentials and model permissions in deployment configuration.
