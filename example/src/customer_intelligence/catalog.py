@@ -17,7 +17,11 @@ def home():
 
 
 def client():
-    return AI(embedding_model="fixture:tickets-v1", cache_path=str(home() / "predictions.db"))
+    return AI(
+        decision_model="fixture:decisions-v1",
+        embedding_model="fixture:tickets-v1",
+        cache_path=str(home() / "predictions.db"),
+    )
 
 
 class Inbox(dg.IOManager):
@@ -37,17 +41,22 @@ inbox = dg.SourceAsset("inbox", io_manager_key="inbox_io")
 
 
 @dg.asset(kinds={"duckdb", "search"})
-def search_index(searchable_tickets):
+def search_index(searchable_tickets, ticket_topics):
     """Persist text and document vectors for a separate query process."""
+    topics = {row["id"]: row["topics"] for row in ticket_topics}
+    if len(topics) != len(ticket_topics) or sorted(topics) != sorted(
+        row["id"] for row in searchable_tickets
+    ):
+        raise ValueError("Refresh the topic and embedding branches for the same tickets")
     with duckdb.connect(str(home() / "catalog.duckdb")) as db:
         db.begin()
         db.execute(
-            "CREATE OR REPLACE TABLE tickets(id INTEGER, question VARCHAR, embedding FLOAT[4], space VARCHAR)"
+            "CREATE OR REPLACE TABLE tickets(id INTEGER, question VARCHAR, embedding FLOAT[4], space VARCHAR, topics VARCHAR[])"
         )
         db.executemany(
-            "INSERT INTO tickets VALUES (?, ?, ?, ?)",
+            "INSERT INTO tickets VALUES (?, ?, ?, ?, ?)",
             [
-                (row["id"], row["question"], row["embedding"], row["space"])
+                (row["id"], row["question"], row["embedding"], row["space"], topics[row["id"]])
                 for row in searchable_tickets
             ],
         )

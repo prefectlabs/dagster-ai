@@ -10,6 +10,7 @@ from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGener
 from .client import AI, Extraction, Input, T, V, _client, chunk
 from .component import ExtractComponent, extraction_asset, report
 from .components.embed import EmbedComponent
+from .components.label import LabelComponent
 from .components.redact import RedactComponent
 from .plan import Rubric
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector, Text
@@ -379,4 +380,11 @@ __all__ = [
     "label",
     "embed",
 ]
-__all__ += ["EmbedComponent", "RedactComponent", "ExtractComponent", "extraction_asset", "report"]
+__all__ += [
+    "EmbedComponent",
+    "LabelComponent",
+    "RedactComponent",
+    "ExtractComponent",
+    "extraction_asset",
+    "report",
+]
