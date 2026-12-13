@@ -112,3 +112,21 @@ attributes:
   - security
   output_column: topics
 ```
+
+## Decide
+
+[Decide](/functions/decide) adds a Boolean column you can use to filter rows. A **decision model** estimates the probability of yes. Enable `nullable` to send uncertain answers to a review queue. Otherwise, an unresolved answer fails the asset.
+
+For example, a team can schedule reminders for people who agreed to send a report. The example writes `False`, null and `True` for a refusal, an uncertain reply and a commitment. The optional `p_yes` column lets you inspect the probability behind each answer.
+
+```yaml
+type: dagster_ai.DecideComponent
+attributes:
+  asset_key: agreements
+  upstream_asset_key: replies
+  input_column: text
+  question: Did the speaker agree to send the report?
+  output_column: agreed
+  nullable: true
+  probability_column: p_yes
+```
