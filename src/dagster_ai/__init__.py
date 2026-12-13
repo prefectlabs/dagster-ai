@@ -20,7 +20,6 @@ from .components.prompt import PromptComponent
 from .components.redact import RedactComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
-from .plan import Rubric
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector, Text
 from .retrieval import Passage, pack, retrieve
 from .telemetry import metadata_for
@@ -41,6 +40,9 @@ from .types import (
     Unresolved,
     Vector,
 )
+
+# Compatibility for the original explicit import. New code uses dagster_ai.types.
+from .types import Rubric as Rubric
 
 
 @overload
@@ -356,7 +358,6 @@ __all__ = [
     "pack",
     "retrieve",
     "Decision",
-    "Rubric",
     "score",
     "cast",
     "summarize",

@@ -23,7 +23,7 @@ Check `Decision[T].resolved` before using `value`. A resolved Boolean can be `Fa
 
 The remaining fields are `model`, `cached`, `p_yes`, `confidence` and `probabilities`. See [confidence and review](/providers/decisions) for which signals each operation returns.
 
-To put a [decision score](/functions/score) in a record, use `Annotated[float, Rubric("low", "medium", "high")]`. The levels are ordered and start at zero.
+To put a [decision score](/functions/score) in a record, import `Rubric` from `dagster_ai.types` and annotate the field with `Annotated[float, Rubric("low", "medium", "high")]`. The levels are ordered and start at zero.
 
 ## Provider adapters
 

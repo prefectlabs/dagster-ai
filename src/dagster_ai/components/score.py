@@ -3,7 +3,7 @@ from typing import Annotated
 import dagster as dg
 from pydantic import model_validator
 
-from ..plan import Rubric
+from ..types import Rubric
 from .base import ComponentScaffolder, control
 from .decisions import ConfidenceColumn
 

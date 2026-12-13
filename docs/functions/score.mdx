@@ -60,10 +60,11 @@ When a score belongs on a record, put the scale in the field definition. Annotat
 
 Here the ticket already contains everything the decision model needs to rate severity. Adding the field takes zero LLM calls.
 
-```python {11}
+```python {12}
 from typing import Annotated
 from pydantic import BaseModel, Field
-from dagster_ai import AI, Rubric
+from dagster_ai import AI
+from dagster_ai.types import Rubric
 
 class Ticket(BaseModel):
     text: str
