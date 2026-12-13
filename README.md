@@ -2,9 +2,11 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-**AI operations for data pipelines.** Extract action items from calls, classify support tickets, and build semantic search indexes in ordinary Dagster assets.
+**Extract, classify, and summarize belong in the same vocabulary as filter, join, and aggregate.**
 
-Dagster AI brings the Python operations we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin) into Dagster. Each asset records which models ran, how many tokens they used, and how long they took.
+[Marvin](https://github.com/PrefectHQ/marvin) gave common language model tasks a name and a return type. Dagster AI builds on that idea with [twelve AI operations](docs/functions/overview.mdx) you can use in [Python assets](docs/dagster/assets.mdx) or configure as [Dagster Components](docs/dagster/catalog.mdx).
+
+Take a support ticket. Use `classify` to pick one team to answer it, `label` to find every topic it mentions, or `extract` to get a record for each product. You choose the model, decide when to send uncertain answers for review, and track usage on each asset.
 
 ## Build a context pipeline
 
