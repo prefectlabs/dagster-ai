@@ -4,13 +4,13 @@ sidebarTitle: "Semantic search"
 description: "Add an embedding column to a ticket table and search it from a second process."
 ---
 
-A support agent searching for *past invoices* should find a question about *billing history*. The [quickstart](/start/extraction) prepares redacted ticket text and topics. The `ticket_index` asset in `example/ticket_search.py` combines both datasets in DuckDB and adds one [embedding](/modeling/embeddings) per row.
+A support agent searching for *past invoices* should find a question about *billing history*. The [quickstart](/start/extraction) prepares redacted ticket text and topics. The `ticket_embeddings` asset creates a vector for each cleaned ticket. The `ticket_index` asset writes the text, topics and vectors to DuckDB.
 
-![The tickets and ticket_topics assets feed a materialized DuckDB ticket_index](/images/ticketgraph.png)
+![The tickets asset feeds topic labeling and embedding in parallel. DuckDB stores the search index.](/images/ticketgraph.png)
 
 ## Build the table
 
-Run these commands from the repository root. The first command selects a dedicated Dagster instance for this example. The second materializes all three assets and creates `example/.state-tickets/tickets.duckdb`.
+Run these commands from the repository root. The first command selects a dedicated Dagster instance for this example. The second materializes all four assets and creates `example/.state-tickets/tickets.duckdb`.
 
 ```bash
 source example/tickets.sh
@@ -59,13 +59,13 @@ DuckDB scans both rows. The embedding column supports similarity search without 
 
 ## Inspect the run
 
-Start Dagster from the same shell and open [Lineage](http://127.0.0.1:3138/asset-groups). Select [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) to inspect its table preview and model calls.
+Start Dagster from the same shell and open [Lineage](http://127.0.0.1:3138/asset-groups). Select [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) to see the table. Open [ticket_embeddings → Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) to inspect model calls.
 
 ```bash
 uv run --no-editable dagster dev \
   -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-Materialize `ticket_index` again. The example stores successful embeddings in SQLite, so the next run reports **two cache hits and zero embedding calls**. The input assets remain available through Dagster’s filesystem I/O manager.
+Materialize `ticket_embeddings` again. The example stores successful embeddings in SQLite, so the next run reports **two cache hits and zero embedding calls**. Dagster loads the stored `tickets` asset through its filesystem I/O manager. To change the topics, materialize `ticket_topics` and `ticket_index` together. This reuses the vectors. Refresh all four assets when you change the input tickets.
 
 To use your own data, replace the local fixture in `client()` with an approved [Pydantic AI embedding model](/modeling/embeddings#model-compatibility) and rebuild the table. Remove the synthetic row preview before processing private tickets.

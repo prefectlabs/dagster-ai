@@ -1,16 +1,19 @@
 ---
-title: "Jev"
-description: "Boolean decisions, classification and labeling with TypeSafe’s decision models."
+title: "Jev through Pydantic AI"
+sidebarTitle: "Jev decision models"
+description: "Use TypeSafe’s Jev for Boolean decisions, classification, labeling and scoring."
 ---
 
-[Jev](https://pydantic.dev/docs/ai/models/typesafe/) answers questions about supplied data. Dagster Context calls it through Pydantic AI’s `DecisionModel` interface. A single client can use Jev for every decision or select it for specific fields.
+[Jev](https://pydantic.dev/docs/ai/models/typesafe/) is a decision model available through [Pydantic AI](/providers/generation). Use a TypeSafe model ID in the same `AI` resource you use for generation and embeddings. A single client can use Jev for every decision or select it for specific fields.
 
 | Python operation | Jev request | Result |
 | --- | --- | --- |
-| `decide` | One Noul question | Probability of yes, converted to a Boolean |
-| `classify` | One Choice question | Exactly one option |
+| `decide` | One Noul question | Probability of yes, converted to a Boolean or `None` with `nullable=True` |
+| `classify` with categories | One Choice question | Exactly one option |
 | `label` | One Noul question per label in a single request | Every applicable label |
 | [`score`](/functions/score) | One Score question with ordered levels | Expected score |
+
+Passing `bool` to [`classify`](/functions/classify#boolean-classification) uses the same Noul question as `decide`.
 
 ## Model selection
 
@@ -36,7 +39,7 @@ team classify
 topics label
 ```
 
-For live execution, supply `TYPESAFE_API_KEY` in the worker environment. Calling `ai.enrich(candidate, Reviewed)` submits the three questions. Use a pinned revision when calibrating a [threshold](/providers/decisions#uncertainty).
+For live execution, install `pydantic-ai-slim[typesafe]` and supply `TYPESAFE_API_KEY` in the worker environment. Calling `ai.enrich(candidate, Reviewed)` submits the three questions. Use a pinned revision when calibrating a [threshold](/providers/decisions#uncertainty).
 
 ## Per-field models
 

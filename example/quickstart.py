@@ -1,30 +1,31 @@
+from collections import Counter
+
 import dagster as dg
 
-from dagster_context import AI, redact
+from dagster_context import AI
 
 
-@dg.asset
-def tickets():
+@dg.asset(kinds={"python", "redaction"})
+def tickets(ai: AI):
+    """Remove customer contact details."""
     inbox = [
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return redact(inbox)
+    return ai.redact(inbox)
 
 
-@dg.asset
-def ticket_topics(tickets):
-    ai = AI(
-        decision_model="fixture:decisions-v1",
-        require_redaction=True,
-    )
+@dg.asset(kinds={"AI", "label"})
+def ticket_topics(tickets, ai: AI):
+    """Label tickets by topic."""
     return ai.label(tickets, ["billing", "pricing", "security"])
 
 
 if __name__ == "__main__":
-    from collections import Counter
-
-    result = dg.materialize_to_memory([tickets, ticket_topics])
+    result = dg.materialize_to_memory(
+        [tickets, ticket_topics],
+        resources={"ai": AI(decision_model="fixture:decisions-v1", require_redaction=True)},
+    )
     for ticket in result.output_for_node("tickets"):
         print(ticket)
     topics = result.output_for_node("ticket_topics")

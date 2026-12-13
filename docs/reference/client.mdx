@@ -41,10 +41,14 @@ Each function accepts a string, a [`Source`](/reference/types) or an iterable of
 | --- | --- | --- |
 | `decide(inputs, question)` | `bool` | Answer one explicit question |
 | `classify(inputs, choices)` | `T` | Select one declared choice |
+| `decide(inputs, question, nullable=True)` | `bool` or `None` | Keep unresolved answers separate from refusals |
+| `classify(inputs, choices, nullable=True)` | `T` or `None` | Return one choice or abstain |
 | `label(inputs, labels)` | `list[T]` | Return all applicable labels in vocabulary order |
 | `score(inputs, levels)` | `float` | Expected score on two or more ordered levels starting at zero |
 
-Pass a sequence of strings, a string enum class, a string `Literal` or a sequence of objects with a `key` function. Each projected key must be a distinct nonblank string. `classify` and `label` return [the original objects](/functions/classify). Scoring takes a sequence of unique level descriptions.
+For [Boolean classification](/functions/classify#boolean-classification), pass `bool` as the choices argument and supply a question or instructions. This uses the same threshold and decision route as `decide`.
+
+For categories, pass a sequence of strings, a string enum class, a string `Literal` or a sequence of objects with a `key` function. Each projected key must be a distinct nonblank string. `classify` and `label` return [the original objects](/functions/classify). Scoring takes a sequence of unique level descriptions.
 
 All four operations accept `question`, `instructions`, `model`, `fallback`, `retry_uncertain` and `details`. Use `threshold` for Boolean and label probabilities or `min_confidence` for classifications and scores. With `details=True` the return type becomes `Decision[T]` for the corresponding result type, or a list of those objects. See [confidence and review](/providers/decisions).
 

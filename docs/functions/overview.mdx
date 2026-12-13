@@ -36,7 +36,7 @@ The local example matches words in the ticket. A deployed model can use `instruc
 | All mentions of an entity | [`extract`](/modeling/fields) | A list of `T` |
 | One owner | [`classify`](/functions/classify) | A supplied choice |
 | All applicable topics | [`label`](/functions/label) | A subset in the original order |
-| An answer to a yes-or-no question | [`decide`](/functions/decide) | A Boolean |
+| An answer to a yes-or-no question | [`decide`](/functions/decide) | A Boolean, optionally `None` for review |
 | Severity on an ordered scale | [`score`](/functions/score) | A number |
 | More columns on an existing record | [`enrich`](/start/decisions) | An extended record |
 | A shorter description | [`summarize`](/functions/summarize) | A string |

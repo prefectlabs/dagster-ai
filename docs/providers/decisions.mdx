@@ -26,6 +26,29 @@ Send to review
 0.0 {'billing': 0.5, 'support': 0.5}
 ```
 
+## Yes, no or uncertain
+
+When deciding whether to send a reminder, a confident refusal and a vague reply require different actions. A [nullable decision](/functions/decide) lets you route the vague replies to a person without losing the other results.
+
+```python {5,6}
+from dagster_context import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+messages = ["No.", "I’m unsure.", "I’ll send it."]
+question = "Did the speaker commit to sending it?"
+answers = ai.decide(messages, question, nullable=True)
+review = [
+    text for text, answer in zip(messages, answers) if answer is None
+]
+print(answers)
+print(review)
+```
+
+```text Output
+[False, None, True]
+['I’m unsure.']
+```
+
 ## What the numbers mean
 
 | Operation | Signal | What it measures |
@@ -40,11 +63,11 @@ A probability of yes of 0.02 is strong support for **no**. [Jev](https://docs.ty
 
 ## Uncertainty
 
-For `decide` and `label`, the default `threshold=0.90` maps probabilities of 0.90 or above to yes and 0.10 or below to no. Anything in between leaves the answer unresolved. A single unresolved label leaves the set unresolved.
+For `decide`, `classify` with `bool` and `label`, the default `threshold=0.90` maps probabilities of 0.90 or above to yes and 0.10 or below to no. Anything in between leaves the answer unresolved. A single unresolved label leaves the set unresolved.
 
-For `classify` and `score`, `min_confidence` is optional. If set, a missing confidence or a value below the cutoff leaves the answer unresolved. A call can tighten the client’s cutoff. Changing it reuses the cached response. Calibrate the cutoff on reviewed examples for the model and task you plan to deploy.
+For categorical `classify` and `score`, `min_confidence` is optional. If set, a missing confidence or a value below the cutoff leaves the answer unresolved. A call can tighten the client’s cutoff. Changing it reuses the cached response. Calibrate the cutoff on reviewed examples for the model and task you plan to deploy.
 
-A detailed result has `value=None`, `resolved=False` and a `reason` when the model abstains or misses a cutoff. Ordinary calls raise `Unresolved`. A nullable record field stores `None`. A malformed response or failed request raises an [execution error](/operations/failures).
+A detailed result has `value=None`, `resolved=False` and a `reason` when the model abstains or misses a cutoff. Ordinary calls raise `Unresolved`. With `nullable=True`, `decide` and `classify` return `None` for each unresolved input. A nullable record field stores `None`. A malformed response or failed request raises an [execution error](/operations/failures).
 
 ## A second opinion
 

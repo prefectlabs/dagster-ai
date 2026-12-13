@@ -59,7 +59,7 @@
             ]
           },
           {
-            "group": "Model providers",
+            "group": "Model configuration",
             "pages": [
               "providers/generation",
               "providers/jev",

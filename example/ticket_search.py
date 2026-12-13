@@ -8,7 +8,7 @@ import dagster as dg
 import duckdb
 from quickstart import ticket_topics, tickets
 
-from dagster_context import AI, ConfigurationError
+from dagster_context import AI, ConfigurationError, Source
 
 ROOT = Path(os.environ.get("TICKET_HOME", Path(__file__).parent / ".state-tickets"))
 DATABASE = ROOT / "tickets.duckdb"
@@ -17,16 +17,26 @@ DATABASE = ROOT / "tickets.duckdb"
 def client():
     return AI(
         require_redaction=True,
+        decision_model="fixture:decisions-v1",
         embedding_model="fixture:tickets-v1",
         cache_path=str(ROOT / "embeddings.sqlite"),
     )
 
 
-@dg.asset(kinds={"duckdb"})
-def ticket_index(context, tickets, ticket_topics):
-    """Support tickets with topic labels and a vector for similarity search."""
-    ai = client()
-    vectors = ai.embed(tickets)
+@dg.asset(kinds={"AI", "embed"})
+def ticket_embeddings(tickets, ai: AI):
+    """Create a vector for each ticket."""
+    return ai.embed(tickets)
+
+
+@dg.asset(kinds={"duckdb", "search"})
+def ticket_index(context, tickets, ticket_topics, ticket_embeddings):
+    """Search tickets by meaning."""
+    vectors = ticket_embeddings
+    if any(
+        vec.source_id != Source.local(text).id for text, vec in zip(tickets, vectors, strict=True)
+    ):
+        raise ConfigurationError("Refresh ticket embeddings before rebuilding the index.")
     rows = [
         (text, topics, vector.values, vector.space)
         for text, topics, vector in zip(tickets, ticket_topics, vectors, strict=True)
@@ -77,8 +87,9 @@ def search(text: str) -> str | None:
         return row[0] if row else None
 
 
-assets = [tickets, ticket_topics, ticket_index]
-defs = dg.Definitions(assets=assets)
+assets = [tickets, ticket_topics, ticket_embeddings, ticket_index]
+resources = {"ai": client()}
+defs = dg.Definitions(assets=assets, resources=resources)
 
 
 if __name__ == "__main__":
@@ -89,7 +100,7 @@ if __name__ == "__main__":
             if os.getenv("DAGSTER_HOME")
             else dg.DagsterInstance.ephemeral() as instance
         ):
-            result = dg.materialize(assets, instance=instance)
+            result = dg.materialize(assets, resources=resources, instance=instance)
             print(f"{result.output_for_node('ticket_index')} tickets indexed")
     else:
         print(search(" ".join(sys.argv[1:])) or "No match")

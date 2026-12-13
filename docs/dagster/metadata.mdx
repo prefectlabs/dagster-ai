@@ -16,16 +16,18 @@ This run uses Pydantic AI’s built-in test model. Its token counts are simulate
 
 Dagster stores the counters on the asset. Tests and other tools can read them from the same event the UI displays. In this example a single ticket gets two labels in one request.
 
-```python {7,10,11}
+```python {6,10}
 import dagster as dg
 from dagster_context import AI
 
 @dg.asset
-def topics():
-    ai = AI(decision_model="fixture:decisions-v1")
+def topics(ai: AI):
     return ai.label("Billing and pricing", ["billing", "pricing"])
 
-run = dg.materialize_to_memory([topics])
+run = dg.materialize_to_memory(
+    [topics],
+    resources={"ai": AI(decision_model="fixture:decisions-v1")},
+)
 event = run.asset_materializations_for_node("topics")[0]
 print(event.metadata["ai/model_calls"].value)
 print(event.metadata["ai/decisions"].value)

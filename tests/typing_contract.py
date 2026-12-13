@@ -49,3 +49,12 @@ def verify_redaction(ai: AI, source: Source) -> None:
     assert_type(ai.redact(["contact"]), list[str])
     assert_type(ai.redact([source], detector="pii", question="Private?"), list[Source])
     assert_type(redact("contact", detector="pii"), str)
+
+
+def verify_nullable(ai: AI, source: Source) -> None:
+    assert_type(ai.decide("one", "ok?", nullable=True), bool | None)
+    assert_type(ai.decide([source], "ok?", nullable=True), list[bool | None])
+    assert_type(ai.classify("one", bool, question="ok?", nullable=True), bool | None)
+    assert_type(ai.classify([source], ["a", "b"], nullable=True), list[str | None])
+    assert_type(decide(["x"], "ok?", nullable=True), list[bool | None])
+    assert_type(classify("x", ["a"], nullable=True), str | None)
