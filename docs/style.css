@@ -21,3 +21,47 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   color: #ff7bb6 !important;
   background-color: rgb(247 37 133 / 13%);
 }
+
+/* Keep each operation and its Python return type together on narrow screens. */
+@media (max-width: 720px) {
+  .operation-comparison table,
+  .operation-comparison tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .operation-comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .operation-comparison tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.25rem;
+    padding: 0.75rem 0;
+  }
+
+  .operation-comparison tbody td {
+    padding: 0;
+    border: none;
+  }
+
+  .operation-comparison td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .operation-comparison td:nth-child(3)::before {
+    content: "→ ";
+  }
+
+  .operation-comparison td:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+}
