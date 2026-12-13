@@ -1,0 +1,9 @@
+type: dagster_ai.DecideComponent
+attributes:
+  asset_key: agreements
+  upstream_asset_key: replies
+  input_column: text
+  question: Did the speaker agree to send the report?
+  output_column: agreed
+  nullable: true
+  probability_column: p_yes

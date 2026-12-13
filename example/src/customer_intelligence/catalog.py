@@ -85,10 +85,17 @@ def search(phrase):
         ).fetchone()
 
 
+@dg.asset
+def replies():
+    return [{"text": s} for s in ["No, I can’t.", "I’m unsure.", "I’ll send the report."]]
+
+
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
-    dg.Definitions(assets=[inbox, search_index], resources={"ai": client(), "inbox_io": Inbox()}),
+    dg.Definitions(
+        assets=[inbox, replies, search_index], resources={"ai": client(), "inbox_io": Inbox()}
+    ),
 )
 
 

@@ -26,3 +26,21 @@ class DecisionColumn(ColumnAsset):
             fallback=self.fallback,
             retry_uncertain=self.retry_uncertain or None,
         )
+
+
+class ReviewColumn(DecisionColumn):
+    nullable: Annotated[bool, control("Allow unresolved answers")] = False
+
+    def project_answers(self, decisions, metric):
+        from ..types import Unresolved
+
+        include_metric = len(self.output_names()) == 2
+        results = []
+        for decision in decisions:
+            if not decision.resolved and not self.nullable:
+                raise Unresolved("required answer unresolved")
+            row = (
+                (decision.value, getattr(decision, metric)) if include_metric else (decision.value,)
+            )
+            results.append(row)
+        return results
