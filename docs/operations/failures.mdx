@@ -10,7 +10,7 @@ An empty list from `extract` means the operation succeeded and found no matches.
 | Condition | Result | Recommended action |
 | --- | --- | --- |
 | No matching records | `[]` | Validate and publish the empty result |
-| Model abstains | `None` on nullable fields or with `nullable=True` on [decide](/functions/decide) and [classify](/functions/classify). Required answers raise `Unresolved` | Route the record for review |
+| Model abstains | `None` on nullable fields or with `nullable=True` on [decide](/functions/decide) and [classify](/functions/classify). Required answers raise `Unresolved` | [Route the record for review](/recipes/human-review) |
 | Explicit `"uncertain"` category | Valid classification | Apply the policy for that category |
 | Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
 | Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |

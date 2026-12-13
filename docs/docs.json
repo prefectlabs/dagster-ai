@@ -103,11 +103,17 @@
             ]
           },
           {
-            "group": "Other datasets",
+            "group": "Customer support",
             "pages": [
-              "recipes/semantic-search",
-              "recipes/private-notes",
               "recipes/tickets",
+              "recipes/human-review",
+              "recipes/semantic-search",
+              "recipes/private-notes"
+            ]
+          },
+          {
+            "group": "Contracts",
+            "pages": [
               "recipes/contracts"
             ]
           }

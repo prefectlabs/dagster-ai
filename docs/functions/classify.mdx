@@ -49,6 +49,8 @@ print(teams)
 
 Here the sample model splits its vote evenly when it sees “unsure.” `"other"` is a routing decision. `None` means the ticket still needs one. [Inspect the probabilities](/providers/decisions) before choosing a cutoff for your own data.
 
+The [human review recipe](/recipes/human-review) saves those tickets for a reviewer and picks up their decisions in a later Dagster run.
+
 ## Boolean classification
 
 For a yes-or-no question you can pass `bool` as the set of choices. This calls [decide](/functions/decide), which uses the probability of “yes.” `threshold` sets the probability required to accept either answer.
