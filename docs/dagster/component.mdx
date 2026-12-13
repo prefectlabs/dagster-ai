@@ -31,7 +31,7 @@ uv run dg scaffold defs \
   dagster_ai.ExtractComponent extraction
 ```
 
-The scaffold uses `root_module` to fill in `defs/extraction/defs.yaml`. Point the model and partition paths at objects in your package. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
+The scaffold starts with the [unpartitioned catalog example](/dagster/catalog#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
 
 ## Try the example
 
