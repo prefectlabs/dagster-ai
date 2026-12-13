@@ -44,3 +44,11 @@ class ReviewColumn(DecisionColumn):
             )
             results.append(row)
         return results
+
+
+class ConfidenceColumn(ReviewColumn):
+    min_confidence: Annotated[float | None, control("Minimum confidence", advanced=True)] = None
+    confidence_column: Annotated[str, control("Confidence column", advanced=True)] = ""
+
+    def output_names(self):
+        return [self.output_column] + ([self.confidence_column] if self.confidence_column else [])

@@ -1,0 +1,13 @@
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  choices:
+  - billing
+  - security
+  - other
+  output_column: team
+  min_confidence: 0.8
+  confidence_column: confidence
+  nullable: true
