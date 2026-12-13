@@ -1,6 +1,5 @@
 """Use actual Dagster runs for the tutorial, then query the durable table in new processes."""
 
-import os
 import runpy
 import subprocess
 import sys
@@ -17,10 +16,6 @@ ROOT = Path(__file__).parents[1]
 
 @pytest.fixture
 def tickets(tmp_path):
-    home = tmp_path / "home"
-    home.mkdir()
-    (home / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
-    env = dict(os.environ, TICKET_HOME=str(tmp_path), DAGSTER_HOME=str(home))
 
     def run(*args):
         return subprocess.run(
@@ -28,7 +23,6 @@ def tickets(tmp_path):
             check=True,
             capture_output=True,
             text=True,
-            env=env,
             timeout=60,
         ).stdout.strip()
 
@@ -77,12 +71,9 @@ def test_embedding_modes():
         ai.embed("x", input_type="invalid")
 
 
-def test_topic_refresh_reuses_stored_embeddings(tmp_path, monkeypatch):
+def test_topic_refresh_reuses_stored_embeddings(monkeypatch):
     """The search table can change topics without a second vector request."""
     monkeypatch.syspath_prepend(str(ROOT / "example"))
-    monkeypatch.setenv("TICKET_HOME", str(tmp_path))
-    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
-    (tmp_path / "dagster.yaml").write_text("telemetry:\n  enabled: false\n")
     project = runpy.run_path(str(ROOT / "example/ticket_search.py"))
     resources = project["resources"]
     with dg.DagsterInstance.get() as instance:

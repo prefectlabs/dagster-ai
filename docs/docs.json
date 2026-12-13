@@ -33,6 +33,7 @@
               "modeling/embeddings",
               "start/decisions",
               "modeling/fields",
+              "functions/generate",
               "functions/label",
               "functions/prompt",
               "functions/redact",
@@ -56,6 +57,7 @@
               "start/demo",
               "dagster/storage",
               "dagster/checks",
+              "dagster/testing",
               "dagster/component"
             ]
           },

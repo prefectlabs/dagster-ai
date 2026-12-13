@@ -20,7 +20,7 @@ def ticket_summaries(ai: AI):
 
 def probe():
     # Pydantic AI's built-in test model estimates tokens and emits placeholder output.
-    ai = AI(llm="test", allow_external=True, allowed_models=["test"])
+    ai = AI(llm="test")
     with (
         models.override_allow_model_requests(False),
         dg.DagsterInstance.get()

@@ -27,6 +27,12 @@ Pass data with `context`. A string, a [`Source`](/reference/types), a Pydantic r
 
 Use `model` to override the model for the requested operation. A Boolean, an enum, a string literal choice or a list of choices requires a decision model. For a mixed record, `model` controls generation and `decision_model` controls judgments. Per-field settings take precedence. A list of records requires an open field to determine the number of records. For a known collection of records, use [enrich](/start/decisions).
 
+## Synthetic examples
+
+[`ai.generate(target=str, n=1, instructions="", *, context=None, model=None, decision_model=None)`](/functions/generate) returns a list of exactly `n` examples. The standalone `generate` function also accepts client settings. Use a positive integer up to `max_rows`. A request outside that budget fails before dispatch. A response with the wrong count raises `InvalidResponse`.
+
+Pass one item type, such as `int`, `float`, `str`, a dataclass or a Pydantic model. String examples require `instructions`. Supply optional reference data as `context`. The LLM receives it separately from the instructions and writes the open fields in one batch. Each record needs at least one open field. Decision models evaluate closed fields against each generated row. Use `model` for the LLM and `decision_model` for the decisions, subject to [field overrides](/modeling/routing).
+
 ## Redaction
 
 `redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)` and `ai.redact` return a copy of a string or `Source`, or a list in input order. Pass literal strings in `terms` to cover known sensitive values. Use [redaction before storage](/functions/redact) and `AI(require_redaction=True)` for an additional check at the model boundary.
@@ -37,7 +43,7 @@ For [model-assisted redaction](/recipes/private-notes), `detector` names a local
 
 ## Casting and summaries
 
-`cast(inputs, target=str, *, instructions="", model=None)` returns one value per input. Use `int`, `float`, `str`, a dataclass or a Pydantic model. A string requires instructions. A Boolean requires an explicit question. Closed types use decision models. Use [extraction](/modeling/fields) for cited records.
+`cast(inputs, target=str, *, instructions="", model=None)` returns one value per input. Use `int`, `float`, `str`, a list of these scalars, a dataclass or a Pydantic model. A string requires instructions. A Boolean tests for an affirmative answer unless you supply a question. Closed types use decision models. A nullable Boolean or category can return `None` on uncertainty. See [cast](/functions/cast) for examples. Use [extraction](/modeling/fields) for cited records.
 
 `summarize(inputs, *, instructions="", model=None)` returns one string per input. A collection produces a list in input order. Both functions accept a string, a `Source` or a collection of either.
 

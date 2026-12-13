@@ -1,6 +1,7 @@
 ---
 title: "Cast"
 description: "Normalize a free-form answer into one typed value."
+icon: "right-to-bracket"
 ---
 
 A survey asks respondents how much they spent. One person writes “three hundred dollars.” The revenue table needs a number. `cast` interprets the whole answer as a single value of the requested type.
@@ -17,6 +18,24 @@ print(ai.cast("three hundred dollars", float))
 ```
 
 If the text contains several purchases and each should become its own row, use [`extract`](/modeling/fields). Both examples use a small local fixture that recognizes these sample inputs.
+
+## List columns
+
+A survey might ask for the number of visitors on each day of a weekend. Each response belongs in a single row, with the counts in order. Pass `list[int]` to make that column a list of integers.
+
+With two responses, you get two lists. The outer list follows the order of the respondents. The inner lists follow the order of the days.
+
+```python {5}
+from dagster_ai import AI
+
+ai = AI(llm="fixture:text-v1")
+responses = ["one, two", "four, three"]
+print(ai.cast(responses, list[int]))
+```
+
+```text Output
+[[1, 2], [4, 3]]
+```
 
 ## Structured values
 
@@ -54,4 +73,17 @@ New York, New York
 
 ## Closed sets
 
-A `bool` target requires a question in `instructions`. A string enum or `Literal` selects one option. A list of either selects a subset. These casts use [decision models](/providers/decisions), including when the type appears inside a record. A model response with the wrong number of records raises `InvalidResponse`.
+For yes-or-no responses, `bool` asks whether the input is affirmative. Use `bool | None` to preserve uncertainty. To ask a more specific question, pass it as `instructions` or use [decide](/functions/decide).
+
+```python {4}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+print(ai.cast(["yes", "no", "unsure"], bool | None))
+```
+
+```text Output
+[True, False, None]
+```
+
+A string enum or `Literal` selects one option. A list of either selects a subset. These casts always use [decision models](/providers/decisions), including when the type appears inside a record.

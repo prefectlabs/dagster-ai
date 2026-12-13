@@ -997,9 +997,9 @@ class AI(dg.ConfigurableResource):
         return [list(islice(results, len(group))) for group in groups]
 
     @overload
-    def cast(self, inputs: Input, target: type[V], **kwargs) -> V: ...
+    def cast(self, inputs: Input, target: TypeForm[V], **kwargs) -> V: ...
     @overload
-    def cast(self, inputs: Iterable[Input], target: type[V], **kwargs) -> list[V]: ...
+    def cast(self, inputs: Iterable[Input], target: TypeForm[V], **kwargs) -> list[V]: ...
     @overload
     def cast(self, inputs: Input, *, instructions: str, **kwargs) -> str: ...
     @overload
@@ -1007,11 +1007,16 @@ class AI(dg.ConfigurableResource):
     @observed
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
-        if (
-            target is bool
-            or finite(target)
-            or (get_origin(target) is list and finite(get_args(target)[0]))
-        ):
+        target, nullable = unwrap(target)
+        many = get_origin(target) is list
+        if many and not get_args(target):
+            raise ConfigurationError("specify the list item type")
+        item = get_args(target)[0] if many else target
+        if target is bool or finite(item):
+            if nullable:
+                if many:
+                    raise ConfigurationError("use a required list of labels")
+                kwargs["nullable"] = True
             decision_model = kwargs.pop("decision_model", None)
             if kwargs.pop("details", False):
                 raise ConfigurationError("use the decision operation for answer details")
@@ -1019,10 +1024,12 @@ class AI(dg.ConfigurableResource):
                 raise ConfigurationError("specify a single decision model")
             kwargs["model"] = model or decision_model
             if target is bool:
-                return self.decide(inputs, instructions, **kwargs)
-            if get_origin(target) is list:
-                return self.label(inputs, get_args(target)[0], instructions=instructions, **kwargs)
+                return self.decide(inputs, instructions or "Is the input affirmative?", **kwargs)
+            if many:
+                return self.label(inputs, item, instructions=instructions, **kwargs)
             return self.classify(inputs, target, instructions=instructions, **kwargs)
+        if nullable:
+            raise ConfigurationError("only Boolean and categorical answers can abstain")
         plan = compile_plan(
             self,
             target,
@@ -1041,6 +1048,60 @@ class AI(dg.ConfigurableResource):
         items = self._assemble(plan, entries)
         count_rows(len(sources), len(items))
         return items[0] if one else items
+
+    @overload
+    def generate(
+        self,
+        target: type[V],
+        n: int = 1,
+        instructions: str = "",
+        *,
+        context: object = None,
+        model: str | None = None,
+        decision_model: str | None = None,
+    ) -> list[V]: ...
+    @overload
+    def generate(
+        self,
+        *,
+        n: int = 1,
+        instructions: str,
+        context: object = None,
+        model: str | None = None,
+        decision_model: str | None = None,
+    ) -> list[str]: ...
+    @observed
+    def generate(
+        self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
+    ):
+        """Create exactly n synthetic examples, always returned as a list.
+
+        An explicit language model creates open fields in one batch. Decision
+        models evaluate closed fields against each example independently.
+        """
+        if type(n) is not int or n < 1:
+            raise ConfigurationError("n must be a positive integer")
+        if n > self.max_rows:
+            raise BudgetExceeded("example count exceeds max_rows")
+        if not isinstance(instructions, str):
+            raise ConfigurationError("instructions must be a string")
+        plan = compile_plan(
+            self,
+            target,
+            casting=True,
+            example_count=n,
+            instructions=instructions,
+            generator=model,
+            decision_model=decision_model,
+        )
+        source = prompt_source(self, context)
+        identity = [source.account, source.id, source.version]
+        state = {"text": source.text} if context is not None else {}
+        count_rows(1, 0)
+        rows = self._facts(plan, state, identity, many=True)
+        results = self._assemble(plan, [(row, identity, {}) for row in rows])
+        count_rows(1, len(results))
+        return results
 
     @overload
     def prompt(
@@ -1090,16 +1151,12 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("specify the list item type")
         item = get_args(target)[0] if many else target
         if target is bool or finite(item):
-            options = {"nullable": True} if nullable else {}
-            if nullable and many:
-                raise ConfigurationError("use a required list of labels")
             return self.cast(
                 source,
-                target,
+                result_type,
                 instructions=prompt,
                 model=model,
                 decision_model=decision_model,
-                **options,
             )
         if nullable:
             raise ConfigurationError("only Boolean and categorical answers can abstain")

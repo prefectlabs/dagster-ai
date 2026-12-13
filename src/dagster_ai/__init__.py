@@ -54,9 +54,20 @@ extract = Extraction()
 
 
 @overload
-def cast(inputs: Input, target: type[V], **kwargs) -> V: ...
+def generate(
+    target: type[V], n: int = 1, instructions: str = "", *, context: object = None, **kwargs
+) -> list[V]: ...
 @overload
-def cast(inputs: Iterable[Input], target: type[V], **kwargs) -> list[V]: ...
+def generate(*, n: int = 1, instructions: str, context: object = None, **kwargs) -> list[str]: ...
+def generate(target=str, n=1, instructions="", *, context=None, **kwargs):
+    """Create a fixed-size batch of synthetic examples with an explicit model."""
+    return _client(kwargs).generate(target, n, instructions, context=context, **kwargs)
+
+
+@overload
+def cast(inputs: Input, target: TypeForm[V], **kwargs) -> V: ...
+@overload
+def cast(inputs: Iterable[Input], target: TypeForm[V], **kwargs) -> list[V]: ...
 @overload
 def cast(inputs: Input, *, instructions: str, **kwargs) -> str: ...
 @overload
@@ -325,6 +336,7 @@ def embed(inputs, **kwargs):
 __all__ = [
     "AI",
     "prompt",
+    "generate",
     "redact",
     "SensitiveDataError",
     "PrivacyFilter",

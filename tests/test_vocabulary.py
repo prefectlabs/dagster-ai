@@ -269,3 +269,28 @@ def test_field_fallback_requires_opt_in_for_low_confidence():
     second = AI(**config, retry_uncertain=True)
     assert second.enrich(source, Routed).team is Team.BILLING
     assert second.stats.calls == 2 and second.stats.generations == 0
+
+
+def test_cast_list_preserves_batch_boundaries_and_order():
+    ai = AI(llm=WRITER)
+    assert ai.cast("one, TWO, three", list[int]) == [1, 2, 3]
+    assert ai.cast(["two, one", "three"], list[int]) == [[2, 1], [3]]
+    assert ai.cast([], list[float]) == []
+    assert ai.stats.generations == 3
+
+
+def test_cast_uses_decisions_for_affirmation_and_optional_values():
+    ai = AI(decision_model=MODEL)
+    assert ai.cast(["yes", "no"], bool) == [True, False]
+    assert ai.cast("unsure", bool | None) is None
+    assert ai.cast("billing", Team | None) == Team.BILLING
+    assert ai.cast("unsure billing", Team | None, min_confidence=0.9) is None
+    assert ai.stats.generations == 0
+
+
+@pytest.mark.parametrize("target", [list, list[bool], list[Team] | None, int | None])
+def test_unsupported_casts_fail_before_dispatch(target):
+    ai = AI(llm=WRITER, decision_model=MODEL)
+    with pytest.raises(ConfigurationError):
+        ai.cast("one", target)
+    assert ai.stats.calls == 0

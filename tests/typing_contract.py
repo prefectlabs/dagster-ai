@@ -70,3 +70,15 @@ def verify_prompt(ai: AI) -> None:
     assert_type(ai.prompt("Is it ready?", result_type=bool | None), bool | None)
     assert_type(ai.prompt("Assign a team", result_type=Literal["a", "b"]), Literal["a", "b"])
     assert_type(prompt("Describe a candidate", result_type=Candidate), Candidate)
+
+
+def verify_examples(ai: AI, source: Source) -> None:
+    from dagster_ai import cast, generate
+
+    assert_type(ai.generate(int, n=3), list[int])
+    assert_type(ai.generate(instructions="Subject lines"), list[str])
+    assert_type(generate(Candidate, 2), list[Candidate])
+    assert_type(generate(n=3, instructions="Example tickets"), list[str])
+    assert_type(ai.cast(source, list[int]), list[int])
+    assert_type(cast([source], list[float]), list[list[float]])
+    assert_type(ai.cast(source, bool | None), bool | None)

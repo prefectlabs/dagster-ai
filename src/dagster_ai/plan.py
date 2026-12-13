@@ -90,10 +90,12 @@ class Plan:
         return item
 
 
-def target_model(target, instructions):
+def target_model(target, instructions, *, casting=False):
     if target is str and not instructions.strip():
         raise ConfigurationError("supply instructions for a string target")
-    if target in (str, float, int):
+    if target in (str, float, int) or (
+        casting and get_origin(target) is list and get_args(target) in ((str,), (float,), (int,))
+    ):
         return create_model("Scalar", value=(target, ...)), True, None
     if is_dataclass(target) and isinstance(target, type):
         hints = get_type_hints(target, include_extras=True)
@@ -117,11 +119,12 @@ def compile_plan(
     instructions="",
     casting=False,
     prompting=False,
+    example_count=None,
     generator=None,
     decision_model=None,
 ):
     extracting = base is None and not casting
-    output, scalar, dataclass_type = target_model(output, instructions)
+    output, scalar, dataclass_type = target_model(output, instructions, casting=casting)
     prefix = output.__name__ + "."
     qualified = output.__module__ + "." + output.__qualname__ + "."
     if not isinstance(output, type) or not issubclass(output, BaseModel):
@@ -156,13 +159,23 @@ def compile_plan(
     fallbacks = scoped(ai.fallbacks)
     choices = scoped(ai.vocabularies)
     plan = Plan(output, scalar=scalar, dataclass_type=dataclass_type)
-    action = (
-        "Extract zero or more records."
-        if extracting
-        else "Transform the entire input into exactly one record."
-        if casting
-        else "Produce exactly one extension record."
-    )
+    if example_count is not None:
+        action = (
+            f"Generate exactly {example_count} synthetic examples. "
+            "Make them varied, realistic and representative of the requested type. "
+            "Include only the requested fields."
+        )
+    elif extracting:
+        action = "Extract zero or more records."
+    elif casting:
+        action = (
+            "Transform the entire input into exactly one record. Preserve its meaning, "
+            "structure and order. Interpret written numbers and units in context. "
+            "Use whole numbers for integers. Return string values as plain text unless "
+            "a different format is requested."
+        )
+    else:
+        action = "Produce exactly one extension record."
     plan.instruction = (action + "\n" + instructions).strip()
     decisions = {}
     facts = set(inherited)
@@ -259,6 +272,8 @@ def compile_plan(
         plan.internal_quote = True
         plan.citations.append("dc_evidence")
     if casting and not facts_type:
+        if example_count is not None:
+            raise ConfigurationError("each example needs at least one open field")
         if "text" in output.model_fields:
             raise ConfigurationError("text is reserved for the source in decision-only casts")
         plan.use_text = True
@@ -268,7 +283,7 @@ def compile_plan(
         plan.generated = create_model(
             "Batch",
             __config__=ConfigDict(extra="forbid", strict=True),
-            records=(list[facts_type], ...),
+            records=(list[facts_type], Field(min_length=example_count, max_length=example_count)),
         )
     include_context = base is not None or (prompting and facts_type is not None)
     pending = {}

@@ -2,6 +2,7 @@
 title: "Choosing an operation"
 sidebarTitle: "Overview"
 description: "Start with the result your next asset needs."
+icon: "grid-2"
 ---
 
 Dagster AI gives you Python functions for applying language models, decision models and embedding models to your data. You can try one in a notebook and use the same call in a [Dagster asset](/dagster/assets) when another part of your pipeline needs the result.
@@ -37,6 +38,7 @@ The local example matches words in the ticket. A deployed model can use `instruc
 | [`embed`](/modeling/embeddings) | A search vector | A vector with source coordinates |
 | [`enrich`](/start/decisions) | More columns on an existing record | An extended record |
 | [`extract`](/modeling/fields) | All mentions of an entity | A list of `T` |
+| [`generate`](/functions/generate) | Synthetic examples | Exactly `n` values of type `T` |
 | [`label`](/functions/label) | All applicable topics | A subset in the original order |
 | [`prompt`](/functions/prompt) | A task you describe at run time | Text or your chosen Python type |
 | [`redact`](/functions/redact) | Text with contact details removed | A redacted copy |
