@@ -1,9 +1,9 @@
 ---
 title: "Agent access"
-description: "Read approved records and refresh stale data for one account."
+description: "Let an assistant read checked reminders and request a refresh when the queue is stale."
 ---
 
-An agent needs a current list of reminders along with the evidence behind them. The [customer demo](/start/demo) exposes three operations through `ReminderTools`. The host determines which accounts the caller can access.
+Give an assistant access to the approved reminder queue through `ReminderTools` in the [customer demo](/start/demo). The host application chooses the accounts the caller can access.
 
 | Operation | Result |
 | --- | --- |
@@ -11,9 +11,9 @@ An agent needs a current list of reminders along with the evidence behind them. 
 | `refresh(account)` | A run handle for the reminder queue |
 | `poll(account, handle)` | The state of that refresh |
 
-## Reading the queue
+## Read the queue
 
-Run this example in the initialized [demo environment](/start/demo#first-run). A fresh result includes evidence coordinates for each task. A stale or unapproved result has no `result` key.
+After the [first run](/start/demo#first-run), call `read` for Acme. The reader checks the current inputs and confirms the producing run succeeded. A fresh response includes evidence coordinates for every task. A stale or unapproved response omits `result`.
 
 ```python {4}
 from customer_intelligence.agent import ReminderTools
@@ -25,13 +25,13 @@ def reminders():
     return None
 ```
 
-The latest approved event shows one task. The reader checks the current input fingerprint and the success of the producing run before returning the row.
+The latest approved version has one open task. The assistant can cite the original promise using the source coordinates on that row.
 
-![Dagster shows one open task in the reminder queue and its source coordinates](/images/queue.png)
+![One approved task and its source coordinates in the Dagster reminder queue](/images/queue.png)
 
-## Refreshing stale data
+## Refresh stale data
 
-Keep the tool instance alive until the worker finishes. Two simultaneous requests for the same account and input version share a handle. A successful poll allows a fresh read.
+If `fresh` is false, ask Dagster to refresh the queue, poll for completion and read again. Keep the same tool instance until the worker finishes. Concurrent requests for the same account and input version share a handle.
 
 ```python {8,10}
 import time
@@ -52,8 +52,10 @@ def read_current(account, tools: ReminderTools):
     raise TimeoutError(handle)
 ```
 
-When a message changes, Dagster reloads the stored tasks and recomputes messages, status and reminders. A policy change requires only the queue. Missing upstream data requires a rebuild.
+A new message requires updated messages, statuses and reminders. A policy change needs only the queue. Missing upstream data requires a rebuild.
 
-## Permissions and durability
+## Limit what the agent can do
 
-The adapter authorizes each operation and limits refreshes to the reminder queue. It has no send operation. The worker runs inside the calling process. A crash can leave a handle pending. For durable execution, submit through a Dagster run launcher and reconcile handles against run storage.
+The adapter authorizes every operation and restricts refreshes to the reminder queue. It has no operation for sending reminders.
+
+The demo worker runs inside the caller’s process. A crash can leave a handle pending. For durable execution, submit through a Dagster run launcher and reconcile handles against run storage.

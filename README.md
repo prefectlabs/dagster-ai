@@ -63,17 +63,20 @@ Select `ticket_embeddings` and click **Materialize** to run just that asset agai
 
 You can try an operation in a notebook, then use the same call in a Dagster asset when you want to store, check, or refresh the result.
 
-| What you need | Operation | Example |
+| Operation | Example | Model |
 | --- | --- | --- |
-| An instruction you build at run time | [`prompt`](docs/functions/prompt.mdx) | Write an [incident brief](example/incident_brief.py) with a typed subject and owning team |
-| Synthetic data | [`generate`](docs/functions/generate.mdx) | Try a [ticket router](example/synthetic_tickets.py) before connecting a live inbox |
-| Normalized values | [`cast`](docs/functions/cast.mdx) | Convert a survey response into a number or a list of numbers |
-| Structured records from text | [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline |
-| One category | [`classify`](docs/functions/classify.mdx) | Route a ticket to one support team |
-| Zero or more categories | [`label`](docs/functions/label.mdx) | Tag all the topics a customer mentioned |
-| A yes, no, or uncertain answer | [`decide`](docs/functions/decide.mdx) | Check whether a customer agreed and send uncertain replies for review |
-| Redacted text | [`redact`](docs/functions/redact.mdx) | Remove recognized contact details before indexing |
-| A vector for search | [`embed`](docs/modeling/embeddings.mdx) | Find earlier tickets about the same issue |
+| [`cast`](docs/functions/cast.mdx) | Convert a survey response into a number | LLM or decision model by type |
+| [`classify`](docs/functions/classify.mdx) | Route a ticket to exactly one team | Decision model |
+| [`decide`](docs/functions/decide.mdx) | Check whether a customer agreed and flag uncertain replies | Decision model |
+| [`embed`](docs/modeling/embeddings.mdx) | Find earlier tickets about the same issue | Embedding model |
+| [`enrich`](docs/start/decisions.mdx) | Add a status to each existing task | LLM or decision model by field |
+| [`extract`](docs/modeling/fields.mdx) | Find every commitment in a call, with an owner and deadline | LLM + decision model as needed |
+| [`generate`](docs/functions/generate.mdx) | Create test data for a [ticket router](example/synthetic_tickets.py) | LLM + decision model as needed |
+| [`label`](docs/functions/label.mdx) | Tag every topic a customer mentioned | Decision model |
+| [`prompt`](docs/functions/prompt.mdx) | Write a typed [incident brief](example/incident_brief.py) | LLM or decision model by type |
+| [`redact`](docs/functions/redact.mdx) | Mask contact details before indexing | Local rules, optional decision model |
+| [`score`](docs/functions/score.mdx) | Rank tickets by severity | Decision model |
+| [`summarize`](docs/functions/summarize.mdx) | Write a one-line preview of each ticket | LLM |
 
 See [all operations](docs/functions/overview.mdx) or explore a [customer follow-up pipeline](docs/start/demo.mdx) that checks promises against later emails and keeps an agent’s reminder queue current.
 
@@ -82,10 +85,10 @@ See [all operations](docs/functions/overview.mdx) or explore a [customer follow-
 The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx). Set only the defaults you need.
 
 - `llm` writes summaries and extracts open-ended fields.
-- `decision_model` handles Booleans, categories, labels, and scores. [Jev](docs/providers/jev.mdx) is one option through Pydantic AI.
+- `decision_model` handles Booleans, categories, labels, and scores. Choose a [decision model](docs/providers/generation.mdx#decision-models) or [connect your own classifier](docs/providers/custom.mdx).
 - `embedding_model` creates vectors for documents and queries.
 
-You can override a default for one call or [one field](docs/modeling/routing.mdx). Boolean fields, classifications, and labels always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
+You can override a default for one call or [one field](docs/modeling/routing.mdx). Booleans, classifications, labels, and scores always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
 
 ## Documentation and development
 

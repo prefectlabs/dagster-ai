@@ -1,30 +1,66 @@
 ---
 title: "Score"
-description: "Measure severity or relevance against an ordered rubric."
+description: "Rank and filter records by qualities like relevance or urgency."
 icon: "gauge"
 ---
 
-Urgency has an order. A service outage has greater impact than a delay. Give `score` a description for each level, from lowest to highest. The first level is zero.
+<Badge color="purple">Decision model</Badge>
+
+`ai.score()` asks a [decision model](/providers/generation#decision-models) to rate each input on a scale you describe in words. You can use the resulting numbers to rank records or set a cutoff for which rows move on to the next asset.
+
+Define at least two levels, from lowest to highest. Dagster AI numbers them starting at zero.
+
+## Ticket severity
+
+To prioritize a support queue, you could rate tickets by how much they disrupt service. On the scale below, a routine question scores `0`, slower service scores `1`, and a full outage scores `2`. The scores come back in ticket order, so you can add them as a column and sort the queue by severity.
+
+```python {7}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+levels = ["No disruption", "Slower service", "Full outage"]
+tickets = ["How do I update my profile?", "Outage in all regions"]
+
+scores = ai.score(tickets, levels)
+
+print(scores)
+```
+
+```text Output
+[0.0, 2.0]
+```
+
+The local example gives the highest score to tickets containing “outage” and the lowest score to everything else.
+
+A decision model can also return a fractional score. If it assigns equal probability to “Slower service” and “Full outage,” the expected score is halfway between `1` and `2`, or `1.5`. Use [classify](/functions/classify) when you need exactly one of the level names.
+
+## Score and confidence
+
+The score tells you where an input falls on your scale. [Confidence](/providers/decisions) tells you how certain the model is about that rating. A model can be just as confident about a routine question as it is about an outage.
+
+Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 levels = ["No disruption", "Slower service", "Full outage"]
-print(ai.score("Customers report an outage.", levels))
+rating = ai.score("Outage in all regions", levels, details=True)
+
+print(rating.value, rating.confidence)
 ```
 
 ```text Output
-2.0
+2.0 1.0
 ```
 
-The local fixture recognizes “outage.” [Jev](/providers/jev) returns an expected score, so an answer between two levels can be fractional. Use `details=True` to inspect the probability assigned to each level and the model’s confidence. Choose [classification](/functions/classify) when you need one of the actual level names.
+## Scoring a field
 
-## A score column
+When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [enrich](/start/decisions) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
 
-A `float` could be an amount stated in a ticket or a judgment about its urgency. An explicit `Rubric` tells [enrichment](/start/decisions) to send the field to a decision model for scoring.
+Here the ticket already contains everything the decision model needs to rate severity. Adding the field takes zero LLM calls.
 
-```python {10,15}
+```python {11}
 from typing import Annotated
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Rubric
@@ -34,17 +70,17 @@ class Ticket(BaseModel):
 
 class Triage(Ticket):
     severity: Annotated[
-        float, Rubric("Normal", "Slow", "Unavailable")
+        float,
+        Rubric("No disruption", "Slower service", "Full outage"),
     ] = Field(description="How severe is the disruption?")
 
 ai = AI(decision_model="fixture:decisions-v1")
 ticket = Ticket(text="Service outage in all regions")
 row = ai.enrich(ticket, Triage)
+
 print(row.severity, ai.stats.generations)
 ```
 
 ```text Output
 2.0 0
 ```
-
-An [asset check](/dagster/checks) can compare the scores against reference cases. The score itself is a reusable column.

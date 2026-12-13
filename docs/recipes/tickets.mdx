@@ -1,15 +1,13 @@
 ---
 title: "Ticket routing"
-description: "Assign one team and multiple topics to each support ticket."
+description: "Route each ticket to one team and tag every topic it mentions."
 ---
 
-The [quickstart](/start/extraction) assigns every matching topic to a ticket. Routing also requires a single team to own the work. An [enrichment](/start/decisions) can produce both fields in one call.
+“Does pricing include a security review?” belongs in both topic reports, but only one team should own the reply. Add both columns with [`ai.enrich()`](/start/decisions).
 
-## Routing rules
+Use a `Literal` for the team to require exactly one choice and a list of literals for the topics to allow any subset. The ticket ID stays on each row for joining back to the support system. Only the subject goes to the decision models.
 
-`Literal` limits the team to one choice. A list of literals allows any subset of topics. The ID stays on each result for joining back to the support system. Only the subject goes to the models.
-
-```python {10,13,19}
+```python {10,13}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -38,8 +36,10 @@ tickets = [
     Ticket(id=1, subject="Security review pricing"),
     Ticket(id=2, subject="Billing history"),
 ]
+
 for row in ai.enrich(tickets, Triage):
     print(row.id, row.team, row.topics)
+
 print("Generations:", ai.stats.generations)
 ```
 
@@ -49,6 +49,8 @@ print("Generations:", ai.stats.generations)
 Generations: 0
 ```
 
-## Independent changes
+The first ticket has two topics and one owner. The second goes to billing and matches neither topic. Both columns use decision models, so the generation count is zero.
 
-Changing the team classifier leaves the topic decisions reusable. Adding a new topic changes the vocabulary, so the topic model needs to evaluate the tickets again. See [field configuration](/modeling/routing) for model selection and input permissions.
+## Change the routing policy
+
+You can [replace the team classifier](/modeling/routing) without redoing the topic decisions. Adding another topic changes the list of choices, so the topic model needs to evaluate the tickets again.

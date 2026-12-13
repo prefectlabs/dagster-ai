@@ -1,25 +1,16 @@
 ---
 title: "Jev through Pydantic AI"
 sidebarTitle: "Jev decision models"
-description: "Use TypeSafe’s Jev for Boolean decisions, classification, labeling and scoring."
+description: "Use TypeSafe’s Jev for all decisions or just the fields you choose."
 ---
 
-[Jev](https://pydantic.dev/docs/ai/models/typesafe/) is a decision model available through [Pydantic AI](/providers/generation). Use a TypeSafe model ID in the same `AI` resource you use for generation and embeddings. A single client can use Jev for every decision or select it for specific fields.
+[Jev](https://pydantic.dev/docs/ai/models/typesafe/) is one of the [decision models](/providers/generation#decision-models) you can configure through Pydantic AI. Set `decision_model="typesafe:jev-latest"` on the same resource you use for text and embeddings.
 
-| Python operation | Jev request | Result |
-| --- | --- | --- |
-| `decide` | One Noul question | Probability of yes, converted to a Boolean or `None` with `nullable=True` |
-| `classify` with categories | One Choice question | Exactly one option |
-| `label` | One Noul question per label in a single request | Every applicable label |
-| [`score`](/functions/score) | One Score question with ordered levels | Expected score |
+## Preview the questions
 
-Passing `bool` to [`classify`](/functions/classify#boolean-classification) uses the same Noul question as `decide`.
+The [example project](/start/install) extends a proposed task (`Candidate`) with three judgments (`Reviewed`). Call `plan` to see the questions Dagster AI would send, without sending the data.
 
-## Model selection
-
-Set `decision_model` to a TypeSafe model ID. The [example project](/start/install) defines a customer task, `Candidate`, and an extended record, `Reviewed`. Calling `plan` lists the decisions required for that extension without sending data.
-
-```python {4,6}
+```python {6}
 from customer_intelligence.models import Candidate, Reviewed
 from dagster_ai import AI
 
@@ -29,6 +20,7 @@ ai = AI(
     allow_external=True,
     allowed_models=[model],
 )
+
 for step in ai.plan(Reviewed, Candidate):
     print(step["field"], step["operation"])
 ```
@@ -39,13 +31,26 @@ team classify
 topics label
 ```
 
-For live execution, install `pydantic-ai-slim[typesafe]` and supply `TYPESAFE_API_KEY` in the worker environment. Calling `ai.enrich(candidate, Reviewed)` submits the three questions. Use a pinned revision when calibrating a [threshold](/providers/decisions#uncertainty).
+For live use, install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Calling `ai.enrich(candidate, Reviewed)` runs the three decisions. Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty).
 
-## Per-field models
+## How Jev answers
 
-An existing classifier can route tasks locally while Jev evaluates acceptance and topics. The [input settings](/modeling/routing) in `CRM` restrict the evidence to the acceptance decision.
+Jev calls a yes-or-no question a *Noul*. A request can contain several of these, which is how one call can test every label.
 
-```python {8,9}
+| Python operation | Jev request | Result |
+| --- | --- | --- |
+| `decide` | One Noul question | Probability of yes, converted to a Boolean or `None` with `nullable=True` |
+| `classify` with categories | One Choice question | Exactly one option |
+| `label` | One Noul question per label in a single request | Every applicable label |
+| [`score`](/functions/score) | One Score question with ordered levels | Expected score |
+
+Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/providers/decisions) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.
+
+## Keep one decision local
+
+Suppose you already have a team classifier. Route just `Reviewed.team` to that classifier and let Jev handle acceptance and topics. The [field inputs](/modeling/routing) in `CRM` let only the acceptance model see the evidence.
+
+```python {8}
 from customer_intelligence.models import CRM, Candidate, Reviewed
 from dagster_ai import AI
 
@@ -58,6 +63,7 @@ ai = AI(
     allow_external=True,
     allowed_models=[jev, local],
 )
+
 for step in ai.plan(Reviewed, Candidate):
     print(step["model"], step["inputs"])
 ```
@@ -67,5 +73,3 @@ typesafe:jev-latest ('owner', 'task', 'evidence')
 fixture:local-routing-v3 ('task',)
 typesafe:jev-latest ('task',)
 ```
-
-With [`details=True`](/providers/decisions), direct calls return the signals Jev supplies. The [trace](/operations/provenance) distinguishes Noul probabilities from the selected option’s confidence and the distribution over choices. An incomplete set of keyed answers raises `InvalidResponse`.

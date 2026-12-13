@@ -1,13 +1,9 @@
 ---
 title: "Contract amendments"
-description: "Link an obligation to the version of an amendment that changes it."
+description: "Trace a revised payment term to the amendment that changed it."
 ---
 
-A contract system may already store stable clause identifiers. When an amendment explicitly names a clause, a keyed lookup can identify the supporting document. A [citation](/modeling/sources) then records the passage containing the revised term.
-
-## Explicit references
-
-The example limits the search to two amendments for the same contract. Each document names the clause it supersedes.
+If an amendment names the clause it replaces, you can look up that clause in Python and keep a [citation](/modeling/sources) to the new term. This example finds the payment terms for clause C5 among two amendments to the same contract.
 
 ```python {10,14}
 from dagster_ai import Source
@@ -24,6 +20,7 @@ matches = [
 if len(matches) == 1:
     source = matches[0]
     term = source.cite(source.text.split(". ", 1)[1])
+
     print(term.source_id, term.version, term.quote)
 ```
 
@@ -31,8 +28,8 @@ if len(matches) == 1:
 a2 3 Net 30.
 ```
 
-A correction to `a2` creates a new source version. The old citation fails verification against that version, which lets a downstream asset flag the obligation for review.
+The result points to “Net 30” in version 3 of amendment `a2`. If someone corrects the amendment, the old citation fails verification against the new version. A downstream asset can flag the obligation for review.
 
-## Ambiguous references
+## When a clause ID is missing
 
-When the text omits clause IDs, restrict candidate documents by contract and effective date first. A [decision model](/providers/decisions) can choose among the remaining IDs and an explicit “none” option. Route an unresolved decision for review and verify any selected passage against its source before publication.
+Narrow the candidate amendments by contract and effective date. A [decision model](/providers/generation#decision-models) can then choose among the remaining IDs and an explicit “none” option. Send unresolved choices for review and check each selected passage against its source before publishing.

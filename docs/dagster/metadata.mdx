@@ -1,22 +1,22 @@
 ---
 title: "Model usage in Dagster"
 sidebarTitle: "Model usage"
-description: "Inspect model calls, token counts and cache hits on an asset materialization."
+description: "See which models ran, how long they took and how many tokens they used."
 ---
 
-Open an asset in Dagster and select **Events**. The materialization tells you which AI operations ran and what they consumed. Ordinary Python functions and the `AI` resource both attach this metadata automatically.
+Open an asset in Dagster and select **Events**. Each materialization includes AI usage automatically, whether you call a standalone function or use the `AI` resource.
 
-Here an asset asked for the same summary twice. The first call used the model. The second reused its answer. The event counts 59 input tokens and 7 output tokens just once.
+This asset asked for the same summary twice. The first request used 59 input tokens and 7 output tokens. The second found the answer in the cache, so the total stayed at 66.
 
-![Dagster event with one model call, one hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
+![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
 
-This run uses Pydantic AI’s built-in test model. Its token counts are simulated, its output is a placeholder and its price is unknown. The [ticket example](/start/extraction#inspect-model-usage) uses local rules, so it reports zero tokens and zero cost.
+Pydantic AI’s test model simulates these token counts and returns placeholder text. Its price is unknown. The local rules in the [quickstart](/start/extraction#inspect-model-usage) report zero tokens and zero cost.
 
 ## Read the event in Python
 
-Dagster stores the counters on the asset. Tests and other tools can read them from the same event the UI displays. In this example a single ticket gets two labels in one request.
+You can check the same numbers in a test. Here a single call checks two possible labels, so the event records one request and two decisions.
 
-```python {6,10}
+```python {12,14}
 import dagster as dg
 from dagster_ai import AI
 
@@ -29,6 +29,7 @@ run = dg.materialize_to_memory(
     resources={"ai": AI(decision_model="fixture:decisions-v1")},
 )
 event = run.asset_materializations_for_node("topics")[0]
+
 print(event.metadata["ai/model_calls"].value)
 print(event.metadata["ai/decisions"].value)
 ```
@@ -40,7 +41,7 @@ print(event.metadata["ai/decisions"].value)
 
 ## What the counters include
 
-Each output starts with fresh totals. Calls through different clients in the same asset contribute to the same event. A hit adds no model calls, tokens or cost.
+Each output starts with fresh totals. Calls through several clients in one asset contribute to the same event. A cache hit adds no model calls, tokens or cost.
 
 | Metadata under `ai/` | Meaning |
 | --- | --- |
@@ -58,19 +59,19 @@ Each output starts with fresh totals. Calls through different clients in the sam
 | `models`, `model_versions`, `prompt_versions`, `schema_versions` | Model IDs and revisions, prompt versions and generated schema fingerprints |
 | `provenance` | Opaque references to [private traces](/operations/provenance) |
 
-An unhandled failure leaves a failed step in Dagster. The operation logs a short count and timing summary. There is no successful materialization for that output. Raw prompts, document text, choices and predicted values stay out of automatic metadata.
+If an operation fails, the log includes counts and timing. An unhandled failure leaves a failed step without a successful materialization for that output. Automatic metadata omits prompts, document text, choices and predictions.
 
-## Several models in one asset
+## Compare models in one asset
 
-Find **ai/model_usage** in the event to see which model did the work. A single `extract` call might use an LLM to find commitments and a classifier to check who accepted. After changing the classifier, look for a cache hit under the LLM and new calls under the classifier. If only one provider reports a price, its estimate remains visible in the breakdown even though the total is unknown.
+Expand **ai/model_usage** to see the breakdown. For example, `extract` can use an LLM to find commitments and a decision model to check acceptance. After changing the decision model, look for a cache hit under the LLM and new calls under the decision model. If only one model has a known price, its estimate still appears here even when the total is unknown.
 
-## Multiple outputs
+## Attribute calls to multiple outputs
 
-When one function materializes several assets, use `with metadata_for("asset_name"):` around each set of calls to specify which output to charge. Dagster AI skips automatic attribution if several outputs are selected and no target is specified. Make the calls before yielding the corresponding output.
+In a function that materializes several assets, wrap each group of calls in `with metadata_for("asset_name"):` before yielding its output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.
 
 ## Reproduce the screenshot
 
-The usage example calls Pydantic AI’s test model with network inference disabled. Run it from the project root and inspect the printed counters or the [event history](http://127.0.0.1:3138/assets/ticket_summaries?view=events) in the [ticket instance](/recipes/semantic-search#inspect-the-run). This standalone probe appears as an external asset in that instance.
+Run the usage example from the repository root with external inference disabled. Inspect the printed counters or open the [event history](http://127.0.0.1:3138/assets/ticket_summaries?view=events) in the [ticket instance](/recipes/semantic-search#inspect-the-run). The standalone example appears there as an external asset.
 
 ```bash
 source example/tickets.sh

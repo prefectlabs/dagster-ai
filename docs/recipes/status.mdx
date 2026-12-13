@@ -1,15 +1,15 @@
 ---
 title: "Commitment status"
-description: "Resolve tasks against later messages from the same account."
+description: "Use later messages to take completed tasks off a reminder list."
 ---
 
-The [customer demo](/start/demo) distinguishes an accepted task from a proposal. Only accepted tasks need a status update when new correspondence arrives.
+In the [customer demo](/start/demo), the team promised a security packet and a pricing sheet. A later email confirms that the pricing sheet was sent. Only the security packet still needs a reminder.
 
-## Status updates
+## Update accepted tasks
 
-The `track` function in `customer_intelligence.pipeline` applies [enrichment](/start/decisions) to the accepted tasks, then restores the full list in its original order. The `select` function filters that list by the reminder deadline.
+Use `track` from `customer_intelligence.pipeline` to [enrich](/start/decisions) only the tasks someone accepted. It puts the updated tasks back in their original order. Then `select` filters the rows by the reminder deadline.
 
-```python {11,14}
+```python {11,16}
 from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
 from customer_intelligence.sources import calls, messages
@@ -21,8 +21,10 @@ source = calls("acme", {"call": "original"})
 items = ai.extract(source, Commitment)
 updates = messages("acme", {"message": "sent"})
 tracked = track(ai, items, updates)
+
 for item in tracked:
     print(item.owner, item.status)
+
 print([row.owner for row in select(tracked, "friday")])
 ```
 
@@ -33,10 +35,10 @@ Nia completed
 ['Priya']
 ```
 
-Priya’s task is still open. Liv never accepted the suggested assignment. Nia reported that she sent the pricing sheet.
+The three rows show why both filters matter. Priya still owes the security packet. Liv never agreed to the proposed work. Nia confirmed that she sent the pricing sheet.
 
-## Supporting evidence
+## Check the evidence
 
-For completion and withdrawal, the demo locates a unique later message from the owner about the same subject. It constructs a [citation](/modeling/sources) from that message. Missing or ambiguous evidence blocks the update. When later messages conflict, the status becomes `uncertain` and the queue excludes the task.
+For a completion or withdrawal, the demo looks for one later message from the owner about the same subject. It attaches a [citation](/modeling/sources) to that message. Missing or ambiguous evidence blocks the update. Conflicting messages set the status to `uncertain` and keep the task out of the queue.
 
-In a larger inbox, limit the candidate messages by account, time and owner before calling the model. If several messages remain plausible, a [classification](/functions/classify) can select one of their IDs or a declared “none” option.
+For a larger inbox, narrow the messages by account, time and owner first. If several still look plausible, [classify](/functions/classify) can choose a message ID or an explicit “none” option.

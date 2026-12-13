@@ -1,13 +1,13 @@
 ---
 title: "Components"
-description: "Configure an extraction asset in YAML."
+description: "Define a partitioned extraction asset in YAML."
 ---
 
-`ExtractComponent` builds a partitioned Dagster asset from an upstream source asset, a Pydantic output class and an `AI` resource. It uses the same extraction and [metadata](/operations/provenance) APIs as a Python asset.
+Use `ExtractComponent` when your project already has a source asset, a Pydantic record type and an `AI` resource. Dagster builds an extraction asset with the same [model usage metadata](/dagster/metadata) as a Python asset.
 
-## Asset definition
+## Define the asset
 
-The [example project](/start/demo) includes a YAML alternative to the Python `follow_ups` asset. Both have the same key, input, partitions and downstream checks. Load one definition per code location.
+The [customer demo](/start/demo) includes this YAML version of `follow_ups`. It shares the Python version’s key, inputs, partitions and checks, so load only one version in each code location.
 
 ```yaml
 type: dagster_ai.ExtractComponent
@@ -19,11 +19,11 @@ attributes:
   partitions: customer_intelligence.sources.accounts
 ```
 
-The output type and partitions are Python references under the project’s root package. The resource key defaults to `ai`. The project supplies the resource, upstream asset, I/O manager and checks. Treat the YAML and all imported project modules as trusted code.
+Reference the output type and partitions by their Python paths under the project root package. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
 
-## Scaffolding
+## Scaffold a new definition
 
-The library registers the Component through the `dagster_dg_cli.registry_modules` entry point. In a new Dagster project with the library installed, `dg` can discover the class and generate a starter definition.
+In a Dagster project with the library installed, run these commands to find the Component and create a starter file. Dagster discovers the class through the `dagster_dg_cli.registry_modules` entry point.
 
 ```bash
 uv run dg list components
@@ -31,11 +31,11 @@ uv run dg scaffold defs \
   dagster_ai.ExtractComponent extraction
 ```
 
-The scaffold uses the configured `root_module` to populate `defs/extraction/defs.yaml`. Set the model and partitions paths to objects in that package. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs` to validate the result.
+The scaffold uses `root_module` to fill in `defs/extraction/defs.yaml`. Point the model and partition paths at objects in your package. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
 
-## Example location
+## Try the example
 
-The demo includes the generated file. From the repository root, run the alternative definition against the [initialized example store](/start/demo) with the following command.
+The demo already includes the generated file. After [initializing the store](/start/demo#first-run), run the alternative definition from the repository root.
 
 ```bash
 cd example
@@ -43,4 +43,4 @@ source env.sh
 uv run python -m customer_intelligence.demo component
 ```
 
-To inspect the alternative location in the UI, stop the primary server and run `uv run dagster dev -m customer_intelligence.component_location -p 3137` in that shell. Dagster adds the Component origin and a reference to the YAML file to the asset’s metadata.
+To inspect it in the UI, stop the primary server and run `uv run dagster dev -m customer_intelligence.component_location -p 3137` in the same shell. Look in the asset’s metadata for the Component origin and YAML file.

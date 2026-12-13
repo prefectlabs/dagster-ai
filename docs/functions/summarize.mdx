@@ -1,12 +1,16 @@
 ---
 title: "Summarize"
-description: "Write a short description for each document."
+description: "Write a shorter version of each document."
 icon: "compress"
 ---
 
-A queue can show a one-line preview alongside the original ticket. `summarize` returns one string per input and keeps the original order. Use `instructions` to specify the audience, length or facts to retain.
+<Badge color="blue">LLM</Badge>
 
-```python {8}
+`ai.summarize()` asks an LLM for one summary per input. You can give readers a quick way to scan a collection while keeping each summary alongside its source. Use `instructions` to describe the audience, length and details to keep.
+
+For example, a support queue can show a one-line preview of each customer’s problem. Pass the ticket messages together and you’ll get the previews back in ticket order.
+
+```python {9}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -14,6 +18,7 @@ tickets = [
     "I need a copy of my invoice. Can you help?",
     "My export is empty. I tried it twice.",
 ]
+
 print(ai.summarize(tickets, instructions="Keep the main problem."))
 ```
 
@@ -21,4 +26,6 @@ print(ai.summarize(tickets, instructions="Keep the main problem."))
 ['I need a copy of my invoice.', 'My export is empty.']
 ```
 
-The local fixture takes the first sentence. A [language model](/providers/generation) can rewrite the text. Keep the source alongside the summary when people need to verify it. Use [`extract`](/modeling/fields) for individual facts with exact quotations.
+The offline example keeps the first sentence of each ticket. Configure [your LLM](/providers/generation) to have it write the previews in your own style.
+
+For one report covering the **whole queue**, pass the list of tickets as `context` to [prompt](/functions/prompt). For individual facts that a reader can check against a quote, use [extract](/modeling/fields).

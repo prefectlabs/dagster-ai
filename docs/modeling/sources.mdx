@@ -1,19 +1,13 @@
 ---
 title: "Sources and citations"
-description: "Trace a record to the exact passage that supports it."
+description: "Link a record to the exact words that support it."
 ---
 
-A `Source` identifies a specific version of a document. A `Citation` identifies a passage within that version. Together they let downstream applications display supporting evidence and detect when the original document has changed.
-
-## Source identity
-
-For a single string, [`extract`](/modeling/fields) derives a local identifier from the content. For a collection, provide a `Source` for each document. Use a stable ID from the upstream system and increment the version when the content changes. Each ID must be unique within an account’s batch.
+A `Source` identifies a document and its version. A `Citation` points to an exact passage in that version. Storing a citation alongside an extracted record lets readers check the evidence and helps your pipeline detect when the source has changed.
 
 ## Citation verification
 
-During extraction, the generator proposes a quotation. Dagster AI locates the quote in the source and records the corresponding character offsets. The model never supplies the offsets.
-
-`Source.cite` performs the same verification directly. The resulting citation includes the quote, source ID, version, account, timestamp and offsets.
+For example, a reminder queue can show the original promise next to each task. Call `source.cite()` with the speaker’s exact words. The citation contains the quote, source ID, version, account, timestamp and character offsets. Use the offsets to highlight the promise in the transcript.
 
 ```python {9}
 from dagster_ai import Source
@@ -25,6 +19,7 @@ call = Source(
 )
 
 citation = call.cite("I’ll prepare the report by Monday.")
+
 print(call.text[citation.start:citation.end])
 print(citation.verify(call))
 ```
@@ -34,10 +29,14 @@ I’ll prepare the report by Monday.
 True
 ```
 
-Offsets follow Python’s slice convention. The start is inclusive and the end is exclusive. Quotes must match exactly once. A missing or ambiguous passage raises [`Unresolved`](/operations/failures). Including the speaker’s name can distinguish two identical statements.
+Offsets work like Python slices. The start is inclusive and the end is exclusive. The quote must occur exactly once. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). If two people say the same thing, try including the speaker’s name.
+
+During [extraction](/modeling/fields), the LLM proposes a quote and Python locates it. Verification proves the words appear in the source. An [asset check](/dagster/checks) can test whether the interpretation is correct.
+
+## Source identity
+
+For a single string, `extract` derives a local ID from the content. For a collection, supply a `Source` for each document. Use stable upstream IDs that are unique within each account’s batch.
 
 ## Source revisions
 
-A citation from version 1 fails verification against version 2, even if the quoted passage is unchanged. Reprocessing the revised source creates new citations and replaces its [current records](/operations/provenance).
-
-Verification establishes that the text occurs in the source. A separate [asset check](/dagster/checks) can test whether the interpretation of that text is correct.
+Change the version whenever the content changes. A citation from version 1 fails verification against version 2, even if the quote is unchanged. Reprocess the revised source to create new citations and replace the [current records](/operations/provenance).

@@ -1,32 +1,32 @@
 ---
 title: "Privacy and retention"
-description: "Control what models receive and where derived data persists."
+description: "Control which data reaches a model, a stored asset or a Dagster event."
 ---
 
-If an asset should only contain redacted text, run [`redact`](/functions/redact) while reading from the source system. An upstream asset that returns the original text may already have persisted it.
+If an asset should contain only redacted text, [mask sensitive values](/functions/redact) while reading the source. Waiting until the next asset runs can leave a stored copy of the original.
 
-A model can receive source text, evidence, task descriptions or other values from an upstream asset. Each field needs a clear access policy. The customer demo sends only the task description to its team classifier and reserves the quoted evidence for the acceptance decision.
+## Limit what each model receives
+
+In the customer demo, the team classifier sees only a task description. The acceptance model also needs the words spoken on the call. Use [`plan`](/modeling/routing#inspecting-inputs) to inspect the inputs for each decision and verify the actual requests with a test adapter.
+
+The LLM receives the full source for extraction and the full base record for enrichment. If it may see only selected fields, construct a smaller record first.
+
+Set `require_redaction=True` to reject known patterns and configured private terms in requests and replies. Optional [redaction models](/recipes/private-notes) run locally on text with those patterns and terms already masked. The request guard checks the rules independently and won’t rerun either model.
 
 ## Provider access
 
-Set `require_redaction=True` to block recognized patterns in model requests and replies. This is a check against known patterns. Continue to enforce access controls and review what each downstream consumer actually needs.
+External requests require `allow_external=True` and an exact ID in `allowed_models`, including overrides and fallbacks. Supply credentials in the worker environment.
 
-External inference requires `allow_external=True` and an exact model ID in `allowed_models`. This policy applies to per-call overrides and fallback models. Configure provider credentials through the worker environment.
-
-Use [`plan`](/modeling/routing#inspecting-inputs) to inspect field inputs, then verify the actual requests with a test adapter. The generator receives the full source during extraction and the full base record during enrichment. Construct a smaller input record first if a provider can see only selected fields.
-
-Optional [redaction models](/recipes/private-notes) must run locally. They see the text after built-in patterns and private terms have been masked. The request guard checks those rules independently and does not run the models.
-
-The library treats source text as untrusted data. The application controls schemas, field descriptions, instructions and custom adapter code. Keep application actions separate from generation.
+Treat source text as untrusted. Keep schemas, field descriptions, instructions and custom adapter code under application control. Separate actions from generation.
 
 ## Access scope
 
-Authenticate the caller before invoking a tool or reading stored data. The client uses `tenant`, `account` and `authority` to separate cached results. Change `authority` when permissions change. The cache relies on the host for encryption and file permissions.
+Authenticate and authorize the caller before running a tool or reading stored results. The client separates cache entries by `tenant`, `account` and `authority`. Change `authority` when permissions change. The host controls file permissions and encryption.
 
-The [demo agent](/recipes/agent) restricts access by account. Dagster metadata in these examples includes synthetic quotes and table previews. With private data, report counts and opaque references and restrict access to raw text, prompts, evidence and vectors.
+The [demo agent](/recipes/agent) restricts access by account. The example events include synthetic quotes and previews. For private datasets, use counts and opaque references in events. Restrict access to raw text, prompts, evidence and vectors.
 
 ## Deletion
 
-Changing `cache_epoch` invalidates previous responses. `ai.purge(before=timestamp)` removes older SQLite entries in the client’s current scope, including traces and manifests. Without a cutoff, `purge` removes all entries in that scope.
+Changing `cache_epoch` prevents reuse but leaves old entries on disk. Use `ai.purge(before=timestamp)` to remove older SQLite entries in the current scope, including traces and manifests. Omit the cutoff to remove the whole scope.
 
-Apply retention policies separately to DuckDB, Dagster event logs, materialized files, backups and recordings. Demo resets preserve older data in timestamped directories beside `.state`.
+Apply retention rules separately to DuckDB, Dagster event logs, materialized files, backups and recordings. Resetting the demo archives the old data in timestamped directories beside `.state`.

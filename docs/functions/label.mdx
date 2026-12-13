@@ -1,17 +1,22 @@
 ---
 title: "Label"
-description: "Assign every applicable topic to a record."
+description: "Tag each input with every option that applies."
 icon: "list-check"
 ---
 
-A question about the price of a security review belongs in both topic feeds. `label` asks a separate yes-or-no question for each topic. It returns the matching labels in the order you supplied them.
+<Badge color="purple">Decision model</Badge>
 
-```python {6}
+Use `ai.label()` when an input can belong to several categories at once. A decision model considers each label independently and returns every match in the order you supplied the labels. If none apply, you get an empty list.
+
+For example, a support team tracking customer interests should count a question about the price of a security review under both pricing and security. A simple greeting contributes to neither count.
+
+```python {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 tickets = ["Does pricing include a security review?", "Hello"]
 topics = ["billing", "pricing", "security"]
+
 print(ai.label(tickets, topics))
 ```
 
@@ -19,6 +24,10 @@ print(ai.label(tickets, topics))
 [['pricing', 'security'], []]
 ```
 
-The second ticket received an empty list. Every topic had a negative answer. If a membership question is unresolved, the entire set is [unresolved](/providers/decisions#uncertainty).
+An empty list means the model ruled out **every** label. If it can’t resolve even one label, the entire set is [unresolved](/providers/decisions#uncertainty). Use `details=True` to see the probability for each label.
 
-The [quickstart](/start/extraction) runs this operation in a Dagster asset. For a vocabulary supplied by another asset, use the same [`key` projection](/functions/classify#choices-from-an-asset) as `classify`.
+## One topic or many
+
+You can use the same input for two jobs. Use [classify](/functions/classify) to send the ticket to one queue and `label` to include it in every relevant topic report. The [quickstart](/start/extraction) turns those lists into counts in a Dagster asset.
+
+If your topics come from a table, pass the rows as `labels` and use [`key`](/functions/classify#choices-from-an-asset) to select the column the model sees. You’ll get the matching rows back.

@@ -1,20 +1,22 @@
 ---
 title: "Embed"
-description: "Vector representations of text for similarity search."
+description: "Add a vector column so you can search a table by meaning."
 icon: "vector-square"
 ---
 
-An **embedding** is a list of numbers representing a piece of text. A search system stores one embedding per document. At query time, it embeds the search phrase and ranks the documents by the similarity of their vectors.
+<Badge color="green">Embedding model</Badge>
 
-Run [redaction](/functions/redact) on the full text before splitting it into passages or sending it to an embedding model.
+`ai.embed()` turns text into a **vector**, a list of numbers that represents its meaning. An embedding model gives similar texts similar vectors, so you can find related documents even when they use different words.
 
-In the [support ticket pipeline](/start/extraction), this lets an agent find a ticket about billing history with the phrase *past invoices*. Neither search word appears in the ticket.
+For search, store a vector alongside each document. When someone searches, embed their query with the same model and compare its vector with the ones you stored. You only need to process the documents again when they or the model change.
 
-## Document vectors
+## Embed the tickets
 
-`embed` returns a `Vector` for one string or a list of vectors for a collection. Its `values` field contains the numbers to store in an embedding column.
+Suppose a customer searches for *past invoices*. You want the ticket about *billing history* to come up first. Start by embedding the [redacted tickets](/functions/redact) you want to search.
 
-```python {8}
+Pass a single string to get a `Vector` or a list of strings to get one vector per item. The numbers to store in your table are in `vector.values`.
+
+```python {9}
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
@@ -22,6 +24,7 @@ tickets = [
     "Where can I see my billing history?",
     "Does pricing include a security review?",
 ]
+
 for vector in ai.embed(tickets):
     print(vector.values)
 ```
@@ -31,18 +34,21 @@ for vector in ai.embed(tickets):
 [0.0, 1.0, 1.0, 0.0]
 ```
 
-The local fixture has four hand-coded features, in order **billing**, **pricing**, **security** and **history**. It maps *invoices* to billing and *past* to history. A trained embedding model learns associations from data and typically has many more dimensions.
+You can read this example’s four numbers directly. The local model checks for billing, pricing, security and history, in that order. A trained model learns associations from data and typically uses many more dimensions.
 
-## Query vectors
+## Find a match
 
-Set `input_type="query"` for the search phrase. Some models encode queries differently from documents. Dagster AI caches them separately.
+Set `input_type="query"` for the search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
-```python {5,6}
+Here `similarity` computes the dot product of the query vector and each ticket vector. A higher value means a closer match in this example. The local model maps *past* to history and *invoices* to billing, so both words point to the first ticket.
+
+```python {5,7}
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
 docs = ai.embed(["billing history", "security review"])
 query = ai.embed("past invoices", input_type="query")
+
 print([query.similarity(doc) for doc in docs])
 ```
 
@@ -50,11 +56,11 @@ print([query.similarity(doc) for doc in docs])
 [2.0, 0.0]
 ```
 
-`similarity` returns the dot product. A higher score means a closer match for these examples. The [DuckDB recipe](/recipes/semantic-search) uses cosine similarity, which also accounts for vector length.
+The [DuckDB recipe](/recipes/semantic-search) uses cosine similarity, which also accounts for vector length.
 
-## Embedding columns in Dagster
+## Add the column in Dagster
 
-An asset can add embeddings to rows from an upstream table. This example preserves the ticket ID and text and adds the numeric array as a new column.
+Keep the ticket ID and text from the upstream asset and add the vector to each row. Downstream queries can now reuse the stored vectors and embed just the search phrase.
 
 ```python {10}
 import dagster as dg
@@ -76,6 +82,7 @@ run = dg.materialize_to_memory(
     [tickets, indexed_tickets],
     resources={"ai": AI(embedding_model="fixture:tickets-v1")},
 )
+
 print(run.output_for_node("indexed_tickets")[0]["embedding"])
 ```
 
@@ -83,13 +90,11 @@ print(run.output_for_node("indexed_tickets")[0]["embedding"])
 [1.0, 0.0, 0.0, 1.0]
 ```
 
-![Dagster event showing the embedding column alongside the ticket text and topics in DuckDB](/images/tickettable.png)
+![The embedding column next to the ticket text and topics in DuckDB](/images/tickettable.png)
 
 ## Model compatibility
 
-Use the same model revision and access scope for documents and queries. Store `Vector.space` alongside the values. `similarity` rejects vectors with different spaces or dimensions. In SQL, check the stored space before comparing rows.
-
-Set `embedding_model` to an [embedding model ID supported by Pydantic AI](https://pydantic.dev/docs/ai/guides/embeddings/). This configuration stays local until you call `embed`.
+Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 
 ```python {5}
 from dagster_ai import AI
@@ -102,4 +107,6 @@ ai = AI(
 )
 ```
 
-Changing models requires rebuilding the stored vectors. Pin a revision where possible. If an alias changes its underlying model, invalidate the cache and rebuild the entire table before serving another query.
+Use the same revision and access scope for documents and queries. Store `Vector.space` alongside the values. The Python `similarity` helper rejects incompatible spaces and dimensions. In SQL, check the space yourself before comparing rows.
+
+When you change models, rebuild the stored vectors. Pin a revision where possible. If the model behind an alias changes, invalidate the cache and rebuild the table before serving more queries.

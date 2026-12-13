@@ -1,14 +1,16 @@
 ---
 title: "Decide"
-description: "Answer a yes-or-no question and keep uncertain answers separate."
+description: "Ask a yes-or-no question about each input."
 icon: "circle-check"
 ---
 
-A reminder system should distinguish “I can’t do it” from “I’m unsure.” One is a refusal. The other needs a follow-up.
+<Badge color="purple">Decision model</Badge>
 
-Pass `nullable=True` to get three possible results. `True` means yes, `False` means no and `None` means the model couldn’t decide.
+`ai.decide()` asks a decision model a yes-or-no question about each input. Use the resulting `True` or `False` to decide which rows to keep or which action to take.
 
-```python {10}
+For example, you might send a reminder only to people who agreed to send a report. You can skip a clear refusal, but a vague reply may need a person to check it. Set `nullable=True` to keep those uncertain answers separate as `None`.
+
+```python {11}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -18,6 +20,7 @@ replies = [
     "I’ll send the report.",
 ]
 question = "Did the speaker agree to send the report?"
+
 print(ai.decide(replies, question, nullable=True))
 ```
 
@@ -27,19 +30,19 @@ print(ai.decide(replies, question, nullable=True))
 
 ## Choose a threshold
 
-The model returns a probability of **yes**. With the default threshold of 0.90, a probability of 0.02 is a confident **no**.
+The model estimates the probability of **yes**. The default threshold is `0.90`, so a reply with a probability of `0.02` is a confident **no**. With `nullable=True`, the same cutoff gives you three outcomes.
 
-| Probability of yes | Result | Action |
+| Probability of yes | Result | What to do |
 | --- | --- | --- |
 | At most 0.10 | `False` | Skip the reminder |
-| Above 0.10 and below 0.90 | `None` | Ask for confirmation |
+| Between 0.10 and 0.90, exclusive | `None` | Ask for confirmation |
 | At least 0.90 | `True` | Schedule the reminder |
 
-Use `is None` to find the replies that need review. A check like `if not answer` would group them with refusals. In a database, store the Python value `None` as SQL `NULL`.
+Check `answer is None` to find the replies that need review. In Python, `if not answer` would also catch refusals. When you store the result in a database, `None` maps naturally to SQL `NULL`.
 
-## Inspect the evidence
+## Inspect a decision
 
-Use `details=True` to see the probability and the interpreted answer together. This local fixture assigns fixed probabilities based on the words “unsure” and “I’ll.”
+Pass `details=True` to see the probability alongside the answer. In this example the local model gives the word “unsure” a probability of exactly one half.
 
 ```python {7}
 from dagster_ai import AI
@@ -50,6 +53,7 @@ answer = ai.decide(
     "Did the speaker agree to send the report?",
     details=True,
 )
+
 print(answer.p_yes, answer.value, answer.resolved)
 ```
 
@@ -57,6 +61,4 @@ print(answer.p_yes, answer.value, answer.resolved)
 0.5 None False
 ```
 
-By default a plain call raises `Unresolved` when the model abstains or misses the cutoff. Choose `nullable=True` to preserve the row. Invalid responses and provider failures still raise errors. A [record field](/modeling/fields#decision-fields) annotated as `bool | None` uses the same policy.
-
-For categories such as *billing* and *support*, use [classification](/functions/classify) and a [minimum confidence](/providers/decisions).
+The last value, `resolved`, tells you whether the answer met your cutoff. Without `details` or `nullable`, an uncertain answer raises `Unresolved`. A [record field](/modeling/fields#decision-fields) typed as `bool | None` preserves the same uncertainty. Provider errors still [raise exceptions](/operations/failures).

@@ -2,18 +2,16 @@
 title: "Dagster AI"
 sidebarTitle: "Welcome"
 mode: center
-description: "AI operations for data pipelines"
+description: "Build context pipelines with AI in Dagster assets."
 ---
 
-Extract action items from calls, classify support tickets, or build a searchable knowledge base. **Dagster AI** brings the [Python operations](/functions/overview) we developed for [Marvin](https://github.com/PrefectHQ/marvin) to ordinary Dagster assets.
+Give a support assistant a searchable history of customer questions. This Dagster pipeline removes contact details, labels tickets by topic and adds embeddings so a search for *past invoices* finds “Where can I see my billing history?”
 
-![Dagster lineage showing redacted tickets branching into topic labels and embeddings, then joining in a DuckDB search index](/images/ticketgraph.png)
-
-This [context pipeline](/recipes/semantic-search) lets a support agent filter tickets by topic and search by meaning. A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket.
+![The Dagster asset graph branches from redacted tickets into topics and embeddings, then combines them in a DuckDB search index](/images/ticketgraph.png)
 
 ## Add AI to a Dagster asset
 
-An **asset** is a dataset Dagster can build and refresh. These two assets each receive a list of messages from an existing `tickets` asset and a shared [AI resource](/dagster/assets#resources) through `ai: AI`.
+An **asset** is a dataset Dagster can build and refresh. If you already have a `tickets` asset that returns a list of messages, these two functions add the middle branches of the graph.
 
 ```python {6,10}
 import dagster as dg
@@ -28,19 +26,17 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-[`label`](/functions/label) assigns every topic that applies. “Does pricing include a security review?” gets both `pricing` and `security`. [`embed`](/modeling/embeddings) creates a vector for each ticket so you can search for similar questions.
+Dagster supplies the tickets and a shared [AI resource](/dagster/assets#resources) to both functions. Each uses a different model.
 
-**[Run the quickstart →](/start/extraction)** Label two sample tickets locally without an API key. The [semantic search recipe](/recipes/semantic-search) builds the full pipeline in DuckDB.
+- [`label`](/functions/label) uses a **decision model** to pick every topic that applies. “Does pricing include a security review?” gets both `pricing` and `security`.
+- [`embed`](/modeling/embeddings) uses an **embedding model** to give each ticket a vector. The [search index](/recipes/semantic-search) stores that vector next to the cleaned text and topics.
 
-## Track model usage in Dagster
+**[Run the quickstart →](/start/extraction)** Label two tickets on your machine without an API key.
 
-When you add a new support topic, rerun `ticket_topics` and rebuild the search table with the saved embeddings. Open **Events** on an AI asset to see [model calls, token usage, elapsed time and cache hits](/dagster/metadata). Dagster AI records these automatically.
+## Refresh only what changed
 
-## What else can you build?
+When you add a topic, rerun `ticket_topics` and rebuild the index from the saved embeddings. Open **Events** on either asset to see [model calls, tokens, elapsed time and cache hits](/dagster/metadata). The resource records them automatically.
 
-- [A synthetic test set](/functions/generate) lets you compare ticket routers before you have access to a support inbox.
-- [A reminder queue from calls and email](/start/demo) keeps track of outstanding promises and removes completed tasks.
-- [A private search index](/recipes/private-notes) keeps customer names and negotiated pricing out of indexed support notes.
-- [A review queue for uncertain decisions](/providers/decisions) lets a person handle cases the model can’t resolve.
+## Explore the operations
 
-Explore the [Python operations](/functions/overview) or [configure models with Pydantic AI](/providers/generation).
+Dagster AI brings the [Python operations](/functions/overview) we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin) into data pipelines. Try [generating sample tickets](/functions/generate) to test a router, [sending uncertain decisions for review](/providers/decisions), or [building a reminder queue](/start/demo) from calls and email.

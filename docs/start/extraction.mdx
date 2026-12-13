@@ -1,37 +1,36 @@
 ---
 title: "Quickstart"
-description: "Build a report on support topics without storing customer contact details."
+description: "Remove contact details and count support tickets by topic in two Dagster assets."
 ---
 
-A customer asks whether pricing includes a security review. Counting this ticket only under pricing would miss a security question. This report counts it in both categories and leaves out the customer’s contact details.
-
-This example runs two Dagster assets on your machine. It uses synthetic tickets and local rules. You need Python and [the example project](/start/install), with no API key.
+How many customers asked about pricing? How many asked about security? A ticket like “Does pricing include a security review?” should count toward both. You’ll use a decision model to pick all the topics that apply to each ticket.
 
 ## Run the example
 
-From the repository root, install the library and run `example/quickstart.py`. Dagster prints its run log, followed by the cleaned tickets and the number of tickets that mention each topic.
+Run these commands from the repository root with [Python and uv](/start/install). The example uses two synthetic tickets and a local model, so you can run it without an API key.
 
 ```bash
 uv sync --locked --all-packages --no-editable
 uv run --no-editable example/quickstart.py
 ```
 
+After the Dagster logs, you’ll see the cleaned messages and the counts. Here’s how each message contributes to the report.
+
 | Ticket after redaction | Topics |
 | --- | --- |
 | Where can I see my billing history? [EMAIL] | billing |
 | Does pricing include a security review? [PHONE] | pricing, security |
 
-There are three topic mentions across two tickets. The second ticket contributes to both the pricing and security counts.
-
 ## How the pipeline works
 
-An **asset** is a dataset. In Python, `@dg.asset` marks the function that produces it. When you ask Dagster to produce an asset, Dagster calls that process **materialization**.
+An **asset** is a dataset. In Python, `@dg.asset` marks the function that builds it. Dagster calls building an asset **materialization**.
 
-The first asset reads two messages and calls [`redact`](/functions/redact) before it returns them. Only the cleaned text becomes the `tickets` dataset. The `ticket_topics` asset takes two inputs. Dagster passes the cleaned messages as `tickets`. It also supplies `ai: AI`, a [resource](/dagster/assets#resources) shared by both assets. Configure the models once in `resources` when you run the pipeline.
+1. `tickets` reads the inbox and [redacts](/functions/redact) the email address and phone number locally. Only the cleaned text becomes the asset.
+2. `ticket_topics` receives those messages as `tickets`. [`ai.label`](/functions/label) returns a list of topics for each message. Python’s `Counter` adds up the mentions.
 
-[`label`](/functions/label) takes the cleaned tickets and a list of possible topics. It returns one list for each ticket, in order. Python’s `Counter` adds up the mentions. The sample model `fixture:decisions-v1` matches the topic names in the text. The setting `require_redaction=True` blocks a model request if it still contains a recognized sensitive value.
+The `ai: AI` parameter asks Dagster for a shared [resource](/dagster/assets#resources). Look for `resources=` near the bottom of `example/quickstart.py` to see where the model is configured.
 
-```python {14,19,24}
+```python {14,19}
 from collections import Counter
 
 import dagster as dg
@@ -60,10 +59,12 @@ if __name__ == "__main__":
             require_redaction=True,
         )},
     )
+
     for ticket in result.output_for_node("tickets"):
         print(ticket)
     topics = result.output_for_node("ticket_topics")
     counts = Counter(topic for labels in topics for topic in labels)
+
     print(dict(counts))
 ```
 
@@ -73,18 +74,18 @@ Does pricing include a security review? [PHONE]
 {'billing': 1, 'pricing': 1, 'security': 1}
 ```
 
-Add `"history"` to the list of possible topics and rerun the script. The report now has a fourth category. The other three counts stay the same.
+The sample model matches topic names in the text. Add `"history"` to the topic list and rerun the script. The report gains a fourth category, with one mention. The `require_redaction` setting blocks a request if a recognized sensitive value reaches the model.
 
 ## Inspect model usage
 
-In this example the model answers three membership questions in one request per ticket. That gives you **six decisions in two calls**. The local rules use zero tokens.
+The model checks three topics for each of two tickets. That’s **six decisions in two calls**. The local model uses zero tokens. Dagster AI attaches these counts to the asset automatically.
 
-Dagster AI records these counts automatically. The script uses `materialize_to_memory`, so its results last only for the Python process. The [persistent example](/recipes/semantic-search) runs the same assets and keeps their events available in Dagster.
+![The ticket_topics event shows two model calls, six decisions and zero generations](/images/ticket_topics.png)
 
-![The ticket_topics event shows two calls, six decisions and zero generations](/images/ticket_topics.png)
+The quickstart uses `materialize_to_memory`, so the results disappear when the script exits. To inspect this event in the UI, [run the persistent version](/recipes/semantic-search#inspect-the-run).
 
-## Store the results
+## Make the tickets searchable
 
-The [semantic search recipe](/recipes/semantic-search) joins the topics with the redacted tickets, adds an embedding column and writes the result to DuckDB. Dagster can refresh `ticket_topics` and `ticket_embeddings` independently. The `ticket_index` asset combines both with the cleaned text.
+The [semantic search recipe](/recipes/semantic-search) adds a second branch to embed the cleaned messages. The `ticket_index` asset saves text, topics and vectors together in DuckDB. You can update the topics without computing new embeddings.
 
-![The ticket pipeline in Dagster with ticket_index downstream of the two quickstart assets](/images/ticketgraph.png)
+![The ticket graph shows both branches feeding the DuckDB index](/images/ticketgraph.png)

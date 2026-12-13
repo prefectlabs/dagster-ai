@@ -1,15 +1,20 @@
 ---
 title: "Redact"
-description: "Remove sensitive text before you store a dataset or send it to a model."
+description: "Mask sensitive text before saving it or sending it to a model."
 icon: "eraser"
 ---
 
-A support agent needs to find tickets about billing. The customer’s email address adds nothing to that search. `redact` runs locally and replaces recognized values with markers that describe what was removed. By default it needs no API key and makes no model calls.
+<Badge color="gray">Local rules</Badge> <Badge color="purple">Optional decision model</Badge>
 
-```python {4}
+`redact()` masks sensitive details in a copy of your text. Use it before storing a document or sending it to a model so you can keep the useful parts of the text while limiting what you share. The built-in rules run locally with no API key or model calls.
+
+For example, replacing an email address with `[EMAIL]` keeps the customer’s billing request available for search without storing their address in the index.
+
+```python {5}
 from dagster_ai import redact
 
 ticket = "Send my billing history to pat@example.com."
+
 print(redact(ticket))
 ```
 
@@ -17,30 +22,28 @@ print(redact(ticket))
 Send my billing history to [EMAIL].
 ```
 
-For a name or address, a [local detector](/recipes/private-notes) can find the exact words to remove. For a policy like “keep negotiated discounts out of search,” a [decision model](/recipes/private-notes#choose-what-to-remove) can mark whole lines. Both are optional.
+For names and addresses, you can add a [local detector](/recipes/private-notes) that locates the exact words to mask. For a policy like “keep negotiated discounts out of search,” use a [decision model](/recipes/private-notes#choose-what-to-remove) to flag whole lines.
 
-## Where redaction belongs
+## Redact as you read
 
-If Dagster should store only the cleaned text, redact it **inside the asset that reads the source**. Returning the original messages from an upstream asset could write a copy before the next asset runs.
-
-In the [ticket pipeline](/start/extraction), the first asset reads a synthetic inbox. The next asset labels the cleaned tickets, and a third adds [embeddings](/modeling/embeddings) for search.
+If Dagster should store only clean tickets, redact them **in the asset that reads the inbox**. Returning raw text from an upstream asset could save a copy before the redaction step runs.
 
 ```python {10}
 import dagster as dg
-from dagster_ai import redact
+from dagster_ai import AI
 
 @dg.asset
-def tickets():
+def tickets(ai: AI):
     inbox = [
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return redact(inbox)
+    return ai.redact(inbox)
 ```
 
-The [asset event](/dagster/metadata) counts two replacements. It gives you the categories and counts without copying the matched values into the event.
+The [materialization event](/dagster/metadata) shows which categories matched and how often. The original values stay out of the event.
 
-![Dagster shows two redactions, one email and one phone number, and zero model calls](/images/redaction.png)
+![Dagster counts one email and one phone number removed with zero model calls](/images/redaction.png)
 
 ## What the local rules cover
 
@@ -53,16 +56,17 @@ The [asset event](/dagster/metadata) counts two replacements. It gives you the c
 | `[SECRET]` | Bearer credentials and common assignments such as `password=` or `api_key=` |
 | `[PRIVATE]` | Literal terms you supply, matched case-insensitively |
 
-These rules can miss sensitive text and overmatch harmless numbers. Names, street addresses, medical history and indirect identifiers need additional handling. A masked record can still identify a person. Review representative samples and control access to the result. [NIST’s guidance on de-identification](https://csrc.nist.gov/pubs/sp/800/188/final) explains how to assess what could still be disclosed.
+These rules can miss sensitive text and mask harmless numbers. Check representative samples, especially for names, addresses, medical history and indirect identifiers. People may still be identifiable after masking. Limit access to the results and [assess disclosure risk](https://csrc.nist.gov/pubs/sp/800/188/final).
 
-## Known names and identifiers
+## Mask terms you already know
 
-When the application already knows which strings to remove, pass them as `terms`. Each term matches anywhere in the text, including inside a longer word. Overlapping matches produce one marker. Use actual values from a restricted local source at runtime. The names in this example are synthetic.
+Pass `terms` when you know the names or identifiers to remove. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
 
-```python {4}
+```python {5}
 from dagster_ai import redact
 
 message = "Send the Project Quartz report to Pat Lee."
+
 print(redact(message, terms=["Pat Lee", "Project Quartz"]))
 ```
 
@@ -72,11 +76,9 @@ Send the [PRIVATE] report to [PRIVATE].
 
 ## Protect model calls
 
-A new code path can accidentally pass the original ticket to a model. Set `require_redaction=True` on the `AI` client to reject recognized sensitive data before dispatch. This check leaves the input intact so you can choose which fields to remove.
+Set `require_redaction=True` on the shared `AI` resource to catch sensitive data that slips through. The client rejects the first call below, leaving the input untouched. Only the second call reaches the model.
 
-The first call below stops before the model sees the ticket. The second call sends the redacted text. Only the second call counts toward model usage.
-
-```python {5,9,13}
+```python {5}
 from dagster_ai import AI, SensitiveDataError
 
 ai = AI(
@@ -84,12 +86,14 @@ ai = AI(
     require_redaction=True,
 )
 ticket = "Billing help for pat@example.com"
+
 try:
     ai.label(ticket, ["billing"])
 except SensitiveDataError:
     print("Blocked", ai.stats.calls)
 
 clean = ai.redact(ticket)
+
 print(ai.label(clean, ["billing"]), ai.stats.calls)
 ```
 
@@ -98,11 +102,11 @@ Blocked 0
 ['billing'] 1
 ```
 
-The check covers the text, source identifiers, fields sent to the model, questions, options and schema. A match stops the current batch stage before any request at that stage. Responses are checked before caching or reuse. A rejected response may already have incurred a charge.
+The guard checks text, source identifiers, fields sent to the model, questions, options and the schema before dispatching a batch stage. It also checks responses before caching or reuse. A rejected response may still cost money.
 
-For a shared list of sensitive terms, override `AI.sensitive_terms()` to load them locally. Both `ai.redact` and the protected client then use them. A one-off `terms=` argument applies only to that redaction call.
+To apply a private list of terms across calls, load them locally in `AI.sensitive_terms()`. Both `ai.redact` and the guard use that list. A `terms=` argument applies to a single redaction.
 
-```python {4,5}
+```python {4}
 from dagster_ai import AI
 
 class SupportAI(AI):
@@ -110,6 +114,7 @@ class SupportAI(AI):
         return ["Project Quartz"]
 
 ai = SupportAI(require_redaction=True)
+
 print(ai.redact("Project Quartz is ready."))
 ```
 
@@ -119,6 +124,6 @@ print(ai.redact("Project Quartz is ready."))
 
 ## Sources and citations
 
-Redact an entire [source](/modeling/sources) before chunking it. A phone number split across two chunks may evade a pattern. When the text changes, `redact` gives the copy a new version and preserves its ID, account and timestamp. Citations and offsets then refer to the redacted version. The original object stays unchanged. Supply opaque source IDs, versions and account keys. A sensitive match in those fields raises `SensitiveDataError`.
+Redact a whole [source](/modeling/sources) before splitting it. A phone number that spans chunks can slip past a pattern. If the text changes, the copy gets a new version so quotes and offsets point to the masked text. The original stays intact. The copy keeps its ID, account and timestamp, so use opaque identifiers. Sensitive values in identifiers or versions raise `SensitiveDataError`.
 
-For a row with private columns, select just the fields you need. [Enrichment](/start/decisions) preserves inherited values, including fields excluded from a model request. The guard applies to the model boundary. Your application still controls storage, logs and [retention](/operations/privacy).
+Select only the columns you want to store. [Enrichment](/start/decisions) preserves inherited fields, even those a model never sees. The guard covers the model call. Your application controls [storage and logs](/operations/privacy).

@@ -1,22 +1,37 @@
 ---
-title: "Models in Pydantic AI"
+title: "Choose your models"
 sidebarTitle: "Pydantic AI models"
-description: "Model selection for generation, decisions and embeddings."
+description: "Choose a default model for each kind of work and override it where you need to."
 ---
 
-Dagster AI accepts [Pydantic AI model IDs](https://pydantic.dev/docs/ai/models/overview/) directly. The first part of an ID selects the provider. The second selects a model. You can use a different provider for each operation, including [individual decision fields](/modeling/routing).
+If your pipeline only labels tickets, set `decision_model` and you’re ready to go. Add `llm` to write summaries or `embedding_model` to build a search index. Each setting takes a [Pydantic AI model ID](https://pydantic.dev/docs/ai/models/overview/) and can use a different provider.
 
-| Setting | Purpose | Example |
-| --- | --- | --- |
-| `llm` | Find records and write open-ended fields | `openai:gpt-4o-mini` |
-| `decision_model` | Decide, classify, label and score | `typesafe:jev-latest` |
-| `embedding_model` | Compute vectors for documents and queries | `openai:text-embedding-3-small` |
+| Setting | Work it handles |
+| --- | --- |
+| `decision_model` | Yes or no, one choice, all matching labels, or a score |
+| `llm` | Finding records, filling open-ended fields and writing text |
+| `embedding_model` | Document and query vectors |
 
-## Configuration
+## Decision models
 
-Install the `pydantic-ai-slim` extras for the providers you use. The base library requires no provider SDKs. The development environment includes OpenAI, Anthropic, Google and TypeSafe for offline integration tests. The example below configures the three model roles and prints the extraction plan for the [customer demo](/start/demo). Planning works offline.
+Use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
 
-```python {4,5,6}
+| Provider | Example decision model ID |
+| --- | --- |
+| Cloudflare | `cloudflare-decisions:@cf/cloudflare/clef` |
+| Google | `google-decisions:gemini-decision-1` |
+| OpenAI | `openai-decisions:gpt-6-luna` |
+| TypeSafe | [`typesafe:jev-latest`](/providers/jev) |
+
+For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom). Check that the model supports your operation and reports the [confidence signals](/providers/decisions) you plan to use.
+
+Dagster AI checks compatibility during planning and verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. An LLM never substitutes for a decision model.
+
+## Configure the resource
+
+Here’s how to combine two providers in the [customer demo](/start/demo). Calling `plan` shows which model will find commitments and which will check acceptance. It runs offline. The embedding model stays idle until you ask for vectors.
+
+```python {9,10,11}
 from customer_intelligence.models import Commitment
 from dagster_ai import AI
 
@@ -31,6 +46,7 @@ ai = AI(
     allow_external=True,
     allowed_models=[writer, decisions, vectors],
 )
+
 for step in ai.plan(Commitment):
     print(step["operation"], step["model"])
 ```
@@ -40,27 +56,25 @@ generate openai:gpt-4o-mini
 decide typesafe:jev-latest
 ```
 
-An external call requires both `allow_external=True` and the model ID in `allowed_models`. Pydantic AI loads credentials from the provider environment at execution time. This configuration uses `OPENAI_API_KEY` and `TYPESAFE_API_KEY`. Keep credentials in the environment of the Dagster worker.
-
-For the example above, install the OpenAI and TypeSafe extras in your project.
+To run those models, install the matching `pydantic-ai-slim` extras and set `OPENAI_API_KEY` and `TYPESAFE_API_KEY` in the Dagster worker environment.
 
 ```bash
 uv add 'pydantic-ai-slim[openai,typesafe]>=2.81,<3'
 ```
 
-For Cohere embeddings, install the Cohere extra.
+A remote request needs both `allow_external=True` and the exact model ID in `allowed_models`. Install only the SDKs you use. For example, if you switch to Cohere embeddings, add the Cohere extra.
 
 ```bash
 uv add 'pydantic-ai-slim[cohere]>=2.81,<3'
 ```
 
-For [offline tests](/dagster/testing), select `"test"` as the LLM or embedding model. These bindings run locally without credentials.
+For [offline tests](/dagster/testing), use `"test"` for the LLM or embedding model and a decision fixture for fixed choices.
 
-## Overrides
+## Change a model for one call
 
-`model=` changes the model for a single call. `summarize` uses the LLM, `classify` the decision model and `embed` the embedding model. The following client uses the three local defaults for the ticket example and switches classifiers for one question.
+Pass `model=` to override the default for one operation. Here the ticket goes to a specialist classifier while the summary and vector use the usual models.
 
-```python {4,5,6}
+```python {14}
 from dagster_ai import AI
 
 ai = AI(
@@ -69,8 +83,11 @@ ai = AI(
     embedding_model="fixture:tickets-v1",
 )
 ticket = "Billing history is missing. Please help."
-print(ai.summarize(ticket))
+
 teams = ["billing", "other"]
+
+print(ai.summarize(ticket))
+
 print(ai.classify(ticket, teams, model="fixture:local-routing-v3"))
 print(ai.embed(ticket).values)
 ```
@@ -81,15 +98,13 @@ billing
 [1.0, 0.0, 0.0, 1.0]
 ```
 
-For a mixed record, pass `llm` and `decision_model` separately. [Field settings](/modeling/routing) take priority over those defaults. Every override must meet the same provider and access rules.
+For a mixed record, pass `llm` and `decision_model` separately. [Per-field settings](/modeling/routing) take precedence. The same access rules cover every override.
 
-## Structured generation
+## See what the LLM receives
 
-A **generator** is the model that identifies records in a document and fills fields like a task description or a due date. The [extraction](/modeling/fields) schema determines what Pydantic AI requests as [structured output](https://pydantic.dev/docs/ai/core-concepts/output/).
+The `Commitment` record has five fields. Inspect the [structured output schema](https://pydantic.dev/docs/ai/core-concepts/output/) to see why the LLM only receives four of them.
 
-A `Commitment` has five fields. The model that discovers commitments receives four. The fifth, `accepted`, is a Boolean, so a decision model evaluates it separately.
-
-```python {8,9}
+```python {8}
 from customer_intelligence.models import Commitment
 from dagster_ai import AI
 
@@ -99,6 +114,7 @@ ai = AI(
 )
 facts, decision = ai.plan(Commitment)
 schema = facts["schema"]["$defs"]["CommitmentFacts"]
+
 print(list(schema["properties"]))
 print(decision["field"], decision["operation"])
 ```
@@ -108,14 +124,8 @@ print(decision["field"], decision["operation"])
 accepted decide
 ```
 
-The generator receives the source text for extraction or the input record for enrichment. It returns a quote for `evidence`. Dagster AI verifies the [exact passage](/modeling/sources) and validates each record. No application tools are available to the generator.
-
-## Decisions
-
-A bounded answer requires a [decision model](https://pydantic.dev/docs/ai/models/decision/) such as [Jev](/providers/jev). The client checks model compatibility during planning and verifies the resolved `DecisionModel` class before submitting questions. This also applies to nested fields, retries and fallbacks.
+`accepted` is a Boolean, so the decision model answers it separately. The LLM reads the source for extraction or the input record for enrichment. It supplies a quote for `evidence`. Dagster AI [checks the quote](/modeling/sources) and validates the record. The LLM has no application tools.
 
 ## Embeddings
 
-[`embed`](/modeling/embeddings) passes the embedding model ID to Pydantic AI’s `Embedder`. Set `input_type="query"` when searching a collection. Use the default `"document"` when building the table.
-
-Pin model versions for reproducible results. When an alias moves to a different revision, update the [cache configuration](/operations/provenance) and rebuild any affected vector columns.
+[`embed`](/modeling/embeddings) passes your model ID to Pydantic AI’s `Embedder`. Use the default `"document"` when building a table and `input_type="query"` when searching it. Pin revisions when possible. If a model alias changes, update the [cache](/operations/provenance) and rebuild affected vector columns.
