@@ -1,0 +1,110 @@
+"""Local Component catalog. Use only the synthetic data in this example."""
+
+import argparse
+import os
+from pathlib import Path
+
+import dagster as dg
+import duckdb
+
+from dagster_ai import AI
+
+from . import ai_defs
+
+
+def home():
+    return Path(os.environ["DAGSTER_HOME"]).resolve()
+
+
+def client():
+    return AI(embedding_model="fixture:tickets-v1", cache_path=str(home() / "predictions.db"))
+
+
+@dg.asset
+def tickets():
+    """Two synthetic questions, already safe for search."""
+    return [
+        {"id": 1, "question": "Where can I see my billing history?"},
+        {"id": 2, "question": "Does pricing include a security review?"},
+    ]
+
+
+@dg.asset(kinds={"duckdb", "search"})
+def search_index(searchable_tickets):
+    """Persist text and document vectors for a separate query process."""
+    with duckdb.connect(str(home() / "catalog.duckdb")) as db:
+        db.begin()
+        db.execute(
+            "CREATE OR REPLACE TABLE tickets(id INTEGER, question VARCHAR, embedding FLOAT[4], space VARCHAR)"
+        )
+        db.executemany(
+            "INSERT INTO tickets VALUES (?, ?, ?, ?)",
+            [
+                (row["id"], row["question"], row["embedding"], row["space"])
+                for row in searchable_tickets
+            ],
+        )
+        db.commit()
+    return len(searchable_tickets)
+
+
+def search(phrase):
+    query = client().embed(phrase, input_type="query")
+    if not any(query.values):
+        return None
+    with duckdb.connect(str(home() / "catalog.duckdb"), read_only=True) as db:
+        if db.execute(
+            "SELECT count(*) FROM tickets WHERE space IS DISTINCT FROM ?", [query.space]
+        ).fetchone()[0]:
+            raise ValueError("Rebuild the index with the query model")
+        return db.execute(
+            """
+            SELECT question FROM tickets
+            WHERE array_inner_product(embedding, embedding) > 0
+            AND array_cosine_similarity(embedding, ?::FLOAT[4]) > 0
+            ORDER BY array_cosine_similarity(embedding, ?::FLOAT[4]) DESC, id
+            LIMIT 1
+        """,
+            [query.values, query.values],
+        ).fetchone()
+
+
+tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
+defs = dg.Definitions.merge(
+    tree.build_defs(),
+    dg.Definitions(assets=[tickets, search_index], resources={"ai": client()}),
+)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--search")
+    parser.add_argument("--asset", action="append")
+    args = parser.parse_args()
+    if args.search:
+        result = search(args.search)
+        print(result[0] if result else "No match")
+    else:
+        with dg.DagsterInstance.get() as instance:
+            result = dg.materialize(
+                list(defs.assets),
+                resources=defs.resources,
+                instance=instance,
+                selection=args.asset or None,
+            )
+            for event in result.get_asset_materialization_events():
+                meta = event.event_specific_data.materialization.metadata
+                print(
+                    event.asset_key.to_user_string(),
+                    {
+                        k: v.value
+                        for k, v in meta.items()
+                        if k
+                        in {
+                            "ai/model_calls",
+                            "ai/cache_hits",
+                            "ai/generation_calls",
+                            "dagster/row_count",
+                        }
+                    },
+                )
