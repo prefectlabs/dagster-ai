@@ -271,3 +271,17 @@ attributes:
   output_type: Commitment
   model_id: fixture:tasks-v1
 ```
+
+## Enrich
+
+[Enrich](/start/decisions) adds fields to records that already have a Pydantic type. Define an extended model in your project and register it in `SCHEMAS`. The operation preserves every original field, including citations. A **decision model** handles choices. You only need an **LLM** if you add open-ended fields.
+
+For example, you can route a commitment to a team without repeating the extraction. The example extends `Commitment` with a `team` field that allows billing, security or other. Changing the team list only requires rerunning the enrichment asset.
+
+```yaml
+type: dagster_ai.EnrichComponent
+attributes:
+  asset_key: assigned_promises
+  upstream_asset_key: promises
+  output_type: AssignedCommitment
+```

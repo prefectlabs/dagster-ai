@@ -108,7 +108,7 @@ def survey():
 def call_notes():
     from dagster_ai import Source
 
-    return [Source(id="call-1", version="1", text="Alex: I’ll send the report by Friday.")]
+    return [Source(id="call-1", version="1", text="Alex: I’ll send the security report by Friday.")]
 
 
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)

@@ -13,6 +13,7 @@ from .components.cast import CastComponent
 from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
+from .components.enrich import EnrichComponent
 from .components.generate import GenerateComponent
 from .components.label import LabelComponent
 from .components.prompt import PromptComponent
@@ -389,6 +390,7 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
+    "EnrichComponent",
     "GenerateComponent",
     "PromptComponent",
     "CastComponent",
