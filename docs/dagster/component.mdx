@@ -1,5 +1,5 @@
 ---
-title: "Components"
+title: "Partitioned extraction"
 description: "Define a partitioned extraction asset in YAML."
 ---
 
@@ -19,7 +19,7 @@ attributes:
   partitions: customer_intelligence.sources.accounts
 ```
 
-Reference the output type and partitions by their Python paths under the project root package. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
+In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/catalog#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
 
 ## Scaffold a new definition
 

@@ -248,3 +248,26 @@ attributes:
   n: 3
   model_id: fixture:examples-v1
 ```
+
+## Extract
+
+[Extract](/modeling/fields) finds every matching record in a collection of versioned `Source` objects. A single source can yield several records or none. An **LLM** identifies the records, and **decision models** evaluate any Boolean or categorical fields. Include a `Citation` field so reviewers can follow each record back to the exact words.
+
+For example, a call may contain several commitments. In `customer_intelligence/dagster_ai_registry.py`, the project makes a record type available under a short name.
+
+```python
+from customer_intelligence.models import Commitment
+
+SCHEMAS = {"Commitment": Commitment}
+```
+
+Select `Commitment` in the form. For an existing partitioned project, see [extraction in YAML](/dagster/component).
+
+```yaml
+type: dagster_ai.ExtractComponent
+attributes:
+  asset_key: promises
+  upstream_asset_key: call_notes
+  output_type: Commitment
+  model_id: fixture:tasks-v1
+```
