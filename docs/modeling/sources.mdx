@@ -35,7 +35,7 @@ During [extraction](/modeling/fields), the LLM proposes a quote and Python locat
 
 ## Source identity
 
-For a single string, `extract` derives a local ID from the content. For a collection, supply a `Source` for each document. Use stable upstream IDs that are unique within each account’s batch.
+For a single string, `extract` derives a local ID from the content, just as `Source.local(text)` does. For a collection, supply a `Source` for each document with `id`, `version` and `text` as strings. Use stable upstream IDs that are unique within each account’s batch. The optional fields default to `account=""` and `timestamp=0`.
 
 ## Source revisions
 

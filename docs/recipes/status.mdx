@@ -41,4 +41,6 @@ The three rows show why both filters matter. Priya still owes the security packe
 
 For a completion or withdrawal, the demo looks for one later message from the owner about the same subject. It attaches a [citation](/modeling/sources) to that message. Missing or ambiguous evidence blocks the update. Conflicting messages set the status to `uncertain` and keep the task out of the queue.
 
+To apply your own evidence rule, pass a `citation_resolver` function to `ai.enrich`. It receives the citation field path, the updated row and the sources supplied as `context`. Return a `Citation` that verifies against one of those sources, or `None` for an optional field.
+
 For a larger inbox, narrow the messages by account, time and owner first. If several still look plausible, [classify](/functions/classify) can choose a message ID or an explicit “none” option.

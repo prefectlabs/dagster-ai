@@ -44,10 +44,18 @@ For a direct call, read `request.state["text"]`. For a field decision, read the 
 | `label` | A mapping with an answer for every option |
 | `score` | A number between zero and the highest level index |
 
-Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings. For choices and scores, include `confidence` when available. The [reply reference](/reference/types) also covers total and separate token counts. Leave unknown usage and prices as `None`.
+Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings. For choices and scores, include `confidence` when available. [Local redaction](/recipes/private-notes#use-your-own-detector) also supports a detector that returns character offsets.
+
+## Adapter inputs and outputs
+
+All adapters implement `invoke(request: Request) -> Reply`. Read the operation, question and choices from `request.operation`, `request.question` and `request.options`.
+
+For generation, subclass `Generator`. The schema in `request.schema` describes a batch with a `records` array. Put just that list of dictionaries in `Reply.value`. For embeddings, subclass `Embedder` and return a nonempty list of finite numbers.
+
+Copy `request.key` into the reply and respect `request.timeout` and `request.max_tokens`. A successful reply defaults to `finish="complete"`. Report `input_tokens`, `output_tokens` and total `tokens` when available. Leave unknown usage and the adapter’s per-call [estimated cost](/operations/costs#unknown-prices) as `None`.
 
 ## Keep responses current
 
-Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/provenance) uses the revision to identify reusable answers.
+Choose a name outside the reserved `fixture:` prefix. Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/provenance) uses the revision to identify reusable answers.
 
 Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.

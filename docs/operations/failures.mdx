@@ -19,6 +19,8 @@ An empty list from `extract` means the operation succeeded and found no matches.
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
 | Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
 
+Catch `TransientError` when you want to retry. Its parent `ExecutionError` also includes `InvalidResponse` and `BudgetExceeded`. The broader `ContextError` covers all three plus `ConfigurationError`, `SensitiveDataError` and `Unresolved`. For help diagnosing a specific failure, see [troubleshooting](/reference/troubleshooting).
+
 ## Batch limits
 
 Two different tickets need two requests. With only one request left, the client rejects the stage before sending either ticket.
