@@ -4,11 +4,15 @@ description: "Rank and filter records by qualities like relevance or urgency."
 icon: "gauge"
 ---
 
+import { Score } from "/snippets/scales.mdx"
+
 <Badge color="purple">Decision model</Badge>
 
 `ai.score()` asks a [decision model](/providers/generation#decision-models) to rate each input on a scale you describe in words. You can use the resulting numbers to rank records or set a cutoff for which rows move on to the next asset.
 
-Define at least two levels, from lowest to highest. Dagster AI numbers them starting at zero.
+Define at least two levels, from lowest to highest. Dagster AI numbers them starting at zero. A score can fall between levels. If the model gives equal weight to levels `1` and `2` and none to the others, the score is `1.5`.
+
+<Score />
 
 ## Ticket severity
 
@@ -32,7 +36,7 @@ print(scores)
 
 The local example gives the highest score to tickets containing “outage” and the lowest score to everything else.
 
-A decision model can also return a fractional score. If it assigns equal probability to “Slower service” and “Full outage,” the expected score is halfway between `1` and `2`, or `1.5`. Use [classify](/functions/classify) when you need exactly one of the level names.
+Use [classify](/functions/classify) when you need exactly one of the level names.
 
 ## Score and confidence
 

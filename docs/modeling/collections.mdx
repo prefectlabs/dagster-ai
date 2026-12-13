@@ -3,7 +3,11 @@ title: "Batches"
 description: "Process several inputs together and keep results aligned with the original rows."
 ---
 
+import { Batches } from "/snippets/data.mdx"
+
 A batch lets you process a collection in one Python call. Pass an iterable of inputs and Dagster AI returns results in the original order, even if the model requests finish out of order. A string counts as a single input.
+
+<Batches />
 
 For example, `ai.label()` returns one list of topics per ticket. A ticket with no matching topics gets an empty list, so you can add the results to your table without shifting any rows.
 

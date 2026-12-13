@@ -4,11 +4,17 @@ description: "Give the model an instruction and choose the Python type you want 
 icon: "play"
 ---
 
+import { Prompt } from "/snippets/text.mdx"
+
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-`ai.prompt()` takes an instruction in your own words and returns one answer. Use it when the task depends on information you only have at run time. By default you get text. Set `result_type` to receive a Python value your next asset can use directly.
+`ai.prompt()` takes an instruction in your own words and returns one answer. Use `context` to supply the data the model should work with. You can reuse the same instruction with new data each time the pipeline runs.
 
-For example, an incident update may need a different subject line for customers than for the support team. Put the audience in the instruction and pass the update separately as `context`. That way you can reuse the same update for both audiences.
+By default you get text. Set `result_type` to receive a Python value your next asset can use directly.
+
+<Prompt />
+
+For example, an incident update may need a different subject line for customers than for the support team. Keep the update in `context` and change just the audience in the instruction.
 
 ```python {6,8}
 from dagster_ai import AI

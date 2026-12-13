@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 202" width="784" height="283" role="img" aria-labelledby="title description" fill="#313750" stroke-linejoin="round" stroke-linecap="round">
+  <title id="title">One sentence, three AI operations</title>
+  <desc id="description">Classify assigns the sentiment Positive to “Fast and easy!” Label returns both Speed and Usability. Embed returns a vector for semantic search.</desc>
+  <style>
+    svg {
+      --ink: #313750;
+      --paper: #fff;
+      --dots: #c8cce3;
+      --shadow: #e5e4fc;
+      --pink: #ec4f8e;
+      color: var(--ink);
+      font: 500 17px system-ui, sans-serif;
+    }
+    .classify { color: #5549d9; --tint: #eeecff; }
+    .label { color: #ae2664; --tint: #ffe9f3; }
+    .embed { color: #03756a; --tint: #d6f7ef; }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #f1f2ff; --paper: #27283b; --dots: #525877; --shadow: #444271; --pink: #ff87b9; }
+      .classify { color: #b6afff; --tint: #393560; }
+      .label { color: #ff9dc9; --tint: #50263e; }
+      .embed { color: #75e3d1; --tint: #14403f; }
+    }
+    .wire { stroke: currentColor; stroke-width: 2; fill: none; }
+    .op { fill: var(--ink); font: 600 17px ui-monospace, SFMono-Regular, Consolas, monospace; text-anchor: middle; }
+    .answer { fill: currentColor; font-weight: 600; }
+    .tag { fill: var(--tint); stroke: currentColor; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r=".9" fill="var(--dots)"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset="0" stop-color="white"/>
+      <stop offset=".72" stop-color="white" stop-opacity=".76"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><rect width="560" height="202" fill="url(#fade)"/></mask>
+    <path id="message" d="M0 16 Q0 0 16 0 H146 Q162 0 162 16 V38 Q162 54 146 54 H47 L26 70 V54 H16 Q0 54 0 38 Z"/>
+  </defs>
+  <rect width="560" height="202" fill="url(#dots)" mask="url(#edge)"/>
+  <g class="classify">
+    <path class="wire" d="M177 101 C214 101 186 36 221 36 H226 M320 36 H351 m-6 -6 6 6 -6 6"/>
+    <text class="op" x="273" y="42">classify</text>
+    <g class="answer">
+      <rect class="tag" x="365" y="16" width="127" height="40" rx="11"/>
+      <g transform="translate(388 36)" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle r="10"/>
+        <path d="M-3 -3 v1 M3 -3 v1 M-4 2 Q0 7 4 2"/>
+      </g>
+      <text x="407" y="42">Positive</text>
+    </g>
+  </g>
+  <g class="label">
+    <path class="wire" d="M177 101 H239 M307 101 H351 m-6 -6 6 6 -6 6"/>
+    <text class="op" x="273" y="107">label</text>
+    <g class="answer">
+      <rect class="tag" x="365" y="81" width="85" height="40" rx="11"/>
+      <rect class="tag" x="458" y="81" width="92" height="40" rx="11"/>
+      <text x="407.5" y="107" text-anchor="middle">Speed</text>
+      <text x="504" y="107" text-anchor="middle">Usability</text>
+    </g>
+  </g>
+  <g class="embed">
+    <path class="wire" d="M177 101 C214 101 186 166 222 166 H239 M307 166 H351 m-6 -6 6 6 -6 6"/>
+    <text class="op" x="273" y="172">embed</text>
+    <g class="answer">
+      <path d="M373 146 h-7 v40 h7 M531 146 h7 v40 h-7" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M382 166 H522" stroke="currentColor" stroke-opacity=".45"/>
+      <path d="M385 166 v-8 M395 166 v5 M405 166 v-14 M415 166 v-6 M425 166 v11 M435 166 v-5 M445 166 v-12 M455 166 v13 M465 166 v5 M475 166 v-9 M485 166 v-14 M495 166 v8 M505 166 v-5 M515 166 v-11" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="butt"/>
+    </g>
+  </g>
+  <g transform="translate(15 74)">
+    <use href="#message" x="-3" y="5" fill="var(--shadow)"/>
+    <use href="#message" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/>
+    <text x="81" y="33" fill="var(--ink)" text-anchor="middle" font-weight="550" font-size="18">Fast and easy!</text>
+    <path d="M-3 -2 l-6 -6 M6 -7 l-1 -7 M-8 8 l-5 -1" stroke="var(--pink)" stroke-width="2.5"/>
+    <circle cx="162" cy="27" r="4" fill="var(--ink)"/>
+  </g>
+</svg>

@@ -1,0 +1,53 @@
+export const Choices = ({ multiple = false }) => {
+  const options = multiple ? ["Speed", "Price", "Usability"] : ["Positive", "Neutral", "Negative"];
+  const description = multiple
+    ? "“Fast and easy!” matches both Speed and Usability. Price is absent."
+    : "The model chooses Positive for “Fast and easy!” from three options, Positive, Neutral and Negative.";
+  const bubble = "M0 15 Q0 0 15 0 H150 Q165 0 165 15 V35 Q165 50 150 50 H47 L26 65 V50 H15 Q0 50 0 35 Z";
+  return (
+    <div className="ai-figure">
+      <svg viewBox="0 0 460 166" role="img" aria-label={description}>
+        {options.map((name, i) => {
+          const chosen = i === 0 || (multiple && i === 2);
+          const end = (i - 1) * 52;
+          return (
+            <g key={name} transform="translate(0 83)" className={chosen ? "choice selected" : "choice"}>
+              <path className={chosen ? "route draw" : "alternative"} pathLength="1"
+                d={`M${chosen ? 183 : 208} 0 H208 C247 0 235 ${end} 272 ${end} H293`} />
+              <g transform={`translate(293 ${end})`}>
+                <rect className="option" width="142" height="40" y="-20" rx="10" />
+                <g transform="translate(23 0)" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  {multiple ? (
+                    <path d={[
+                      "M2 -11 L-8 2 H-1 L-2 11 L8 -2 H1 Z",
+                      "M0 -10 A10 10 0 1 0 0 10 A10 10 0 1 0 0 -10 M3 -4 H-1 Q-6 -4 -2 0 L2 0 Q6 4 1 4 H-3 M0 -6 V6",
+                      "M-6 -5 L9 0 L3 3 L7 8 L4 10 L0 5 L-3 10 Z M-8 -8 L-10 -10 M-5 -9 V-12 M-10 -5 H-13"
+                    ][i]} />
+                  ) : (
+                    <g>
+                      <circle r="10" />
+                      <path d="M-3 -3 V-2 M3 -3 V-2" strokeWidth="2.2" />
+                      <path d={["M-4 2 Q0 7 4 2", "M-4 3 H4", "M-4 5 Q0 0 4 5"][i]} />
+                    </g>
+                  )}
+                </g>
+                <text x="42" y="5.5">{name}</text>
+                {chosen && <g className="reveal">
+                  <circle cx="139" r="10" fill="var(--accent)" />
+                  <path d="M134.5 0 l3 3 6 -6" fill="none" stroke="var(--paper)" strokeWidth="2" />
+                </g>}
+              </g>
+            </g>
+          );
+        })}
+        <g transform="translate(18 58)">
+          <path fill="var(--tint)" d={bubble} transform="translate(-3 5)" />
+          <path className="sheet" d={bubble} />
+          <text x="82" y="31" textAnchor="middle" fontSize="18">Fast and easy!</text>
+          <path d="M-3 -2 l-6 -6 M6 -7 l-1 -7 M-8 8 l-7 -1" stroke="var(--rose)" strokeWidth="2.5" />
+          <circle cx="165" cy="25" r="4" fill="var(--accent)" />
+        </g>
+      </svg>
+    </div>
+  );
+};

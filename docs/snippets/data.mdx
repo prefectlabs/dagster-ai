@@ -1,0 +1,104 @@
+export const Batches = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 178" role="img"
+      aria-label="Inputs A, B and C finish in the order B, C, A. The results still come back in order A, B, C.">
+      {["Inputs", "Finish order", "Results"].map((name, i) =>
+        <text key={name} className="caption" x={57+173*i} y="21">{name}</text>
+      )}
+      {["A", "B", "C"].map((id, i) => {
+        const y = i*48 + 58;
+        const finish = [154,58,106][i];
+        const color = ["var(--accent)", "var(--rose)", "var(--teal)"][i];
+        return (
+          <g key={id} style={{"--delay": `${[0.3,0,0.15][i]}s`}}>
+            <path pathLength="1" className="route draw" style={{stroke:color}}
+              d={`M57 ${y} C153 ${y} 134 ${finish} 230 ${finish} S307 ${y} 403 ${y}`} />
+            {[y,finish,y].map((cy, j) => (
+              <g key={j} transform={`translate(${57+j*173} ${cy})`}>
+                <g className={j === 2 ? "reveal" : ""}>
+                  <circle r="17" fill="var(--paper)" stroke={color} strokeWidth="2" />
+                  <text y="6" textAnchor="middle" className="heading">{id}</text>
+                </g>
+              </g>
+            ))}
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+);
+
+export const Citation = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 159" role="img"
+      aria-label="The citation for Friday points to characters 11 through 16 in version 2 of the note. Its end offset, 17, is exclusive.">
+      <rect className="sheet" x="67" y="7" width="326" height="77" rx="10" />
+      <text x="87" y="33" className="heading">Note</text>
+      <text x="373" y="33" textAnchor="end" fill="var(--quiet)">Version 2</text>
+      <rect x="226" y="44" width="71" height="27" rx="4" fill="var(--tint)" />
+      <g fontFamily="ui-monospace, monospace" fontSize="18">
+        <text x="226" y="64" textAnchor="end">See you on&#160;</text>
+        <text x="261" y="64" textAnchor="middle" className="accent">Friday</text>
+        <text x="297" y="64">.</text>
+      </g>
+      <path className="route draw" pathLength="1" d="M226 72 V93 Q226 103 216 103 H174 Q164 103 164 113 V119" />
+      <path className="route draw" pathLength="1" d="M297 72 V93 Q297 103 307 103 H350 Q360 103 360 113 V119" />
+      <g className="reveal">
+        <text className="value" x="164" y="142">start = 11</text>
+        <text className="value" x="360" y="142">end = 17</text>
+      </g>
+    </svg>
+  </div>
+);
+
+export const Pack = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 162" role="img"
+      aria-label="Of three passages ranked by relevance, the first fits. The second is too long for the space left, so the shorter third passage fills the remaining space.">
+      <text className="caption" x="115" y="22">Ranked passages</text>
+      <text className="caption" x="354" y="22">Byte budget</text>
+      <rect className="sheet" x="268" y="67" width="174" height="52" rx="11" />
+      {[84,145,60].map((width, i) => (
+        <g key={i} transform={`translate(48 ${49+i*44})`}>
+          <text x="-18" y="6" textAnchor="middle">{i+1}</text>
+          <rect className={i === 1 ? "sheet" : "result"} y="-15" width={width} height="30" rx="6" />
+          <path className="lines" style={{stroke: i===1 ? "var(--line)" : "var(--accent)"}} d={`M12 0 H${width-12}`} />
+        </g>
+      ))}
+      <path className="route draw" pathLength="1" d="M140 49 H297 Q321 49 321 68 V78" />
+      <path className="route draw" pathLength="1" style={{"--delay":"0.3s"}} d="M116 137 H372 Q398 137 398 117 V108" />
+      <path d="M203 93 H222 M233 87 l12 12 M245 87 l-12 12" stroke="var(--rose)" strokeWidth="2" />
+      <g className="reveal">
+        <rect className="result" x="279" y="78" width="84" height="30" rx="6" />
+        <text className="value" x="321" y="99">1</text>
+      </g>
+      <g className="reveal" style={{"--delay":"0.3s"}}>
+        <rect className="result" x="368" y="78" width="60" height="30" rx="6" />
+        <text className="value" x="398" y="99">3</text>
+      </g>
+    </svg>
+  </div>
+);
+
+export const Routing = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 162" role="img"
+      aria-label="Only the task goes to the team classifier. The decision about acceptance receives the task, owner and evidence.">
+      <path className="route draw" pathLength="1" d="M144 35 H310" />
+      {[35,81,127].map((y, i) => (
+        <g key={y}>
+          <path className="route draw" style={{stroke:"var(--teal)"}} pathLength="1"
+            d={`M144 ${y} H163 C228 ${y} 210 115 278 115 H310`} />
+          <rect className="sheet" x="31" y={y-17} width="113" height="34" rx="8" />
+          <text x="87" y={y+6} textAnchor="middle">{["Task","Owner","Evidence"][i]}</text>
+        </g>
+      ))}
+      <g className="reveal">
+        <rect className="result" x="306" y="13" width="124" height="44" rx="10" />
+        <text className="accent" x="368" y="41" textAnchor="middle">Team</text>
+        <rect className="sheet" style={{stroke:"var(--teal)"}} x="306" y="93" width="124" height="44" rx="10" />
+        <text x="368" y="121" textAnchor="middle" className="heading" fill="var(--teal)">Accepted?</text>
+      </g>
+    </svg>
+  </div>
+);

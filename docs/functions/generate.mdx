@@ -4,9 +4,13 @@ description: "Create a batch of synthetic examples that match a Python type."
 icon: "sparkles"
 ---
 
+import { Cities } from "/snippets/records.mdx"
+
 <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
 
 `ai.generate()` creates a list of synthetic examples that match a Python type. You can use them to exercise a pipeline before you have access to real data. Choose the type of one example and set `n` to the number you need.
+
+<Cities generate />
 
 To try a ticket router, ask for two questions you might find in a support inbox. The default type is `str`, so you get two strings in a single batch. This local fixture replays sample questions without an API key.
 

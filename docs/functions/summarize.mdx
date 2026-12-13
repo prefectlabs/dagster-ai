@@ -4,9 +4,13 @@ description: "Write a shorter version of each document."
 icon: "compress"
 ---
 
+import { Summarize } from "/snippets/text.mdx"
+
 <Badge color="blue">LLM</Badge>
 
 `ai.summarize()` asks an LLM for one summary per input. You can give readers a quick way to scan a collection while keeping each summary alongside its source. Use `instructions` to describe the audience, length and details to keep.
+
+<Summarize />
 
 For example, a support queue can show a one-line preview of each customer’s problem. Pass the ticket messages together and you’ll get the previews back in ticket order.
 

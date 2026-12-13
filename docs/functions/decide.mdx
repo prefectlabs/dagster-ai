@@ -4,11 +4,17 @@ description: "Ask a yes-or-no question about each input."
 icon: "circle-check"
 ---
 
+import { Decide } from "/snippets/scales.mdx"
+
 <Badge color="purple">Decision model</Badge>
 
 `ai.decide()` asks a decision model a yes-or-no question about each input. Use the resulting `True` or `False` to decide which rows to keep or which action to take.
 
-For example, you might send a reminder only to people who agreed to send a report. You can skip a clear refusal, but a vague reply may need a person to check it. Set `nullable=True` to keep those uncertain answers separate as `None`.
+The model estimates the probability of **yes**. By default, Dagster AI accepts either answer when its probability reaches 90%. If neither answer meets that threshold, you can keep the uncertainty as `None` by setting `nullable=True`.
+
+<Decide />
+
+For example, you might send a reminder only to people who agreed to send a report. You can skip a clear refusal and ask someone to review a vague reply.
 
 ```python {11}
 from dagster_ai import AI
@@ -30,13 +36,7 @@ print(ai.decide(replies, question, nullable=True))
 
 ## Choose a threshold
 
-The model estimates the probability of **yes**. The default threshold is `0.90`, so a reply with a probability of `0.02` is a confident **no**. With `nullable=True`, the same cutoff gives you three outcomes.
-
-| Probability of yes | Result | What to do |
-| --- | --- | --- |
-| At most 0.10 | `False` | Skip the reminder |
-| Between 0.10 and 0.90, exclusive | `None` | Ask for confirmation |
-| At least 0.90 | `True` | Schedule the reminder |
+Set `threshold` to the minimum probability you’ll accept for either answer. At the default of `0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`. Raising the threshold widens the range of replies you can set aside for review.
 
 Check `answer is None` to find the replies that need review. In Python, `if not answer` would also catch refusals. When you store the result in a database, `None` maps naturally to SQL `NULL`.
 

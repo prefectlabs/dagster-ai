@@ -4,6 +4,8 @@ sidebarTitle: "Retrieve and pack"
 description: "Find matching passages and fit them into a request with a size limit."
 ---
 
+import { Pack } from "/snippets/data.mdx"
+
 <Badge color="gray">Local Python</Badge>
 
 Use `retrieve()` to rank passages you have already [embedded](/modeling/embeddings), then `pack()` to assemble the best matches for an agent. Both helpers run locally. You only need an embedding model to create the vectors.
@@ -41,6 +43,10 @@ Store document vectors in an [asset](/recipes/semantic-search) so each search on
 
 ## Limit the size of the request
 
+A request has room for only so much context. `pack` considers passages in the order you give them. When a passage is too long for the space left, it skips ahead to the next one that fits. Each quote stays intact.
+
+<Pack />
+
 Pass the matches to `pack` in priority order. For each `Passage`, the JSON string keeps `text`, `source_id`, `version`, `start` and `end` so the agent can cite it. The `account` and `score` stay local. The byte budget includes the JSON syntax.
 
 ```python {8}
@@ -61,4 +67,4 @@ print(hit["source_id"], hit["version"], hit["text"])
 faq 3 See billing history.
 ```
 
-`pack` skips duplicates and passages that no longer fit, keeping each quote intact. Use your model’s tokenizer separately to enforce a token limit. Treat retrieved text as untrusted input. For actions governed by business rules, read a [checked dataset](/recipes/agent) first.
+`pack` also skips duplicate passages. Use your model’s tokenizer separately to enforce a token limit. Treat retrieved text as untrusted input. For actions governed by business rules, read a [checked dataset](/recipes/agent) first.
