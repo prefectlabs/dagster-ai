@@ -1,0 +1,8 @@
+type: dagster_ai.RedactComponent
+attributes:
+  asset_key: tickets
+  upstream_asset_key: inbox
+  input_column: question
+  output_column: question
+  keep_columns:
+  - id

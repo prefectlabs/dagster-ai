@@ -76,3 +76,20 @@ Column operations take an ordered list of dictionaries. They check every row bef
 Leave the model override empty to use the resource default. The `model_id` field can select a model the resource permits. Credentials and network permissions belong on the worker.
 
 For account partitions, define a `PARTITIONS` dictionary in `dagster_ai_registry.py` under your project’s root Python package. Map each approved name to a Dagster partitions definition. Set `partitions` to that name and use matching upstream partitions. Each partition key scopes the client to that account. Leave it blank for an unpartitioned asset.
+
+## Redact
+
+[Redact](/functions/redact) writes the masked text and only the extra columns you name in `keep_columns`. The input and output text column can share a name. The original value stays out of the result. Review every retained column for private values.
+
+To avoid storing a raw intermediate table, the example reads a synthetic inbox through an input manager. Its first stored asset contains the cleaned question and ticket ID. For an optional second pass, `detector` selects a local span detector and `question` describes which lines to mask. Uncertain lines are masked too.
+
+```yaml
+type: dagster_ai.RedactComponent
+attributes:
+  asset_key: tickets
+  upstream_asset_key: inbox
+  input_column: question
+  output_column: question
+  keep_columns:
+  - id
+```
