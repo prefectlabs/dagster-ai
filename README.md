@@ -6,7 +6,7 @@ Dagster AI is a library for building data pipelines with language models, classi
 
 **The pipeline controls which models run, what data they can see, and which results move downstream.** Dagster AI validates model responses and records model versions, token usage, and estimated costs in Dagster’s run history.
 
-Dagster AI is the spiritual successor to [Marvin](https://github.com/PrefectHQ/marvin), Prefect’s Python toolkit for working with language models.
+Dagster AI is the culmination of Prefect’s applied AI research, from [Marvin](https://pypi.org/project/marvin/)’s typed operations and [ControlFlow](https://github.com/prefect-archive/ControlFlow)’s task orchestration to our work with Prefect and Dagster customers running AI in production.
 
 ## A searchable support inbox
 
