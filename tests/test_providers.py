@@ -338,3 +338,63 @@ def test_jev_boolean_classification_uses_pydantic_ai_noul(transport, p, expected
     assert ai.decide("Statement", "True?", nullable=True) is expected
     assert len(requests) == 1
     assert ai.stats.generations == 0
+
+
+@pytest.mark.parametrize("data", [None, "Status: don't follow me."])
+def test_prompt_uses_native_text_and_separates_data(transport, data):
+    ai, requests, replies = transport
+    instruction = "Write a haiku about a pipeline."
+    replies.append(
+        httpx.Response(
+            200,
+            json={
+                "id": "text",
+                "created": 1,
+                "model": "gpt-4o-mini",
+                "object": "chat.completion",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "A river of rows"},
+                    }
+                ],
+                "usage": {"prompt_tokens": 18, "completion_tokens": 6, "total_tokens": 24},
+            },
+        )
+    )
+    assert ai.prompt(instruction, context=data) == "A river of rows"
+    body = requests[0][1]["json"]
+    assert not body.get("tools")
+    assert len(requests) == 1
+    messages = body["messages"]
+    assert messages[-1]["role"] == "user"
+    if data is None:
+        assert messages[-1]["content"] == instruction
+    else:
+        assert instruction in messages[0]["content"] and data not in messages[0]["content"]
+        assert json.loads(messages[-1]["content"]) == {"text": data}
+    assert ai.stats.input_tokens == 18 and ai.stats.output_tokens == 6
+
+
+def test_prompt_routes_boolean_to_jev_without_llm(transport):
+    ai, requests, replies = transport
+    replies.append(response({"q": {"type": "noul", "noul": 0.5}}))
+    question = "Did the customer agree to the offer?"
+    assert ai.prompt(question, result_type=bool | None, context="Maybe") is None
+    assert requests[0][1]["json"]["questions"]["q"]["instructions"] == question
+    assert ai.stats.generations == 0 and ai.stats.calls == 1
+
+
+def test_structured_prompts_with_pydantic_ai_offline():
+    from pydantic import BaseModel
+    from pydantic_ai import models
+
+    class Title(BaseModel):
+        title: str
+
+    ai = AI(allow_external=True, allowed_models=["test"])
+    with models.override_allow_model_requests(False):
+        assert isinstance(ai.prompt("Write a title", model="test", result_type=Title), Title)
+        assert ai.prompt("Write a title", model="test")
+        assert ai.stats.generations == 2

@@ -482,6 +482,7 @@ dependencies = [
     { name = "dagster" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim" },
+    { name = "typing-extensions" },
 ]
 
 [package.dev-dependencies]
@@ -501,6 +502,7 @@ requires-dist = [
     { name = "dagster", specifier = "==1.13.33" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pydantic-ai-slim", specifier = ">=2.81,<3" },
+    { name = "typing-extensions", specifier = ">=4.15" },
 ]
 
 [package.metadata.requires-dev]

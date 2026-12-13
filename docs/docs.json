@@ -28,20 +28,21 @@
             "pages": [
               "functions/overview",
               "functions/cast",
-              "modeling/fields",
               "functions/classify",
-              "functions/label",
               "functions/decide",
-              "functions/score",
+              "modeling/embeddings",
               "start/decisions",
-              "functions/summarize",
-              "modeling/embeddings"
+              "modeling/fields",
+              "functions/label",
+              "functions/prompt",
+              "functions/redact",
+              "functions/score",
+              "functions/summarize"
             ]
           },
           {
             "group": "Working with data",
             "pages": [
-              "functions/redact",
               "modeling/collections",
               "modeling/sources",
               "providers/decisions",

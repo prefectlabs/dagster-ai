@@ -29,18 +29,19 @@ The local example matches words in the ticket. A deployed model can use `instruc
 
 ## A vocabulary for AI pipelines
 
-| What you need | Operation | One input produces |
+| Operation | What you need | One input produces |
 | --- | --- | --- |
-| Text with contact details removed | [`redact`](/functions/redact) | A redacted copy |
-| One normalized value | [`cast`](/functions/cast) | One value of type `T` |
-| All mentions of an entity | [`extract`](/modeling/fields) | A list of `T` |
-| One owner | [`classify`](/functions/classify) | A supplied choice |
-| All applicable topics | [`label`](/functions/label) | A subset in the original order |
-| An answer to a yes-or-no question | [`decide`](/functions/decide) | A Boolean, optionally `None` for review |
-| Severity on an ordered scale | [`score`](/functions/score) | A number |
-| More columns on an existing record | [`enrich`](/start/decisions) | An extended record |
-| A shorter description | [`summarize`](/functions/summarize) | A string |
-| A search vector | [`embed`](/modeling/embeddings) | A vector with source coordinates |
+| [`cast`](/functions/cast) | One normalized value | One value of type `T` |
+| [`classify`](/functions/classify) | One owner | A supplied choice |
+| [`decide`](/functions/decide) | An answer to a yes-or-no question | A Boolean, optionally `None` for review |
+| [`embed`](/modeling/embeddings) | A search vector | A vector with source coordinates |
+| [`enrich`](/start/decisions) | More columns on an existing record | An extended record |
+| [`extract`](/modeling/fields) | All mentions of an entity | A list of `T` |
+| [`label`](/functions/label) | All applicable topics | A subset in the original order |
+| [`prompt`](/functions/prompt) | A task you describe at run time | Text or your chosen Python type |
+| [`redact`](/functions/redact) | Text with contact details removed | A redacted copy |
+| [`score`](/functions/score) | Severity on an ordered scale | A number |
+| [`summarize`](/functions/summarize) | A shorter description | A string |
 
 These operations follow the functional API developed at Prefect in [Marvin](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md). In Dagster, the output can become a dataset that other assets load, check and refresh independently.
 

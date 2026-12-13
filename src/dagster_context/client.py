@@ -8,10 +8,12 @@ from typing import Literal, TypeVar, get_args, get_origin, overload
 
 import dagster as dg
 from pydantic import BaseModel, PrivateAttr, ValidationError
+from typing_extensions import TypeForm
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .fixtures import fixtures
-from .plan import Step, compile_plan, finite, vocabulary
+from .plan import Step, compile_plan, finite, unwrap, vocabulary
+from .prompting import prompt_source, text_result
 from .redaction import Redactor, Text, derived, review
 from .runtime import Runtime
 from .telemetry import count_rows, observed, record_redactions
@@ -817,7 +819,7 @@ class AI(dg.ConfigurableResource):
         count_rows(len(items), len(result))
         return result[0] if one else result
 
-    def _facts(self, plan, state, identity, source=None):
+    def _facts(self, plan, state, identity, source=None, *, many=False):
         if not plan.generated:
             return [{}]
         schema = plan.generated.model_json_schema()
@@ -829,7 +831,7 @@ class AI(dg.ConfigurableResource):
                 ]
             except ValidationError:
                 raise InvalidResponse("malformed generated facts") from None
-            if source is None and len(parsed) != 1:
+            if source is None and not many and len(parsed) != 1:
                 raise InvalidResponse("expected exactly one record")
             if len(parsed) > self.max_rows:
                 raise BudgetExceeded("candidate limit")
@@ -869,9 +871,12 @@ class AI(dg.ConfigurableResource):
             )
         return self.runtime.batch(inputs, lambda args: self._facts(plan, *args))
 
-    def _assemble(self, plan, entries, context=None, resolver=None):
+    def _assemble(self, plan, entries, context=None, resolver=None, *, prompt_text=None):
         if len(entries) > self.max_rows:
             raise BudgetExceeded("result limit")
+        decision_context = prompt_text
+        if context is not None:
+            decision_context = [s.model_dump() for s in context]
         for row, _, _ in entries:
             for path in sorted(plan.containers, key=lambda p: p.count(".")):
                 for obj, key, _, _ in positions(row, path):
@@ -887,11 +892,7 @@ class AI(dg.ConfigurableResource):
                 for row, identity, _ in entries:
                     for obj, key, env, indices in positions(row, step.field):
                         state = {
-                            p: (
-                                [s.model_dump() for s in context]
-                                if p == "context"
-                                else project(row, p, env)
-                            )
+                            p: decision_context if p == "context" else project(row, p, env)
                             for p in step.inputs
                         }
                         jobs.append(
@@ -1040,6 +1041,87 @@ class AI(dg.ConfigurableResource):
         items = self._assemble(plan, entries)
         count_rows(len(sources), len(items))
         return items[0] if one else items
+
+    @overload
+    def prompt(
+        self,
+        prompt: str,
+        result_type: TypeForm[V],
+        *,
+        context: object = None,
+        model: str | None = None,
+        decision_model: str | None = None,
+    ) -> V: ...
+    @overload
+    def prompt(
+        self,
+        prompt: str,
+        *,
+        context: object = None,
+        model: str | None = None,
+        decision_model: str | None = None,
+    ) -> str: ...
+    @observed
+    def prompt(self, prompt, result_type=str, *, context=None, model=None, decision_model=None):
+        """Run one instruction and return a string or the requested Python type.
+
+        Pass data separately as context. A list of inputs belongs to one prompt.
+        Booleans, categories and label sets always use a decision model, including
+        fields nested in an otherwise generated result.
+        """
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ConfigurationError("supply a nonempty prompt")
+        source = prompt_source(self, context)
+        identity = [source.account, source.id, source.version]
+        count_rows(1, 0)
+        if result_type is str:
+            step = Step(
+                "generate", "generate", model or self.llm or self.generator, ("text",), prompt
+            )
+            state = {"text": source.text} if context is not None else {}
+            self.runtime.preflight([(step, state, identity, None)])
+            answer = self.runtime.call(step, state, identity, validate=text_result)
+            count_rows(1, 1)
+            return answer
+
+        target, nullable = unwrap(result_type)
+        many = get_origin(target) is list
+        if many and not get_args(target):
+            raise ConfigurationError("specify the list item type")
+        item = get_args(target)[0] if many else target
+        if target is bool or finite(item):
+            options = {"nullable": True} if nullable else {}
+            if nullable and many:
+                raise ConfigurationError("use a required list of labels")
+            return self.cast(
+                source,
+                target,
+                instructions=prompt,
+                model=model,
+                decision_model=decision_model,
+                **options,
+            )
+        if nullable:
+            raise ConfigurationError("only Boolean and categorical answers can abstain")
+        plan = compile_plan(
+            self,
+            item,
+            casting=True,
+            instructions=prompt,
+            generator=model,
+            decision_model=decision_model,
+            prompting=True,
+        )
+        if many and not plan.generated:
+            raise ConfigurationError("a list of records needs at least one open field per record")
+        count = "zero or more records" if many else "exactly one record"
+        plan.instruction = f"Return {count}.\n{prompt}"
+        state = {"text": source.text} if context is not None or plan.use_text else {}
+        rows = self._facts(plan, state, identity, many=many)
+        entries = [(state if plan.use_text else row, identity, {}) for row in rows]
+        results = self._assemble(plan, entries, prompt_text=source.text)
+        count_rows(1, len(results))
+        return results if many else results[0]
 
     @overload
     def summarize(self, inputs: Input, **kwargs) -> str: ...

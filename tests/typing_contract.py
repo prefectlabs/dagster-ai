@@ -58,3 +58,15 @@ def verify_nullable(ai: AI, source: Source) -> None:
     assert_type(ai.classify([source], ["a", "b"], nullable=True), list[str | None])
     assert_type(decide(["x"], "ok?", nullable=True), list[bool | None])
     assert_type(classify("x", ["a"], nullable=True), str | None)
+
+
+def verify_prompt(ai: AI) -> None:
+    from typing import Literal
+
+    from dagster_context import prompt
+
+    assert_type(ai.prompt("Write an update"), str)
+    assert_type(ai.prompt("What changed?", result_type=list[str]), list[str])
+    assert_type(ai.prompt("Is it ready?", result_type=bool | None), bool | None)
+    assert_type(ai.prompt("Assign a team", result_type=Literal["a", "b"]), Literal["a", "b"])
+    assert_type(prompt("Describe a candidate", result_type=Candidate), Candidate)

@@ -4,6 +4,7 @@ from collections.abc import Iterable, Sequence
 from typing import Literal, overload
 
 from pydantic import BaseModel
+from typing_extensions import TypeForm
 
 from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
 from .client import AI, Extraction, Input, T, V, _client, chunk
@@ -38,6 +39,15 @@ def redact(inputs: Iterable[Text], *, terms: Iterable[str] = ..., **kwargs) -> l
 def redact(inputs, *, terms=(), **kwargs):
     """Locally replace recognized sensitive spans in one item or an ordered batch."""
     return _client(kwargs).redact(inputs, terms=terms, **kwargs)
+
+
+@overload
+def prompt(prompt: str, result_type: TypeForm[V], *, context: object = None, **kwargs) -> V: ...
+@overload
+def prompt(prompt: str, *, context: object = None, **kwargs) -> str: ...
+def prompt(prompt, result_type=str, *, context=None, **kwargs):
+    """Run one instruction using explicit model settings."""
+    return _client(kwargs).prompt(prompt, result_type=result_type, context=context, **kwargs)
 
 
 extract = Extraction()
@@ -314,6 +324,7 @@ def embed(inputs, **kwargs):
 
 __all__ = [
     "AI",
+    "prompt",
     "redact",
     "SensitiveDataError",
     "PrivacyFilter",
