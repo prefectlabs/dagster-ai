@@ -3,7 +3,9 @@ title: "Dagster assets"
 description: "Use the same AI operations in a notebook and a scheduled Dagster pipeline."
 ---
 
-Put a Python call like `ai.label()` inside a function decorated with `@dg.asset` when you want Dagster to store, refresh or check its result. That result is an **asset**. Running the function to produce it is called **materialization**.
+An **asset** is a result you want Dagster to store, refresh or check. Running the function that produces it is called **materialization**.
+
+You can call any AI operation inside an existing Dagster asset. To show an **AI** badge in the lineage graph, use `@AI.asset` in place of `@dg.asset`. It takes the same options and returns a regular Dagster asset.
 
 ## Dependencies
 
@@ -17,7 +19,7 @@ Select both assets and Dagster builds `tickets` first. If you only changed the t
 
 A **resource** is an object Dagster supplies at runtime. The `ai: AI` annotation tells Dagster to pass the configured client to your function. You choose the model once, even when several assets use it.
 
-```python {9,14}
+```python {8,9,14}
 import dagster as dg
 from dagster_ai import AI
 
@@ -25,7 +27,7 @@ from dagster_ai import AI
 def tickets():
     return ["Can I download my billing history?"]
 
-@dg.asset
+@AI.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, labels=["billing", "security"])
 
@@ -49,11 +51,11 @@ Use `dg.Definitions` to make the assets and resource available in the Dagster UI
 import dagster as dg
 from dagster_ai import AI
 
-@dg.asset
+@AI.asset
 def tickets(ai: AI):
     return ai.redact(["Billing question from pat@example.com"])
 
-@dg.asset
+@AI.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "security"])
 
@@ -64,7 +66,15 @@ defs = dg.Definitions(
 dg.Definitions.validate_loadable(defs)
 ```
 
-Open **Events** on a materialized asset to see [token usage, elapsed time and cache hits](/dagster/metadata). You can add your own counts, such as the number of tickets waiting for review.
+## Show AI in Lineage
+
+Dagster reads an asset’s **kinds** when it builds the graph, before the first run. By the time Dagster supplies the `AI` resource, the graph already exists. That’s why the decorator adds the badge. It works even if you create the client inside the function.
+
+Keep `@dg.asset` on existing assets if you only need usage data. With either decorator, open **Events** after a run to see [operations, model calls and cache hits](/dagster/metadata). An asset can show the AI badge and make zero calls when every result comes from the cache.
+
+To show the operation alongside the badge, use `@AI.asset(kinds={"label"})`. Dagster allows three kinds per asset. If you supply three, the decorator preserves all three and skips the badge. [Components](/dagster/catalog) include both the badge and the operation automatically.
+
+For a project with many existing `@dg.asset` or `@dg.multi_asset` definitions, you can apply `dagster_ai.assets.with_ai_kinds(defs)` once. Use the returned definitions to mark every output of functions that require a shared `AI` resource.
 
 ## Where to split a pipeline
 
@@ -79,27 +89,3 @@ Give two results separate assets when you want to refresh them at different time
 | Embedding model | `turn_vectors` |
 
 A dependency describes what an asset reads. A job, schedule, sensor or [agent request](/recipes/agent) starts a run. Within an asset, Dagster AI can [reuse unchanged predictions](/operations/provenance).
-
-## Show AI in Lineage
-
-Dagster shows an asset’s **kinds** beneath its name in the graph. [Components](/dagster/catalog) add `AI` and the operation automatically. For Python assets, pass the completed definitions to `with_ai_kinds` once. It finds the shared `AI` resources, even if you use a different resource name.
-
-```python {13}
-import dagster as dg
-from dagster_ai import AI
-from dagster_ai.assets import with_ai_kinds
-
-@dg.asset(kinds={"redact"})
-def cleaned(models: AI):
-    return models.redact("Email pat@example.com")
-
-defs = dg.Definitions(
-    assets=[cleaned],
-    resources={"models": AI()},
-)
-defs = with_ai_kinds(defs)
-```
-
-The graph shows `AI` and `redact` for `cleaned` before its first run. For a multi-asset, the marker applies to all outputs of the function. If you already use all three kind slots, the helper leaves them intact.
-
-When you create the client inside the function or build an index from saved vectors, Dagster can’t see that dependency at definition time. Use `@dg.asset(kinds={"AI", "search", "duckdb"})` to identify an AI search index explicitly. The [materialization event](/dagster/metadata) tells you whether the asset made any model calls.

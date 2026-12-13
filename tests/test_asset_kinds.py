@@ -1,3 +1,5 @@
+from inspect import signature
+
 import dagster as dg
 
 from dagster_ai import AI
@@ -37,7 +39,7 @@ def test_mark_only_users_of_real_ai_resources():
     assert kinds(marked) == {"cleaned": {"AI", "python", "redact"}, "downstream": set()}
     assert kinds(with_ai_kinds(marked)) == kinds(marked)
     assert dg.AssetKey("external") in marked.resolve_asset_graph().get_all_asset_keys()
-    job = marked.get_implicit_global_asset_job_def()
+    job = marked.resolve_implicit_global_asset_job_def()
     result = job.execute_in_process()
     assert result.output_for_node("downstream") == "[EMAIL]"
     assert result.get_asset_check_evaluations()[0].passed
@@ -63,3 +65,81 @@ def test_local_client_is_invisible_at_definition_time():
 
     defs = dg.Definitions(assets=[local], resources={"ai": AI()})
     assert with_ai_kinds(defs) is defs
+
+
+def test_ai_asset_exposes_native_dagster_options():
+    assert signature(AI.asset) == signature(dg.asset)
+
+
+def test_ai_asset_counts_unique_kinds_across_tags_and_options():
+    tags = {"dagster/kind/python": "", "dagster/kind/label": ""}
+
+    @AI.asset(tags=tags, kinds={"duckdb"})
+    def full():
+        return []
+
+    @AI.asset(tags=tags, kinds={"python"})
+    def overlap():
+        return []
+
+    defs = dg.Definitions(assets=[full, overlap])
+    dg.Definitions.validate_loadable(defs)
+    assert kinds(defs) == {
+        "full": {"python", "label", "duckdb"},
+        "overlap": {"python", "label", "AI"},
+    }
+
+
+def test_ai_asset_marks_lineage_before_materialization_and_keeps_native_metadata():
+    @dg.asset
+    def tickets(models: AI):
+        return models.redact(["Can I download my billing history?"])
+
+    @AI.asset
+    def topics(tickets, models: AI):
+        return models.label(tickets, ["billing", "security"])
+
+    existing = {"python", "label"}
+
+    @AI.asset(kinds=existing, group_name="support", tags={"team": "service"})
+    def more_topics(tickets, models: AI):
+        return models.label(tickets, ["billing", "security"])
+
+    defs = dg.Definitions(
+        assets=[tickets, topics, more_topics],
+        resources={"models": AI(decision_model="fixture:decisions-v1")},
+    )
+    dg.Definitions.validate_loadable(defs)
+    assert kinds(defs) == {
+        "tickets": set(),
+        "topics": {"AI"},
+        "more_topics": {"python", "label", "AI"},
+    }
+    assert existing == {"python", "label"}
+    assert more_topics.group_names_by_key[more_topics.key] == "support"
+    assert more_topics.tags_by_key[more_topics.key]["team"] == "service"
+
+    result = defs.resolve_implicit_global_asset_job_def().execute_in_process()
+    assert (
+        result.asset_materializations_for_node("tickets")[0].metadata["ai/operations"].value
+        == "redact"
+    )
+    for name in ("topics", "more_topics"):
+        assert result.output_for_node(name) == [["billing"]]
+        metadata = result.asset_materializations_for_node(name)[0].metadata
+        assert metadata["ai/operations"].value == "label"
+        assert metadata["ai/generation_calls"].value == 0
+
+
+def test_ai_asset_works_with_local_clients_and_respects_full_kind_slots():
+    @AI.asset()
+    def local():
+        return AI().redact("pat@example.com")
+
+    @AI.asset(kinds={"a", "b", "c"})
+    def full(local):
+        return local
+
+    assert kinds(dg.Definitions(assets=[local, full])) == {"local": {"AI"}, "full": {"a", "b", "c"}}
+    result = dg.materialize_to_memory([local, full])
+    assert result.output_for_node("full") == "[EMAIL]"

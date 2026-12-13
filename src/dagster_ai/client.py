@@ -3,8 +3,9 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
 from enum import Enum
+from functools import wraps
 from itertools import islice
-from typing import Literal, TypeVar, get_args, get_origin, overload
+from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, overload
 
 import dagster as dg
 from pydantic import BaseModel, PrivateAttr, ValidationError
@@ -109,6 +110,23 @@ def project(row, path, env):
 
 class AI(dg.ConfigurableResource):
     """A typed, scoped inference client. Subclass adapters() to install trusted bindings."""
+
+    if TYPE_CHECKING:
+        # Reuse both Dagster overloads, including completion for every asset option.
+        asset = dg.asset
+    else:
+
+        @staticmethod
+        @wraps(dg.asset, assigned=("__annotations__",), updated=())
+        def asset(compute_fn=None, *, kinds=None, **kwargs):
+            """Define a Dagster asset with the AI kind when a kind slot is available."""
+            prefix = "dagster/kind/"
+            tags = kwargs.get("tags") or {}
+            existing = {key.removeprefix(prefix) for key in tags if key.startswith(prefix)}
+            existing.update(kinds or ())
+            if not kwargs.get("compute_kind") and "AI" not in existing and len(existing) < 3:
+                kinds = {"AI", *(kinds or ())}
+            return dg.asset(compute_fn, kinds=kinds, **kwargs)
 
     llm: str = ""
     generator: str = ""
