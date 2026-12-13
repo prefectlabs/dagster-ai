@@ -14,11 +14,11 @@ import { Embed } from "/snippets/text.mdx"
 
 For search, store a vector alongside each document. When someone searches, embed their query with the same model and compare its vector with the ones you stored. You only need to process the documents again when they or the model change.
 
-## Embed the tickets
+## Document vectors
 
-Suppose a customer searches for *past invoices*. You want the ticket about *billing history* to come up first. Start by embedding the [redacted tickets](/functions/redact) you want to search.
+Pass one string to get a `Vector`, or a collection to get one vector per item in input order. The default `input_type="document"` tells the model you’re preparing text for search. Use [redact](/functions/redact) first to control what the model receives.
 
-Pass a single string to get a `Vector` or a list of strings to get one vector per item. The numbers to store in your table are in `vector.values`.
+Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or [chunk](/functions/retrieval), the vector also identifies the source version and character range it represents.
 
 ```python {9}
 from dagster_ai import AI
@@ -40,11 +40,11 @@ for vector in ai.embed(tickets):
 
 You can read this example’s four numbers directly. The local model checks for billing, pricing, security and history, in that order. A trained model learns associations from data and typically uses many more dimensions.
 
-## Find a match
+## Query vectors
 
-Set `input_type="query"` for the search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
+Set `input_type="query"` for a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
-Here `similarity` computes the dot product of the query vector and each ticket vector. A higher value means a closer match in this example. The local model maps *past* to history and *invoices* to billing, so both words point to the first ticket.
+`query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search). The local fixture maps “past invoices” and “billing history” to the same vector.
 
 ```python {5,7}
 from dagster_ai import AI
@@ -60,43 +60,11 @@ print([query.similarity(doc) for doc in docs])
 [2.0, 0.0]
 ```
 
-The [DuckDB recipe](/recipes/semantic-search) uses cosine similarity, which also accounts for vector length.
-
-## Add the column in Dagster
-
-Keep the ticket ID and text from the upstream asset and add the vector to each row. Downstream queries can now reuse the stored vectors and embed just the search phrase.
-
-```python {10}
-import dagster as dg
-from dagster_ai import AI
-
-@dg.asset
-def tickets():
-    return [{"id": 17, "text": "View billing history"}]
-
-@dg.asset
-def indexed_tickets(tickets, ai: AI):
-    vectors = ai.embed(row["text"] for row in tickets)
-    return [
-        {**row, "embedding": vec.values}
-        for row, vec in zip(tickets, vectors, strict=True)
-    ]
-
-run = dg.materialize_to_memory(
-    [tickets, indexed_tickets],
-    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
-)
-
-print(run.output_for_node("indexed_tickets")[0]["embedding"])
-```
-
-```text Output
-[1.0, 0.0, 0.0, 1.0]
-```
-
-![The embedding column next to the ticket text and topics in DuckDB](/images/tickettable.png)
+To add a vector column to an existing table, the [Embed Component](/dagster/component-settings#embed) can store both the values and space alongside each row.
 
 ## Model compatibility
+
+Use the same model, revision and [access scope](/operations/privacy#access-scope) for documents and queries. The Python `similarity` helper checks the vector space and dimensions. In SQL, check the space before comparing rows, even when the dimensions match.
 
 Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 
@@ -110,7 +78,5 @@ ai = AI(
     allowed_models=[model],
 )
 ```
-
-Use the same revision and access scope for documents and queries. Store `Vector.space` alongside the values. The Python `similarity` helper rejects incompatible spaces and dimensions. In SQL, check the space yourself before comparing rows.
 
 When you change models, rebuild the stored vectors. Pin a revision where possible. If the model behind an alias changes, invalidate the cache and rebuild the table before serving more queries.

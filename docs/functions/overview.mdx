@@ -33,6 +33,8 @@ The types below are for a single input. `T` stands for the type you request or t
 
 ## Result shapes
 
+[Cast](/functions/cast) converts each input into one value, which can itself be a record. [Enrich](/start/decisions) extends an existing record and preserves its original fields. Both operations keep the number of rows the same.
+
 Several operations return a list. To choose among them, ask **what determines its length**. With [extract](/modeling/fields), every match in the source produces a record. With [label](/functions/label), the list contains whichever of your labels apply, from none to all of them. With [generate](/functions/generate), you specify the exact count.
 
 The same distinction applies to a collection of documents. [Summarize](/functions/summarize) gives you one summary per document. For a single report that draws on the whole collection, pass the documents together as context to [prompt](/functions/prompt).
@@ -43,4 +45,4 @@ The badges show the models an operation can use. An **LLM** writes text and fill
 
 For operations that support both an LLM and a decision model, the [result type](/modeling/fields#field-types) determines which models run. Casting text to `bool` takes only a decision model. Extracting tasks with a description and an approval flag uses an LLM to find the tasks and a decision model to check each flag.
 
-Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.
+You can call each operation as a function from `dagster_ai` or as a method on the [`AI` client](/operations/configuration). Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.

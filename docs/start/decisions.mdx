@@ -12,9 +12,11 @@ import { Enrich } from "/snippets/records.mdx"
 
 <Enrich />
 
-For example, to assign each task to a team, extend your Pydantic model with a `team` field. The `Literal` type gives the decision model a list of teams to choose from. The field description tells it how to pick one.
+Define the output as a subclass of the input Pydantic model. Keep the inherited field types unchanged and declare the fields you want to add. Pass one input record or a batch of records of the same type.
 
-```python {9,14}
+The new fields determine which models run. A `Literal` field lets a decision model select one value based on the existing record. The field description supplies the question.
+
+```python {9,15} wrap
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -28,7 +30,8 @@ class RoutedTask(Task):
     )
 
 ai = AI(decision_model="fixture:local-routing-v3")
-result = ai.enrich(Task(task="Review billing terms"), RoutedTask)
+task = Task(task="Review billing terms")
+result = ai.enrich(task, RoutedTask)
 
 print(result)
 ```
@@ -37,11 +40,13 @@ print(result)
 task='Review billing terms' team='billing'
 ```
 
-Choosing a team takes only a decision model. Adding a free-text field such as a summary would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
+A new free-text field would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
 
-## Use later messages to update a task
+## Shared context
 
-A task description can tell you what someone promised. To check whether they followed through, pass the follow-up messages as `context`.
+When a decision depends on information outside the record, pass additional [sources](/modeling/sources) as `context`. By default each new decision field can use all those sources for every record in the batch. Group records by the context they may share, or restrict individual decisions with [`field_inputs`](/modeling/routing).
+
+For example, a task can describe what someone planned to do. A later message can tell you whether they did it. You can refresh the status from new messages while keeping the original task intact.
 
 ```python {10,22}
 from typing import Literal
@@ -76,34 +81,10 @@ Alex open
 Sam completed
 ```
 
-Every row in the batch sees the same [sources](/modeling/sources). Group rows and messages by account before calling `enrich`.
+The LLM that fills open-ended fields receives the input record. The extra `context` is available to decision fields and to your citation resolver.
 
-## Add a downstream asset
+## Supporting evidence
 
-The [example project](/start/demo) stores possible commitments as `Candidate` records. The `Reviewed` class extends each candidate with acceptance, team and topics. This asset can rerun those decisions without extracting the tasks again.
+For a new `Citation` field, pass a `citation_resolver` function. Dagster AI calls it after computing the decisions, with the field path, the updated row and the context sources. Return a citation that verifies against one of those sources, or `None` for an optional citation.
 
-```python {11}
-import dagster as dg
-from customer_intelligence.models import CRM, Reviewed, candidate
-from dagster_ai import AI
-
-@dg.asset
-def candidates():
-    return [candidate]
-
-@dg.asset
-def reviews(candidates, ai: AI):
-    return ai.enrich(candidates, Reviewed)
-
-run = dg.materialize_to_memory(
-    [candidates, reviews], resources={"ai": AI(**CRM)}
-)
-
-print(run.output_for_node("reviews")[0].team)
-```
-
-```text Output
-security
-```
-
-To refresh a derived field, run `enrich` on the original records with the latest context. The [status recipe](/recipes/status) also attaches a citation so you can see which message confirmed completion.
+To refresh a derived field, call `enrich` on the original records with the updated context. The [status recipe](/recipes/status) uses a resolver to attach the message that supports each change.

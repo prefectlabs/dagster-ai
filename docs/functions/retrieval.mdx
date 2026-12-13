@@ -10,9 +10,11 @@ import { Pack } from "/snippets/data.mdx"
 
 Use `retrieve()` to rank passages you have already [embedded](/modeling/embeddings), then `pack()` to assemble the best matches for an agent. Both helpers run locally. You only need an embedding model to create the vectors.
 
-## Find the passage
+## Passage retrieval
 
-Here the query asks about invoices. The local embedding model associates invoices with billing, so the first line of the support notes comes back.
+`retrieve(query, vectors, sources)` returns a ranked list of `Passage` objects. Each one contains the matching text, a similarity score, and the source coordinates. Pass a query vector created with `input_type="query"` and document vectors from the same [embedding space](/modeling/embeddings#model-compatibility).
+
+The text you embed determines how much comes back in each match. To search parts of a document, call `chunk` before embedding it. Each chunk retains the original [source](/modeling/sources) and character offsets. By default `chunk` splits at line breaks and divides long lines into pieces of at most 512 characters. Set `size` to change that limit.
 
 ```python {12}
 from dagster_ai import AI, Source, chunk, retrieve
@@ -35,15 +37,13 @@ print(hits[0].source_id, hits[0].text)
 faq Billing history is in Settings.
 ```
 
-`chunk` splits each [source](/modeling/sources) at line breaks and divides long lines into pieces of at most `size=512` characters by default. Each `Chunk` keeps the source and the `start` and `end` offsets of its text.
-
 `retrieve` ranks passages by cosine similarity and checks the source version and content fingerprint. By default it returns up to five matches (`k=5`) with a `score` strictly above `min_score=0.0`. A zero query vector gives an empty list.
 
 Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
 
-## Limit the size of the request
+## Context size
 
-A request has room for only so much context. `pack` considers passages in the order you give them. When a passage is too long for the space left, it skips ahead to the next one that fits. Each quote stays intact.
+`pack` assembles a JSON array of complete passages within a UTF-8 byte limit. It considers passages in the order you give them. When a passage is too long for the space left, it skips ahead to the next one that fits. Each quote stays intact.
 
 <Pack />
 

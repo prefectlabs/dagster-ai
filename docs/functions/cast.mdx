@@ -12,7 +12,7 @@ import { Cast } from "/snippets/records.mdx"
 
 <Cast />
 
-For example, a survey might ask how much someone spent. Casting “three hundred dollars” to a `float` gives you `300.0`, which you can add to the other responses.
+The target type determines how Dagster AI interprets the input. For open-ended values such as a number or a string, an LLM performs the conversion. Use `instructions` to specify rules such as the units or the desired format.
 
 ```python {5}
 from dagster_ai import AI
@@ -26,11 +26,11 @@ print(ai.cast("three hundred dollars", float))
 300.0
 ```
 
-An LLM handles open-ended conversions. The local fixture here recognizes the sample phrase. For amounts like “twenty pounds,” use `instructions` to specify the currency or conversion rule. If you need every amount on a receipt, use [extract](/modeling/fields).
+The local fixture recognizes the sample phrase. If a document can contain several independent amounts and you want a record of each one, use [extract](/modeling/fields).
 
-## List columns
+## List values
 
-A single value can be a list. Imagine a survey that asks for visitor counts on Saturday and Sunday. Casting each response to `list[int]` gives you a pair of counts in the same row.
+A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Passing a batch of strings adds an outer list so each input keeps its own result.
 
 ```python {6}
 from dagster_ai import AI
@@ -45,11 +45,9 @@ print(ai.cast(responses, list[int]))
 [[1, 2], [4, 3]]
 ```
 
-The outer list follows the order of respondents. Each inner list follows the order of the days in that response.
-
 ## Structured values
 
-Pass a dataclass or a Pydantic model when you want to name the parts of a value. Here a single city abbreviation becomes a record with separate city and state fields.
+Pass a dataclass or Pydantic model to convert each input into a record. Dagster AI validates each field against the type you declared. For instance, you can expand a city abbreviation into separate city and state fields.
 
 ```python {11}
 from dataclasses import dataclass
@@ -69,14 +67,15 @@ print(ai.cast("NYC", Location))
 Location(city='New York', state='New York')
 ```
 
-If you want the formatted address as a single string, supply just the instructions. The default target is `str`.
+The default target is `str`. For a string result, supply `instructions` describing the transformation. You can use the same input to get a formatted string.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 
-print(ai.cast("NYC", instructions="Full city and state."))
+city = ai.cast("NYC", instructions="Full city and state.")
+print(city)
 ```
 
 ```text Output
@@ -85,7 +84,9 @@ New York, New York
 
 ## Decisions
 
-For `bool`, a decision model checks whether the response is affirmative. Choose `bool | None` to keep uncertain answers separate, or pass your own question as `instructions`.
+For a type with a fixed set of answers, Dagster AI uses a decision model. A string enum or `Literal` selects [one option](/functions/classify). A list of either selects [all matches](/functions/label). The same rules apply to [fields inside records](/modeling/fields#field-types).
+
+For `bool`, the default question is whether the input is affirmative. Pass your own question as `instructions` or choose `bool | None` to preserve uncertain answers.
 
 ```python {5}
 from dagster_ai import AI
@@ -98,5 +99,3 @@ print(ai.cast(["yes", "no", "unsure"], bool | None))
 ```text Output
 [True, False, None]
 ```
-
-A string enum or `Literal` selects [one option](/functions/classify). A list of either selects [all matches](/functions/label). Dagster AI routes these fields to a decision model even when they sit inside a record with LLM-generated text. The last example needs only `decision_model`.

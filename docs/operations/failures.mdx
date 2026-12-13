@@ -23,7 +23,7 @@ Catch `TransientError` when you want to retry. Its parent `ExecutionError` also 
 
 ## Batch limits
 
-Two different tickets need two requests. With only one request left, the client rejects the stage before sending either ticket.
+Before a batch stage starts, Dagster AI checks the known cache misses against the client’s [remaining allowance](/operations/costs#client-limits). If they exceed the request limit, the whole stage fails before any of its requests go out. For example, labeling two different uncached inputs takes two requests.
 
 ```python {7}
 from dagster_ai import AI, BudgetExceeded
@@ -46,8 +46,8 @@ Set `retries=1` for one more attempt after a transient failure. If it also fails
 
 An abstention follows your [review policy](/providers/decisions). To get a second opinion on uncertain answers, supply a compatible fallback and enable `retry_uncertain=True`. A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
 
-## Recovery in Dagster
+## Recovering predictions
 
-Keep the [cache](/operations/provenance) across runs to reuse validated work. For a wrong prediction, choose a corrected model revision and rerun the affected asset and its checks.
+A failed batch can still leave validated responses in the [prediction cache](/operations/provenance#cache-invalidation). Configure `cache_path` to reuse that work on a retry in a new process.
 
-In the [customer demo](/start/demo#the-incorrect-reminder), a blocking check catches a false acceptance. The next run reuses extraction and repeats only the three acceptance decisions. The agent can read the new queue after approval and a successful run.
+For a valid but incorrect prediction, repeating the same request may return the same cached answer. Update the model revision or decision criteria and rerun the affected operation against [reviewed examples](/dagster/testing#prediction-quality). Other steps can still reuse their predictions.

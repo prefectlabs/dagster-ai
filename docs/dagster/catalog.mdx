@@ -7,13 +7,13 @@ icon: "cubes"
 
 import { Components } from "/snippets/assets.mdx"
 
-Each [AI operation](/functions/overview) comes with a **Component** that defines one Dagster asset. The Component connects the operation to its inputs, the project’s model settings, and the rest of the asset graph.
+Each [AI operation](/functions/overview) comes with a **Component** that defines one Dagster asset. The Component specifies which data the operation reads and what it returns. It uses the project’s AI resource and records the same [model usage](/dagster/metadata) as a Python asset.
 
 Components and [Python assets](/dagster/assets) work together. A Python asset can load a table of documents, a Component can add a summary column, and another Python asset can publish the summaries. Dagster can refresh any of the three independently.
 
 <Components />
 
-## Choose a Component
+## Input types
 
 For **tables**, each column operation takes a list of dictionaries, one per row. The operation reads a text column and adds a result to each row.
 
@@ -50,7 +50,7 @@ attributes:
   instructions: Write one sentence for the status page.
 ```
 
-An asset’s key is its name in the graph. A second Component can use `incident_summaries` as its `upstream_asset_key`. A [Python asset](/dagster/assets#dependencies) can receive the same rows through a parameter named `incident_summaries`.
+Column Components preserve row order and skip null inputs. Use a [Python asset](/dagster/assets) when you need to combine inputs or apply custom logic around an operation.
 
 ## Configure the models
 
@@ -70,8 +70,30 @@ resource_defs = dg.Definitions(resources={"ai": ai})
 
 In a project that loads its Components as `component_defs`, `dg.Definitions.merge(component_defs, resource_defs)` connects the two. When the resource has a different name, `resource_key` selects it. [Model access and credentials](/operations/configuration) stay in the project.
 
-## Run and inspect
+## Account partitions
 
-Loading the definition adds an asset to **Lineage**. **Materialize** runs the operation and saves the result through the project’s [I/O manager](/dagster/storage). The asset’s **Events** tab shows [model calls and usage](/dagster/metadata). Both [partitions](/dagster/partitions#components) and [checks](/dagster/checks) work with Component assets.
+A partitioned AI Component calls [`ai.for_partition(context.partition_key)`](/operations/privacy#account-scope) automatically. Set `partitions` when the keys identify accounts. This separates cached predictions, traces and embedding spaces even if two accounts have identical inputs.
 
-Two complete examples show how these pieces fit together. [Partitioned extraction](/dagster/component) processes customer calls by account. [Search with Components](/recipes/component-search) combines three Components with a Python asset that writes to DuckDB.
+Register the partition definition in `dagster_ai_registry.py` in the top-level package that contains your definitions. The keys in `PARTITIONS` are the names available to the Component.
+
+```python
+import dagster as dg
+
+accounts = dg.StaticPartitionsDefinition(["acme", "juniper"])
+PARTITIONS = {"accounts": accounts}
+```
+
+Use the same partition definition on the upstream asset. Here `partitions: accounts` selects the registry entry. Each run labels the `question` column with a client scoped to the selected account.
+
+```yaml {5}
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  partitions: accounts
+  input_column: question
+  labels: [billing, security]
+  output_column: topics
+```
+
+For a complete example with versioned sources, see [partitioned extraction](/dagster/component). If the keys identify dates and all dates should share one account, use a [Python asset](/dagster/assets) with a fixed account instead.

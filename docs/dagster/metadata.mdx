@@ -5,15 +5,15 @@ icon: "chart-column"
 description: "See which models ran, how long they took and how many tokens they used."
 ---
 
-Open an asset in Dagster and select **Events**. Each materialization includes AI usage automatically, whether you call a standalone function or use the `AI` resource.
+Dagster AI records usage per asset output. An **operation** is a Python call such as `ai.label`. It can make several **model calls**, answer multiple **decisions** in one call, or reuse a cached response without contacting the model. These counts appear separately in the asset’s **Events** tab.
 
-This asset asked for the same summary twice. The first request used 59 input tokens and 7 output tokens. The second found the answer in the cache, so the total stayed at 66.
+For example, requesting the same summary twice can produce one model call and one cache hit. In this event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
 ![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
 
 Pydantic AI’s test model simulates these token counts and returns placeholder text. Its price is unknown. The local rules in the [quickstart](/start/extraction#inspect-model-usage) report zero tokens and zero cost.
 
-## Read the event in Python
+## Event metadata
 
 You can check the same numbers in a test. Here a single call checks two possible labels, so the event records one request and two decisions.
 
@@ -40,7 +40,7 @@ print(event.metadata["ai/decisions"].value)
 2
 ```
 
-## What the counters include
+## Usage counters
 
 Each output starts with fresh totals. Calls through several clients in one asset contribute to the same event. A cache hit adds no model calls, tokens or cost.
 
@@ -62,19 +62,22 @@ Each output starts with fresh totals. Calls through several clients in one asset
 
 If an operation fails, the log includes counts and timing. An unhandled failure leaves a failed step without a successful materialization for that output. Automatic metadata omits prompts, document text, choices and predictions.
 
-## Compare models in one asset
+## Usage by model
 
-Expand **ai/model_usage** to see the breakdown. For example, `extract` can use an LLM to find commitments and a decision model to check acceptance. After changing the decision model, look for a cache hit under the LLM and new calls under the decision model. If only one model has a known price, its estimate still appears here even when the total is unknown.
+Expand **ai/model_usage** to compare requests, cache hits, tokens and cost by model ID. If only one model has a known price, its estimate still appears here even when the total is unknown.
 
-## Attribute calls to multiple outputs
-
-In a function that materializes several assets, wrap each group of calls in `with metadata_for("asset_name"):` before yielding its output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.
-
-## Reproduce the screenshot
-
-Run the usage example from the repository root with external inference disabled. Inspect the printed counters or open the [event history](http://127.0.0.1:3138/assets/ticket_summaries?view=events) in the [ticket instance](/recipes/semantic-search#inspect-the-run). The standalone example appears there as an external asset.
+For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. Run the [local example](/start/install) to see both counts on one output.
 
 ```bash
-source example/tickets.sh
-uv run --no-editable example/usage.py
+uv run --no-editable example/incident_brief.py
 ```
+
+```text Output
+{'subject': 'Invoice exports are delayed', 'team': 'billing'}
+Generations 1
+Decisions 1
+```
+
+## Multiple outputs
+
+Import `metadata_for` from `dagster_ai`. In a function that materializes several assets, wrap each group of calls in `with metadata_for("asset_name"):` before yielding its output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.

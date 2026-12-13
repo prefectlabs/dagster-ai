@@ -13,31 +13,28 @@ The citation stores the start and end of the quote as character offsets. They wo
 
 ## Citation verification
 
-For example, a reminder queue can show the original promise next to each task. Call `source.cite()` with the speaker’s exact words. The citation contains the quote, source ID, version, account, timestamp and character offsets. Use the offsets to highlight the promise in the transcript.
+Call `source.cite(quote)` with an exact passage. It must occur once in the document. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). Include enough surrounding text to make the passage unique.
 
-```python {9}
+A citation stores the quote and its position along with the source ID, version, account and timestamp. `citation.verify(source)` checks that those values still agree with the source.
+
+```python {4,6}
 from dagster_ai import Source
 
-call = Source(
-    id="call-17",
-    version="1",
-    text="Ari: I’ll prepare the report by Monday.",
-)
+note = Source(id="note", version="2", text="See you on Friday.")
+citation = note.cite("Friday")
 
-citation = call.cite("I’ll prepare the report by Monday.")
-
-print(call.text[citation.start:citation.end])
-print(citation.verify(call))
+print(citation.start, citation.end)
+print(note.text[citation.start:citation.end])
+print(citation.verify(note))
 ```
 
 ```text Output
-I’ll prepare the report by Monday.
+11 17
+Friday
 True
 ```
 
-The quote must occur exactly once. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). If two people say the same thing, try including the speaker’s name.
-
-During [extraction](/modeling/fields), the LLM proposes a quote and Python locates it. Verification proves the words appear in the source. An [asset check](/dagster/checks) can test whether the interpretation is correct.
+During [extraction](/modeling/fields), the LLM proposes a quote and Python locates it. Verification proves the words appear in the source. To test the interpretation, [compare predictions with reviewed answers](/dagster/testing#prediction-quality).
 
 ## Source identity
 

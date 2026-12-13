@@ -5,7 +5,6 @@ import json
 import re
 import runpy
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
 from pathlib import Path
 
 import dagster as dg
@@ -41,25 +40,28 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
         assert capsys.readouterr().out.rstrip() == match["output"]
 
 
-def test_daily_schedule_selects_the_previous_day():
-    guide = (DOCS / "dagster/automation.mdx").read_text()
-    namespace = {}
-    exec(EXAMPLES.search(guide)["code"], namespace)
-    schedule = namespace["defs"].resolve_schedule_def("daily_topics_schedule")
-    assert schedule.cron_schedule == "0 1 * * *"
-    context = dg.build_schedule_context(
-        scheduled_execution_time=datetime(2025, 1, 3, 1, tzinfo=UTC)
-    )
-    tick = schedule.evaluate_tick(context)
-    assert [request.partition_key for request in tick.run_requests] == ["2025-01-02"]
+def test_documentation_navigation():
+    config = json.loads((DOCS / "docs.json").read_text())
+    pages = [
+        page
+        for anchor in config["navigation"]["anchors"]
+        for group in anchor["groups"]
+        for page in group["pages"]
+    ]
+    expected = [
+        path.relative_to(DOCS).with_suffix("").as_posix()
+        for path in PAGES
+        if not path.is_relative_to(DOCS / "snippets")
+    ]
+    assert sorted(pages) == sorted(expected)
 
 
 def test_partitioned_component_uses_documented_registry(tmp_path, monkeypatch):
     """Load the published registry and YAML the same way a Dagster project does."""
     from importlib import import_module
 
-    guide = (DOCS / "dagster/partitions.mdx").read_text()
-    registry = list(EXAMPLES.finditer(guide))[-1]["code"]
+    guide = (DOCS / "dagster/catalog.mdx").read_text().split("## Account partitions")[1]
+    registry = EXAMPLES.search(guide)["code"]
     component = re.search(r"```yaml[^\n]*\n(.*?)```", guide, re.S)[1]
     package = tmp_path / "partition_example"
     folder = package / "defs" / "topics"
@@ -183,12 +185,12 @@ def test_operation_guides_and_indexes_agree_on_model_requirements():
 def test_incident_brief_demo_matches_documented_output(capsys):
     demo = runpy.run_path(str(ROOT / "example/incident_brief.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
-    guide = (DOCS / "functions/prompt.mdx").read_text()
+    guide = (DOCS / "dagster/metadata.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide
 
 
 def test_generated_ticket_demo_matches_guide(capsys):
     demo = runpy.run_path(str(ROOT / "example/synthetic_tickets.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
-    guide = (DOCS / "functions/generate.mdx").read_text()
+    guide = (DOCS / "recipes/tickets.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide

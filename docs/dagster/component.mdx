@@ -4,7 +4,7 @@ icon: "layer-group"
 description: "Extract commitments from customer calls one account at a time."
 ---
 
-A customer call can produce several follow-up tasks. The [Extract Component](/dagster/component-settings#extract) reads each transcript and returns one typed record per commitment. [Account partitions](/dagster/partitions) let the team reprocess one customer’s calls without rerunning extraction for the others.
+A customer call can produce several follow-up tasks. The [Extract Component](/dagster/component-settings#extract) reads each transcript and returns one typed record per commitment. [Account partitions](/dagster/catalog#account-partitions) let the team reprocess one customer’s calls without rerunning extraction for the others.
 
 ## Define the asset
 

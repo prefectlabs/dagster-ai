@@ -5,9 +5,11 @@ description: "Use an existing classifier or a Python rule as a decision model."
 
 Wrap your classifier in a `DecisionAdapter` to use it with `ai.classify()` and [decision fields](/modeling/routing). If your provider already supports [Pydantic AI decision models](/providers/generation#decision-models), you can give the resource its model ID directly.
 
-## Route tasks by keyword
+## Register an adapter
 
-The rule below sends security tasks to a specialist and everything else to general review. Declare the operation it supports, implement `invoke` and register the adapter as `"teams"`. Returning the request key lets Dagster AI match each reply to its input when calls finish out of order.
+Declare the operations your adapter supports in `capabilities`. Implement `invoke` to read a `Request` and return a `Reply` with the same key. The key lets Dagster AI match replies to inputs even when requests finish out of order.
+
+Register the adapter by name in `AI.adapters()`. That name becomes a model ID you can use as the client default or for [one field](/modeling/routing). This example uses a keyword rule for classification.
 
 ```python {6,13}
 from dagster_ai import AI, DecisionAdapter, Reply
@@ -35,7 +37,7 @@ security
 
 For a direct call, read `request.state["text"]`. For a field decision, read the names allowed by `field_inputs`. For example, `["task"]` puts the description in `request.state["task"]`.
 
-## Return an answer
+## Decision results
 
 | Operation | What to put in `Reply.value` |
 | --- | --- |
@@ -54,7 +56,7 @@ For generation, subclass `Generator`. The schema in `request.schema` describes a
 
 Copy `request.key` into the reply and respect `request.timeout` and `request.max_tokens`. A successful reply defaults to `finish="complete"`. Report `input_tokens`, `output_tokens` and total `tokens` when available. Leave unknown usage and the adapter’s per-call [estimated cost](/operations/costs#unknown-prices) as `None`.
 
-## Keep responses current
+## Model revisions
 
 Choose a name outside the reserved `fixture:` prefix. Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/provenance) uses the revision to identify reusable answers.
 

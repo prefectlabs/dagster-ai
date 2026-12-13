@@ -33,4 +33,4 @@ When you're ready to try your own data, install the `pydantic-ai-slim` extra for
 
 ## Update an earlier checkout
 
-Run the sync command again. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.
+Run the sync command again. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component-settings#extract). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.

@@ -1,83 +1,77 @@
 ---
 title: "Models by field"
-description: "Choose a decision model for each field and control which inputs it sees."
+description: "Choose a model, question and permitted inputs for each decision field."
 ---
 
 import { Routing } from "/snippets/data.mdx"
 
-Each decision field in a record can use a different model and a different set of inputs. Use `field_models` to choose a specialist for a field and `field_inputs` to share only the information it needs.
+A single record can combine text from an LLM with decisions from several models. The [field type](/modeling/fields#field-types) determines the operation. By default, all decision fields use the client’s `decision_model` and can read the available facts on the record.
 
-For example, a team classifier can route a task from its description alone. A model checking whether someone accepted that task also needs to know who spoke and what they said.
-
-<Routing />
+Use `field_models` to assign a specialist to a field. Use `field_inputs` to specify exactly which values the decision can use. These settings are independent. Two fields can use the same model with different inputs.
 
 ## Field paths
 
-The [example project](/start/install) extends `Candidate` with three fields on `Reviewed`. Each key below names the output class and one field. This example uses local models. You can also use [Pydantic AI decision model IDs](/providers/generation#decision-models).
+Name each decision with the output class and field, such as `Reviewed.team`. The values in `field_inputs` name fields on the record itself. For nested decisions, include the full path from the output class, such as `Report.summary.category`. If two classes share a name, qualify the path with the module, as in `my_project.models.Reviewed.team`.
 
-```python {5,10}
-from customer_intelligence.models import Reviewed, candidate
-from dagster_ai import AI
+For example, a model can assign a team based on the task description alone. Deciding whether someone accepted that task also requires the owner’s name and the original quote.
 
-ai = AI(
-    field_models={
-        "Reviewed.accepted": "fixture:decisions-v1",
-        "Reviewed.team": "fixture:local-routing-v3",
-        "Reviewed.topics": "fixture:resolution-v1",
-    },
-    field_inputs={
-        "Reviewed.accepted": ["owner", "task", "evidence"],
-        "Reviewed.team": ["task"],
-        "Reviewed.topics": ["task"],
-    },
-)
-review = ai.enrich(candidate, Reviewed)
-
-print(review.accepted, review.team, review.topics)
-print("Generations:", ai.stats.generations)
-```
-
-```text Output
-True security ['security']
-Generations: 0
-```
-
-The three new fields are a Boolean, a single choice and a set of labels. All three use decision models, so the LLM call count is zero. You can [replace the team classifier](/providers/custom) and keep the other two answers.
-
-For a nested field, follow the path from the output class, as in `Reviewed.routing.team`. If two classes share a name, use the full path, such as `customer_intelligence.models.Reviewed.team`.
+<Routing />
 
 ## Inspecting inputs
 
-Pass the output class first and the input class second to `plan`. Here `CRM` holds the saved configuration. You can check exactly which fields each model receives before sending any records.
+Call `ai.plan(Output)` for extraction, `ai.plan(Output, Input)` for enrichment, or `ai.plan(Output, casting=True)` for a cast. Each step describes an operation, its model and revision, the input fields and the question or generation schema. Planning makes no model requests.
 
-```python {6}
-from customer_intelligence.models import CRM, Candidate, Reviewed
+Here the team decision has its own classifier. The acceptance decision uses the default model. The plan shows which inputs each one will receive.
+
+```python {21,23,28}
+from typing import Literal
+from pydantic import BaseModel, Field
 from dagster_ai import AI
 
-ai = AI(**CRM)
+class Task(BaseModel):
+    task: str
+    owner: str
+    evidence: str
 
-for step in ai.plan(Reviewed, Candidate):
+class Reviewed(Task):
+    team: Literal["billing", "other"] = Field(
+        description="Who owns the task?"
+    )
+    accepted: bool = Field(
+        description="Did the owner agree to the task?"
+    )
+
+classifier = "fixture:local-routing-v3"
+ai = AI(
+    decision_model="fixture:decisions-v1",
+    field_models={"Reviewed.team": classifier},
+    field_inputs={
+        "Reviewed.team": ["task"],
+        "Reviewed.accepted": ["task", "owner", "evidence"],
+    },
+)
+
+for step in ai.plan(Reviewed, Task):
     print(step["field"], step["operation"], step["inputs"])
 ```
 
 ```text Output
-accepted decide ('owner', 'task', 'evidence')
 team classify ('task',)
-topics label ('task',)
+accepted decide ('task', 'owner', 'evidence')
 ```
 
-Use `ai.plan(Output)` for extraction or `ai.plan(Output, casting=True)` for an open-ended cast. Planning shows the schema, model revisions and decision criteria without making model requests.
+During [enrichment](/start/decisions#shared-context), the default inputs also include `context`. Include it explicitly in a restricted field’s input list if that decision needs the extra sources. The LLM that generates open fields receives the full input record. To limit its access, [select the fields](/operations/privacy) before enrichment.
 
-By default, a decision sees available facts and any context supplied during enrichment. A call can narrow the resource’s list of allowed fields. Asking for extra fields fails before dispatch.
+## Dependent decisions
 
-## Use one answer in another decision
+Include another decision field in `field_inputs` when its answer should inform the next decision. Dagster AI evaluates dependencies first and rejects cycles during planning. If you replace the first model and it gives the same answer, the second decision can [reuse its cached response](/operations/provenance#cache-invalidation) when its other inputs are unchanged.
 
-If topics depend on the assigned team, include `team` in the inputs for `Reviewed.topics`. Dagster AI asks for the team first. If a new classifier chooses the same team, the topic model can [reuse its result](/operations/provenance). A circular dependency fails during planning.
+## Overrides
 
-## Override a model or question
+Dagster AI looks for a field-specific model on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract` and `enrich`, `model` is shorthand for `llm`. A call can narrow the client’s permitted field inputs. Asking for additional fields fails before dispatch.
 
-Dagster AI looks for a field setting on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract` and `enrich`, `model` is shorthand for `llm`. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy).
+Use `questions` to override a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
 
-For a question, set `questions` on the call or client. Otherwise the field description supplies it. Shared `instructions` accompany the question or supply it when the field has no description.
+## Runtime choices
 
-For `str` or `list[str]` fields whose choices come from a database, pass `vocabularies` at runtime. For example, `vocabularies={"Reviewed.team": ["security", "other"]}` restricts the team to two choices.
+A `str` field ordinarily accepts open-ended text. When the permitted values change independently of your Python type, set `vocabularies` on the client. For example, if you declare `team: str` on `Reviewed`, then `vocabularies={"Reviewed.team": ["billing", "security"]}` turns that field into a single choice. A `list[str]` field with a vocabulary selects every matching label. Use `Literal` or an enum for choices fixed in the type.

@@ -3,7 +3,9 @@ title: "Quickstart"
 description: "Remove contact details and count support tickets by topic in two Dagster assets."
 ---
 
-How many customers asked about pricing? How many asked about security? A ticket like “Does pricing include a security review?” should count toward both. You’ll use a decision model to pick all the topics that apply to each ticket.
+You can count how often a topic comes up by labeling each message and counting the labels. A message can contribute to several counts. For example, “Does pricing include a security review?” counts once for pricing and once for security.
+
+This pipeline [redacts](/functions/redact) contact details locally before asking a decision model to [label](/functions/label) each message.
 
 ## Run the example
 
@@ -23,14 +25,11 @@ After the Dagster logs, you’ll see the cleaned messages and the counts. Here�
 
 ## How the pipeline works
 
-A [Dagster asset](/dagster/assets) is a dataset. The `@dg.asset` decorator tells Dagster which function builds it. Running the function and saving the result is called **materialization**.
+The first operation, [`redact`](/functions/redact), runs locally while reading the messages. Only the cleaned text becomes the `tickets` asset. The second operation, [`label`](/functions/label), returns one list of topics per message. A message with two topics contributes to both counts.
 
-1. `tickets` reads the inbox and [redacts](/functions/redact) the email address and phone number locally. Only the cleaned text becomes the asset.
-2. `ticket_topics` receives those messages as `tickets`. [`ai.label`](/functions/label) returns a list of topics for each message. Python’s `Counter` adds up the mentions.
+The shared [`AI` resource](/dagster/assets#resources) supplies the decision model and enforces `require_redaction`. The operations work inside ordinary [Python assets](/dagster/assets).
 
-The `ai: AI` parameter asks Dagster for a shared [resource](/dagster/assets#resources). Look for `resources=` near the bottom of `example/quickstart.py` to see where the model is configured.
-
-```python {14,19}
+```python {14,19} wrap
 from collections import Counter
 
 import dagster as dg

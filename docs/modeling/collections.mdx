@@ -9,7 +9,7 @@ A batch lets you process a collection in one Python call. Pass an iterable of in
 
 <Batches />
 
-For example, `ai.label()` returns one list of topics per ticket. A ticket with no matching topics gets an empty list, so you can add the results to your table without shifting any rows.
+If the result of one call is already a list, batching usually adds an outer list. For example, `ai.label` keeps an empty list for every input with no matching labels. You can add the results to the original rows without shifting them.
 
 ```python {5}
 from dagster_ai import AI
@@ -27,7 +27,7 @@ print(topics)
 
 ## Result shapes
 
-Most operations return one result per input. [Extraction](/modeling/fields) can find many matches per source. In the table, `T` means the type you asked for. The decision rows show the default result with string choices.
+Most operations return one result per input. [Extraction](/modeling/fields) can find many matches per source. In the table, `T` means the type you asked for. For [classification](/functions/classify#choosing-python-objects) and [labeling](/functions/label), `T` is the type of the supplied choices.
 
 | Operation | One input | Multiple inputs |
 | --- | --- | --- |
@@ -38,13 +38,16 @@ Most operations return one result per input. [Extraction](/modeling/fields) can 
 | `score` | `float` | `list[float]` |
 | `enrich` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
-| `classify` | `str` | `list[str]` |
-| `label` | `list[str]` | `list[list[str]]` |
+| `classify` | `T` | `list[T]` |
+| `label` | `list[T]` | `list[list[T]]` |
+| `redact` | `str` or `Source` | List of masked inputs |
 | `embed` | `Vector` | `list[Vector]` |
 
-## Keep receipts separate
+[Prompt](/functions/prompt) treats a collection in `context` as data for a single answer. [Generate](/functions/generate) takes a count and creates a new list of that size.
 
-Use `extract.map` when you need one list per [source](/modeling/sources). The second receipt below has no amounts. Its empty list keeps the third result aligned with the third receipt.
+## Grouped extraction
+
+`extract` combines all matches in source order. Use `extract.map` when you need one list per [source](/modeling/sources), including an empty list for any source with no matches. Both methods take a collection of versioned sources and process each document independently.
 
 ```python {9}
 from dagster_ai import AI, Source
@@ -55,7 +58,9 @@ receipts = [
     Source(id="2", version="1", text="Payment pending"),
     Source(id="3", version="1", text="Paid $12"),
 ]
-amounts = ai.extract.map(receipts, float, instructions="Monetary")
+amounts = ai.extract.map(
+    receipts, float, instructions="Monetary"
+)
 
 print(amounts)
 ```
@@ -64,10 +69,10 @@ print(amounts)
 [[50.0, 6.0], [], [12.0]]
 ```
 
-For a combined list, use `extract`. Both methods process documents independently and keep every source in the [manifest](/operations/provenance), even those with no findings.
+The [manifest](/operations/provenance#source-manifests) keeps an entry for each source in either case.
 
 [Enrichment](/start/decisions) takes records of the same input type. Every row sees the same extra context, so split batches by account before supplying customer correspondence.
 
 ## Concurrency and retries
 
-The [client](/operations/configuration) limits concurrent requests and checks each response key before assembling the result. A [failed batch](/operations/failures) raises an exception. Validated answers can still be reused on retry.
+One Python call can make several model requests. The [client](/operations/configuration) limits concurrent requests and checks each response key before assembling the result. A [failed batch](/operations/failures) raises an exception. Validated answers can still be reused on retry.

@@ -1,14 +1,14 @@
 ---
-title: "Testing AI assets"
+title: "Testing and evaluation"
 icon: "flask"
-description: "Test model calls, asset outputs and usage metadata without a provider account."
+description: "Test AI operations offline and measure prediction quality against reviewed examples."
 ---
 
-To test an AI asset offline, give it a local [AI resource](/dagster/assets#resources). Use Pydantic AI’s test models when you care about the shape of the output. Use a decision fixture when the answer itself matters.
+Offline tests tell you whether your code handles the model’s response correctly. To measure how often a model gives the right answer, run it on inputs with independently reviewed answers. Both tests can use the same asset by changing the [AI resource](/dagster/assets#resources).
 
-## Check the output shape
+## Output shapes
 
-This example uses pytest to catch a missing vector or an inconsistent column width. Set `llm="test"` for Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/), which generates placeholders from the output schema. Set `embedding_model="test"` for fixed-size vectors.
+Use `llm="test"` for Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/), which generates placeholders from the output schema. Set `embedding_model="test"` for fixed-size vectors. These models let you check the number, type and dimensions of the results without contacting a provider.
 
 ```python {4}
 from dagster_ai import AI
@@ -27,9 +27,9 @@ test_search_inputs()
 
 The test vectors are identical. To test search ranking, use distinct vectors and queries with known matches, as in the [semantic search recipe](/recipes/semantic-search).
 
-## Check a routing decision
+## Decision behavior
 
-Run the asset in memory and inspect both its output and [model usage](/dagster/metadata). The local decision fixture recognizes topic words, so the test can verify that a billing question reaches the billing team.
+For a predictable answer, use a local decision fixture or a [custom adapter](/providers/custom) that returns specific probabilities and abstentions. You can assert both the result and the [model usage](/dagster/metadata). For example, a classification should require zero LLM calls.
 
 ```python {14,16}
 import dagster as dg
@@ -50,7 +50,7 @@ event = run.asset_materializations_for_node("teams")[0]
 assert event.metadata["ai/generation_calls"].value == 0
 ```
 
-The `"test"` binding covers generation and embeddings. For decisions, use a [decision model](/providers/generation#decision-models) or supply a [custom adapter](/providers/custom) with fixed probabilities and abstentions.
+The local fixture matches keywords. Test uncertain answers separately to verify your [review policy](/providers/decisions#uncertainty).
 
 ## Block provider calls
 
@@ -68,6 +68,10 @@ def offline_models():
 
 Configure separate workers independently. Dagster AI’s external model policy still applies. To inspect the exact request and return your own generated answer, see Pydantic AI’s [FunctionModel](https://pydantic.dev/docs/ai/guides/testing/#unit-testing-with-functionmodel). The repository uses it in `tests/test_offline.py` to check the schema and field descriptions.
 
-## Measure routing quality
+## Prediction quality
 
-Keep a separate set of tickets with independently reviewed team assignments. Compare predictions with those assignments and count uncertain answers separately. You’ll see when a change to the [confidence cutoff](/providers/decisions) sends more work to review.
+Type validation can catch an unexpected category. To catch a valid but incorrect choice, compare the model’s predictions against a representative set of reviewed examples. Match each prediction to its reference answer by ID.
+
+Measure **coverage** (the fraction of inputs the model resolved) separately from **accuracy on resolved inputs** (the fraction it got right). Raising the [confidence cutoff](/providers/decisions) can improve accuracy while sending more inputs to review. Evaluate both on the same inputs when changing the model or cutoff.
+
+A blocking asset check can enforce a minimum score before dependent steps publish the results. The [customer follow-up recipe](/start/demo#the-incorrect-reminder) uses one to catch a model that mistakes a suggestion for a promise. Keep private examples and predictions out of check metadata.

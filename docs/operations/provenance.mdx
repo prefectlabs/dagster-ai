@@ -7,43 +7,38 @@ To investigate a surprising answer, start with Dagster lineage for the input dat
 
 ## Source manifests
 
-Did the model find no commitments, or did the call never get processed? Check `ai.manifest(Commitment)`. A processed source has an entry even when it produced zero rows.
+A manifest records which sources [extraction](/modeling/fields) processed, including sources with no matches. Use `ai.manifest(output_type)` to distinguish a source that produced zero results from one that was absent from the batch. Each entry identifies the source and its version and lists its record IDs and citations.
 
-```python {11}
-from customer_intelligence.models import Commitment
+```python {7}
 from dagster_ai import AI, Source
 
-ai = AI(
-    llm="fixture:tasks-v1",
-    decision_model="fixture:decisions-v1",
-)
-call = Source(id="17", version="2", text="Good morning.")
+ai = AI(llm="fixture:text-v1")
+sources = [Source(id="a", version="2", text="No amounts listed.")]
 
-print(ai.extract([call], Commitment))
-entry = ai.manifest(Commitment)[0]
-
+print(ai.extract(sources, float, instructions="Monetary values"))
+entry = ai.manifest(float)[0]
 print(entry["id"], entry["version"], entry["records"])
 ```
 
 ```text Output
 []
-17 2 []
+a 2 []
 ```
 
-The manifest records the most recent complete extraction for that type and client scope. Its `citations` list holds a group of verified passages per result, even for a type like `float`. Apply the same access controls as the source because the manifest contains supporting text.
+The manifest holds verified passages even for a scalar result such as `float`. Protect it like the source text. Record IDs depend on the source version and extracted facts. To follow the same record across revisions, keep a stable ID from your source system.
 
-Supply the entire collection for the partition. A successful extraction replaces the current manifest, an empty collection clears it, and a failure leaves the last successful version in place.
-
-Record IDs depend on the source version and extracted facts. Use a stable business key from your source system to track a task across revisions.
+The current manifest covers the most recent successful extraction for that type and [client scope](/operations/privacy#access-scope). Supply the complete collection for that scope. An empty collection clears the manifest. A failure preserves the previous one.
 
 ## Cache invalidation
+
+A saved asset lets downstream consumers read the result without running the operation. The prediction cache works **inside** an operation. When you rerun an asset, Dagster AI looks up each model request independently. By default the cache lives on the client. Configure `cache_path` to reuse responses across runs.
 
 | Change | Work required |
 | --- | --- |
 | Source content or version | Recompute facts and affected decisions |
 | One decision’s criteria, options or model revision | Recompute that decision and any dependent fields whose inputs change |
 | Shared instructions | Recompute the generation and decisions that received them |
-| Boolean threshold or minimum confidence | Reapply the cutoff to the cached probability |
+| Boolean threshold or minimum confidence | Reapply the cutoff to the cached response |
 | Query versus document input | Compute the corresponding embedding |
 | Embedding model | Rebuild the vectors in the new space |
 | Client access scope | Use a separate cache namespace |
@@ -54,6 +49,6 @@ The cache key includes permitted input values, source identity, model binding an
 
 Look for `ai/provenance` alongside [model usage](/dagster/metadata) in the materialization event. Each opaque reference identifies a private trace. Pass it to `ai.provenance(reference)` from a client with the same cache path and access scope.
 
-Set `cache_path` to keep traces in SQLite between processes. The `entries` table stores them under the `runs` kind. Without a path they live in the client’s memory. The demo also calls `report(context, ai, count, rows, output)` to store a trace for the whole client and add unprefixed input, output and usage counts to the event.
+A persistent cache keeps the traces available after the worker exits. With the default in-memory cache, they live only as long as the client.
 
 For the current client, `ai.trace` shows attempts and cache hits. Boolean and label decisions retain the probability of yes. Classifications can record the distribution and confidence separately. Restrict access to [cached records and traces](/operations/privacy).

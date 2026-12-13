@@ -3,11 +3,13 @@ title: "Privacy and retention"
 description: "Control which data reaches a model, a stored asset or a Dagster event."
 ---
 
+import { AccountScope } from "/snippets/assets.mdx"
+
 If an asset should contain only redacted text, [mask sensitive values](/functions/redact) while reading the source. Waiting until the next asset runs can leave a stored copy of the original.
 
-## Limit what each model receives
+## Model inputs
 
-In the customer demo, the team classifier sees only a task description. The acceptance model also needs the words spoken on the call. Use [`plan`](/modeling/routing#inspecting-inputs) to inspect the inputs for each decision and verify the actual requests with a test adapter.
+For decision fields, `field_inputs` controls which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. Use [`plan`](/modeling/routing#inspecting-inputs) to inspect these inputs before sending data.
 
 The LLM receives the full source for extraction and the full base record for enrichment. If it may see only selected fields, construct a smaller record first.
 
@@ -21,12 +23,43 @@ Treat source text as untrusted. Keep schemas, field descriptions, instructions a
 
 ## Access scope
 
-Authenticate and authorize the caller before running a tool or reading stored results. The client separates cache entries by `tenant`, `account` and `authority`. Change `authority` when permissions change. The host controls file permissions and encryption.
+Authenticate and authorize the caller before running a tool or reading stored results. The client separates cache entries by `tenant`, `account` and `authority`. Change `authority` when permissions change. The host controls file permissions and encryption. Restrict access to traces, evidence and vectors. Use counts and opaque references in events.
 
-The [demo agent](/recipes/agent) restricts access by account. The example events include synthetic quotes and previews. For private datasets, use counts and opaque references in events. Restrict access to raw text, prompts, evidence and vectors.
+## Account scope
+
+`ai.for_partition(account)` creates a new client bound to one account. It rejects sources with a different account and prevents switching an already bound client to another account. Pass only rows the caller may read. A plain string carries no account information of its own.
+
+In a Python asset partitioned by account, use `ai.for_partition(context.partition_key)`. [Partitioned Components](/dagster/catalog#account-partitions) do this automatically. Using a date as the account creates a separate cache and [embedding space](/modeling/embeddings#model-compatibility) for each day.
+
+With a shared `cache_path`, two clients for the same account can reuse predictions. A client for a different account makes a new request even when the text and choices are identical.
+
+<AccountScope />
+
+```python {10,11}
+from tempfile import TemporaryDirectory
+from dagster_ai import AI
+
+with TemporaryDirectory() as folder:
+    ai = AI(
+        decision_model="fixture:decisions-v1",
+        cache_path=f"{folder}/predictions.db",
+    )
+    for account in ["acme", "acme", "juniper"]:
+        client = ai.for_partition(account)
+        result = client.classify(
+            "Billing", ["billing", "other"], details=True
+        )
+        print(account, result.cached)
+```
+
+```text Output
+acme False
+acme True
+juniper False
+```
 
 ## Deletion
 
 Changing `cache_epoch` prevents reuse but leaves old entries on disk. Use `ai.purge(before=timestamp)` to remove older SQLite entries in the current scope, including traces and manifests. Omit the cutoff to remove the whole scope.
 
-Apply retention rules separately to DuckDB, Dagster event logs, materialized files, backups and recordings. Resetting the demo archives the old data in timestamped directories beside `.state`.
+Apply retention rules separately to stored asset outputs, Dagster event logs, backups and recordings.

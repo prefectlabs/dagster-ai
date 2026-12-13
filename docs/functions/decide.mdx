@@ -8,24 +8,18 @@ import { Decide } from "/snippets/scales.mdx"
 
 <Badge color="purple">Decision model</Badge>
 
-`ai.decide()` asks a decision model a yes-or-no question about each input. Use the resulting `True` or `False` to decide which rows to keep or which action to take.
+`ai.decide(text, question)` returns `True` or `False`. The model estimates the probability that the answer is yes. Dagster AI accepts an answer when its probability reaches the threshold, which defaults to 90%.
 
-The model estimates the probability of **yes**. By default, Dagster AI accepts either answer when its probability reaches 90%. If neither answer meets that threshold, you can keep the uncertainty as `None` by setting `nullable=True`.
+An uncertain answer raises `Unresolved` by default. Use `nullable=True` to represent uncertainty as `None`. This lets you filter a batch on the Boolean result and keep the uncertain inputs for [review](/recipes/human-review).
 
 <Decide />
 
-For example, you might send a reminder only to people who agreed to send a report. You can skip a clear refusal and ask someone to review a vague reply.
-
-```python {11}
+```python {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-replies = [
-    "I can’t do it.",
-    "I’m unsure.",
-    "I’ll send the report.",
-]
-question = "Did the speaker agree to send the report?"
+replies = ["I can’t do it.", "I’m unsure.", "I’ll send it."]
+question = "Did the speaker agree to send it?"
 
 print(ai.decide(replies, question, nullable=True))
 ```
@@ -34,15 +28,15 @@ print(ai.decide(replies, question, nullable=True))
 [False, None, True]
 ```
 
-## Choose a threshold
+## Decision threshold
 
-Set `threshold` to the minimum probability you’ll accept for either answer. At the default of `0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`. Raising the threshold widens the range of replies you can set aside for review.
+`threshold` sets the minimum probability required to accept either answer. Raising it widens the range of unresolved answers. At the default of `0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`.
 
-Check `answer is None` to find the replies that need review. In Python, `if not answer` would also catch refusals. When you store the result in a database, `None` maps naturally to SQL `NULL`.
+Use `answer is None` to identify unresolved decisions. In Python, `if not answer` also captures a confident no. A [decision field](/modeling/fields#decision-fields) typed as `bool | None` preserves the same distinction.
 
-## Inspect a decision
+## Decision details
 
-Pass `details=True` to see the probability alongside the answer. In this example the local model gives the word “unsure” a probability of exactly one half.
+Pass `details=True` to get a [`Decision`](/providers/decisions) with the model’s probability (`p_yes`), the answer (`value`) and whether it met the threshold (`resolved`). You can inspect an unresolved decision this way without catching an exception.
 
 ```python {7}
 from dagster_ai import AI
@@ -50,7 +44,7 @@ from dagster_ai import AI
 ai = AI(decision_model="fixture:decisions-v1")
 answer = ai.decide(
     "I’m unsure.",
-    "Did the speaker agree to send the report?",
+    "Did the speaker agree to send it?",
     details=True,
 )
 
@@ -61,4 +55,4 @@ print(answer.p_yes, answer.value, answer.resolved)
 0.5 None False
 ```
 
-The last value, `resolved`, tells you whether the answer met your cutoff. Without `details` or `nullable`, an uncertain answer raises `Unresolved`. A [record field](/modeling/fields#decision-fields) typed as `bool | None` preserves the same uncertainty. Provider errors still [raise exceptions](/operations/failures).
+[Provider errors](/operations/failures) still raise exceptions.

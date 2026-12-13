@@ -8,13 +8,13 @@ import { Summarize } from "/snippets/text.mdx"
 
 <Badge color="blue">LLM</Badge>
 
-`ai.summarize()` asks an LLM for one summary per input. You can give readers a quick way to scan a collection while keeping each summary alongside its source. Use `instructions` to describe the audience, length and details to keep.
+`ai.summarize(text)` returns a shorter version of the text as a string. Use `instructions` to describe the audience, length and details to preserve.
+
+Each input gets its own summary. When you pass a [batch](/modeling/collections), the results follow input order, so you can add a summary column to the original rows. For one summary across several documents, give [prompt](/functions/prompt) the whole collection as `context`.
 
 <Summarize />
 
-For example, a support queue can show a one-line preview of each customer’s problem. Pass the ticket messages together and you’ll get the previews back in ticket order.
-
-```python {9}
+```python {9,10}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -23,13 +23,14 @@ tickets = [
     "My export is empty. I tried it twice.",
 ]
 
-print(ai.summarize(tickets, instructions="Keep the main problem."))
+summaries = ai.summarize(
+    tickets, instructions="Keep the main problem."
+)
+print(summaries)
 ```
 
 ```text Output
 ['I need a copy of my invoice.', 'My export is empty.']
 ```
 
-The offline example keeps the first sentence of each ticket. Configure [your LLM](/providers/generation) to have it write the previews in your own style.
-
-For one report covering the **whole queue**, pass the list of tickets as `context` to [prompt](/functions/prompt). For individual facts that a reader can check against a quote, use [extract](/modeling/fields).
+The offline fixture keeps the first sentence of each input. Configure [your LLM](/providers/generation) to write summaries for your data. If you need to verify individual facts against the original text, [extract](/modeling/fields) can return a supporting quote for each result.

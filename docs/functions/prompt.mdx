@@ -8,13 +8,11 @@ import { Prompt } from "/snippets/text.mdx"
 
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-`ai.prompt()` takes an instruction in your own words and returns one answer. Use `context` to supply the data the model should work with. You can reuse the same instruction with new data each time the pipeline runs.
+`ai.prompt()` runs a custom instruction and returns one answer. By default the answer is text. Set `result_type` to request a specific Python type.
 
-By default you get text. Set `result_type` to receive a Python value your next asset can use directly.
+Pass the data the instruction refers to as `context`. It can be text, a [source](/modeling/sources) or a JSON-serializable value. A list in `context` goes into **one** prompt. For a separate summary of each item, use [summarize](/functions/summarize).
 
 <Prompt />
-
-For example, an incident update may need a different subject line for customers than for the support team. Keep the update in `context` and change just the audience in the instruction.
 
 ```python {6,8}
 from dagster_ai import AI
@@ -34,13 +32,13 @@ print(subject)
 Invoice exports are delayed
 ```
 
-The offline example uses the first sentence. To write a new subject line, [configure an LLM](/providers/generation). A list of messages in `context` goes into one prompt. Use [summarize](/functions/summarize) for a separate summary of each message.
+The local fixture uses the first sentence. With [your own LLM](/providers/generation), you can vary the instruction independently of the data, for example by changing the audience.
 
 ## Typed results
 
-Pass a Pydantic model as `result_type` when you want to use several parts of an answer independently. Each field’s type determines which model supplies its value.
+Pass a Pydantic model or dataclass as `result_type` to get one validated record. For a variable number of records, use a list of that type. For a fixed number of synthetic examples, use [generate](/functions/generate). For results with supporting quotes, use [extract](/modeling/fields).
 
-For an incident brief, the LLM writes the subject line and a decision model chooses the team from two allowed values. You can display the subject and route the incident using the same result.
+A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
 ```python {17}
 from typing import Literal
@@ -72,46 +70,7 @@ Invoice exports are delayed
 billing
 ```
 
-By default, the team decision can use both the original update and the subject. [Field inputs](/modeling/routing) let you restrict which of those it can read.
-
-## A prompt in Dagster
-
-When the message and audience come from another asset, build the instruction inside your asset function. Dagster supplies the upstream data and the configured [AI resource](/dagster/assets#resources) each time it runs.
-
-```python {16,18}
-from typing import Literal
-import dagster as dg
-from pydantic import BaseModel, Field
-from dagster_ai import AI
-
-class Brief(BaseModel):
-    subject: str
-    team: Literal["billing", "support"] = Field(
-        description="Who owns the incident?"
-    )
-
-@dg.asset
-def incident_brief(incident_update, ai: AI) -> Brief:
-    """Route the incident and write a subject line."""
-    audience = incident_update["audience"]
-    return ai.prompt(
-        f"Write a subject for {audience} and pick a team.",
-        result_type=Brief,
-        context=incident_update["message"],
-    )
-```
-
-After [installation](/start/install), run the complete example from the repository root. It includes the upstream asset and prints the [usage counters](/dagster/metadata) for the brief.
-
-```bash
-uv run --no-editable example/incident_brief.py
-```
-
-```text Output
-{'subject': 'Invoice exports are delayed', 'team': 'billing'}
-Generations 1
-Decisions 1
-```
+In a Dagster asset, [usage by model](/dagster/metadata#usage-by-model) shows the LLM request for the subject and the decision request for the team separately.
 
 ## Model selection
 
@@ -127,7 +86,7 @@ The result type determines which model runs. A prompt that asks only for a decis
 | List of enum or literal choices | Every match | Decision model |
 | Pydantic model or dataclass | One validated record | By field |
 
-For example, if a customer gives an ambiguous reply, an optional Boolean can preserve the uncertainty. The second number below counts LLM calls.
+An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
 ```python {6}
 from dagster_ai import AI
@@ -147,5 +106,3 @@ None 0
 ```
 
 A required answer raises `Unresolved` when the decision model abstains or misses its [cutoff](/providers/decisions). Provider errors still propagate.
-
-Use [generate](/functions/generate) for a fixed number of synthetic examples or [extract](/modeling/fields) for results with supporting quotes.
