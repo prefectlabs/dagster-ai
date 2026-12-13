@@ -90,11 +90,20 @@ def replies():
     return [{"text": s} for s in ["No, I can’t.", "I’m unsure.", "I’ll send the report."]]
 
 
+@dg.asset
+def incidents():
+    return [
+        {"report": "Scheduled maintenance completed. All systems are healthy."},
+        {"report": "Outage in all regions. Customers cannot sign in."},
+    ]
+
+
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
     dg.Definitions(
-        assets=[inbox, replies, search_index], resources={"ai": client(), "inbox_io": Inbox()}
+        assets=[inbox, incidents, replies, search_index],
+        resources={"ai": client(), "inbox_io": Inbox()},
     ),
 )
 
