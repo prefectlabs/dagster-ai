@@ -2,13 +2,11 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Dagster AI gives data pipelines a small vocabulary of [operations](docs/functions/overview.mdx) for working with language models, classifiers, and embeddings. **Each operation defines what the model gets to decide and what the rest of the pipeline can rely on.**
+Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s approach to working with models through typed functions. The exact answer may be unpredictable, but the kind of data a pipeline gets back doesn’t have to be.
 
-Routing support tickets, categorizing expenses, and sorting articles into sections are all forms of [classification](docs/functions/classify.mdx). The pipeline supplies the options and the model chooses one per item. An invented team name fails validation. A real team can still be the wrong one, so an asset check can compare the model’s assignments with tickets a person has already routed.
+Each [operation](docs/functions/overview.mdx) specifies the data it accepts and the result it returns. Dagster AI validates the result, so it can flow directly into another operation, a database table, or an existing transformation. Each step can be tested independently, even as the models behind it change.
 
-[Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#text) applied this idea to four common tasks. *Classify* chooses among alternatives, *extract* finds records in a source, *cast* transforms text into a typed value, and *generate* creates new examples.
-
-[ControlFlow](https://github.com/prefect-archive/ControlFlow) made it possible to trace those tasks through a Prefect workflow. Dagster AI ties each operation to the data it produces. Whether it runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), the asset’s history shows which models ran, how long they took, and the estimated cost when pricing is available.
+Operations run in [Python assets](docs/dagster/assets.mdx) or as [Dagster Components](docs/dagster/catalog.mdx). Dagster tracks the models, token usage, and estimated cost behind each dataset.
 
 ## A searchable support inbox
 
