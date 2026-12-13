@@ -93,3 +93,22 @@ attributes:
   keep_columns:
   - id
 ```
+
+## Label
+
+A **decision model** checks each option independently. [Label](/functions/label) adds a list column, so a row can match several topics or none. An empty list means the model ruled out every topic. A null input stays null.
+
+The example labels the cleaned questions on a separate branch. To add another topic, edit `labels` and run `ticket_topics` and `search_index` together. The index can reuse the stored vectors.
+
+```yaml
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+  - billing
+  - pricing
+  - security
+  output_column: topics
+```

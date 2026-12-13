@@ -1,0 +1,10 @@
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+  - billing
+  - pricing
+  - security
+  output_column: topics
