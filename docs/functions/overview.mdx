@@ -1,34 +1,43 @@
 ---
 title: "AI operations"
 sidebarTitle: "Overview"
-description: "Compare the results and model requirements of all twelve AI operations."
+description: "Compare results, Python return types and model requirements."
+mode: center
 icon: "grid-2"
 ---
 
-Choose an operation by the result you need. A single category, a list of matching labels and a numeric rating can all come from the same text. Each has its own function, so the Python call tells you what the next [Dagster asset](/dagster/assets) will receive.
+Choose an operation by the result your next asset needs. For example, if you supply team names as strings, `classify` returns one `str` and `label` returns a `list[str]`.
 
-| Operation | Result | Model |
-| --- | --- | --- |
-| [`cast`](/functions/cast) | One typed value per input | LLM or decision model |
-| [`classify`](/functions/classify) | Exactly one choice | Decision model |
-| [`decide`](/functions/decide) | Yes or no, with optional review | Decision model |
-| [`embed`](/modeling/embeddings) | A vector for search | Embedding model |
-| [`enrich`](/start/decisions) | New fields on each row | LLM or decision model |
-| [`extract`](/modeling/fields) | Every matching record | LLM + decision model as needed |
-| [`generate`](/functions/generate) | A fixed number of examples | LLM + decision model as needed |
-| [`label`](/functions/label) | Zero or more matching choices | Decision model |
-| [`prompt`](/functions/prompt) | Text or a typed answer | LLM or decision model |
-| [`redact`](/functions/redact) | A copy with sensitive text masked | Local rules, optional decision model |
-| [`score`](/functions/score) | A number on your scale | Decision model |
-| [`summarize`](/functions/summarize) | A shorter version of the text | LLM |
+The types below are for a single input. `T` stands for the type you request or the type of the choices you supply.
+
+<div className="operation-comparison">
+
+| Operation | Result | Python type | Model |
+| --- | --- | --- | --- |
+| [`cast`](/functions/cast) | One converted value | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
+| [`classify`](/functions/classify) | Exactly one choice | `T` | <Badge color="purple">Decision model</Badge> |
+| [`decide`](/functions/decide) | A yes-or-no answer | `bool` | <Badge color="purple">Decision model</Badge> |
+| [`embed`](/modeling/embeddings) | A vector for search | `Vector` | <Badge color="green">Embedding model</Badge> |
+| [`enrich`](/start/decisions) | A record with new fields | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
+| [`extract`](/modeling/fields) | All matching records | `list[T]` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
+| [`generate`](/functions/generate) | Exactly `n` examples | `list[T]` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
+| [`label`](/functions/label) | Zero or more matches | `list[T]` | <Badge color="purple">Decision model</Badge> |
+| [`prompt`](/functions/prompt) | Text or a typed answer | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
+| [`redact`](/functions/redact) | A masked copy of the input | `str` or `Source` | <Badge color="gray">Local rules</Badge> <Badge color="purple">Decision model</Badge> |
+| [`score`](/functions/score) | A rating on your scale | `float` | <Badge color="purple">Decision model</Badge> |
+| [`summarize`](/functions/summarize) | A shorter version of the text | `str` | <Badge color="blue">LLM</Badge> |
+
+</div>
+
+`prompt` defaults to `str`. With `nullable=True`, `decide` and `classify` can return `None` when the model is uncertain. For multiple inputs, see [batch return types](/modeling/collections#result-shapes).
+
+## Model selection
+
+The badges show the models an operation can use. An **LLM** writes text and fills open-ended fields. A **decision model** handles Booleans, choices and ratings. An **embedding model** creates vectors. Redaction starts with local rules and can optionally ask a local decision model to check each line.
+
+For operations that support both an LLM and a decision model, the [result type](/modeling/fields#field-types) determines which models run. Casting text to `bool` takes only a decision model. Extracting tasks with a description and an approval flag uses an LLM to find the tasks and a decision model to check each flag.
 
 Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.
-
-## How the type selects the model
-
-An **LLM** writes text and supplies open-ended values like the amount on an invoice. A **decision model** answers a question with a fixed set of possible answers. An **embedding model** turns text into a vector you can compare with other vectors.
-
-With `cast`, `prompt` and `enrich`, the type selects the model. A Boolean or a choice takes only a decision model. A record can use both kinds of model. For example, an LLM can find a task in a transcript and a decision model can check whether anyone agreed to do it. [See how field types work](/modeling/fields#field-types).
 
 ## One team, several topics
 
@@ -50,5 +59,3 @@ security
 ```
 
 Both calls use the same decision model. The `fixture:` prefix selects a local example that matches keywords. You can [configure models](/providers/generation) once on the Dagster resource and [override them for individual fields](/modeling/routing).
-
-These operations grew out of the Python API we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin/blob/65731e6f0194e277e31795f9cc815923203caac4/docs/welcome/tutorial.md). In Dagster, other assets can load the results, run checks and refresh them independently.
