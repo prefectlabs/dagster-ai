@@ -43,21 +43,30 @@ Each operation also has a [Dagster Component](/dagster/component-settings) with 
 
 ## One team, several topics
 
-“Does pricing include a security review?” needs one team to reply. A report on customer interests should count it under both pricing and security. `classify` returns a single team name for routing. `label` returns a list of topics for the report.
+A ticket needs one team to own the reply. The same ticket can count toward several topics in a report. Given the same ticket, `classify` returns one of the allowed team names and `label` returns a list of matching topics. If no topics apply, the list is empty.
 
-```python {6,7}
+```python {8,9}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 ticket = "Does pricing include a security review?"
+teams = ["security", "billing", "other"]
+topics = ["billing", "pricing", "security"]
 
-print(ai.classify(ticket, ["security", "billing", "other"]))
-print(ai.label(ticket, ["billing", "pricing", "security"]))
+team = ai.classify(ticket, teams)
+matches = ai.label(ticket, topics)
+
+print(team)
+print(matches)
+print("Generations:", ai.stats.generations)
 ```
 
 ```text Output
 security
 ['pricing', 'security']
+Generations: 0
 ```
 
-Both calls use the same decision model. The `fixture:` prefix selects a local example that matches keywords. You can [configure models](/providers/generation) once on the Dagster resource and [override them for individual fields](/modeling/routing).
+Both answers come from the supplied choices. A [decision model](/providers/generation#decision-models) evaluates those choices directly, so neither call needs an LLM. The local model in this example matches keywords.
+
+The [ticket routing recipe](/recipes/tickets) adds both results to a single record and configures a different model for each field.

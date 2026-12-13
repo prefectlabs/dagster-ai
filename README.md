@@ -2,22 +2,21 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s use of typed functions to express common AI tasks. The model supplies the judgment, and the function defines what the rest of the pipeline can rely on.
+Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
 
-Each [operation](docs/functions/overview.mdx) defines a result, such as a value from a fixed set or a list of records with a particular schema. Dagster AI validates the result before returning it. Downstream steps can filter, join, and aggregate the data without knowing which model produced it or how it was prompted.
+A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](docs/functions/overview.mdx) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
 
-Operations run in [Python assets](docs/dagster/assets.mdx) or as [Dagster Components](docs/dagster/catalog.mdx). Dagster tracks the models, token usage, and estimated cost behind each dataset.
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
 
-## A searchable support inbox
+## Example
 
-The support pipeline builds a DuckDB table of tickets that the team can filter by topic and search by meaning. It strips email addresses and phone numbers locally, then processes the cleaned text in two independent Dagster assets.
+Two assets read the same `tickets` dataset. [`label`](docs/functions/label.mdx) returns a list of matching topics for each ticket. [`embed`](docs/modeling/embeddings.mdx) returns a vector that represents the meaning of each ticket.
 
-- [Label](docs/functions/label.mdx) adds a list of topics to each ticket. “Does pricing include a security review?” gets `["pricing", "security"]`, so a report can count the ticket under both topics.
-- [Embed](docs/modeling/embeddings.mdx) creates a vector for each ticket. A search for *past invoices* finds “Where can I see my billing history?” even though the wording differs.
+Each asset can refresh independently. When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
 
 ### Python assets
 
-Dagster passes both functions the cleaned messages from `tickets` and a shared [AI resource](docs/dagster/assets.mdx#resources) configured with the decision and embedding models.
+Dagster passes both functions a list of messages and a shared [AI resource](docs/dagster/assets.mdx#resources) named `ai`. The resource supplies a decision model for `label` and an embedding model for `embed`.
 
 ```python
 from dagster_ai import AI
@@ -33,13 +32,13 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-The [`@AI.asset` decorator](docs/dagster/assets.mdx#show-ai-in-lineage) marks each asset with the AI badge in the graph. When the topic list changes, Dagster can refresh `ticket_topics` and rebuild the search table with the saved embeddings.
+The [`@AI.asset` decorator](docs/dagster/assets.mdx#show-ai-in-lineage) adds the AI badge in the graph. Both operations also work inside an existing `@dagster.asset`.
 
 ### Dagster Components
 
-The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read the question column and preserve the ticket ID for the final join. The [Component catalog](COMPONENTS.md) includes the YAML definitions and the steps for configuring them in the Dagster+ editor.
+The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read its `question` column. Label adds a `topics` column, and Embed adds the vector and its vector space ID. The [Component catalog](COMPONENTS.md) includes the YAML definitions and Dagster+ editor settings.
 
-## Try it locally
+## Run the full pipeline locally
 
 From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It runs without an API key using synthetic tickets and local rules, including a small set of synonyms for search.
 
