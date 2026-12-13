@@ -4,7 +4,11 @@ icon: "layer-group"
 description: "Refresh one account or day at a time and control which predictions a rerun can reuse."
 ---
 
+import { Partitions } from "/snippets/assets.mdx"
+
 A **partition** is a slice of a dataset that Dagster can build independently. A daily partition lets a pipeline reprocess yesterday’s documents after a late delivery. An account partition lets it refresh one customer’s data when that customer changes a setting.
+
+<Partitions />
 
 Partitions control which **data** a run processes. The prediction cache controls which **model calls** that run needs to make. A run can rebuild a whole partition without making a single new model call.
 

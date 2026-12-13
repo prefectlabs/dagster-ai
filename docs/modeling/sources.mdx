@@ -3,7 +3,13 @@ title: "Sources and citations"
 description: "Link a record to the exact words that support it."
 ---
 
+import { Citation } from "/snippets/data.mdx"
+
 A `Source` identifies a document and its version. A `Citation` points to an exact passage in that version. Storing a citation alongside an extracted record lets readers check the evidence and helps your pipeline detect when the source has changed.
+
+The citation stores the start and end of the quote as character offsets. They work like a Python slice. The start points to the first character of the quote and the end points just past its last character.
+
+<Citation />
 
 ## Citation verification
 
@@ -29,7 +35,7 @@ I’ll prepare the report by Monday.
 True
 ```
 
-Offsets work like Python slices. The start is inclusive and the end is exclusive. The quote must occur exactly once. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). If two people say the same thing, try including the speaker’s name.
+The quote must occur exactly once. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). If two people say the same thing, try including the speaker’s name.
 
 During [extraction](/modeling/fields), the LLM proposes a quote and Python locates it. Verification proves the words appear in the source. An [asset check](/dagster/checks) can test whether the interpretation is correct.
 

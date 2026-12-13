@@ -4,6 +4,7 @@ import ast
 import json
 import re
 import runpy
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -138,8 +139,12 @@ def test_all_documentation_images_are_local_and_used():
         for page in PAGES
         for name in re.findall(r"!\[.+?\]\(([^)]+)\)", page.read_text())
     }
-    assert paths == set((DOCS / "images").glob("*.png"))
-    assert all(p.read_bytes().startswith(b"\x89PNG") for p in paths)
+    assert paths == {p for p in (DOCS / "images").iterdir() if p.suffix in {".png", ".svg"}}
+    for path in paths:
+        if path.suffix == ".svg":
+            assert ET.parse(path).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+        else:
+            assert path.read_bytes().startswith(b"\x89PNG")
 
 
 def test_ai_operation_navigation_matches_alphabetical_overview():

@@ -1,0 +1,98 @@
+export const Prompt = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 154" role="img"
+      aria-label="One instruction, translate into French, combines with the context Hello to produce one answer, Bonjour.">
+      {["Translate into French", "Hello"].map((text, i) => (
+        <g key={text} transform={`translate(10 ${47+i*74})`}>
+          <text className="caption" x="98" y="-26">{i ? "Context" : "Instruction"}</text>
+          <rect className="sheet" width="196" height="38" y="-19" rx="10" />
+          <text x="98" y="6" textAnchor="middle">{text}</text>
+          <path className="route draw" pathLength="1" d={`M196 0 C249 0 216 ${i ? -37 : 37} 265 ${i ? -37 : 37} H294`} />
+        </g>
+      ))}
+      <path className="route reveal" d="M298 78 l6 6 -6 6" />
+      <text className="caption" x="379" y="58">Answer</text>
+      <g className="reveal">
+        <rect className="result" x="320" y="65" width="118" height="38" rx="10" />
+        <text x="379" y="90" textAnchor="middle" className="accent">Bonjour</text>
+      </g>
+    </svg>
+  </div>
+);
+
+export const Redact = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 146" role="img"
+      aria-label="The original still says Write to me at pat@example.com. In the copy, only the address changes to the marker EMAIL in brackets.">
+      {["Original", "Masked copy"].map((name, i) => (
+        <g key={name} transform={`translate(${10 + 252*i} 38)`}>
+          <text x="94" y="-15" className="caption">{name}</text>
+          <rect className="sheet" width="188" height="98" rx="11" />
+          <text x="94" y="36" textAnchor="middle">Write to me at</text>
+          {i === 0 ? (
+            <g>
+              <path d="M22 76 H166" stroke="var(--rose)" strokeWidth="2" />
+              <text x="94" y="68" textAnchor="middle">pat@example.com</text>
+            </g>
+          ) : (
+            <g className="reveal">
+              <rect x="43" y="48" width="102" height="29" rx="5" fill="var(--tint)" />
+              <text className="value" x="94" y="68">[EMAIL]</text>
+            </g>
+          )}
+        </g>
+      ))}
+      <path className="route draw" pathLength="1" d="M211 87 H248" />
+      <path className="route reveal" d="M242 81 l6 6 -6 6" />
+    </svg>
+  </div>
+);
+
+export const Summarize = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 156" role="img"
+      aria-label="Two documents become two shorter summaries. The main ideas of each document stay together and the order stays the same.">
+      <text className="caption" x="128" y="20">Documents</text>
+      <text className="caption" x="351" y="20">Summaries</text>
+      {["var(--accent)", "var(--rose)"].map((color, i) => (
+        <g key={color} transform={`translate(0 ${60 + i*60})`} style={{"--delay": `${i*0.2}s`}}>
+          <rect className="sheet" x="35" y="-24" width="186" height="48" rx="8" />
+          <path className="lines" d={i
+            ? "M50 -11 H86 M99 -11 H199 M116 0 H202 M50 11 H101"
+            : "M120 -11 H201 M50 0 H118 M131 0 H205 M50 11 H73 M142 11 H172"} />
+          <path className="lines" style={{stroke:color}} d={i ? "M50 0 H103 M114 11 H170" : "M50 -11 H107 M86 11 H130"} />
+          <path className="route draw" pathLength="1" style={{stroke:color}} d="M236 0 H278" />
+          <path className="route reveal" style={{stroke:color}} d="M272 -6 l6 6 -6 6" />
+          <g className="reveal">
+            <rect className="sheet" x="294" y="-19" width="114" height="38" rx="8" />
+            <path className="lines" style={{stroke:color}} d={i ? "M308 -5 H393 M308 6 H369" : "M308 -5 H391 M308 6 H349"} />
+          </g>
+        </g>
+      ))}
+    </svg>
+  </div>
+);
+
+export const Embed = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 176" role="img"
+      aria-label="A simplified map of vectors. Car and automobile are neighbors, as are puppy and dog, and rain and drizzle. The pairs are far apart.">
+      <path className="rule" d="M28 11 V160 H448 M22 17 l6 -6 6 6 M442 154 l6 6 -6 6" />
+      {[
+        ["car", "automobile", 122, 51, "var(--accent)"],
+        ["puppy", "dog", 239, 117, "var(--rose)"],
+        ["rain", "drizzle", 361, 45, "var(--teal)"],
+      ].map(([first, second, x, y, color], i) => (
+        <g key={first} transform={`translate(${x} ${y})`}>
+          <g className="reveal" style={{"--delay": `${i*0.18 - 0.7}s`}}>
+            <ellipse rx="40" ry="24" transform="rotate(24)" fill={color} opacity=".1" />
+            <circle cx="-15" cy="-8" r="6" fill={color} />
+            <circle cx="15" cy="8" r="6" fill={color} />
+            <text x="-27" y="-5" textAnchor="end">{first}</text>
+            <text x="27" y="14">{second}</text>
+          </g>
+        </g>
+      ))}
+    </svg>
+  </div>
+);

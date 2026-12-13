@@ -1,10 +1,10 @@
 # Dagster AI
 
-![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
-
 Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
 
 A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](docs/functions/overview.mdx) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
+
+![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](docs/images/operations.svg)
 
 Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
 
@@ -64,6 +64,8 @@ Start Dagster in the same terminal and open [Lineage](http://127.0.0.1:3138/asse
 ```bash
 uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
+
+![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
 Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster AI automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
 

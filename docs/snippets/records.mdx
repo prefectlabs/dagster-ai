@@ -1,0 +1,94 @@
+export const Arrow = ({x, y, length}) => (
+  <g transform={`translate(${x} ${y})`}>
+    <path className="route draw" pathLength="1" d={`M0 0 H${length}`} />
+    <path className="route reveal" d={`M${length-6} -6 l6 6 -6 6`} />
+  </g>
+);
+
+export const Cast = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 168" role="img"
+      aria-label="The strings “a dozen”, “twelve” and “12” each become the integer 12. Each input has its own result.">
+      <text className="caption" x="116" y="20">Text</text>
+      <text className="caption" x="344" y="20">Integer</text>
+      {["a dozen", "twelve", "12"].map((value, i) => (
+        <g key={value} transform={`translate(0 ${51 + i*46})`} style={{"--delay": `${i*0.16}s`}}>
+          <rect className="sheet" x="46" y="-17" width="140" height="34" rx="9" />
+          <text x="116" y="6" textAnchor="middle">“{value}”</text>
+          <Arrow x={201} y={0} length={79} />
+          <g className="reveal">
+            <rect className="result" x="296" y="-17" width="96" height="34" rx="9" />
+            <text className="value" x="344" y="6">12</text>
+          </g>
+        </g>
+      ))}
+    </svg>
+  </div>
+);
+
+export const Enrich = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 164" role="img"
+      aria-label="The original rows stay in order. A new language column adds English next to Hello, French next to Bonjour and Spanish next to Hola.">
+      <g transform="translate(40 10)">
+        <rect className="sheet" width="208" height="144" rx="10" />
+        <g className="reveal">
+          <rect className="result" x="214" width="166" height="144" rx="10" />
+          <path d="M230 19 h12 m-6 -6 v12" className="route" />
+          <text x="251" y="25" className="accent">Language</text>
+        </g>
+        <path className="rule" d="M60 0 V144 M0 36 H208 M0 72 H208 M0 108 H208" />
+        <text className="heading" x="20" y="25">ID</text>
+        <text className="heading" x="80" y="25">Text</text>
+        {[["Hello","English"], ["Bonjour","French"], ["Hola","Spanish"]].map(([text, language], i) => (
+          <g key={text} transform={`translate(0 ${i * 36 + 60})`}>
+            <text x="20" fill="var(--quiet)">{i+1}</text>
+            <text x="80">{text}</text>
+            <g className="reveal" style={{"--delay": `${0.2 + i*0.15}s`}}>
+              {i > 0 && <path className="rule" d="M214 -24 H380" />}
+              <text x="251" fill="var(--accent)">{language}</text>
+            </g>
+          </g>
+        ))}
+      </g>
+    </svg>
+  </div>
+);
+
+export const Cities = ({ generate = false }) => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 162" role="img" aria-label={generate
+      ? "Ask for three city names and get a list of exactly three strings, Paris, Rome and Oslo."
+      : "Two city names occur in the document. Each match becomes a separate item in the result."}>
+      {generate ? (
+        <g>
+          <rect className="sheet" x="32" y="39" width="161" height="84" rx="12" />
+          <text className="heading" x="112" y="72" textAnchor="middle">City names</text>
+          <text className="value" x="112" y="101">n = 3</text>
+          <Arrow x={209} y={81} length={53} />
+        </g>
+      ) : (
+        <g>
+          <path className="sheet" d="M42 11 H167 L192 36 V142 Q192 151 183 151 H42 Q33 151 33 142 V20 Q33 11 42 11 Z M167 11 V36 H192" />
+          <path className="lines" d="M51 32 H94 M51 54 H83 M51 77 H117 M130 77 H170 M51 104 H69 M51 129 H127" />
+          {["Paris", "Rome"].map((city, i) => (
+            <g key={city} transform={`translate(${95-i*14} ${54+i*50})`} style={{"--delay": `${i*0.2}s`}}>
+              <rect width="62" y="-12" height="24" rx="5" fill="var(--tint)" />
+              <text className="accent" x="31" y="6" textAnchor="middle">{city}</text>
+              <Arrow x={68} y={0} length={97+i*14} />
+            </g>
+          ))}
+        </g>
+      )}
+      <path className="brackets" d="M289 13 h-10 v136 h10 M408 13 h10 v136 h-10" />
+      {(generate ? ["Paris", "Rome", "Oslo"] : ["Paris", "Rome"]).map((city, i) => (
+        <g key={city} transform={`translate(349 ${generate ? 37+i*44 : 54+i*50})`}>
+          <g className="reveal" style={{"--delay": `${i*0.2}s`}}>
+            <rect className="result" x="-53" y="-17" width="106" height="34" rx="9" />
+            <text className="accent" textAnchor="middle" y="6">{city}</text>
+          </g>
+        </g>
+      ))}
+    </svg>
+  </div>
+);

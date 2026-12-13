@@ -5,6 +5,8 @@ icon: "python"
 description: "Call an AI operation inside a Dagster asset and share model settings across a project."
 ---
 
+import { Resource } from "/snippets/assets.mdx"
+
 A Dagster **asset** is a dataset that a pipeline produces. A Python function describes how to build it. Running the function and saving its result is called **materialization**.
 
 Any [AI operation](/functions/overview) can run inside an ordinary `@dg.asset` function. The return value becomes the data available to the next asset. Dagster AI also adds [model usage](/dagster/metadata) to the materialization event.
@@ -50,6 +52,8 @@ When the topic list changes, only `ticket_topics` and `ticket_index` need a refr
 A **resource** holds configuration or a connection that several assets share. The `ai: AI` annotation tells Dagster to pass a configured client at runtime. The same function can now use a local model in tests and a different model in production.
 
 The two parameters below have different jobs. `tickets` supplies the data. `ai` supplies the model. The optional `@AI.asset` decorator works like `@dg.asset` and adds an AI badge in the lineage graph.
+
+<Resource />
 
 ```python {8,9,14}
 import dagster as dg

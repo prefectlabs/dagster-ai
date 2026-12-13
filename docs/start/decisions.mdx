@@ -4,9 +4,13 @@ description: "Add columns to existing records without changing the original valu
 icon: "table-columns"
 ---
 
+import { Enrich } from "/snippets/records.mdx"
+
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
 `ai.enrich()` adds fields to records you already have. It returns one record per input, preserving the original values and order. Only the new fields need a model, so you can refresh them without repeating the work that produced the rows.
+
+<Enrich />
 
 For example, to assign each task to a team, extend your Pydantic model with a `team` field. The `Literal` type gives the decision model a list of teams to choose from. The field description tells it how to pick one.
 

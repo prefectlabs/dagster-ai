@@ -6,9 +6,7 @@ mode: center
 icon: "grid-2"
 ---
 
-The result a pipeline needs determines the operation. Converting an invoice into a single `Invoice` record is a [cast](/functions/cast). Finding each charge on the invoice is [extraction](/modeling/fields). A table of invoices keeps one row per document. A table of charges can have many.
-
-For tests, [generate](/functions/generate) can create a list of sample charges with the same fields. The difference is who determines the length of that list. With `extract`, it depends on how many charges the model finds. With `generate`, the caller specifies the count.
+Start with what the next step in your pipeline needs. The same document can become a typed record, a list of matches, a summary, or a vector for search. Each operation pairs a task with a Python return type.
 
 The types below are for a single input. `T` stands for the type you request or the type of the choices you supply.
 
@@ -33,6 +31,12 @@ The types below are for a single input. `T` stands for the type you request or t
 
 `prompt` defaults to `str`. With `nullable=True`, `decide` and `classify` can return `None` when the model is uncertain. For multiple inputs, see [batch return types](/modeling/collections#result-shapes).
 
+## Result shapes
+
+Several operations return a list. To choose among them, ask **what determines its length**. With [extract](/modeling/fields), every match in the source produces a record. With [label](/functions/label), the list contains whichever of your labels apply, from none to all of them. With [generate](/functions/generate), you specify the exact count.
+
+The same distinction applies to a collection of documents. [Summarize](/functions/summarize) gives you one summary per document. For a single report that draws on the whole collection, pass the documents together as context to [prompt](/functions/prompt).
+
 ## Model selection
 
 The badges show the models an operation can use. An **LLM** writes text and fills open-ended fields. A **decision model** handles Booleans, choices and ratings. An **embedding model** creates vectors. Redaction starts with local rules and can optionally ask a local decision model to check each line.
@@ -40,33 +44,3 @@ The badges show the models an operation can use. An **LLM** writes text and fill
 For operations that support both an LLM and a decision model, the [result type](/modeling/fields#field-types) determines which models run. Casting text to `bool` takes only a decision model. Extracting tasks with a description and an approval flag uses an LLM to find the tasks and a decision model to check each flag.
 
 Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.
-
-## One team, several topics
-
-A ticket needs one team to own the reply. The same ticket can count toward several topics in a report. Given the same ticket, `classify` returns one of the allowed team names and `label` returns a list of matching topics. If no topics apply, the list is empty.
-
-```python {8,9}
-from dagster_ai import AI
-
-ai = AI(decision_model="fixture:decisions-v1")
-ticket = "Does pricing include a security review?"
-teams = ["security", "billing", "other"]
-topics = ["billing", "pricing", "security"]
-
-team = ai.classify(ticket, teams)
-matches = ai.label(ticket, topics)
-
-print(team)
-print(matches)
-print("Generations:", ai.stats.generations)
-```
-
-```text Output
-security
-['pricing', 'security']
-Generations: 0
-```
-
-Both answers come from the supplied choices. A [decision model](/providers/generation#decision-models) evaluates those choices directly, so neither call needs an LLM. The local model in this example matches keywords.
-
-The [ticket routing recipe](/recipes/tickets) adds both results to a single record and configures a different model for each field.

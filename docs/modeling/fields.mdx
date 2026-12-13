@@ -4,9 +4,13 @@ description: "Find structured records in natural language, with a quote for each
 icon: "magnifying-glass"
 ---
 
+import { Cities } from "/snippets/records.mdx"
+
 <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
 
 `ai.extract()` finds every occurrence of the information you want in a document. Use it when you know what each record should look like but don’t know how many the text contains. Give it the type of **one** match and you’ll get a list, which can be empty.
+
+<Cities />
 
 For example, a receipt might have an order number, a purchase amount and a refund. Ask for monetary values as floats to get the two amounts and skip the order number.
 

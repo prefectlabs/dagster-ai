@@ -9,9 +9,9 @@ Dagster AI is a library of **composable AI operations for data pipelines**. It�
 
 A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](/functions/overview) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](/dagster/assets) or a [Dagster Component](/dagster/catalog), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
+![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](/images/operations.svg)
 
-![Dagster pipeline that removes contact details, labels tickets by topic, and builds a semantic search index in DuckDB](/images/ticketgraph.png)
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](/dagster/assets) or a [Dagster Component](/dagster/catalog), Dagster can track which model produced the data, check its quality, and refresh just the partitions affected by a change.
 
 ## Example
 

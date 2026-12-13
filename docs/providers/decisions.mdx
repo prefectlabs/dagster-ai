@@ -3,9 +3,15 @@ title: "Confidence and review"
 description: "Send uncertain answers to a person or ask a second decision model."
 ---
 
+import { Confidence } from "/snippets/scales.mdx"
+
 A [decision model](/providers/generation#decision-models) can report how confident it is in a classification or score. Use that signal to decide which answers your pipeline can accept automatically and which need review.
 
-For example, a ticket might look equally likely to belong to billing or support. Set `min_confidence` to hold back uncertain choices and `details=True` to inspect the answer. If the model misses the cutoff, you can send the ticket to a person before assigning it.
+Set `min_confidence` to the lowest confidence you’ll accept. Move the cutoff to see which predictions need review. The model’s confidence in each answer stays the same.
+
+<Confidence />
+
+For example, a ticket might look equally likely to belong to billing or support. Pass `details=True` to inspect the answer and send the ticket to a person if the model misses the cutoff.
 
 ```python {7,8}
 from dagster_ai import AI

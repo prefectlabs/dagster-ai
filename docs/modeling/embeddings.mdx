@@ -4,9 +4,13 @@ description: "Add a vector column so you can search a table by meaning."
 icon: "vector-square"
 ---
 
+import { Embed } from "/snippets/text.mdx"
+
 <Badge color="green">Embedding model</Badge>
 
-`ai.embed()` turns text into a **vector**, a list of numbers that represents its meaning. An embedding model gives similar texts similar vectors, so you can find related documents even when they use different words.
+`ai.embed()` turns text into a **vector**, a list of numbers that represents its meaning. Think of a vector as the coordinates of a point on a map. An embedding model places similar ideas close together, so you can find related documents even when they use different words.
+
+<Embed />
 
 For search, store a vector alongside each document. When someone searches, embed their query with the same model and compare its vector with the ones you stored. You only need to process the documents again when they or the model change.
 

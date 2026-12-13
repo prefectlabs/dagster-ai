@@ -65,3 +65,179 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
     grid-column: 1 / -1;
   }
 }
+
+/* Operation illustrations */
+.ai-figure {
+  --paper: #fff;
+  --ink: #313750;
+  --quiet: #60677e;
+  --line: #adb4cc;
+  --violet: #5549d9;
+  --accent: var(--violet);
+  --berry: #ae2664;
+  --blush: #ffe9f3;
+  --tint: #ecebff;
+  --rose: #e84b8b;
+  --teal: #008577;
+  --dot: #d1d5e6;
+  position: relative;
+  isolation: isolate;
+  margin: 1.8rem auto;
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  color: var(--ink);
+  fill: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.ai-figure > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ai-figure:not(.ai-confidence)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem 0;
+  background: radial-gradient(circle, var(--dot) 0.9px, transparent 1px) center / 14px 14px;
+  mask-image: radial-gradient(ellipse, black 36%, transparent 76%);
+}
+
+html.dark .ai-figure {
+  --paper: #252838;
+  --ink: #f1f2ff;
+  --quiet: #b8bfd2;
+  --line: #636d89;
+  --violet: #b6afff;
+  --berry: #ff9dc9;
+  --blush: #50263e;
+  --tint: #393560;
+  --rose: #ff87b9;
+  --teal: #75e3d1;
+  --dot: #484e67;
+}
+
+.ai-figure .sheet {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.ai-figure .alternative, .ai-figure .route {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.6;
+  stroke-dasharray: 0.04 0.05;
+}
+
+.ai-figure .route {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+}
+
+.ai-figure .heading { font-weight: 650; }
+.ai-figure .caption { text-anchor: middle; fill: var(--quiet); font-size: 15px; font-weight: 550; }
+.ai-figure .rule { stroke: var(--line); stroke-width: 1; fill: none; }
+.ai-figure .result { fill: var(--tint); stroke: var(--accent); stroke-width: 1.6; }
+.ai-figure .value { text-anchor: middle; fill: var(--accent); font: 600 17px ui-monospace, monospace; }
+.ai-figure .accent { fill: var(--accent); font-weight: 650; }
+.ai-figure .lines { fill: none; stroke: var(--line); stroke-width: 5; }
+.ai-figure .brackets { fill: none; stroke: var(--ink); stroke-width: 2; }
+
+.ai-figure .negative { fill: var(--blush); stroke: var(--berry); stroke-width: 1.6; }
+.ai-figure .choice { color: var(--quiet); }
+.ai-figure .choice text { fill: currentColor; font-weight: 500; }
+.ai-figure .option { fill: var(--paper); stroke: var(--line); }
+.ai-figure .selected { color: var(--accent); }
+.ai-figure .selected text { font-weight: 650; }
+.ai-figure .selected .option { fill: var(--tint); stroke: var(--accent); stroke-width: 1.6; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-figure .draw {
+    stroke-dasharray: 1;
+    animation: ai-draw 0.8s ease-in-out calc(0.15s + var(--delay, 0s)) backwards;
+  }
+  .ai-figure .reveal {
+    animation: ai-reveal 0.45s ease-out calc(0.88s + var(--delay, 0s)) backwards;
+  }
+}
+
+@keyframes ai-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ai-reveal {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Keep the shared SVG static in the README. Apply theme and motion on the page
+   so embedded images also respect the reader’s reduced motion preference. */
+img[src*="operations.svg"] { color-scheme: light; }
+html.dark img[src*="operations.svg"] { color-scheme: dark; }
+
+@media (prefers-reduced-motion: no-preference) {
+  img[src*="operations.svg"] {
+    mask-image: linear-gradient(to right, black 41%, transparent 49%);
+    mask-size: 250% 100%;
+    animation: ai-flow 1.35s ease-in-out 0.15s backwards;
+  }
+}
+
+@keyframes ai-flow {
+  from { mask-position: 47% 0; }
+  to { mask-position: 0 0; }
+}
+
+.ai-confidence input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.ai-figure.ai-confidence {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+}
+
+.ai-confidence label, .ai-prediction {
+  display: grid;
+  align-items: center;
+  gap: 0.85rem;
+  grid-template-columns: 4ch minmax(0, 1fr) 4rem;
+  padding: 0.3rem 0;
+}
+
+.ai-confidence label {
+  margin-bottom: 0.25rem;
+  row-gap: 0;
+  font-weight: 600;
+}
+
+.ai-confidence label span:first-child { grid-column: 1 / -1; }
+
+.ai-confidence input {
+  grid-column: 2;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  min-width: 0;
+  height: 2.25rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ai-track {
+  position: relative;
+  border-radius: 5px;
+  background: var(--tint);
+}
+
+.ai-track span { display: block; height: 0.65rem; border-radius: inherit; }
+.ai-track i { position: absolute; top: -0.45rem; height: 1.55rem; width: 2px; background: var(--ink); }

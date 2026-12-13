@@ -1,0 +1,85 @@
+export const Partitions = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 162" role="img"
+      aria-label="To rebuild Wednesday’s topics, Dagster loads Wednesday’s messages. The other days stay untouched.">
+      <text x="6" y="62" className="heading">Messages</text>
+      <text x="6" y="134" className="heading">Topics</text>
+      {["Mon","Tue","Wed","Thu","Fri"].map((day, i) => (
+        <g key={day} transform={`translate(${127+i*72} 0)`}>
+          <text y="22" textAnchor="middle" className={i===2 ? "accent" : "caption"}>{day}</text>
+          <rect className={i===2 ? "result" : "sheet"} x="-31" y="35" width="62" height="42" rx="8" />
+          <path className="lines" d="M-18 51 H17 M-18 61 H10" style={{stroke: i===2 ? "var(--accent)" : "var(--line)"}} />
+          {i === 2 ? (
+            <g>
+              <path className="route draw" pathLength="1" d="M0 77 V105 M-5 100 l5 5 5 -5" />
+              <g className="reveal">
+                <rect className="result" x="-31" y="107" width="62" height="42" rx="8" />
+                <path className="route" d="M9 125 a9 9 0 1 0 0 7 M9 118 v7 h-7" />
+              </g>
+            </g>
+          ) : (
+            <g>
+              <rect className="sheet" x="-31" y="107" width="62" height="42" rx="8" />
+              <path className="rule" style={{strokeWidth:2.5}} d="M-8 128 l5 5 11 -11" />
+            </g>
+          )}
+        </g>
+      ))}
+    </svg>
+  </div>
+);
+
+export const Components = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 150" role="img"
+      aria-label="A Python asset loads documents. A Summarize Component adds a summary to each row. A second Python asset publishes a report.">
+      <path className="route draw" pathLength="1" d="M124 58 H166 M160 52 l6 6 -6 6" />
+      <path className="route draw" pathLength="1" style={{"--delay":"0.6s"}} d="M294 58 H336 M330 52 l6 6 -6 6" />
+      {["Documents", "Summaries", "Report"].map((title, i) => (
+        <g key={title} transform={`translate(${63 + 167*i} 0)`}>
+          <text className="heading" textAnchor="middle" y="111">{title}</text>
+          <text className="caption" y="134">{i === 1 ? "Component" : "Python asset"}</text>
+          {i === 2 ? (
+            <g className="reveal" style={{"--delay":"0.58s"}}>
+              <path className="sheet" d="M-24 14 H11 L29 32 V84 Q29 89 24 89 H-24 Q-29 89 -29 84 V19 Q-29 14 -24 14 Z M11 14 V32 H29" />
+              <path className="lines" d="M-17 29 H-3" />
+              <path className="lines" style={{stroke:"var(--accent)"}} d="M-17 46 H10 M-17 58 H17 M-17 70 H4" />
+            </g>
+          ) : (
+            <g>
+              <rect className="sheet" x={i ? -47 : -27} y="21" width={i ? 94 : 54} height="69" rx="8" />
+              {[0,1,2].map(row => (
+                <g key={row} transform={`translate(${i ? 0 : 19} ${34+22*row})`}>
+                  <path className="lines" d={row===1 ? "M-34 -4 H-14 M-34 4 H-5" : "M-34 -4 H-5 M-34 4 H-18"} />
+                  {i === 1 && <path className="lines reveal" style={{stroke:"var(--accent)", "--delay": `${row*0.12 - 0.24}s`}} d="M11 0 H33" />}
+                </g>
+              ))}
+              <path className="rule" d={i ? "M-47 45 H47 M-47 67 H47" : "M-27 45 H27 M-27 67 H27"} />
+              {i === 1 && <path className="rule" d="M2 21 V90" />}
+            </g>
+          )}
+        </g>
+      ))}
+    </svg>
+  </div>
+);
+
+export const Resource = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 150" role="img"
+      aria-label="Dagster supplies tickets from an upstream asset and ai from the configured AI resource. The ticket_topics asset uses both.">
+      <text className="caption" x="106" y="23">Upstream data</text>
+      <text className="caption" x="354" y="23">AI resource</text>
+      <rect className="sheet" x="44" y="33" width="124" height="38" rx="10" />
+      <rect className="sheet" x="292" y="33" width="124" height="38" rx="10" />
+      <text className="value" x="106" y="58">tickets</text>
+      <text className="value" x="354" y="58">ai</text>
+      <path className="route draw" pathLength="1" d="M106 71 V105 Q106 119 120 119 H146 m-6 -6 6 6 -6 6" />
+      <path className="route draw" pathLength="1" d="M354 71 V105 Q354 119 340 119 H314 m6 -6 -6 6 6 6" />
+      <g className="reveal">
+        <rect className="result" x="151" y="98" width="158" height="42" rx="10" />
+        <text className="value" x="230" y="125">ticket_topics</text>
+      </g>
+    </svg>
+  </div>
+);

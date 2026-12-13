@@ -5,9 +5,13 @@ description: "Define an AI asset in YAML or in the Dagster+ editor."
 icon: "cubes"
 ---
 
+import { Components } from "/snippets/assets.mdx"
+
 Each [AI operation](/functions/overview) comes with a **Component** that defines one Dagster asset. The Component connects the operation to its inputs, the project’s model settings, and the rest of the asset graph.
 
 Components and [Python assets](/dagster/assets) work together. A Python asset can load a table of documents, a Component can add a summary column, and another Python asset can publish the summaries. Dagster can refresh any of the three independently.
+
+<Components />
 
 ## Choose a Component
 
