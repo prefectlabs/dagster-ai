@@ -4,7 +4,9 @@
 
 **AI operations for data pipelines.** Extract action items from calls, classify support tickets, and build semantic search indexes in ordinary Dagster assets.
 
-Dagster AI brings the Python operations we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin) into Dagster. Each asset records which models ran, how many tokens they used, and how long they took.
+Dagster AI handles model calls and validates the results. Each asset records which models ran, how many tokens they used, and how long they took.
+
+We designed Dagster AI around what we learned building [Marvin](https://github.com/PrefectHQ/marvin) at Prefect. Each operation describes the kind of result your code needs. Give `classify` a set of choices and you get exactly one. Give `extract` a Python type and you get a list of matching records.
 
 ## Build a context pipeline
 

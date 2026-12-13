@@ -5,15 +5,15 @@ mode: center
 description: "AI operations for data pipelines"
 ---
 
-**Dagster AI** brings [Marvin](https://github.com/PrefectHQ/marvin)’s [AI operations](/functions/overview) to your data pipelines. Extract action items from calls, classify incoming requests or make a document archive searchable with a few lines of Python.
+**Add AI to any Dagster asset with a Python function call.** Extract line items from invoices, route requests to the right team or add embeddings to a table for semantic search. Dagster AI validates the results and records model usage on the asset.
 
-We designed Marvin at Prefect around the result you need, from a single choice to a list of typed records. In Dagster, each result can become an **asset**, a dataset you can test, schedule and refresh independently.
+Years of building [Marvin](https://github.com/PrefectHQ/marvin) at Prefect taught us to design [AI operations](/functions/overview) around what your code needs back. Give `classify` a set of choices and you get exactly one. Give `extract` a Python type and you get a list of matching records.
 
 ![A Dagster pipeline removes contact details from tickets, then labels and embeds them in parallel for a DuckDB search index](/images/ticketgraph.png)
 
 ## AI in an asset
 
-Use [`label`](/functions/label) to tag support tickets by topic and [`embed`](/modeling/embeddings) to search them by meaning. A search for *past invoices* can then find “Where can I see my billing history?”
+An **asset** is a dataset Dagster can build, check and refresh. Use [`label`](/functions/label) to tag support tickets by topic and [`embed`](/modeling/embeddings) to search them by meaning. A search for *past invoices* can then find “Where can I see my billing history?”
 
 Both assets below receive a list of messages from `tickets` and a shared [`AI` resource](/dagster/assets#resources) with your decision and embedding models.
 
