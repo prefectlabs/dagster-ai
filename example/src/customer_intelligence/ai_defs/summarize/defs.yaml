@@ -1,0 +1,6 @@
+type: dagster_ai.SummarizeComponent
+attributes:
+  asset_key: incident_summaries
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Write one sentence for the status page.
