@@ -16,23 +16,24 @@ Each asset can refresh independently. When the topic list changes, Dagster can r
 
 ### Python assets
 
-Dagster passes both functions a list of messages and a shared [AI resource](docs/dagster/assets.mdx#resources) named `ai`. The resource supplies a decision model for `label` and an embedding model for `embed`.
+You can call any Dagster AI operation inside an existing `@dg.asset`. To share model settings across assets, register `AI` once as a [Dagster resource](docs/dagster/assets.mdx#resources).
+
+Here `tickets` supplies the messages. The shared `ai` resource supplies a decision model for `label` and an embedding model for `embed`.
 
 ```python
+import dagster as dg
 from dagster_ai import AI
 
 
-@AI.asset
+@dg.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "pricing", "security"])
 
 
-@AI.asset
+@dg.asset
 def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
-
-The [`@AI.asset` decorator](docs/dagster/assets.mdx#show-ai-in-lineage) adds the AI badge in the graph. Both operations also work inside an existing `@dagster.asset`.
 
 ### Dagster Components
 

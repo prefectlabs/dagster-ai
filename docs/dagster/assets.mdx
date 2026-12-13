@@ -51,7 +51,7 @@ When the topic list changes, only `ticket_topics` and `ticket_index` need a refr
 
 A **resource** holds configuration or a connection that several assets share. The `ai: AI` annotation tells Dagster to pass a configured client at runtime. The same function can now use a local model in tests and a different model in production.
 
-The two parameters below have different jobs. `tickets` supplies the data. `ai` supplies the model. The optional `@AI.asset` decorator works like `@dg.asset` and adds an AI badge in the lineage graph.
+Dagster supplies both parameters when the asset runs. It loads `tickets` from the upstream asset and gets `ai` from the resources registered with the project.
 
 <Resource />
 
@@ -63,7 +63,7 @@ from dagster_ai import AI
 def tickets():
     return ["Billing and security", "Billing question"]
 
-@AI.asset
+@dg.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, labels=["billing", "security"])
 
@@ -87,11 +87,11 @@ A project registers its assets and resources together in `dg.Definitions`. Here 
 import dagster as dg
 from dagster_ai import AI
 
-@AI.asset
+@dg.asset
 def tickets(ai: AI):
     return ai.redact(["Billing question from pat@example.com"])
 
-@AI.asset
+@dg.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "security"])
 
@@ -104,13 +104,9 @@ dg.Definitions.validate_loadable(defs)
 
 ## Show AI in Lineage
 
-Dagster reads an asset’s **kinds** when it builds the graph, before the first run. The `@AI.asset` decorator adds the AI kind at that point. The resource arrives later, when the function runs.
+Use `@AI.asset` as shorthand for `@dg.asset(kinds={"AI"})` when you want to identify AI assets in **Lineage** before the first run. The operations themselves report [model usage](/dagster/metadata) in **Events** with either decorator.
 
-With either decorator, **Events** shows [operations, model calls and cache hits](/dagster/metadata). An asset can show the AI badge and make zero calls when every result comes from the cache.
-
-`@AI.asset(kinds={"label"})` shows the operation alongside the badge. Dagster allows three kinds per asset. If all three slots are in use, the decorator preserves those kinds and skips the badge. [Components](/dagster/catalog) include both the badge and the operation automatically.
-
-For projects with existing `@dg.asset` or `@dg.multi_asset` definitions, `dagster_ai.assets.with_ai_kinds(defs)` returns new definitions that mark the outputs of functions requiring a shared `AI` resource.
+For an existing project, `dagster_ai.assets.with_ai_kinds(defs)` returns new definitions that mark the outputs of `@dg.asset` and `@dg.multi_asset` functions that require a shared `AI` resource. Dagster allows three kinds per asset. Both helpers preserve your existing kinds and add the AI kind when there’s room. [Components](/dagster/catalog) include the AI kind and the operation automatically.
 
 ## Where to split a pipeline
 
