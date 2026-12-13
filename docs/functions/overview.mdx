@@ -22,6 +22,8 @@ Choose an operation by the result you need. A single category, a list of matchin
 | [`score`](/functions/score) | A number on your scale | Decision model |
 | [`summarize`](/functions/summarize) | A shorter version of the text | LLM |
 
+Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.
+
 ## How the type selects the model
 
 An **LLM** writes text and supplies open-ended values like the amount on an invoice. A **decision model** answers a question with a fixed set of possible answers. An **embedding model** turns text into a vector you can compare with other vectors.

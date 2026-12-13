@@ -49,7 +49,9 @@ A line policy uses `decide`. Return a Boolean, the probability of yes or `None` 
 
 [Model usage](/dagster/metadata) appears automatically on single-asset outputs. For multiple outputs, use `metadata_for(asset_key)` as a context manager. The optional `report(context, ai, count, rows, output)` helper adds the demo’s unprefixed client counters and row counts.
 
-`extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` builds a partitioned asset. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset described in YAML.
+Each [AI Component](/dagster/component-settings) creates one asset. Use [`with_ai_kinds`](/dagster/assets#show-ai-in-lineage) to mark Python assets that use your shared AI resource.
+
+`extraction_asset(asset_key, upstream_asset_key, output, partitions, resource_key="ai")` builds an extraction asset. Pass `None` for an unpartitioned source. [`ExtractComponent.build_defs(context)`](/dagster/component) returns `dg.Definitions` containing the asset described in YAML.
 
 ## Exceptions
 

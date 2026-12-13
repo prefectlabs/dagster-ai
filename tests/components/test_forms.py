@@ -37,3 +37,16 @@ def test_demo_yaml_resolves_like_python(component):
     assert data["attributes"] == component.example
     assert data["type"] == f"dagster_ai.{component.__name__}"
     assert component.resolve_from_dict(data["attributes"]) == component(**data["attributes"])
+
+
+def test_settings_guide_matches_the_runnable_catalog():
+    import re
+
+    guide = Path(__file__).parents[2] / "docs/dagster/component-settings.mdx"
+    examples = [
+        yaml.safe_load(code) for code in re.findall(r"```yaml\n(.*?)```", guide.read_text(), re.S)
+    ]
+    assert examples == sorted(
+        [{"type": f"dagster_ai.{c.__name__}", "attributes": c.example} for c in COMPONENTS],
+        key=lambda e: e["type"],
+    )

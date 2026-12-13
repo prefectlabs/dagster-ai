@@ -42,6 +42,14 @@
             ]
           },
           {
+            "group": "Components",
+            "pages": [
+              "dagster/catalog",
+              "dagster/component-settings",
+              "dagster/component"
+            ]
+          },
+          {
             "group": "Working with data",
             "pages": [
               "modeling/collections",
@@ -57,9 +65,7 @@
               "start/demo",
               "dagster/storage",
               "dagster/checks",
-              "dagster/testing",
-              "dagster/catalog",
-              "dagster/component"
+              "dagster/testing"
             ]
           },
           {

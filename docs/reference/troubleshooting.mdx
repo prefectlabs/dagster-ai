@@ -50,4 +50,14 @@ A stored version can exist before a blocking check finishes. Check the approved 
 
 ## The Component is missing
 
-Run `uv run dg list components` in the downstream environment. Check that the installed package exposes `dagster_dg_cli.registry_modules`. The [Component](/dagster/component) resolves model and partition references under the project’s root package. If an editable install fails to import, use `uv sync --no-editable` and `uv run --no-editable`.
+Run `uv run dg list components` in the project loading your definitions. Look for `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster uses the environment where you installed Dagster AI. For a local checkout, try `uv sync --no-editable` and `uv run --no-editable dg list components`. Reload the code location.
+
+Open source Dagster loads [Component YAML](/dagster/catalog#add-an-embedding-column). Creating a Component in a form requires an editor-enabled Dagster+ location. Check access and editing permissions if you can load the YAML but can’t see the editor.
+
+## The editor doesn’t recognize a schema
+
+Check the spelling and capitalization against `SCHEMAS` in [the project registry](/dagster/component-settings#record-types-and-partitions). Enter a short name like `Commitment` in the form. Dotted import paths are supported only in trusted extraction files. For a missing partition definition, check `PARTITIONS` in the same module.
+
+## A Component reports a column error
+
+Inspect the upstream result. Most Components take an ordered list of dictionaries. Every row must have the input column, including rows with a null value. Choose a fresh name for every output, including optional probability and confidence columns. [Redact](/dagster/component-settings#redact) can replace the input column in its result.
