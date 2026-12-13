@@ -1,98 +1,59 @@
 ---
-title: "AI Components"
-sidebarTitle: "Build an AI asset"
+title: "Dagster Components"
+sidebarTitle: "Components"
+description: "Define an AI asset in YAML or in the Dagster+ editor."
 icon: "cubes"
-description: "Add an AI operation to your Dagster pipeline from a form or a YAML file."
 ---
 
-A **Component** lets you define a Dagster asset by choosing an operation and the data it should run on. You can add a search index, tag incoming messages or summarize each report without writing a new Python function for every step.
+Each [AI operation](/functions/overview) comes with a **Component** that defines one Dagster asset. The Component connects the operation to its inputs, the project’s model settings, and the rest of the asset graph.
 
-For example, a support team wants to find old tickets by meaning. **Redact** removes contact details. **Label** adds topics for filtering. **Embed** makes a search for *past invoices* match a question about *billing history*.
+Components and [Python assets](/dagster/assets) work together. A Python asset can load a table of documents, a Component can add a summary column, and another Python asset can publish the summaries. Dagster can refresh any of the three independently.
 
-![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
+## Choose a Component
 
-Each box can run on its own. Add a topic and you can update the labels and search index without paying to embed the same tickets again.
+For **tables**, each column operation takes a list of dictionaries, one per row. The operation reads a text column and adds a result to each row.
 
-## Add an embedding column
+| Result | Component |
+| --- | --- |
+| One category | [Classify](/dagster/component-settings#classify) |
+| All matching categories | [Label](/dagster/component-settings#label) |
+| A yes-or-no answer | [Decide](/dagster/component-settings#decide) |
+| A numeric rating | [Score](/dagster/component-settings#score) |
+| Text converted to a specified type | [Cast](/dagster/component-settings#cast) |
+| A shorter version of the text | [Summarize](/dagster/component-settings#summarize) |
+| A custom response | [Prompt](/dagster/component-settings#prompt) |
+| A vector for semantic search | [Embed](/dagster/component-settings#embed) |
+| A copy with sensitive text masked | [Redact](/dagster/component-settings#redact) |
 
-The [Embed Component](/dagster/component-settings#embed) adds a vector to each row. Suppose your `tickets` asset returns a list of dictionaries and each dictionary has a `question` field.
+Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
 
-In a project with the Dagster+ Component editor enabled, choose **Embed**. In the form, enter these values.
+For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. [Enrich](/dagster/component-settings#enrich) adds fields to existing records. The two can run in sequence, so a change to one of the new fields only requires rerunning Enrich.
 
-| Field | Value | What it controls |
-| --- | --- | --- |
-| Upstream asset | `tickets` | Where Dagster loads each row |
-| Text column | `question` | Which text to send to the embedding model |
-| Output asset | `searchable_tickets` | The new asset in Lineage |
-| Embedding column | `embedding` | Where to store the vector in each row |
-| Vector space column | `space` | How to check that search queries use a compatible model |
+For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 
-You can also put the same settings in a `defs.yaml` file. This works in open source Dagster. With the [package installed](/start/install), create the file inside your Dagster project.
+## Define an asset
 
-```bash
-dg scaffold defs dagster_ai.EmbedComponent \
-  searchable_tickets
-```
+In a Dagster+ project with the Component editor enabled, the form for each operation exposes its [settings](/dagster/component-settings). Open source Dagster reads the same settings from a `defs.yaml` file in the project’s definitions folder.
 
-The scaffold uses the default name for the embedding column.
+For example, the **Summarize** Component can turn incident reports into status updates. Its upstream asset, `incidents`, returns a list of rows with a `report` column. The output asset, `incident_summaries`, keeps each report alongside its summary.
 
 ```yaml
-type: dagster_ai.EmbedComponent
+type: dagster_ai.SummarizeComponent
 attributes:
-  asset_key: searchable_tickets
-  upstream_asset_key: tickets
-  input_column: question
-  space_column: space
+  asset_key: incident_summaries
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Write one sentence for the status page.
 ```
 
-Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](#configure-the-models) and the [I/O manager](/dagster/storage) that saves the rows.
-
-## Run the example locally
-
-The checkout includes all [twelve Components](/dagster/component-settings), synthetic inputs and local models. Run the following commands from the repository root. The first process builds the assets and saves the index in DuckDB. The next one searches the stored table.
-
-```bash
-uv sync --locked --all-packages --no-editable
-source example/catalog.sh
-uv run --no-editable python -m customer_intelligence.catalog
-uv run --no-editable python -m customer_intelligence.catalog \
-  --search "past invoices"
-```
-
-```text Output
-Where can I see my billing history? [EMAIL]
-```
-
-The local embedding model recognizes a few synonyms so you can try the example without credentials. The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches the embedding model.
-
-To inspect a rerun, materialize the embedding asset again and refresh the index.
-
-```bash
-uv run --no-editable python -m customer_intelligence.catalog \
-  --asset searchable_tickets --asset search_index
-uv run --no-editable dagster dev \
-  -m customer_intelligence.catalog -h 127.0.0.1 -p 3141
-```
-
-Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). The second run found both questions in the cache. You should see two cache hits and zero model calls.
-
-## Change the topics
-
-Add `history` to `labels` in `example/src/customer_intelligence/ai_defs/label/defs.yaml`. In a terminal at the repository root, rerun these two assets.
-
-```bash
-source example/catalog.sh
-uv run --no-editable python -m customer_intelligence.catalog \
-  --asset ticket_topics --asset search_index
-```
-
-The billing question now has two labels, `billing` and `history`. The index joins the updated topics to the saved embeddings by ticket ID. If you change the questions themselves, refresh both branches.
+An asset’s key is its name in the graph. A second Component can use `incident_summaries` as its `upstream_asset_key`. A [Python asset](/dagster/assets#dependencies) can receive the same rows through a parameter named `incident_summaries`.
 
 ## Configure the models
 
-The project owner registers one [AI resource](/dagster/assets#register-the-resource-in-a-project). You only need to configure the models your assets use. The catalog uses these three local defaults.
+The project registers an [AI resource](/dagster/assets#register-the-resource-in-a-project) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project configures all three roles with local fixtures.
 
 ```python
+import dagster as dg
 from dagster_ai import AI
 
 ai = AI(
@@ -100,44 +61,13 @@ ai = AI(
     decision_model="fixture:decisions-v1",
     embedding_model="fixture:tickets-v1",
 )
+resource_defs = dg.Definitions(resources={"ai": ai})
 ```
 
-- **Language models** write summaries and other open-ended text.
-- **Decision models** choose categories, answer yes-or-no questions and rate items on a scale.
-- **Embedding models** create vectors for documents and search queries. Use the same model for both. If you change models, rebuild the document vectors.
+In a project that loads its Components as `component_defs`, `dg.Definitions.merge(component_defs, resource_defs)` connects the two. When the resource has a different name, `resource_key` selects it. [Model access and credentials](/operations/configuration) stay in the project.
 
-Set `resource_key` if the resource has a name other than `ai`. Leave model overrides empty to use the defaults. The worker controls [which models are allowed](/operations/configuration), credentials and network access.
+## Run and inspect
 
-## Try a Component in Python
+Loading the definition adds an asset to **Lineage**. **Materialize** runs the operation and saves the result through the project’s [I/O manager](/dagster/storage). The asset’s **Events** tab shows [model calls and usage](/dagster/metadata). Both [partitions](/dagster/partitions#components) and [checks](/dagster/checks) work with Component assets.
 
-You can test a Component in memory before adding it to a project. This example runs Embed on a single row and prints the original ID and the new vector.
-
-```python {8,17}
-import dagster as dg
-from dagster_ai import AI, EmbedComponent
-
-@dg.asset
-def tickets():
-    return [{"id": 1, "question": "Where is my billing history?"}]
-
-component = EmbedComponent(
-    asset_key="searchable_tickets",
-    upstream_asset_key="tickets",
-    input_column="question",
-)
-context = dg.ComponentTree.for_test().load_context
-definitions = component.build_defs(context)
-run = dg.materialize_to_memory(
-    [tickets, *definitions.assets],
-    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
-)
-row = run.output_for_node("searchable_tickets")[0]
-
-print(row["id"], row["embedding"])
-```
-
-```text Output
-1 [1.0, 0.0, 0.0, 1.0]
-```
-
-For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources and defines the DuckDB asset in Python.
+Two complete examples show how these pieces fit together. [Partitioned extraction](/dagster/component) processes customer calls by account. [Search with Components](/recipes/component-search) combines three Components with a Python asset that writes to DuckDB.

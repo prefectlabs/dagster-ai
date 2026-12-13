@@ -1,10 +1,10 @@
 ---
 title: "Semantic search in DuckDB"
-sidebarTitle: "Semantic search"
+sidebarTitle: "Search with Python"
 description: "Build a ticket search table with text, topics and embeddings."
 ---
 
-Search for *past invoices* and find “Where can I see my billing history?” You’ll add an embedding column to the cleaned tickets from the [quickstart](/start/extraction) and query it from a new Python process.
+A search for *past invoices* matches “Where can I see my billing history?” even though the two phrases share no words. This recipe uses Python assets to add an embedding column to the [quickstart](/start/extraction) tickets and query the saved table from a new process. The [Components version](/recipes/component-search) defines the same operations in YAML.
 
 ![The ticket pipeline labels and embeds cleaned messages in parallel, then writes both results to DuckDB](/images/ticketgraph.png)
 

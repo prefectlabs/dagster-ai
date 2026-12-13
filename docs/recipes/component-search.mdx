@@ -1,0 +1,124 @@
+---
+title: "Semantic search with Components"
+sidebarTitle: "Search with Components"
+description: "Build a searchable DuckDB table from support tickets using Redact, Label, and Embed."
+---
+
+A search for *past invoices* should find a ticket about *billing history*. An embedding column makes that match possible. A separate topics column lets the support team filter the results.
+
+Three [Components](/dagster/catalog) prepare the data. **Redact** removes contact details before the text reaches either model. **Label** and **Embed** read the cleaned questions in parallel. A Python asset joins their results by ticket ID and writes the search table to DuckDB.
+
+![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
+
+The [Python version](/recipes/semantic-search) defines the same transformations as functions. Both versions can refresh topics without recomputing vectors.
+
+## Run the example locally
+
+The example project includes the YAML, an inbox with two synthetic questions, and local models. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
+
+```bash
+uv sync --locked --all-packages --no-editable
+source example/catalog.sh
+uv run --no-editable python -m customer_intelligence.catalog \
+  --asset tickets --asset ticket_topics \
+  --asset searchable_tickets --asset search_index
+uv run --no-editable python -m customer_intelligence.catalog \
+  --search "past invoices"
+```
+
+```text Output
+Where can I see my billing history? [EMAIL]
+```
+
+The local embedding model recognizes a small set of synonyms and requires no credentials. The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches the embedding model.
+
+To inspect a rerun, materialize the embedding asset again and refresh the index.
+
+```bash
+uv run --no-editable python -m customer_intelligence.catalog \
+  --asset searchable_tickets --asset search_index
+uv run --no-editable dagster dev \
+  -m customer_intelligence.catalog -h 127.0.0.1 -p 3141
+```
+
+Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). Both questions were already in the cache, so the second run reports two cache hits and zero model calls.
+
+## Change the topics
+
+Add `history` to `labels` in `example/src/customer_intelligence/ai_defs/label/defs.yaml`. In a terminal at the repository root, rerun these two assets.
+
+```bash
+source example/catalog.sh
+uv run --no-editable python -m customer_intelligence.catalog \
+  --asset ticket_topics --asset search_index
+```
+
+The billing question now has two labels, `billing` and `history`. The index joins the updated topics to the saved embeddings by ticket ID. If you change the questions themselves, refresh both branches.
+
+## Add an embedding column to an existing asset
+
+The [Embed Component](/dagster/component-settings#embed) adds a vector to each row. The configuration below expects a `tickets` asset that returns a list of dictionaries with a `question` field.
+
+In a project with the Dagster+ Component editor enabled, choose **Embed**. In the form, enter these values.
+
+| Field | Value | What it controls |
+| --- | --- | --- |
+| Upstream asset | `tickets` | Where Dagster loads each row |
+| Text column | `question` | Which text to send to the embedding model |
+| Output asset | `searchable_tickets` | The new asset in Lineage |
+| Embedding column | `embedding` | Where to store the vector in each row |
+| Vector space column | `space` | How to check that search queries use a compatible model |
+
+Open source Dagster reads the same settings from `defs.yaml`. With the [package installed](/start/install), the following command creates the file inside a Dagster project.
+
+```bash
+dg scaffold defs dagster_ai.EmbedComponent \
+  searchable_tickets
+```
+
+The scaffold uses the default name for the embedding column.
+
+```yaml
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
+
+Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](/dagster/catalog#configure-the-models) and the [I/O manager](/dagster/storage) that saves the rows.
+
+## Try a Component in Python
+
+A Component can also run in memory. This test builds the Embed asset from its Python class and checks the original ID alongside the new vector.
+
+```python {8,17}
+import dagster as dg
+from dagster_ai import AI, EmbedComponent
+
+@dg.asset
+def tickets():
+    return [{"id": 1, "question": "Where is my billing history?"}]
+
+component = EmbedComponent(
+    asset_key="searchable_tickets",
+    upstream_asset_key="tickets",
+    input_column="question",
+)
+context = dg.ComponentTree.for_test().load_context
+definitions = component.build_defs(context)
+run = dg.materialize_to_memory(
+    [tickets, *definitions.assets],
+    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
+)
+row = run.output_for_node("searchable_tickets")[0]
+
+print(row["id"], row["embedding"])
+```
+
+```text Output
+1 [1.0, 0.0, 0.0, 1.0]
+```
+
+For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources and defines the DuckDB asset in Python.

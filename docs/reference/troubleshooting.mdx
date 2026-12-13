@@ -13,7 +13,7 @@ Each example uses a separate Dagster instance. In the shell where you start Dags
 | --- | --- | --- | --- |
 | [Tickets](/recipes/semantic-search#build-the-table) | `source example/tickets.sh` from the repository root | `example/.state-tickets/home` | [Lineage](http://127.0.0.1:3138/asset-groups) |
 | [Customer calls](/start/demo#first-run) | `source env.sh` from `example/` | `example/.state/home` | [Reminders](http://127.0.0.1:3137/assets/reminder_queue?view=events) |
-| [Component catalog](/dagster/catalog#run-the-example-locally) | `source example/catalog.sh` from the repository root | `example/.state-catalog/home` | [Lineage](http://127.0.0.1:3141/asset-groups) |
+| [Component catalog](/recipes/component-search#run-the-example-locally) | `source example/catalog.sh` from the repository root | `example/.state-catalog/home` | [Lineage](http://127.0.0.1:3141/asset-groups) |
 
 ## DuckDB can’t find the ticket table
 
@@ -53,7 +53,7 @@ A stored version can exist before a blocking check finishes. Check the approved 
 
 Run `uv run dg list components` in the project loading your definitions. Look for `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster uses the environment where you installed Dagster AI. For a local checkout, try `uv sync --no-editable` and `uv run --no-editable dg list components`. Reload the code location.
 
-Open source Dagster loads [Component YAML](/dagster/catalog#add-an-embedding-column). Creating a Component in a form requires an editor-enabled Dagster+ location. Check access and editing permissions if you can load the YAML but can’t see the editor.
+Open source Dagster loads [Component YAML](/dagster/catalog#define-an-asset). Creating a Component in a form requires an editor-enabled Dagster+ location. Check access and editing permissions if you can load the YAML but can’t see the editor.
 
 ## The editor doesn’t recognize a schema
 

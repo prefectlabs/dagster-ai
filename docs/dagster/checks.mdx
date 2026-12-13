@@ -1,32 +1,53 @@
 ---
 title: "Asset checks"
-description: "Stop an incorrect prediction from reaching a downstream asset."
+icon: "shield-check"
+description: "Compare predictions with reviewed examples before downstream assets use them."
 ---
 
-An **asset check** tests whether a dataset meets a requirement you define. Make the check **blocking** when a failure should stop downstream assets from using the result. For predictions, a useful check is to compare the model’s answers with examples a person has reviewed.
+A model can return a valid category and still choose the wrong one. Dagster AI checks that the answer belongs to the allowed set. A Dagster **asset check** can test the quality of those answers against a set of examples that people have reviewed.
+
+A **blocking** check with error severity stops downstream steps in the same run if the check fails. This gives the pipeline a place to enforce a quality requirement before it publishes data.
 
 ## Compare predictions with reviewed answers
 
-The [customer demo](/start/demo) checks that the model can distinguish a suggestion from a promise before building a reminder queue. Someone suggests that Liv prepare a migration plan, but she never agrees. The check expects `False` for her task and `True` for the two people who volunteered.
+A small set of tickets with known destinations makes a useful regression test for a routing model. The asset below classifies two tickets. The check compares the predicted destinations with the reviewed ones. The comparison uses ordinary Python and makes no additional model calls.
 
-```python {4,9}
+```python {9,12,16}
 import dagster as dg
-from customer_intelligence.models import Commitment
+from dagster_ai import AI
 
-@dg.asset_check(asset="follow_ups", blocking=True)
-def accepted_tasks(follow_ups: list[Commitment]):
-    expected = {"Priya": True, "Liv": False, "Nia": True}
-    actual = {row.owner: row.accepted for row in follow_ups}
-    complete = len(follow_ups) == len(expected)
-    passed = complete and actual == expected
-    return dg.AssetCheckResult(passed=passed)
+@dg.asset
+def routing_sample(ai: AI):
+    tickets = ["Billing history", "Security review"]
+    return ai.classify(tickets, ["billing", "security"])
+
+@dg.asset_check(asset=routing_sample, blocking=True)
+def matches_review(routing_sample):
+    expected = ["billing", "security"]
+    return dg.AssetCheckResult(passed=routing_sample == expected)
+
+defs = dg.Definitions(
+    assets=[routing_sample],
+    asset_checks=[matches_review],
+    resources={"ai": AI(decision_model="fixture:decisions-v1")},
+)
+job = defs.resolve_implicit_global_asset_job_def()
+run = job.execute_in_process()
+
+print(run.get_asset_check_evaluations()[0].passed)
 ```
 
-Register the check in `dg.Definitions(asset_checks=[...])` alongside your assets. A failed blocking check with error severity stops downstream steps. In the demo, the check also verifies [citations](/modeling/sources) and selects labels for the account and transcript version being tested.
+```text Output
+True
+```
+
+The local model matches keywords, so this test demonstrates how the check runs. For production, a representative sample should include ambiguous cases and a stable ID for matching each prediction with its reviewed answer. A publication step must depend on the checked asset for a blocking check to stop it.
 
 ## Inspect a failure
 
-In the running demo, open the [acceptance check](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. Choose the failed evaluation to see which steps Dagster blocked.
+In the [customer follow-up pipeline](/start/demo#the-incorrect-reminder), someone suggests that Liv prepare a migration plan. She never agrees to do it. A model misreads the suggestion as a promise. The check catches the mismatch and blocks the reminder queue.
+
+In the local Dagster UI, open the [acceptance check](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history**. Choose the failed evaluation to see which steps Dagster blocked.
 
 ![One failed acceptance check between two successful runs](/images/check.png)
 

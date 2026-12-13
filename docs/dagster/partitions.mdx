@@ -1,0 +1,105 @@
+---
+title: "Partitions and backfills"
+icon: "layer-group"
+description: "Refresh one account or day at a time and control which predictions a rerun can reuse."
+---
+
+A **partition** is a slice of a dataset that Dagster can build independently. A daily partition lets a pipeline reprocess yesterday’s documents after a late delivery. An account partition lets it refresh one customer’s data when that customer changes a setting.
+
+Partitions control which **data** a run processes. The prediction cache controls which **model calls** that run needs to make. A run can rebuild a whole partition without making a single new model call.
+
+## Account partitions
+
+A static partition definition lists the accounts in the pipeline. When two assets share the definition, Dagster loads the matching input partition by default. For example, the Acme partition of `ticket_topics` reads the Acme partition of `tickets`.
+
+Inside a Python asset, `context.partition_key` identifies the selected account. The source uses it to load the right messages. The model step uses `ai.for_partition` to keep each account’s predictions separate, even when two accounts submit identical text.
+
+```python {10,14,15,25}
+from tempfile import TemporaryDirectory
+import dagster as dg
+from dagster_ai import AI
+
+accounts = dg.StaticPartitionsDefinition(["acme", "juniper"])
+inbox = {"acme": ["Billing"], "juniper": ["Billing"]}
+
+@dg.asset(partitions_def=accounts)
+def tickets(context):
+    return inbox[context.partition_key]
+
+@dg.asset(partitions_def=accounts)
+def ticket_topics(context, tickets, ai: AI):
+    client = ai.for_partition(context.partition_key)
+    return client.label(tickets, ["billing", "security"])
+
+with TemporaryDirectory() as folder:
+    ai = AI(
+        decision_model="fixture:decisions-v1",
+        cache_path=f"{folder}/predictions.db",
+    )
+    for account in ["acme", "acme", "juniper"]:
+        run = dg.materialize_to_memory(
+            [tickets, ticket_topics],
+            partition_key=account,
+            resources={"ai": ai},
+        )
+        (event,) = run.asset_materializations_for_node(
+            "ticket_topics"
+        )
+        usage = event.metadata
+        calls = usage["ai/model_calls"].value
+        hits = usage["ai/cache_hits"].value
+
+        print(account, calls, hits)
+```
+
+```text Output
+acme 1 0
+acme 0 1
+juniper 1 0
+```
+
+The columns show the account, model calls, and cache hits. The second Acme run reuses the first result. Juniper makes a fresh call. The temporary SQLite file holds predictions across runs, while the asset outputs stay in memory. In a project, a persistent [I/O manager](/dagster/storage) can also keep the outputs.
+
+The account key scopes predictions, traces, and embedding spaces. It does not grant access to an account. The application still [authorizes access](/operations/privacy#access-scope) and filters the source rows. When a [Source](/modeling/sources) includes an account, it must match the scoped client.
+
+## Components
+
+A partitioned [Component](/dagster/catalog) uses the partition key as its account automatically. The project makes its partition definitions available by name in `dagster_ai_registry.py`, next to the project’s top-level `__init__.py`.
+
+```python
+import dagster as dg
+
+accounts = dg.StaticPartitionsDefinition(["acme", "juniper"])
+PARTITIONS = {"accounts": accounts}
+```
+
+The upstream asset and the Component need matching partitions. This Label Component expects a partition of `tickets` containing rows with a `question` column. The `partitions` setting names the registry entry, so each run reads just one account.
+
+```yaml {5}
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  partitions: accounts
+  input_column: question
+  labels: [billing, security]
+  output_column: topics
+```
+
+The [partitioned extraction recipe](/dagster/component) shows how a Component can replace a Python asset while keeping the same partition keys and checks.
+
+## Time partitions
+
+When a date determines which rows to read, a Python asset can use `context.partition_time_window` to select rows from the start of the window up to, but excluding, its end. A date need not change the account. Passing a date to `ai.for_partition` would create a separate account scope and embedding space for each day.
+
+The [daily job example](/dagster/automation) keeps one model configuration across dates and schedules a run after each day closes.
+
+## Backfills
+
+A **backfill** runs an asset for a set of partitions. In Dagster, **Materialize** on a partitioned asset opens the partition selector. The selected assets determine which steps run. The selected keys determine which slices of data they process.
+
+- **A late file** affects the source and its downstream assets for the date of the file.
+- **A new classification rule** affects the classification asset and its consumers for every date that needs the new rule. Saved source partitions can supply the inputs.
+- **A failed run** may leave a missing output partition. After the cause is fixed, that partition can run again and reuse [cached predictions](/operations/provenance#cache-invalidation).
+
+A backfill can launch many runs. One partition’s [model usage](/dagster/metadata) gives a first estimate of the cost before a larger [Dagster backfill](https://docs.dagster.io/guides/build/partitions-and-backfills/backfilling-data).

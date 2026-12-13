@@ -37,7 +37,7 @@ The [`@AI.asset` decorator](docs/dagster/assets.mdx#show-ai-in-lineage) marks ea
 
 ### Dagster Components
 
-The [Label and Embed Components](docs/dagster/catalog.mdx) apply the same operations to a table. Both read the question column and preserve the ticket ID for the final join. The [Component catalog](COMPONENTS.md) includes the YAML definitions and the steps for configuring them in the Dagster+ editor.
+The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read the question column and preserve the ticket ID for the final join. The [Component catalog](COMPONENTS.md) includes the YAML definitions and the steps for configuring them in the Dagster+ editor.
 
 ## Try it locally
 

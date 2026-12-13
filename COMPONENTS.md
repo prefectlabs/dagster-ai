@@ -4,7 +4,7 @@
 
 Each Dagster AI operation has a Component. Configure one in a **Dagster+ location with editing enabled**, check in a `defs.yaml` file or instantiate the same class in Python. The project supplies the `AI` resource, access policy and storage. Every Component produces one asset with native lineage and model usage metadata.
 
-[Run the local walkthrough](docs/dagster/catalog.mdx) · [Browse all 12 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
+[Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse all 12 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
 
 ## Try a context pipeline
 
