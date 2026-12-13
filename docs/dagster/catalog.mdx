@@ -233,3 +233,18 @@ attributes:
   prompt: Write an email subject for the incident.
   output_column: subject
 ```
+
+## Generate
+
+[Generate](/functions/generate) creates a new asset of synthetic examples. You can test a downstream pipeline before you have real data. An **LLM** writes the open fields in one batch. If your record includes choices, a **decision model** evaluates them for each example.
+
+Choose the number of examples and describe what you want. The asset has no upstream input and records `ai/synthetic` in its metadata. The run fails if the model returns the wrong number of examples. The local fixture below knows three support questions.
+
+```yaml
+type: dagster_ai.GenerateComponent
+attributes:
+  asset_key: sample_questions
+  instructions: Write three customer support questions.
+  n: 3
+  model_id: fixture:examples-v1
+```
