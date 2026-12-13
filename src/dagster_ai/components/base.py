@@ -21,7 +21,13 @@ def control(label: str, **options):
 def registered(context, group: str, name: str, expected: type):
     """Only the project selects the module. Editor fields select keys in its mappings."""
     root = context.defs_module_name.split(".")[0]
-    registry = import_module(f"{root}.dagster_ai_registry")
+    module = f"{root}.dagster_ai_registry"
+    try:
+        registry = import_module(module)
+    except ModuleNotFoundError as exc:
+        if exc.name not in {module, root}:
+            raise
+        raise ConfigurationError(f"Define {group} in {module}") from exc
     value = getattr(registry, group, {}).get(name)
     if not isinstance(value, expected):
         raise ConfigurationError(f"Unknown {group} entry in {root}.dagster_ai_registry")
@@ -139,8 +145,12 @@ class ColumnAsset(UpstreamAsset):
     def project(self, row):
         return dict(row)
 
+    def parameters(self, context):
+        return {}
+
     def bind(self, context):
         names = self.output_names()
+        parameters = self.parameters(context)
 
         def compute(ctx, ai, rows):
             if not isinstance(rows, (list, tuple)):
@@ -161,7 +171,7 @@ class ColumnAsset(UpstreamAsset):
                 if value is not None:
                     texts.append(value)
 
-            outputs = iter(self.evaluate(ctx, ai, texts))
+            outputs = iter(self.evaluate(ctx, ai, texts, **parameters))
             for row, original in zip(result, rows, strict=True):
                 values = (
                     (None,) * len(names)

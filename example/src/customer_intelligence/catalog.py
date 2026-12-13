@@ -99,11 +99,16 @@ def incidents():
     ]
 
 
+@dg.asset
+def survey():
+    return [{"response": "three hundred dollars"}]
+
+
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
     dg.Definitions(
-        assets=[inbox, incidents, replies, search_index],
+        assets=[inbox, survey, incidents, replies, search_index],
         resources={"ai": client(), "inbox_io": Inbox()},
     ),
 )

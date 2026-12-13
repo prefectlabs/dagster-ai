@@ -9,6 +9,7 @@ from typing_extensions import TypeForm
 from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
 from .client import AI, Extraction, Input, T, V, _client, chunk
 from .component import ExtractComponent, extraction_asset, report
+from .components.cast import CastComponent
 from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
@@ -386,6 +387,7 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
+    "CastComponent",
     "SummarizeComponent",
     "ScoreComponent",
     "ClassifyComponent",

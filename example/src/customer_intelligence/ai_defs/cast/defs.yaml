@@ -1,0 +1,7 @@
+type: dagster_ai.CastComponent
+attributes:
+  asset_key: survey_amounts
+  upstream_asset_key: survey
+  input_column: response
+  output_column: amount
+  result_type: float
