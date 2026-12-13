@@ -20,13 +20,20 @@ def client():
     return AI(embedding_model="fixture:tickets-v1", cache_path=str(home() / "predictions.db"))
 
 
-@dg.asset
-def tickets():
-    """Two synthetic questions, already safe for search."""
-    return [
-        {"id": 1, "question": "Where can I see my billing history?"},
-        {"id": 2, "question": "Does pricing include a security review?"},
-    ]
+class Inbox(dg.IOManager):
+    """Read synthetic messages on demand. No unredacted asset is written."""
+
+    def load_input(self, context):
+        return [
+            {"id": 1, "question": "Where can I see my billing history? pat@example.com"},
+            {"id": 2, "question": "Does pricing include a security review? 202-555-0148"},
+        ]
+
+    def handle_output(self, context, obj):
+        raise NotImplementedError("Read-only inbox")
+
+
+inbox = dg.SourceAsset("inbox", io_manager_key="inbox_io")
 
 
 @dg.asset(kinds={"duckdb", "search"})
@@ -72,7 +79,7 @@ def search(phrase):
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
-    dg.Definitions(assets=[tickets, search_index], resources={"ai": client()}),
+    dg.Definitions(assets=[inbox, search_index], resources={"ai": client(), "inbox_io": Inbox()}),
 )
 
 
