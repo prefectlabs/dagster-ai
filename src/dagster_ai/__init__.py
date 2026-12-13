@@ -14,6 +14,7 @@ from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
 from .components.label import LabelComponent
 from .components.redact import RedactComponent
+from .components.score import ScoreComponent
 from .plan import Rubric
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector, Text
 from .retrieval import Passage, pack, retrieve
@@ -384,6 +385,7 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
+    "ScoreComponent",
     "ClassifyComponent",
     "DecideComponent",
     "LabelComponent",

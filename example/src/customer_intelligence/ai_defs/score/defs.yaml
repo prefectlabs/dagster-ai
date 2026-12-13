@@ -1,0 +1,11 @@
+type: dagster_ai.ScoreComponent
+attributes:
+  asset_key: incident_severity
+  upstream_asset_key: incidents
+  input_column: report
+  levels:
+  - No disruption
+  - Slower service
+  - Full outage
+  output_column: severity
+  confidence_column: confidence
