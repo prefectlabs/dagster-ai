@@ -44,44 +44,65 @@ inbox = dg.SourceAsset("inbox", io_manager_key="inbox_io")
 @dg.asset(kinds={"AI", "duckdb", "search"})
 def search_index(searchable_tickets, ticket_topics):
     """Store topics and vectors for search."""
-    topics = {row["id"]: row["topics"] for row in ticket_topics}
-    if len(topics) != len(ticket_topics) or sorted(topics) != sorted(
-        row["id"] for row in searchable_tickets
+    topics = {row["id"]: row for row in ticket_topics}
+    if (
+        len(topics) != len(ticket_topics)
+        or sorted(topics) != sorted(row["id"] for row in searchable_tickets)
+        or any(topics[row["id"]]["question"] != row["question"] for row in searchable_tickets)
     ):
         raise ValueError("Refresh the topic and embedding branches for the same tickets")
+
+    # Store the actual vector width. Never assume a particular model or dimensionality.
+    rows = []
+    spaces = set()
+    for row in searchable_tickets:
+        if not row.get("space") or not row.get("embedding"):
+            raise ValueError("The index requires an embedding and a vector space for each ticket")
+        spaces.add((row["space"], len(row["embedding"])))
+        rows.append(
+            (
+                row["id"],
+                row["question"],
+                row["embedding"],
+                row["space"],
+                topics[row["id"]]["topics"],
+            )
+        )
+    if len(spaces) > 1:
+        raise ValueError("Rebuild the embedding column with a single model and revision")
     with duckdb.connect(str(home() / "catalog.duckdb")) as db:
         db.begin()
-        db.execute(
-            "CREATE OR REPLACE TABLE tickets(id INTEGER, question VARCHAR, embedding FLOAT[4], space VARCHAR, topics VARCHAR[])"
-        )
-        db.executemany(
-            "INSERT INTO tickets VALUES (?, ?, ?, ?, ?)",
-            [
-                (row["id"], row["question"], row["embedding"], row["space"], topics[row["id"]])
-                for row in searchable_tickets
-            ],
-        )
+        db.execute("""
+            CREATE OR REPLACE TABLE tickets(
+                id INTEGER, question VARCHAR, embedding FLOAT[], space VARCHAR, topics VARCHAR[]
+            )""")
+        if rows:
+            db.executemany("INSERT INTO tickets VALUES (?, ?, ?, ?, ?)", rows)
         db.commit()
-    return len(searchable_tickets)
+    return len(rows)
 
 
-def search(phrase):
-    query = client().embed(phrase, input_type="query")
-    if not any(query.values):
-        return None
+def search(phrase, *, model=None):
+    query = client().embed(phrase, input_type="query", model=model)
     with duckdb.connect(str(home() / "catalog.duckdb"), read_only=True) as db:
         if db.execute(
-            "SELECT count(*) FROM tickets WHERE space IS DISTINCT FROM ?", [query.space]
+            """
+            SELECT count(*) FROM tickets
+            WHERE space IS DISTINCT FROM ? OR len(embedding) IS DISTINCT FROM ?
+            """,
+            [query.space, query.dimensions],
         ).fetchone()[0]:
             raise ValueError("Rebuild the index with the query model")
+        if not any(query.values):
+            return None
         return db.execute(
             """
             SELECT question FROM tickets
-            WHERE array_inner_product(embedding, embedding) > 0
-            AND array_cosine_similarity(embedding, ?::FLOAT[4]) > 0
-            ORDER BY array_cosine_similarity(embedding, ?::FLOAT[4]) DESC, id
+            WHERE list_inner_product(embedding, embedding) > 0
+            AND list_cosine_similarity(embedding, ?::FLOAT[]) > 0
+            ORDER BY list_cosine_similarity(embedding, ?::FLOAT[]) DESC, id
             LIMIT 1
-        """,
+            """,
             [query.values, query.values],
         ).fetchone()
 
@@ -124,10 +145,13 @@ defs = dg.Definitions.merge(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--search")
+    parser.add_argument("--query-model", help="Match an explicit Embed model override")
     parser.add_argument("--asset", action="append")
     args = parser.parse_args()
+    if args.query_model and not args.search:
+        parser.error("--query-model requires --search")
     if args.search:
-        result = search(args.search)
+        result = search(args.search, model=args.query_model)
         print(result[0] if result else "No match")
     else:
         with dg.DagsterInstance.get() as instance:
