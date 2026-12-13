@@ -97,3 +97,55 @@ def test_partition_scopes_cache_and_rejects_cross_account(run_component, monkeyp
     assert a["ai/vector_space"] != b["ai/vector_space"]
     with pytest.raises(ConfigurationError, match="account mismatch"):
         run_component(asset, ai.for_partition("a"), rows, partition="b")
+
+
+def test_decision_and_language_models_cannot_supply_an_embedding(run_component):
+    with pytest.raises(ConfigurationError):
+        run_component(
+            embed(),
+            AI(llm="fixture:text-v1", decision_model="fixture:decisions-v1"),
+            [{"question": "billing"}],
+        )
+
+
+def test_search_matches_component_override_and_validates_space(
+    run_component, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    from customer_intelligence import catalog
+
+    ai = catalog.client()
+    assert ai.embedding_model == "fixture:tickets-v1"
+    model = "fixture:hash-v1"
+    rows, meta = run_component(
+        embed(model_id=model, space_column="space"), ai, [{"id": 1, "question": "billing"}]
+    )
+    assert meta["ai/dimensions"] == 256
+    assert meta["ai/embedding_calls"] == 1
+    assert meta["ai/generation_calls"] == 0
+    topics = [{"id": 1, "question": "billing", "topics": ["billing"]}]
+    catalog.search_index(rows, topics)
+    assert catalog.search("billing", model=model) == ("billing",)
+    with pytest.raises(ValueError, match="query model"):
+        catalog.search("billing")
+
+    for change in [{"space": "different-revision"}, {"embedding": [1.0]}]:
+        catalog.search_index([rows[0] | change], topics)
+        with pytest.raises(ValueError, match="query model"):
+            catalog.search("billing", model=model)
+
+
+def test_index_rejects_stale_branches_and_handles_empty_data(monkeypatch, tmp_path):
+    monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
+    from customer_intelligence import catalog
+
+    row = {"id": 1, "question": "billing", "space": "a", "embedding": [1.0]}
+    topics = [{"id": 1, "question": "pricing", "topics": ["pricing"]}]
+    with pytest.raises(ValueError, match="same tickets"):
+        catalog.search_index([row], topics)
+    with pytest.raises(ValueError, match="single model"):
+        catalog.search_index(
+            [row, row | dict(id=2, space="b")], [row | dict(topics=[]), row | dict(id=2, topics=[])]
+        )
+    assert catalog.search_index([], []) == 0
+    assert catalog.search("billing") is None

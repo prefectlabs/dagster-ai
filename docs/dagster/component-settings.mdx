@@ -99,6 +99,8 @@ attributes:
 
 [Embed](/modeling/embeddings) uses an **embedding model** to add a numeric vector to each row. Save the optional vector space column if another process will query the table. It identifies the model, revision and access scope. Check it before comparing the stored vectors with a query.
 
+Set `embedding_model` on the [shared resource](/dagster/catalog#configure-the-models) to configure both sides of a search. If you override `model_id` on Embed, pass that same ID as `model` to `ai.embed(query, input_type="query", model=...)`. In the local example, use `--query-model` with `--search`. The search checks both vector width and space, so it can catch a model change even if the number of dimensions stays the same.
+
 ```yaml
 type: dagster_ai.EmbedComponent
 attributes:
