@@ -1,0 +1,78 @@
+---
+title: "AI Components"
+description: "Build AI assets from a form or a YAML file using the models your project already provides."
+---
+
+A Component defines a Dagster asset from settings you can save and edit. Choose an operation, give the result an asset key and select its input. The project supplies the `AI` resource and the I/O manager, so the asset uses the same model permissions, cache and [usage reporting](/dagster/metadata) as a Python asset.
+
+## First asset
+
+In a location with the Dagster+ Component editor enabled, choose **Embed** to make a table searchable. Set the upstream asset to `tickets`, the text column to `question` and the output asset to `searchable_tickets`. Each row gains an `embedding` column. Saving defines the asset. Materializing it computes the vectors.
+
+You can also save these settings in `defs.yaml`. With the package installed, `dg scaffold defs dagster_ai.EmbedComponent searchable_tickets` creates a starting file in a Dagster project.
+
+```yaml
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
+
+The optional `space_column` lets a search process check that a query uses the same model revision and access scope as the stored documents. The materialization records the vector space and dimensions without copying text into the event.
+
+## Local example
+
+The checkout includes a separate code location with synthetic data. It uses the same component definitions as the forms. From the repository root, build the index, search it from a second process and rerun just the embedding asset.
+
+```bash
+uv sync --locked --all-packages --no-editable
+source example/catalog.sh
+uv run --no-editable python -m customer_intelligence.catalog
+uv run --no-editable python -m customer_intelligence.catalog --search "past invoices"
+uv run --no-editable python -m customer_intelligence.catalog --asset searchable_tickets
+uv run --no-editable dagster dev -m customer_intelligence.catalog -p 3141
+```
+
+The query finds the billing history question. Open [Lineage](http://127.0.0.1:3141/asset-groups) to see the dependencies and [Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events) to see two cache hits on the rerun. The example keeps its own history and DuckDB table under `example/.state-catalog`. Open source Dagster can load the YAML directly.
+
+## Project setup
+
+Register the [AI resource](/dagster/assets#register-the-resource-in-a-project) under `ai` or specify a different `resource_key`. Load the project’s definitions folder and merge the resources with the resulting definitions. The following example builds the equivalent asset from Python and runs it in memory.
+
+```python {8,14}
+import dagster as dg
+from dagster_ai import AI, EmbedComponent
+
+@dg.asset
+def tickets():
+    return [{"id": 1, "question": "Where is my billing history?"}]
+
+component = EmbedComponent(
+    asset_key="searchable_tickets",
+    upstream_asset_key="tickets",
+    input_column="question",
+)
+context = dg.ComponentTree.for_test().load_context
+definitions = component.build_defs(context)
+run = dg.materialize_to_memory(
+    [tickets, *definitions.assets],
+    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
+)
+row = run.output_for_node("searchable_tickets")[0]
+
+print(row["id"], row["embedding"])
+```
+
+```text Output
+1 [1.0, 0.0, 0.0, 1.0]
+```
+
+## Row and model settings
+
+Column operations take an ordered list of dictionaries. They check every row before dispatch, keep null inputs null and preserve row order. Choose unused output column names. Use `/` between segments of an asset key.
+
+Leave the model override empty to use the resource default. The `model_id` field can select a model the resource permits. Credentials and network permissions belong on the worker.
+
+For account partitions, define a `PARTITIONS` dictionary in `dagster_ai_registry.py` under your project’s root Python package. Map each approved name to a Dagster partitions definition. Set `partitions` to that name and use matching upstream partitions. Each partition key scopes the client to that account. Leave it blank for an unpartitioned asset.

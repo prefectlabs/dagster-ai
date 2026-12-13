@@ -58,6 +58,7 @@
               "dagster/storage",
               "dagster/checks",
               "dagster/testing",
+              "dagster/catalog",
               "dagster/component"
             ]
           },

@@ -1,0 +1,6 @@
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
