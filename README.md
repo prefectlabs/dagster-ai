@@ -2,15 +2,22 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-**Extract, classify, and summarize belong in the same vocabulary as filter, join, and aggregate.**
+Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s use of typed functions to express common AI tasks. The model supplies the judgment, and the function defines what the rest of the pipeline can rely on.
 
-[Marvin](https://github.com/PrefectHQ/marvin) gave common language model tasks a name and a return type. Dagster AI builds on that idea with [twelve AI operations](docs/functions/overview.mdx) you can use in [Python assets](docs/dagster/assets.mdx) or configure as [Dagster Components](docs/dagster/catalog.mdx).
+Each [operation](docs/functions/overview.mdx) defines a result, such as a value from a fixed set or a list of records with a particular schema. Dagster AI validates the result before returning it. Downstream steps can filter, join, and aggregate the data without knowing which model produced it or how it was prompted.
 
-Take a support ticket. Use `classify` to pick one team to answer it, `label` to find every topic it mentions, or `extract` to get a record for each product. You choose the model, decide when to send uncertain answers for review, and track usage on each asset.
+Operations run in [Python assets](docs/dagster/assets.mdx) or as [Dagster Components](docs/dagster/catalog.mdx). Dagster tracks the models, token usage, and estimated cost behind each dataset.
 
-## Build a context pipeline
+## A searchable support inbox
 
-A support agent can search past tickets without processing the whole inbox on every request. Start with a `tickets` asset containing redacted messages. Add one asset for topic labels and another for embeddings.
+The support pipeline builds a DuckDB table of tickets that the team can filter by topic and search by meaning. It strips email addresses and phone numbers locally, then processes the cleaned text in two independent Dagster assets.
+
+- [Label](docs/functions/label.mdx) adds a list of topics to each ticket. “Does pricing include a security review?” gets `["pricing", "security"]`, so a report can count the ticket under both topics.
+- [Embed](docs/modeling/embeddings.mdx) creates a vector for each ticket. A search for *past invoices* finds “Where can I see my billing history?” even though the wording differs.
+
+### Python assets
+
+Dagster passes both functions the cleaned messages from `tickets` and a shared [AI resource](docs/dagster/assets.mdx#resources) configured with the decision and embedding models.
 
 ```python
 from dagster_ai import AI
@@ -26,18 +33,15 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-- **Filter by topic.** “Does pricing include a security review?” gets both `pricing` and `security`. [`label`](docs/functions/label.mdx) returns every matching topic for each ticket.
-- **Search by meaning.** A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket. [`embed`](docs/modeling/embeddings.mdx) gives each question a vector you can compare with the search query.
+The [`@AI.asset` decorator](docs/dagster/assets.mdx#show-ai-in-lineage) marks each asset with the AI badge in the graph. When the topic list changes, Dagster can refresh `ticket_topics` and rebuild the search table with the saved embeddings.
 
-Use [`@AI.asset`](docs/dagster/assets.mdx#show-ai-in-lineage) to define a Dagster asset with the AI badge shown in the graph. Dagster passes both functions the same messages and a shared [`AI` resource](docs/dagster/assets.mdx#resources). Configure the models once. When you add a new topic, rerun `ticket_topics` and reuse the saved embeddings.
+### Dagster Components
 
-## Build the same pipeline with Components
-
-Each operation has a [Dagster Component](COMPONENTS.md). In a project with the Dagster+ editor enabled, choose **Embed**, select the text column and name the output asset. You can also [run the complete catalog locally](docs/dagster/catalog.mdx) from YAML. Both approaches use the same AI resource and record model usage in Dagster.
+The [Label and Embed Components](docs/dagster/catalog.mdx) apply the same operations to a table. Both read the question column and preserve the ticket ID for the final join. The [Component catalog](COMPONENTS.md) includes the YAML definitions and the steps for configuring them in the Dagster+ editor.
 
 ## Try it locally
 
-From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It uses synthetic tickets and local rules, including a small set of synonyms for search. You don’t need an API key.
+From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It runs without an API key using synthetic tickets and local rules, including a small set of synonyms for search.
 
 ```bash
 uv sync --locked --all-packages --no-editable
@@ -66,7 +70,7 @@ Select `ticket_embeddings` and click **Materialize** to run just that asset agai
 
 ## Choose an AI operation
 
-You can try an operation in a notebook, then use the same call in a Dagster asset when you want to store, check, or refresh the result.
+The same operations work in a notebook, a Python asset, or a Dagster Component. The operation determines the shape of the result. For instance, `classify` picks one team to own a ticket and `label` returns every topic that applies.
 
 | Operation | Example | Model |
 | --- | --- | --- |
@@ -87,13 +91,13 @@ See [all operations](docs/functions/overview.mdx) or explore a [customer follow-
 
 ## Configure models
 
-The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx). Set only the defaults you need.
+The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx). Each model role has its own optional default.
 
 - `llm` writes summaries and extracts open-ended fields.
-- `decision_model` handles Booleans, categories, labels, and scores. Choose a [decision model](docs/providers/generation.mdx#decision-models) or [connect your own classifier](docs/providers/custom.mdx).
+- `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
 - `embedding_model` creates vectors for documents and queries.
 
-You can override a default for one call or [one field](docs/modeling/routing.mdx). Booleans, classifications, labels, and scores always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
+A model override can apply to one call or [one field](docs/modeling/routing.mdx). Booleans, classifications, labels, and scores always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
 
 ## Documentation and development
 

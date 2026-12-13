@@ -50,3 +50,30 @@ def test_settings_guide_matches_the_runnable_catalog():
         [{"type": f"dagster_ai.{c.__name__}", "attributes": c.example} for c in COMPONENTS],
         key=lambda e: e["type"],
     )
+
+
+def test_welcome_yaml_labels_and_embeds_the_same_tickets(run_component):
+    import re
+
+    from dagster_ai import AI, EmbedComponent, LabelComponent
+
+    guide = Path(__file__).parents[2] / "docs/welcome.mdx"
+    blocks = re.findall(r"```yaml[^\n]*\n(.*?)```", guide.read_text(), re.S)
+    examples = [yaml.safe_load(block) for block in blocks]
+    tickets = [
+        {"question": "Does pricing include a security review?"},
+        {"question": "Where can I see my billing history?"},
+    ]
+    ai = AI(decision_model="fixture:decisions-v1", embedding_model="fixture:tickets-v1")
+    labels, embeddings = examples
+    assert labels["type"] == "dagster_ai.LabelComponent"
+    assert embeddings["type"] == "dagster_ai.EmbedComponent"
+    topics, _ = run_component(LabelComponent.resolve_from_dict(labels["attributes"]), ai, tickets)
+    rows, _ = run_component(EmbedComponent.resolve_from_dict(embeddings["attributes"]), ai, tickets)
+    assert [row["topics"] for row in topics] == [["pricing", "security"], ["billing"]]
+    query = ai.embed("past invoices", input_type="query")
+    assert all(row["space"] == query.space for row in rows)
+    scores = [
+        sum(a * b for a, b in zip(query.values, row["embedding"], strict=True)) for row in rows
+    ]
+    assert scores[1] > scores[0]

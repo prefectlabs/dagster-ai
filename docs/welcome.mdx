@@ -2,24 +2,30 @@
 title: "Dagster AI"
 sidebarTitle: "Welcome"
 mode: center
-description: "AI operations for data pipelines"
+description: "AI for data pipelines"
 ---
 
-**Extract, classify, and summarize belong in the same vocabulary as filter, join, and aggregate.**
+Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s use of typed functions to express common AI tasks. The model supplies the judgment, and the function defines what the rest of the pipeline can rely on.
 
-[Marvin](https://github.com/PrefectHQ/marvin) gave common language model tasks a name and a return type. Dagster AI builds on that idea with [twelve AI operations](/functions/overview) you can use in [Python assets](/dagster/assets) or configure as [Dagster Components](/dagster/catalog).
+Each [operation](/functions/overview) defines a result, such as a value from a fixed set or a list of records with a particular schema. Dagster AI validates the result before returning it. Downstream steps can filter, join, and aggregate the data without knowing which model produced it or how it was prompted.
 
-Take a support ticket. Use `classify` to pick one team to answer it, `label` to find every topic it mentions, or `extract` to get a record for each product. You choose the model, decide when to send uncertain answers for review, and track usage on each asset.
+Operations run in [Python assets](/dagster/assets) or as [Dagster Components](/dagster/catalog). Dagster tracks the models, token usage, and estimated cost behind each dataset.
 
-![A Dagster pipeline removes contact details from tickets, then labels and embeds them in parallel for a DuckDB search index](/images/ticketgraph.png)
+![Dagster pipeline that removes contact details, labels tickets by topic, and builds a semantic search index in DuckDB](/images/ticketgraph.png)
 
-## AI in an asset
+## A searchable support inbox
 
-An **asset** is a dataset Dagster can build, check and refresh. Use [`label`](/functions/label) to tag support tickets by topic and [`embed`](/modeling/embeddings) to search them by meaning. A search for *past invoices* can then find “Where can I see my billing history?”
+This pipeline builds a DuckDB table of support tickets that the team can filter by topic and search by meaning. It [redacts contact details](/functions/redact) locally before either model sees the text. Two operations then run in parallel.
 
-Each `@AI.asset` defines a Dagster asset with the [AI badge](/dagster/assets#show-ai-in-lineage) you see in the graph. Dagster supplies the cleaned messages as `tickets` and your shared [AI resource](/dagster/assets#resources) as `ai`.
+- [**Label**](/functions/label) assigns every matching topic from a fixed list. The question “Does pricing include a security review?” gets `["pricing", "security"]`, so it counts toward both topics in a report.
+- [**Embed**](/modeling/embeddings) produces a vector for each message. A search for *past invoices* finds “Where can I see my billing history?” even though the wording differs.
 
-```python {5,9}
+<Tabs>
+  <Tab title="Python assets" icon="python">
+
+Each function defines an **asset**, a dataset Dagster can refresh independently. Dagster supplies the cleaned messages as `tickets` and a shared [AI resource](/dagster/assets#resources) as `ai`. The resource holds the model settings for both operations.
+
+```python {5,9} wrap
 from dagster_ai import AI
 
 @AI.asset
@@ -31,23 +37,69 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-When you add a topic, rerun `ticket_topics` and rebuild the index using the saved embeddings. Dagster AI automatically records [model calls, tokens and elapsed time](/dagster/metadata) for each asset.
+The [Python quickstart](/start/extraction) runs the labeling step locally and counts tickets by topic without an API key.
 
-[Run the Python quickstart](/start/extraction) without an API key, or [build the pipeline with Components](/dagster/catalog) using a Dagster form or YAML.
+  </Tab>
+  <Tab title="Dagster Components" icon="cubes">
 
-## What you can build
+Each Component defines an **asset**, a dataset Dagster can refresh independently. Both Components read the `question` column of the tickets table and preserve the ticket ID so the search index can join their results.
+
+These settings can be entered in the Dagster+ Component editor or saved in YAML, with one `defs.yaml` file per Component.
+
+```yaml Label
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+    - billing
+    - pricing
+    - security
+  output_column: topics
+```
+
+```yaml Embed
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: ticket_embeddings
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
+
+The [Component walkthrough](/dagster/catalog) builds and searches the table locally without an API key.
+
+  </Tab>
+</Tabs>
+
+## Pipeline controls
+
+A ticket can have several topics, but only one team owns the reply. For routing, [`classify`](/functions/classify) selects exactly one team from an approved list. An answer outside that list fails validation. A confidence threshold lets the pipeline hold uncertain assignments for [human review](/recipes/human-review).
+
+External model calls are disabled by default. Projects that enable them [specify the allowed models](/operations/privacy#provider-access), including any fallbacks.
+
+## Auditing a run
+
+Adding *refunds* to the topic list only affects the labels. The [search pipeline](/recipes/semantic-search) can rebuild the index with the new labels and the saved vectors, avoiding a second round of embedding calls.
+
+The [Events tab](/dagster/metadata) on each asset shows which models ran, how long they took, and how many results came from the cache. Token counts and cost estimates appear as `unknown` when unavailable.
+
+For an individual prediction, the event includes a reference to a [private trace](/operations/provenance). The trace can identify the model and inputs behind a decision without including prompts or predictions in Dagster’s automatic usage metadata.
+
+## Use cases
 
 <CardGroup cols={2}>
-  <Card title="Product analytics" icon="chart-column" href="/start/extraction">
-    Which issues came up most often this week? Add topic labels to customer feedback so you can count mentions by topic.
+  <Card title="Human review" icon="inbox" href="/recipes/human-review">
+    A routing pipeline assigns tickets to a team and holds low-confidence decisions for review. The next run picks up the reviewer’s choices.
   </Card>
   <Card title="Customer follow-ups" icon="list-check" href="/start/demo">
-    Find commitments in call transcripts. Use later emails to clear completed tasks from the reminder queue.
+    A sales pipeline extracts commitments from call transcripts and uses later emails to clear completed tasks from a reminder queue.
   </Card>
   <Card title="Context pipelines" icon="magnifying-glass" href="/recipes/semantic-search">
-    Give a support assistant a searchable history of past questions. Refresh the index as new tickets arrive.
+    A support assistant searches past questions by meaning using a DuckDB table of redacted messages and embeddings.
   </Card>
   <Card title="Synthetic test data" icon="flask" href="/functions/generate">
-    Generate examples that match a Python type so you can test a new pipeline before you have access to real data.
+    A test pipeline generates examples that match a Python type so development can begin before production data is available.
   </Card>
 </CardGroup>
