@@ -8,7 +8,7 @@ from dagster_ai import AI, BudgetExceeded, ConfigurationError, EmbedComponent
 
 
 def embed(**options):
-    return EmbedComponent(**(EmbedComponent.example | options))
+    return EmbedComponent(**(EmbedComponent.example | {"space_column": ""} | options))
 
 
 def test_asset_identity_and_defaults():

@@ -11,7 +11,10 @@ class EmbedComponent(ColumnAsset):
     """Add a vector column for similarity search."""
 
     example = dict(
-        asset_key="searchable_tickets", upstream_asset_key="tickets", input_column="question"
+        asset_key="searchable_tickets",
+        upstream_asset_key="tickets",
+        input_column="question",
+        space_column="space",
     )
     output_column: Annotated[str, control("Embedding column")] = "embedding"
     space_column: Annotated[str, control("Vector space column", advanced=True)] = ""

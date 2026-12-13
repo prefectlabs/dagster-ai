@@ -1,18 +1,11 @@
-import inspect
 from pathlib import Path
 
 import pytest
 import yaml
 from dagster.components.resolved.form_schema import split_form_schema
 
-import dagster_ai
-from dagster_ai.components.base import AIAsset
+from .registry import COMPONENTS
 
-COMPONENTS = [
-    obj
-    for name in dagster_ai.__all__
-    if inspect.isclass(obj := getattr(dagster_ai, name)) and issubclass(obj, AIAsset)
-]
 DEFS = Path(__file__).parents[2] / "example/src/customer_intelligence/ai_defs"
 
 
@@ -41,5 +34,6 @@ def test_form_save_and_reopen(component):
 def test_demo_yaml_resolves_like_python(component):
     path = DEFS / component.operation().lower() / "defs.yaml"
     data = yaml.safe_load(path.read_text())
+    assert data["attributes"] == component.example
     assert data["type"] == f"dagster_ai.{component.__name__}"
     assert component.resolve_from_dict(data["attributes"]) == component(**data["attributes"])

@@ -2,14 +2,13 @@
 
 import importlib
 import re
-from pathlib import Path
 from typing import Annotated
 
 import dagster as dg
 from dagster.components.core.defs_module import ComponentPath
 from pydantic import BaseModel, model_validator
 
-from .components.base import AIAsset, control, key
+from .components.base import AIAsset, ComponentScaffolder, control, key
 from .components.typed import record_type
 from .types import Source, digest
 
@@ -80,24 +79,7 @@ def resolve(path, root):
     return getattr(importlib.import_module(module), name)
 
 
-class ExtractScaffolder(dg.Scaffolder):
-    def scaffold(self, request):
-        import tomllib
-
-        config = tomllib.loads((Path(request.project_root) / "pyproject.toml").read_text())
-        root = config["tool"]["dg"]["project"]["root_module"]
-        request.target_path.mkdir(parents=True, exist_ok=True)
-        (request.target_path / "defs.yaml").write_text(f"""type: {request.type_name}
-attributes:
-  asset_key: follow_ups
-  upstream_asset_key: transcripts
-  output_type: {root}.models.Commitment
-  resource_key: ai
-  partitions: {root}.sources.accounts
-""")
-
-
-@dg.scaffold_with(ExtractScaffolder)
+@dg.scaffold_with(ComponentScaffolder)
 class ExtractComponent(AIAsset):
     """Find typed records in versioned sources and verify the supporting text."""
 
