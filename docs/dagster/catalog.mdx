@@ -217,3 +217,19 @@ attributes:
   output_column: amount
   result_type: float
 ```
+
+## Prompt
+
+[Prompt](/functions/prompt) runs a custom instruction once for each row. Use an **LLM** to write text or fill in open fields of a record. A **decision model** answers Boolean questions and handles categories, including those inside a record.
+
+For example, to draft subject lines for an incident newsletter, write the instruction once and select the report column. Dagster AI sends each report as separate context. The instruction stays literal, so there’s no need to insert a template variable. The optional `result_type` accepts the same types as Cast.
+
+```yaml
+type: dagster_ai.PromptComponent
+attributes:
+  asset_key: incident_notices
+  upstream_asset_key: incidents
+  input_column: report
+  prompt: Write an email subject for the incident.
+  output_column: subject
+```

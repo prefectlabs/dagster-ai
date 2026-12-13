@@ -1,0 +1,7 @@
+type: dagster_ai.PromptComponent
+attributes:
+  asset_key: incident_notices
+  upstream_asset_key: incidents
+  input_column: report
+  prompt: Write an email subject for the incident.
+  output_column: subject
