@@ -17,17 +17,16 @@ Take a support ticket. Use `classify` to pick one team to answer it, `label` to 
 
 An **asset** is a dataset Dagster can build, check and refresh. Use [`label`](/functions/label) to tag support tickets by topic and [`embed`](/modeling/embeddings) to search them by meaning. A search for *past invoices* can then find “Where can I see my billing history?”
 
-Both assets below receive a list of messages from `tickets` and a shared [`AI` resource](/dagster/assets#resources) with your decision and embedding models.
+Each `@AI.asset` defines a Dagster asset with the [AI badge](/dagster/assets#show-ai-in-lineage) you see in the graph. Dagster supplies the cleaned messages as `tickets` and your shared [AI resource](/dagster/assets#resources) as `ai`.
 
-```python {6,10}
-import dagster as dg
+```python {5,9}
 from dagster_ai import AI
 
-@dg.asset
+@AI.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "pricing", "security"])
 
-@dg.asset
+@AI.asset
 def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```

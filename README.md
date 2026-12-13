@@ -13,16 +13,15 @@ Take a support ticket. Use `classify` to pick one team to answer it, `label` to 
 A support agent can search past tickets without processing the whole inbox on every request. Start with a `tickets` asset containing redacted messages. Add one asset for topic labels and another for embeddings.
 
 ```python
-import dagster as dg
 from dagster_ai import AI
 
 
-@dg.asset
+@AI.asset
 def ticket_topics(tickets, ai: AI):
     return ai.label(tickets, ["billing", "pricing", "security"])
 
 
-@dg.asset
+@AI.asset
 def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
@@ -30,7 +29,7 @@ def ticket_embeddings(tickets, ai: AI):
 - **Filter by topic.** “Does pricing include a security review?” gets both `pricing` and `security`. [`label`](docs/functions/label.mdx) returns every matching topic for each ticket.
 - **Search by meaning.** A search for *past invoices* finds “Where can I see my billing history?” even though neither word appears in the ticket. [`embed`](docs/modeling/embeddings.mdx) gives each question a vector you can compare with the search query.
 
-Dagster passes both functions the same messages and a shared [`AI` resource](docs/dagster/assets.mdx#resources). Configure the models once. When you add a new topic, rerun `ticket_topics` and reuse the saved embeddings.
+Use [`@AI.asset`](docs/dagster/assets.mdx#show-ai-in-lineage) to define a Dagster asset with the AI badge shown in the graph. Dagster passes both functions the same messages and a shared [`AI` resource](docs/dagster/assets.mdx#resources). Configure the models once. When you add a new topic, rerun `ticket_topics` and reuse the saved embeddings.
 
 ## Build the same pipeline with Components
 

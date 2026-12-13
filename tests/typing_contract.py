@@ -2,9 +2,23 @@
 
 from typing import assert_type
 
+import dagster as dg
 from customer_intelligence.models import Candidate, Reviewed
 
 from dagster_ai import AI, Source, Vector, classify, decide, enrich, label
+
+
+def verify_asset_decorator() -> None:
+    @AI.asset
+    def cleaned(ai: AI) -> str:
+        return ai.redact("pat@example.com")
+
+    @AI.asset(group_name="support", kinds={"label"})
+    def topics(cleaned: str, ai: AI) -> list[str]:
+        return ai.label(cleaned, ["billing", "security"])
+
+    assert_type(cleaned, dg.AssetsDefinition)
+    assert_type(topics, dg.AssetsDefinition)
 
 
 def verify(ai: AI, candidate: Candidate, source: Source) -> None:
