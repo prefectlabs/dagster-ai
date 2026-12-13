@@ -73,6 +73,20 @@ print(row["id"], row["embedding"])
 
 Column operations take an ordered list of dictionaries. They check every row before dispatch, keep null inputs null and preserve row order. Choose unused output column names. Use `/` between segments of an asset key.
 
+Set the model defaults once on the [AI resource](/providers/generation). Each Component uses the default for its operation. You only need the models your assets use.
+
+```python
+from dagster_ai import AI
+
+ai = AI(
+    llm="fixture:text-v1",
+    decision_model="fixture:decisions-v1",
+    embedding_model="fixture:tickets-v1",
+)
+```
+
+For example, Summarize uses `llm`, Label uses `decision_model` and Embed uses `embedding_model`. Use the same embedding model for indexing documents and searching them. If you change it, rebuild the document vectors before serving queries.
+
 Leave the model override empty to use the resource default. The `model_id` field can select a model the resource permits. Credentials and network permissions belong on the worker.
 
 For account partitions, define a `PARTITIONS` dictionary in `dagster_ai_registry.py` under your project’s root Python package. Map each approved name to a Dagster partitions definition. Set `partitions` to that name and use matching upstream partitions. Each partition key scopes the client to that account. Leave it blank for an unpartitioned asset.
@@ -171,4 +185,19 @@ attributes:
   - Full outage
   output_column: severity
   confidence_column: confidence
+```
+
+## Summarize
+
+[Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text. The original stays in the same row so a reviewer can check the summary. Use `instructions` to describe the audience, length or facts the summary should preserve.
+
+For example, an incident report can include detailed debugging notes. The status page needs a brief account of what customers experienced.
+
+```yaml
+type: dagster_ai.SummarizeComponent
+attributes:
+  asset_key: incident_summaries
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Write one sentence for the status page.
 ```
