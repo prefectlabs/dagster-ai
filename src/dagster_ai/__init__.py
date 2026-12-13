@@ -14,6 +14,7 @@ from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
 from .components.label import LabelComponent
+from .components.prompt import PromptComponent
 from .components.redact import RedactComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
@@ -387,6 +388,7 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
+    "PromptComponent",
     "CastComponent",
     "SummarizeComponent",
     "ScoreComponent",
