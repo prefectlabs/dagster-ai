@@ -2,9 +2,9 @@
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s approach to working with models through typed functions. The exact answer may be unpredictable, but the kind of data a pipeline gets back doesn’t have to be.
+Dagster AI is a library of **composable AI operations for data pipelines**. It builds on [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools)’s use of typed functions to express common AI tasks. The model supplies the judgment, and the function defines what the rest of the pipeline can rely on.
 
-Each [operation](docs/functions/overview.mdx) specifies the data it accepts and the result it returns. Dagster AI validates the result, so it can flow directly into another operation, a database table, or an existing transformation. Each step can be tested independently, even as the models behind it change.
+Each [operation](docs/functions/overview.mdx) defines a result, such as a value from a fixed set or a list of records with a particular schema. Dagster AI validates the result before returning it. Downstream steps can filter, join, and aggregate the data without knowing which model produced it or how it was prompted.
 
 Operations run in [Python assets](docs/dagster/assets.mdx) or as [Dagster Components](docs/dagster/catalog.mdx). Dagster tracks the models, token usage, and estimated cost behind each dataset.
 
