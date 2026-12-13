@@ -2,16 +2,20 @@
 title: "Dagster AI"
 sidebarTitle: "Welcome"
 mode: center
-description: "Build context pipelines with AI in Dagster assets."
+description: "AI operations for data pipelines"
 ---
 
-Give a support assistant a searchable history of customer questions. This Dagster pipeline removes contact details, labels tickets by topic and adds embeddings so a search for *past invoices* finds “Where can I see my billing history?”
+**Dagster AI** brings [Marvin](https://github.com/PrefectHQ/marvin)’s [AI operations](/functions/overview) to your data pipelines. Extract action items from calls, classify incoming requests or make a document archive searchable with a few lines of Python.
 
-![The Dagster asset graph branches from redacted tickets into topics and embeddings, then combines them in a DuckDB search index](/images/ticketgraph.png)
+We designed Marvin at Prefect around the result you need, from a single choice to a list of typed records. In Dagster, each result can become an **asset**, a dataset you can test, schedule and refresh independently.
 
-## Add AI to a Dagster asset
+![A Dagster pipeline removes contact details from tickets, then labels and embeds them in parallel for a DuckDB search index](/images/ticketgraph.png)
 
-An **asset** is a dataset Dagster can build and refresh. If you already have a `tickets` asset that returns a list of messages, these two functions add the middle branches of the graph.
+## AI in an asset
+
+Use [`label`](/functions/label) to tag support tickets by topic and [`embed`](/modeling/embeddings) to search them by meaning. A search for *past invoices* can then find “Where can I see my billing history?”
+
+Both assets below receive a list of messages from `tickets` and a shared [`AI` resource](/dagster/assets#resources) with your decision and embedding models.
 
 ```python {6,10}
 import dagster as dg
@@ -26,19 +30,23 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed(tickets)
 ```
 
-Dagster supplies the tickets and a shared [AI resource](/dagster/assets#resources) to both functions. Each uses a different model.
+When you add a topic, rerun `ticket_topics` and rebuild the index using the saved embeddings. Dagster AI automatically records [model calls, tokens and elapsed time](/dagster/metadata) for each asset.
 
-- [`label`](/functions/label) uses a **decision model** to pick every topic that applies. “Does pricing include a security review?” gets both `pricing` and `security`.
-- [`embed`](/modeling/embeddings) uses an **embedding model** to give each ticket a vector. The [search index](/recipes/semantic-search) stores that vector next to the cleaned text and topics.
+[Run the Python quickstart](/start/extraction) without an API key, or [build the pipeline with Components](/dagster/catalog) using a Dagster form or YAML.
 
-**[Run the quickstart →](/start/extraction)** Label two tickets on your machine without an API key.
+## What you can build
 
-**[Build it with Components →](/dagster/catalog)** Choose an AI operation in a Dagster form or configure it in YAML.
-
-## Refresh only what changed
-
-When you add a topic, rerun `ticket_topics` and rebuild the index from the saved embeddings. Open **Events** on either asset to see [model calls, tokens, elapsed time and cache hits](/dagster/metadata). The resource records them automatically.
-
-## Explore the operations
-
-Dagster AI brings the [Python operations](/functions/overview) we developed at Prefect for [Marvin](https://github.com/PrefectHQ/marvin) into data pipelines. Try [generating sample tickets](/functions/generate) to test a router, [sending uncertain decisions for review](/providers/decisions), or [building a reminder queue](/start/demo) from calls and email.
+<CardGroup cols={2}>
+  <Card title="Product analytics" icon="chart-column" href="/start/extraction">
+    Which issues came up most often this week? Add topic labels to customer feedback so you can count mentions by topic.
+  </Card>
+  <Card title="Customer follow-ups" icon="list-check" href="/start/demo">
+    Find commitments in call transcripts. Use later emails to clear completed tasks from the reminder queue.
+  </Card>
+  <Card title="Context pipelines" icon="magnifying-glass" href="/recipes/semantic-search">
+    Give a support assistant a searchable history of past questions. Refresh the index as new tickets arrive.
+  </Card>
+  <Card title="Synthetic test data" icon="flask" href="/functions/generate">
+    Generate examples that match a Python type so you can test a new pipeline before you have access to real data.
+  </Card>
+</CardGroup>
