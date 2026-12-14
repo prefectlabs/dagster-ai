@@ -6,6 +6,17 @@ import dagster as dg
 from customer_intelligence.models import Candidate, Reviewed
 
 from dagster_ai import AI, Source, Vector, classify, decide, enrich, label
+from dagster_ai.operations import operation
+
+
+def verify_inferred_operation() -> None:
+    class Client(AI):
+        @operation()
+        def lengths(self, inputs: list[str]) -> list[int]:
+            return [len(s) for s in inputs]
+
+    assert_type(Client.lengths("abc"), int)
+    assert_type(Client().lengths.map(iter(["abc"])), list[int])
 
 
 def verify_asset_decorator() -> None:

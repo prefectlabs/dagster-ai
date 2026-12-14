@@ -108,6 +108,8 @@ print(amounts)
 
 The [manifest](/operations/provenance#source-manifests) keeps an entry for each versioned source in either case. With plain strings, `ai.extract(["$10", "$20"], int)` joins the text with a newline and processes one document. `ai.extract.map(["$10", "$20"], int)` processes two documents independently.
 
+Repeated strings and groups of strings keep their positions in the result, even when the client reuses a model response. If you supply versioned sources, give each one a unique ID within the batch so citations identify a single document.
+
 [Enrichment](/start/decisions) takes records of the same input type. Every row sees the same extra context, so split batches by account before supplying customer correspondence.
 
 ## Concurrency and retries

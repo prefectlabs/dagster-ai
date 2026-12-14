@@ -1,73 +1,89 @@
-"""Bind the same batch implementation to client and module-level operations."""
+"""Bind a batch implementation to both single and mapped calls."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import is_dataclass
-from functools import update_wrapper, wraps
-from inspect import signature
-from typing import TypeVar, cast
+from functools import partial, update_wrapper, wraps
+from inspect import Parameter, Signature, signature
+from itertools import islice
+from typing import Any, Concatenate, Protocol, TypeVar, get_args, get_origin, overload
 
 from pydantic import BaseModel
 
-from .decisions import DecisionInput
 from .telemetry import count_rows, observed
 from .types import BudgetExceeded, ConfigurationError, InvalidResponse
 
 T = TypeVar("T")
+Item = TypeVar("Item", contravariant=True)
+Result = TypeVar("Result")
 
 
-def is_collection(values):
-    """Exclude scalar inputs that Python would silently iterate as fields or characters."""
-    return (
-        isinstance(values, Iterable)
-        and not isinstance(values, (str, bytes, bytearray, memoryview, Mapping, BaseModel))
-        and not is_dataclass(values)
-    )
+class Mapped(Protocol[Item, Result]):
+    """Default public types for an operation whose result has one fixed type."""
+
+    def __call__(self, inputs: Item, **kwargs) -> Result: ...
+    def map(self, inputs: Iterable[Item], **kwargs) -> list[Result]: ...
+
+
+def bounded(values, limit):
+    """Read at most one item beyond the row limit, even for streaming inputs."""
+    rows = list(islice(values, limit + 1))
+    if len(rows) > limit:
+        raise BudgetExceeded("row limit")
+    return rows
+
+
+def collection(values):
+    """Exclude scalars that Python would silently iterate as fields or characters."""
+    if (
+        not isinstance(values, Iterable)
+        or isinstance(values, (str, bytes, bytearray, memoryview, Mapping, BaseModel))
+        or is_dataclass(values)
+    ):
+        raise ConfigurationError("expected an iterable collection of inputs")
+    return values
 
 
 def _batch(values, ai):
-    """Read bounded inputs once. Multiple questions can refer to the same row."""
-    if not is_collection(values):
-        raise ConfigurationError("map expects an iterable of inputs")
-    rows = []
-    identities = set()
-    count = 0
-    questions = 0
-    for value in values:
-        if isinstance(value, DecisionInput):
-            if not isinstance(value.identity, str):
-                raise ConfigurationError("supply a string row identity")
-            # Even an empty evidence record costs two bytes. Bound streams
-            # that keep supplying questions for the same row.
-            questions += 1
-            if 2 * questions > ai.max_bytes:
-                raise BudgetExceeded("input limit")
-            if value.identity not in identities:
-                identities.add(value.identity)
-                count += 1
-        else:
-            count += 1
-        if count > ai.max_rows:
-            raise BudgetExceeded("row limit")
-        rows.append(value)
-    return rows, count
+    rows = bounded(values, ai.max_rows)
+    return rows, len(rows)
+
+
+def _signature(implementation, over, *, mapped):
+    """Show the public data shape to inspect.signature and notebook help."""
+    params = list(implementation.parameters.values())[1:]
+    data = implementation.parameters[over]
+    result = implementation.return_annotation
+    if get_origin(data.annotation) is list:
+        (item,) = get_args(data.annotation)
+        data = data.replace(annotation=Iterable[item] if mapped else item)
+    if mapped:
+        data = data.replace(default=Parameter.empty)
+    elif get_origin(result) is list:
+        (result,) = get_args(result)
+    else:
+        result = Signature.empty
+    return Signature([data if p.name == over else p for p in params], return_annotation=result)
 
 
 class Operation:
     """Descriptor for a function that takes a batch and returns one result per input."""
 
-    def __init__(self, fn, over, many):
-        self.signature = signature(fn)
-        self.over = over or list(self.signature.parameters)[1]
+    def __init__(self, fn, over, many, batch):
+        implementation = signature(fn)
+        over = over or list(implementation.parameters)[1]
+        self.single = _signature(implementation, over, mapped=False)
+        self.mapped = _signature(implementation, over, mapped=True)
 
         @observed
         @wraps(fn)
         def execute(ai, mapped, args, kwargs):
-            bound = self.signature.bind(ai, *args, **kwargs)
-            value = bound.arguments.get(self.over)
-            rows, count = _batch(value, ai) if mapped else ([value], 1)
-            bound.arguments[self.over] = rows
+            public = self.mapped if mapped else self.single
+            bound = public.bind(*args, **kwargs)
+            value = bound.arguments.get(over)
+            rows, count = batch(collection(value), ai) if mapped else ([value], 1)
+            bound.arguments[over] = rows
             count_rows(count, 0)
-            results = fn(*bound.args, **bound.kwargs)
+            results = fn(ai, *bound.args, **bound.kwargs)
             if len(results) != len(rows):
                 raise InvalidResponse("expected one result per input")
             count_rows(count, sum(map(len, results)) if many else len(results))
@@ -85,32 +101,45 @@ class _BoundOperation:
         self.client = client
         self.owner = owner
         update_wrapper(self, operation.execute)
-        sig = operation.signature
-        self.__signature__ = sig.replace(parameters=list(sig.parameters.values())[1:])
+        self.__signature__ = operation.single
 
-    def _run(self, mapped, args, kwargs):
+    def _run(self, mapped, /, *args, **kwargs):
         ai = self.client
         if ai is None:
-            # Standalone calls share one client across the whole map. Explicit
-            # operation options (such as threshold) still belong to the operation.
+            # Standalone calls use one client for the entire operation.
             settings = self.owner.model_fields.keys() - self.__signature__.parameters.keys()
             ai = self.owner(**{k: kwargs.pop(k) for k in list(kwargs) if k in settings})
         return self.operation.execute(ai, mapped, args, kwargs)
 
     def __call__(self, *args, **kwargs):
-        return self._run(False, args, kwargs)
+        return self._run(False, *args, **kwargs)
 
-    def map(self, *args, **kwargs):
+    @property
+    def map(self):
         """Run independently on each input, preserving order and nested results."""
-        return self._run(True, args, kwargs)
+        mapped = partial(self._run, True)
+        mapped.__name__ = self.__name__ + ".map"
+        mapped.__doc__ = self.__doc__
+        mapped.__signature__ = self.operation.mapped
+        return mapped
 
 
+@overload
+def operation() -> Callable[
+    [Callable[Concatenate[Any, list[Item], ...], list[Result]]], Mapped[Item, Result]
+]: ...
+@overload
 def operation(
-    contract: Callable[..., T], *, over: str | None = None, many: bool = False
-) -> Callable[[Callable], T]:
-    """Expose one typed operation. By default the first argument is the data."""
+    contract: Callable[..., T],
+    *,
+    over: str | None = None,
+    many: bool = False,
+    batch: Callable = ...,
+) -> Callable[[Callable], T]: ...
+def operation(contract=None, *, over=None, many=False, batch=_batch):
+    """Infer simple input/result pairs or supply a contract for richer overloads."""
 
     def decorate(fn):
-        return cast(T, Operation(fn, over, many))
+        return Operation(fn, over, many, batch)
 
     return decorate

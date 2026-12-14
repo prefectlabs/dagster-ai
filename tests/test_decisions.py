@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field, replace
 
 import pytest
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, RootModel, computed_field
 
 from dagster_ai import (
     AI,
@@ -36,6 +36,17 @@ class Order:
     item: str
     count: int
     secret: str = field(default="private", repr=False)
+
+
+class ScopedModel(BaseModel):
+    account: str = Field(exclude=True)
+    item: str
+
+
+@dataclass
+class ScopedOrder:
+    account: str = field(repr=False)
+    item: str
 
 
 @pytest.fixture
@@ -85,6 +96,65 @@ def test_record_identity_uses_json_content_and_preserves_positions(judge):
     assert len(calls) == 3
 
 
+def test_mapping_roots_retain_fields_and_cache_identity(judge):
+    ai, calls = judge
+    root = RootModel[dict[str, str]]
+    rows = [root({"item": "tea"}), root({"item": "pen"})]
+    assert ai.decide.map(rows, QUESTION) == [True, False]
+    assert sorted(c.state["item"] for c in calls) == ["pen", "tea"]
+    assert ai.decide({"item": "pen"}, QUESTION) is False
+    assert ai.stats.hits == 1
+
+
+def test_non_mapping_root_requires_an_explicit_conversion(judge):
+    ai, calls = judge
+    with pytest.raises(ConfigurationError, match="mapping"):
+        ai.decide(RootModel[list[str]](["tea"]), QUESTION)
+    assert not calls
+
+
+@pytest.mark.parametrize("record", [ScopedModel, ScopedOrder])
+def test_excluded_accounts_are_checked_before_serialization(judge, record):
+    ai, calls = judge
+    scoped = ai.for_partition("alpha")
+    local = record(account="alpha", item="tea")
+    foreign = record(account="beta", item="tea")
+    with pytest.raises(ConfigurationError, match="account mismatch"):
+        scoped.decide.map([local, foreign], QUESTION)
+    assert not calls
+    assert scoped.decide(local, QUESTION)
+    assert calls[0].state == {"item": "tea"}
+    with pytest.raises(ConfigurationError, match="account mismatch"):
+        scoped.decide(foreign, QUESTION)
+    assert scoped.stats.hits == 0
+
+
+def test_one_decision_cannot_combine_accounts(judge):
+    ai, calls = judge
+    rows = [{"item": "tea", "account": "alpha"}, ScopedOrder("beta", "pen")]
+    with pytest.raises(ConfigurationError, match="account mismatch"):
+        ai.decide(rows, QUESTION)
+    assert not calls
+    assert ai.decide.map(rows, QUESTION) == [True, False]
+
+
+def test_an_excluded_account_still_partitions_predictions(judge):
+    ai, calls = judge
+    rows = [ScopedOrder("alpha", "tea"), ScopedOrder("beta", "tea")]
+    assert ai.decide.map(rows, QUESTION) == [True, True]
+    assert [r.state for r in calls] == [{"item": "tea"}] * 2
+    assert calls[0].key != calls[1].key
+    assert ai.decide(rows[1], QUESTION, details=True).cached
+
+
+def test_nested_model_accounts_are_checked_before_context_serialization(judge):
+    ai, calls = judge
+    local = ai.for_partition("alpha")
+    with pytest.raises(ConfigurationError, match="account mismatch"):
+        local.prompt(QUESTION, bool, context={"order": ScopedModel(account="beta", item="tea")})
+    assert not calls
+
+
 def test_module_record_shapes():
     row = {"evidence": "yes"}
     assert decide(row, QUESTION, decision_model=MODEL) is True
@@ -102,7 +172,17 @@ def test_numeric_evidence_retains_its_type(judge, scalar):
 
 
 @pytest.mark.parametrize(
-    "invalid", [None, b"bytes", object(), float("nan"), {1: True}, {"x": [object()]}, Order]
+    "invalid",
+    [
+        None,
+        b"bytes",
+        object(),
+        float("nan"),
+        {1: True},
+        RootModel[dict[int, str]]({1: "a"}),
+        {"x": [object()]},
+        Order,
+    ],
 )
 def test_unsupported_evidence_never_dispatches(judge, invalid):
     ai, calls = judge

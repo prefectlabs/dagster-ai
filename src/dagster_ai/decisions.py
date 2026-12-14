@@ -2,12 +2,13 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import Field, dataclass, fields, is_dataclass, replace
+from dataclasses import Field, fields, is_dataclass, replace
 from typing import Any, ClassVar, Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, RootModel
 from pydantic_core import PydanticSerializationError
 
+from .inputs import DecisionInput, input_account
 from .plan import Job
 from .types import BudgetExceeded, ConfigurationError, Source
 
@@ -20,36 +21,25 @@ _Item = str | int | float | Mapping[str, object] | BaseModel | _Dataclass
 Evidence = _Item | Sequence[_Item]
 
 
-@dataclass(frozen=True, kw_only=True)
-class DecisionInput:
-    """One question about an opaque row identity, with its projected evidence."""
-
-    identity: str
-    field: str
-    revision: str
-    question: str
-    evidence: Mapping[str, object]
-
-
-def _json(value, account):
+def _json(value):
     """Snapshot JSON values without coercing keys or invoking arbitrary __str__ methods."""
     if isinstance(value, Mapping):
         if any(type(key) is not str for key in value):
             raise ConfigurationError("decision evidence requires string keys")
-        if account and value.get("account") and value["account"] != account:
-            raise ConfigurationError("account mismatch")
-        return {key: _json(child, account) for key, child in value.items()}
+        return {key: _json(child) for key, child in value.items()}
     if isinstance(value, (tuple, list)):
-        return [_json(child, account) for child in value]
+        return [_json(child) for child in value]
     if value is None or type(value) in (str, int, float, bool):
         return value
     raise ConfigurationError("expected JSON decision evidence")
 
 
-def _record(value, account):
-    if isinstance(value, DecisionInput):
-        raise ConfigurationError("supply each DecisionInput separately with .map()")
-    if isinstance(value, BaseModel):
+def _record(value):
+    if isinstance(value, RootModel):
+        if not isinstance(value.root, Mapping):
+            raise ConfigurationError("expected a mapping root for decision evidence")
+        value = value.root
+    elif isinstance(value, BaseModel):
         value = value.model_dump(mode="json", by_alias=False, include=set(type(value).model_fields))
     elif is_dataclass(value) and not isinstance(value, type):
         value = {
@@ -59,7 +49,7 @@ def _record(value, account):
         }
     if not isinstance(value, Mapping):
         raise ConfigurationError("expected a record with JSON fields")
-    return _json(value, account)
+    return _json(value)
 
 
 def _evidence(ai, value):
@@ -71,6 +61,7 @@ def _evidence(ai, value):
             [source.account, source.id, source.version],
             len(source.text.encode()),
         )
+    account = input_account(value, ai.account)
     versions = []
     try:
         if isinstance(value, (list, tuple)):
@@ -83,16 +74,17 @@ def _evidence(ai, value):
                 elif type(item) in (int, float, bool, str):
                     items.append(item)
                 else:
-                    items.append(_record(item, ai.account))
+                    items.append(_record(item))
             if len({v[1] for v in versions}) > 1:
                 raise ConfigurationError("account mismatch")
             state = {"items": items}
         elif type(value) in (int, float, bool):
             state = {"value": value}
         else:
-            state = _record(value, ai.account)
+            state = _record(value)
+        account = input_account(state, account)
         size = len(json.dumps(state, ensure_ascii=False, allow_nan=False).encode())
-        return state, ["record", versions], size
+        return state, ["record", account, versions], size
     except (PydanticSerializationError, TypeError, ValueError, RecursionError):
         raise ConfigurationError("expected JSON decision evidence") from None
 
@@ -130,6 +122,32 @@ def _field_step(ai, base, item):
         fallback=setting(ai.fallbacks, base.fallback),
     )
     return step, setting(ai.field_inputs)
+
+
+def decision_batch(values, ai):
+    """Read bounded inputs once. Multiple questions can refer to the same row."""
+    rows = []
+    identities = set()
+    count = 0
+    questions = 0
+    for value in values:
+        if isinstance(value, DecisionInput):
+            if not isinstance(value.identity, str):
+                raise ConfigurationError("supply a string row identity")
+            # Even an empty evidence record costs two bytes. Bound streams
+            # that keep supplying questions for the same row.
+            questions += 1
+            if 2 * questions > ai.max_bytes:
+                raise BudgetExceeded("input limit")
+            if value.identity not in identities:
+                identities.add(value.identity)
+                count += 1
+        else:
+            count += 1
+        if count > ai.max_rows:
+            raise BudgetExceeded("row limit")
+        rows.append(value)
+    return rows, count
 
 
 def decision_jobs(ai, inputs, base, retry_uncertain):

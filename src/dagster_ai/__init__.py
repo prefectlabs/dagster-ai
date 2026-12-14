@@ -14,7 +14,7 @@ from .components.prompt import PromptComponent
 from .components.redact import RedactComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
-from .decisions import DecisionInput
+from .inputs import DecisionInput
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
 from .retrieval import Passage, pack, retrieve
 from .telemetry import metadata_for

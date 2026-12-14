@@ -13,9 +13,10 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
 
 from . import signatures
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .decisions import DecisionInput, decision_jobs
+from .decisions import decision_batch, decision_jobs
 from .fixtures import fixtures
-from .operations import Operation, is_collection, operation
+from .inputs import DecisionInput, input_account
+from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
@@ -57,15 +58,6 @@ def criteria(question, instructions, inputs=(), default=""):
     if question is None and not any(isinstance(item, DecisionInput) for item in inputs):
         question = default
     return "\n".join(x for x in (question, instructions) if x)
-
-
-def bounded(items, limit):
-    if not is_collection(items):
-        raise ConfigurationError("expected a collection of sources")
-    rows = list(islice(items, limit + 1))
-    if len(rows) > limit:
-        raise BudgetExceeded("row limit")
-    return rows
 
 
 def chunk(inputs: Input | Iterable[Source], *, size: int = 512) -> list[Chunk]:
@@ -302,7 +294,7 @@ class AI(dg.ConfigurableResource):
 
     def _sources(self, inputs, *, strict=False):
         one = isinstance(inputs, (Source, str))
-        rows = [inputs] if one else bounded(inputs, self.max_rows)
+        rows = [inputs] if one else bounded(collection(inputs), self.max_rows)
         if strict and not one and any(not isinstance(s, Source) for s in rows):
             raise ConfigurationError("collections require versioned sources")
         sources = [
@@ -454,7 +446,7 @@ class AI(dg.ConfigurableResource):
 
         return [restore(v) for v in answers]
 
-    @operation(signatures.Decide)
+    @operation(signatures.Decide, batch=decision_batch)
     def decide(
         self,
         inputs,
@@ -467,7 +459,7 @@ class AI(dg.ConfigurableResource):
         fallback="",
         threshold=None,
         retry_uncertain=None,
-        **kw,
+        on_error="raise",
     ):
         """Return a Boolean. With nullable=True, abstentions and uncertain answers return None."""
         return self._direct(
@@ -480,10 +472,10 @@ class AI(dg.ConfigurableResource):
             fallback=fallback,
             threshold=threshold,
             retry_uncertain=retry_uncertain,
-            **kw,
+            on_error=on_error,
         )
 
-    @operation(signatures.Classify)
+    @operation(signatures.Classify, batch=decision_batch)
     def classify(
         self,
         inputs,
@@ -499,7 +491,7 @@ class AI(dg.ConfigurableResource):
         fallback="",
         min_confidence=None,
         retry_uncertain=None,
-        **kw,
+        on_error="raise",
     ):
         """Select one supplied choice, or use bool for a yes-or-no decision."""
         if choices is bool:
@@ -515,7 +507,7 @@ class AI(dg.ConfigurableResource):
                 nullable=nullable,
                 details=details,
                 retry_uncertain=retry_uncertain,
-                **kw,
+                on_error=on_error,
             )
         if threshold is not None:
             raise ConfigurationError("use min_confidence for a categorical classification")
@@ -531,10 +523,10 @@ class AI(dg.ConfigurableResource):
             fallback=fallback,
             min_confidence=min_confidence,
             retry_uncertain=retry_uncertain,
-            **kw,
+            on_error=on_error,
         )
 
-    @operation(signatures.Label)
+    @operation(signatures.Label, batch=decision_batch)
     def label(
         self,
         inputs,
@@ -548,7 +540,7 @@ class AI(dg.ConfigurableResource):
         fallback="",
         threshold=None,
         retry_uncertain=None,
-        **kw,
+        on_error="raise",
     ):
         """Return every applicable label in vocabulary order, including an empty list."""
         return self._choose(
@@ -562,10 +554,10 @@ class AI(dg.ConfigurableResource):
             fallback=fallback,
             threshold=threshold,
             retry_uncertain=retry_uncertain,
-            **kw,
+            on_error=on_error,
         )
 
-    @operation(signatures.Score)
+    @operation(signatures.Score, batch=decision_batch)
     def score(
         self,
         inputs,
@@ -578,7 +570,7 @@ class AI(dg.ConfigurableResource):
         fallback="",
         min_confidence=None,
         retry_uncertain=None,
-        **kw,
+        on_error="raise",
     ):
         """Return the expected score over ordered levels starting at zero."""
         levels = vocabulary(levels)
@@ -594,11 +586,13 @@ class AI(dg.ConfigurableResource):
             fallback=fallback,
             min_confidence=min_confidence,
             retry_uncertain=retry_uncertain,
-            **kw,
+            on_error=on_error,
         )
 
-    @operation(signatures.Embed)
-    def embed(self, inputs, *, model=None, input_type="document"):
+    @operation()
+    def embed(
+        self, inputs: list[Input | Chunk], *, model=None, input_type="document"
+    ) -> list[Vector]:
         if input_type not in ("document", "query"):
             raise ConfigurationError("input_type must be document or query")
         name = model or self.embedding_model
@@ -749,21 +743,23 @@ class AI(dg.ConfigurableResource):
         # A versioned collection is one result, with separate citation coordinates per source.
         documents = []
         sizes = []
+        explicit_ids = set()
         for item in inputs:
-            if isinstance(item, (str, Source)):
-                group = [item]
-            elif isinstance(item, (list, tuple)) and item and all(isinstance(x, str) for x in item):
+            if isinstance(item, str) or (
+                isinstance(item, (list, tuple)) and item and all(isinstance(x, str) for x in item)
+            ):
                 group = [self._document(item)]
             else:
                 group = self._sources(item, strict=True)
+                for source in group:
+                    if source.id in explicit_ids:
+                        raise ConfigurationError("duplicate sources")
+                    explicit_ids.add(source.id)
             documents.extend(group)
             sizes.append(len(group))
             if len(documents) > self.max_rows:
                 raise BudgetExceeded("row limit")
         sources = self._sources(documents)
-        versioned = [s for s in documents if isinstance(s, Source)]
-        if len({s.id for s in versioned}) != len(versioned):
-            raise ConfigurationError("duplicate sources")
         if len({s.account for s in sources}) > 1:
             raise ConfigurationError("use a separate batch for each account")
         batches = [({"text": s.text}, [s.account, s.id, s.version], s) for s in sources]
@@ -958,8 +954,10 @@ class AI(dg.ConfigurableResource):
         plan.instruction = f"Return {count}.\n{prompt}"
         return self._structured(plan, inputs, many=many, prompting=True)
 
-    @operation(signatures.Summarize)
-    def summarize(self, inputs, *, instructions="", model=None):
+    @operation()
+    def summarize(
+        self, inputs: list[signatures.Document], *, instructions="", model=None
+    ) -> list[str]:
         """Write one summary per input with an explicit language model."""
         return self.cast.map(
             inputs,
@@ -991,21 +989,11 @@ class AI(dg.ConfigurableResource):
             self, output, base, instructions=instructions, **generation_options(model, kwargs)
         )
         sources = self._sources(context, strict=True)
+        account = input_account([sources, records], self.account)
         rows = [item.model_dump(mode="json") for item in records]
         if any(set(row) != set(base.model_fields) for row in rows):
             raise ConfigurationError("input must contain only the declared fields")
-        accounts = {s.account for s in sources if s.account}
-        if self.account:
-            accounts.add(self.account)
-        for item in records:
-            for name in base.model_fields:
-                value = getattr(item, name)
-                if isinstance(value, (Source, Citation)) and value.account:
-                    accounts.add(value.account)
-            if isinstance(getattr(item, "account", None), str) and item.account:
-                accounts.add(item.account)
-        if len(accounts) > 1:
-            raise ConfigurationError("account mismatch")
+        account = input_account(rows, account)
         if sum(len(str(r).encode()) for r in rows) > self.max_bytes:
             raise BudgetExceeded("input limit")
 
@@ -1015,7 +1003,7 @@ class AI(dg.ConfigurableResource):
                 for v in (getattr(item, k) for k in base.model_fields)
                 if isinstance(v, Citation)
             ]
-            return [row.get("id"), row.get("version"), sorted(accounts), sources]
+            return [row.get("id"), row.get("version"), [account] if account else [], sources]
 
         inputs = [(row, identity(item, row), None) for item, row in zip(records, rows, strict=True)]
         groups = self._generate(plan, inputs)

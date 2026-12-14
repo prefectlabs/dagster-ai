@@ -47,7 +47,9 @@ True
 [True]
 ```
 
-Choose the fields you want to send. Mappings take string keys and JSON values. For Pydantic, the client requests a JSON dump of the declared fields by name, respecting serialization exclusions. For dataclasses it uses public constructor fields with `repr=True`. To send a subset, pass a mapping containing just those fields. Approving a field includes its nested contents.
+Choose the fields you want to send. Mappings take string keys and JSON values. Pydantic models send their declared fields by name, respecting serialization exclusions. A Pydantic `RootModel` must wrap a mapping with the same string keys and JSON values. Convert other roots explicitly. Dataclasses send public constructor fields with `repr=True`.
+
+To send a subset, pass a mapping containing just those fields. Approving a field includes its nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, including any `account` field you exclude from the evidence.
 
 Text and [sources](/modeling/sources) send just `{"text": ...}`. Booleans, integers and finite floats send `{"value": ...}`. A list or tuple passed as one input sends `{"items": [...]}`. Convert other objects explicitly. For an [external model](/operations/configuration), approve record or numeric fields on the client with `field_inputs={"decide": ["speaker", "evidence"]}` or `field_inputs={"decide": ["value"]}`. Approve `items` for a whole collection. [Classify](/functions/classify), [label](/functions/label) and [score](/functions/score) take the same inputs and use their own operation names for approvals.
 
@@ -112,7 +114,7 @@ row-a True None
 
 As with a shared question, the default result is a list of Booleans. With `details=True`, each result is a `Decision[bool]` in input order. Inspect `model`, `configured_revision`, `reported_revision` and `cached` to see who answered. An empty reported revision means the adapter supplied none. An abstention has `value=None` and a `reason`. With `on_error="record"`, a failed inference has `value=None` and an `error` code such as `TransientError`, without the provider message. Configuration, redaction and budget failures always raise.
 
-Keep the row identity stable within its dataset and partition. Change `revision` when the rule changes. Both participate in the [cache key](/operations/provenance#cache-invalidation) along with the field, question, evidence and client scope. Only the question and evidence go to the provider.
+Keep the row identity stable within its dataset and partition. Change `revision` when the rule changes. Both participate in the [cache key](/operations/provenance#cache-invalidation) along with the field, question, evidence and client scope. Only the question and evidence go to the provider. If you need the same data in a prompt or another record, pass `item.evidence`. Nesting a `DecisionInput` inside other data raises `ConfigurationError` to protect its local metadata.
 
 Set `field_models`, `fallbacks` and `field_inputs` by field path. A fully qualified path such as `support.Reply.deadline` takes precedence over `Reply.deadline`. Every external route needs approval for all supplied fields, including fallback routes and cache hits. A wider grant never adds evidence. A conflicting `questions` setting raises before dispatch.
 

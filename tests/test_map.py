@@ -1,12 +1,15 @@
 """A call describes one task. Mapping adds one ordered outer list."""
 
+from collections.abc import Iterable
 from dataclasses import replace
+from inspect import Parameter, signature
 
 import pytest
 from pydantic import BaseModel, Field
 
 import dagster_ai as dai
 from dagster_ai import AI, BudgetExceeded, ConfigurationError, DecisionAdapter, DecisionInput, Reply
+from dagster_ai.operations import operation
 
 MODEL = "fixture:decisions-v1"
 WRITER = "fixture:text-v1"
@@ -19,6 +22,27 @@ class Message(BaseModel):
 
 class Reviewed(Message):
     agreed: bool = Field(description="Agreed?")
+
+
+def test_one_declaration_supplies_both_call_shapes():
+    class Client(AI):
+        @operation()
+        def lengths(self, inputs: list[str]) -> list[int]:
+            return [len(s) for s in inputs]
+
+    for op in (Client.lengths, Client().lengths):
+        assert op("one") == 3
+        assert op.map(iter(["one", "four"])) == [3, 4]
+        assert signature(op).parameters["inputs"].annotation is str
+        assert signature(op).return_annotation is int
+        assert signature(op.map).parameters["inputs"].annotation == Iterable[str]
+        assert signature(op.map).return_annotation == list[int]
+
+
+def test_mapped_signatures_show_shared_options_and_require_context():
+    assert signature(dai.decide.map).parameters["on_error"].default == "raise"
+    assert signature(AI().prompt).parameters["context"].default is None
+    assert signature(AI().prompt.map).parameters["context"].default is Parameter.empty
 
 
 @pytest.mark.parametrize(
@@ -103,6 +127,25 @@ def test_extract_map_keeps_groups_for_repeated_inputs():
     assert amounts == [[10], [20], [10]]
     assert ai.stats.calls == 3
     assert amounts[0] is not amounts[2]
+
+
+def test_extract_map_reuses_repeated_groups_of_strings():
+    ai = AI(**SETTINGS)
+    group = ["$10", "$20"]
+    amounts = ai.extract.map([group, ["none"], group], int, instructions="All numbers")
+    assert amounts == [[10, 20], [], [10, 20]]
+    assert amounts[0] is not amounts[2]
+    assert ai.stats.calls == 2
+    assert ai.extract(group, int, instructions="All numbers") == [10, 20]
+    assert ai.stats.hits == 1
+
+
+def test_extract_still_rejects_duplicate_explicit_source_ids():
+    ai = AI(**SETTINGS)
+    source = dai.Source(id="x", version="1", text="$10")
+    with pytest.raises(ConfigurationError, match="duplicate sources"):
+        ai.extract.map([source, source.model_copy(update={"version": "2"})], int)
+    assert ai.stats.calls == 0
 
 
 @pytest.mark.parametrize("invalid", [{}, {"document": "text"}, Message(text="text"), 5])

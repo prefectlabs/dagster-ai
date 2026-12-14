@@ -5,6 +5,7 @@ from threading import Event
 
 import dagster as dg
 import pytest
+from pydantic import BaseModel
 
 from dagster_ai import (
     AI,
@@ -386,4 +387,25 @@ def test_mapped_context_never_serializes_decision_identity():
     ai = AI(llm="fixture:text-v1")
     with pytest.raises(ConfigurationError, match="evidence"):
         ai.prompt.map("Write a title", context=[MEAL.evidence, MEAL])
+    assert ai.stats.calls == 0
+
+
+class Review(BaseModel):
+    check: DecisionInput
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        lambda ai: ai.prompt("Write a title", context=[MEAL]),
+        lambda ai: ai.prompt.map("Write a title", context=["good", {"row": MEAL}]),
+        lambda ai: ai.generate(int, context=Review(check=MEAL)),
+        lambda ai: ai.decide(Review(check=MEAL), BUSINESS),
+        lambda ai: ai.decide.map([{"item": "tea"}, Review(check=MEAL)], BUSINESS),
+    ],
+)
+def test_nested_decisions_never_send_local_metadata(run):
+    ai = AI(llm="fixture:text-v1", decision_model="fixture:decisions-v1")
+    with pytest.raises(ConfigurationError, match="evidence"):
+        run(ai)
     assert ai.stats.calls == 0
