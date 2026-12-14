@@ -3,7 +3,7 @@
 import math
 import re
 
-from .adapters import DecisionAdapter, Embedder, Generator
+from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .types import Reply, digest
 
 
@@ -212,10 +212,46 @@ class TicketEmbedder(Embedder):
         return Reply(key=request.key, value=values, tokens=0)
 
 
+class Specialists(Adapter):
+    """Offline examples. The locator uses literal matches and the ranker counts shared words."""
+
+    capabilities = frozenset({"locate", "estimate", "rerank", "parse", "box", "segment", "track"})
+
+    def invoke(self, request):
+        q = request.question
+        state = request.state
+        mask = {"width": 2, "height": 1, "runs": [[0, 1]]}
+        value: object
+        if request.operation == "locate":
+            value = [
+                {"start": m.start(), "end": m.end(), "text": m.group()}
+                for m in re.finditer(re.escape(q), state["text"], re.IGNORECASE)
+            ]
+        elif request.operation == "rerank":
+            words = set(q.lower().split())
+            scored = [
+                {"score": float(len(words.intersection(s.lower().split()))), "index": i}
+                for i, s in enumerate(state["documents"])
+            ]
+            value = sorted(scored, key=lambda r: -r["score"])[: state["k"]]
+        elif request.operation == "parse":
+            value = [{"index": 0, "markdown": "Payment terms: Net 30."}]
+        elif request.operation == "estimate":
+            value = {"p10": 21.0, "median": 30.0, "p90": 38.0}
+        elif request.operation == "box":
+            value = {"left": 0.0, "top": 0.0, "right": 0.5, "bottom": 1.0}
+        elif request.operation == "segment":
+            value = [mask]
+        else:
+            value = [{"id": 1, "frames": [mask for _ in state["frames"]]}]
+        return Reply(key=request.key, value=value, tokens=0)
+
+
 def fixtures():
     return {"test": OfflineModels("test")} | {
         "fixture:" + name: cls(name, 0.0)
         for cls, names in (
+            (Specialists, ["specialists-v1"]),
             (PrivateSpans, ["pii-v1"]),
             (Discounts, ["discounts-v1"]),
             (Tasks, ["tasks-v1"]),

@@ -9,9 +9,9 @@ from threading import RLock
 from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin
 
 import dagster as dg
-from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_validator
 
-from . import signatures
+from . import signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .decisions import decision_batch, decision_jobs
 from .fixtures import fixtures
@@ -20,7 +20,9 @@ from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
+from .routing import OPERATIONS, SPECIALISTS, choose, supports
 from .runtime import Runtime
+from .specialists import Document, Estimate, Image, Mask, Track
 from .telemetry import record_redactions
 from .types import (
     BudgetExceeded,
@@ -130,6 +132,8 @@ class AI(dg.ConfigurableResource):
                 kinds = {"AI", *(kinds or ())}
             return dg.asset(compute_fn, kinds=kinds, **kwargs)
 
+    models: list[str] = []
+    operation_models: dict[str, str] = {}
     llm: str = ""
     generator: str = ""
     decision_model: str = ""
@@ -163,6 +167,13 @@ class AI(dg.ConfigurableResource):
     _runtime: Runtime | None = PrivateAttr(default=None)
     _bindings: dict[str, Adapter] = PrivateAttr(default_factory=dict)
 
+    @field_validator("models", mode="before")
+    @classmethod
+    def ordered_models(cls, value):
+        if isinstance(value, (set, frozenset)):
+            raise ValueError("supply models in priority order")
+        return value
+
     def for_partition(self, account: str):
         if self.account and self.account != account:
             raise ConfigurationError("account mismatch")
@@ -193,27 +204,39 @@ class AI(dg.ConfigurableResource):
     def adapters(self) -> dict[str, Adapter]:
         return {}
 
-    def route(self, name, operation, field):
+    def _adapters(self) -> dict[str, Adapter]:
+        unknown = self.operation_models.keys() - OPERATIONS
+        if unknown:
+            raise ConfigurationError(f"unknown operation_models keys: {sorted(unknown)}")
+        if any(not name.strip() for name in (*self.models, *self.operation_models.values())):
+            raise ConfigurationError("expected nonempty model IDs")
         if not self._bindings:
             custom = self.adapters()
             if any(k.startswith("fixture:") for k in custom):
                 raise ConfigurationError("reserved fixture name")
             self._bindings = {**fixtures(), **custom}
-        adapter = self._bindings.get(name)
+        return self._bindings
+
+    def route(self, name, operation, field):
+        adapter = self._adapters().get(name)
         role = {"generate": Generator, "embed": Embedder}.get(operation, DecisionAdapter)
         if adapter is None and name and not name.startswith("fixture:"):
             if not self.allow_external or name not in self.allowed_models:
                 raise ConfigurationError(f"{field}: provider denied or unregistered model {name}")
-            from .providers import resolve
+            from .backends import native
 
-            adapter = resolve(name, role, field)
-        if (
-            not isinstance(adapter, role)
-            or operation not in adapter.capabilities
-            or (role is DecisionAdapter and isinstance(adapter, (Generator, Embedder)))
-        ):
+            adapter = native(name, operation)
+            if adapter is None and operation not in SPECIALISTS:
+                from .providers import resolve
+
+                adapter = resolve(name, role, field)
+        if adapter is None or not supports(adapter, operation):
+            required = {"locate": "locate exact text spans", "box": "locate an image box"}.get(
+                operation, operation
+            )
             raise ConfigurationError(
-                f"{field}: missing {operation} capability on {name or 'unconfigured model'}"
+                f"{field}: missing {required} capability on {name or 'unconfigured model'}. "
+                "Choose a compatible model=."
             )
         if (self.allowed_models and name not in self.allowed_models) or (
             adapter.external and (not self.allow_external or name not in self.allowed_models)
@@ -269,18 +292,20 @@ class AI(dg.ConfigurableResource):
         return self.runtime.store.get("current", output.__module__ + "." + output.__qualname__)
 
     def plan(self, output: type[V], base: type[BaseModel] | None = None, **kwargs):
-        plan = compile_plan(self, output, base, **generation_options(None, kwargs))
+        plan = compile_plan(
+            self, output, base, **generation_options(kwargs.pop("model", None), kwargs)
+        )
         entries = []
-        if plan.generated:
+        for part in plan.fact_plans():
             entries.append(
                 dict(
                     stage=0,
-                    question=plan.instruction,
-                    operation="generate",
-                    model=plan.generator,
-                    revision=self.route(plan.generator, "generate", "facts").revision,
+                    question=part.instruction,
+                    operation=part.work,
+                    model=part.generator,
+                    revision=self.route(part.generator, part.work, "facts").revision,
                     inputs=["text"] if base is None else sorted(base.model_fields),
-                    schema=plan.generated.model_json_schema(),
+                    schema=part.schema,
                 )
             )
         for step in plan.steps:
@@ -398,14 +423,14 @@ class AI(dg.ConfigurableResource):
         step = Step(
             op,
             op,
-            model or self.decision_model,
+            "",
             (),
             question,
             options,
             nullable=nullable,
             fallback=fallback,
         )
-        jobs = list(decision_jobs(self, inputs, step, retry_uncertain))
+        jobs = list(decision_jobs(self, inputs, step, retry_uncertain, model=model))
         results = self.runtime.run(
             jobs,
             details=details,
@@ -501,7 +526,7 @@ class AI(dg.ConfigurableResource):
                 inputs,
                 "decide",
                 criteria(question, instructions),
-                model=model,
+                model=model or self.operation_models.get("classify"),
                 fallback=fallback,
                 threshold=threshold,
                 nullable=nullable,
@@ -595,7 +620,7 @@ class AI(dg.ConfigurableResource):
     ) -> list[Vector]:
         if input_type not in ("document", "query"):
             raise ConfigurationError("input_type must be document or query")
-        name = model or self.embedding_model
+        name, _ = choose(self, "embed", model)
         sources = self._sources([x.source if isinstance(x, Chunk) else x for x in inputs])
         step = Step("embed", "embed", name, ("text",), input_type)
         jobs = []
@@ -634,7 +659,7 @@ class AI(dg.ConfigurableResource):
             raise InvalidResponse("inconsistent embedding spaces or dimensions")
         return result
 
-    def _generation_job(self, plan, state, identity, source, *, schema, many):
+    def _generation_job(self, plan, state, identity, source, *, many):
         def validate(rows):
             try:
                 parsed = plan.generated.model_validate({"records": rows}).model_dump(mode="json")[
@@ -660,14 +685,27 @@ class AI(dg.ConfigurableResource):
                     raise Unresolved("missing source evidence")
             return parsed
 
-        return Job(plan.generation_step(state), state, identity, schema, validate)
+        return Job(plan.generation_step(state), state, identity, plan.schema, validate)
 
     def _generate(self, plan, inputs, *, many=False):
         if not plan.generated:
             return [[{}] for _ in inputs]
-        schema = plan.generated.model_json_schema()
-        jobs = (self._generation_job(plan, *args, schema=schema, many=many) for args in inputs)
-        return self.runtime.run(jobs)
+        parts = plan.fact_plans()
+        results = self.runtime.run(
+            self._generation_job(part, *args, many=many) for args in inputs for part in parts
+        )
+        if len(parts) == 1:
+            return results
+        # Only a one-to-one cast can split fields between independent producers.
+        combined = []
+        rows = iter(results)
+        for _ in inputs:
+            record = {}
+            for _ in parts:
+                (fields,) = next(rows)
+                record.update(fields)
+            combined.append([record])
+        return combined
 
     def _assemble(self, plan, entries, context=None, resolver=None, *, prompt_texts=None):
         if len(entries) > self.max_rows:
@@ -730,16 +768,7 @@ class AI(dg.ConfigurableResource):
             items.append(plan.convert(item))
         return items
 
-    @operation(signatures.Extract, many=True)
-    def extract(self, inputs, output=str, *, instructions="", model=None, **kwargs) -> list:
-        """Find all matches in a document or a collection of versioned sources."""
-        plan = compile_plan(
-            self,
-            output,
-            casting=False,
-            instructions=instructions,
-            **generation_options(model, kwargs),
-        )
+    def _source_groups(self, inputs):
         # A versioned collection is one result, with separate citation coordinates per source.
         documents = []
         sizes = []
@@ -762,6 +791,84 @@ class AI(dg.ConfigurableResource):
         sources = self._sources(documents)
         if len({s.account for s in sources}) > 1:
             raise ConfigurationError("use a separate batch for each account")
+        return sources, sizes
+
+    @operation(signatures.Locate)
+    def locate(self, inputs, description, *, model=None):
+        """Locate exact text spans in a document or a bounding box in an image."""
+        if all(isinstance(item, Image) for item in inputs):
+            return self.runtime.run(
+                specialists.box(self, image, description, model) for image in inputs
+            )
+        sources, sizes = self._source_groups(inputs)
+        results = self.runtime.run(
+            specialists.spans(self, source, description, model) for source in sources
+        )
+        if sum(map(len, results)) > self.max_rows:
+            raise BudgetExceeded("span limit")
+        groups = iter(results)
+        return [
+            [citation for spans in islice(groups, size) for citation in spans] for size in sizes
+        ]
+
+    @operation(signatures.Rerank, many=True)
+    def rerank(self, inputs, *, query, k=None, details=False, model=None):
+        """Sort each candidate set by relevance to the query."""
+        return specialists.rerank(self, inputs, query, k, details, model)
+
+    @operation(signatures.EstimateQuantity)
+    def estimate(
+        self, inputs: list[signatures.Document], question: str, *, bounds, model=None
+    ) -> list[Estimate]:
+        """Predict the 10th, 50th and 90th percentiles of a bounded quantity."""
+        sources = self._sources([self._document(item) for item in inputs])
+        return self.runtime.run(
+            specialists.estimate(self, source, question, bounds, model) for source in sources
+        )
+
+    @operation()
+    def forecast(
+        self, history: list[Iterable[float]], *, horizon: int, model: str | None = None
+    ) -> list[list[float]]:
+        """Predict the next horizon values of an evenly spaced series."""
+        return self.runtime.run(
+            specialists.forecast(self, series, horizon, model) for series in history
+        )
+
+    @operation()
+    def parse(self, pdf: list[bytes], *, model: str | None = None) -> list[Document]:
+        """Read a PDF into ordered pages and a versioned text source."""
+        return self.runtime.run(specialists.parse(self, data, model) for data in pdf)
+
+    @operation(signatures.Segment, many=True)
+    def segment(
+        self, image: list[Image], description: str, *, model: str | None = None
+    ) -> list[list[Mask]]:
+        """Find the foreground pixels of each matching object."""
+        return self.runtime.run(
+            specialists.vision(self, item, description, model, track=False) for item in image
+        )
+
+    @operation(signatures.TrackObjects, many=True)
+    def track(
+        self, frames: list[Iterable[Image]], description: str, *, model: str | None = None
+    ) -> list[list[Track]]:
+        """Follow matching objects through a sequence of frames."""
+        return self.runtime.run(
+            specialists.vision(self, video, description, model, track=True) for video in frames
+        )
+
+    @operation(signatures.Extract, many=True)
+    def extract(self, inputs, output=str, *, instructions="", model=None, **kwargs) -> list:
+        """Find all matches in a document or a collection of versioned sources."""
+        plan = compile_plan(
+            self,
+            output,
+            casting=False,
+            instructions=instructions,
+            **generation_options(model, kwargs),
+        )
+        sources, sizes = self._source_groups(inputs)
         batches = [({"text": s.text}, [s.account, s.id, s.version], s) for s in sources]
         groups = self._generate(plan, batches)
         entries: list[tuple[dict, list, dict]] = []
@@ -803,6 +910,24 @@ class AI(dg.ConfigurableResource):
         lengths = iter(map(len, groups))
         return [list(islice(results, sum(islice(lengths, size)))) for size in sizes]
 
+    def _closed_value(self, inputs, item, *, many, nullable, instructions, verb, model, **kwargs):
+        """Cast and prompt share decision semantics but have independent model defaults."""
+        if nullable:
+            if many:
+                raise ConfigurationError("use a required list of labels")
+            kwargs["nullable"] = True
+        decision_model = kwargs.pop("decision_model", None)
+        if kwargs.pop("details", False):
+            raise ConfigurationError("use the decision operation for answer details")
+        if model and decision_model:
+            raise ConfigurationError("specify a single decision model")
+        kwargs["model"] = model or decision_model or self.operation_models.get(verb)
+        if item is bool:
+            return self.decide.map(inputs, instructions or "Is the input affirmative?", **kwargs)
+        if many:
+            return self.label.map(inputs, item, instructions=instructions, **kwargs)
+        return self.classify.map(inputs, item, instructions=instructions, **kwargs)
+
     @operation(signatures.Cast)
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
@@ -812,23 +937,16 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("specify the list item type")
         item = get_args(target)[0] if many else target
         if target is bool or finite(item):
-            if nullable:
-                if many:
-                    raise ConfigurationError("use a required list of labels")
-                kwargs["nullable"] = True
-            decision_model = kwargs.pop("decision_model", None)
-            if kwargs.pop("details", False):
-                raise ConfigurationError("use the decision operation for answer details")
-            if model and decision_model:
-                raise ConfigurationError("specify a single decision model")
-            kwargs["model"] = model or decision_model
-            if target is bool:
-                return self.decide.map(
-                    inputs, instructions or "Is the input affirmative?", **kwargs
-                )
-            if many:
-                return self.label.map(inputs, item, instructions=instructions, **kwargs)
-            return self.classify.map(inputs, target, instructions=instructions, **kwargs)
+            return self._closed_value(
+                inputs,
+                item,
+                many=many,
+                nullable=nullable,
+                instructions=instructions,
+                verb="cast",
+                model=model,
+                **kwargs,
+            )
         if nullable:
             raise ConfigurationError("only Boolean and categorical answers can abstain")
         plan = compile_plan(
@@ -917,9 +1035,7 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("supply a nonempty prompt")
         sources, inputs = self._contexts(context)
         if result_type is str:
-            step = Step(
-                "generate", "generate", model or self.llm or self.generator, ("text",), prompt
-            )
+            step = Step("generate", "generate", choose(self, "prompt", model)[0], ("text",), prompt)
             return self.runtime.run(
                 Job(step, state, identity, validate=text_result) for state, identity, _ in inputs
             )
@@ -930,10 +1046,13 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("specify the list item type")
         item = get_args(target)[0] if many else target
         if target is bool or finite(item):
-            return self.cast.map(
+            return self._closed_value(
                 sources,
-                result_type,
+                item,
+                many=many,
+                nullable=nullable,
                 instructions=prompt,
+                verb="prompt",
                 model=model,
                 decision_model=decision_model,
             )
@@ -962,7 +1081,7 @@ class AI(dg.ConfigurableResource):
         return self.cast.map(
             inputs,
             str,
-            model=model,
+            model=choose(self, "summarize", model)[0],
             instructions=(
                 "Summarize the text concisely, preserving key facts. " + instructions
             ).strip(),

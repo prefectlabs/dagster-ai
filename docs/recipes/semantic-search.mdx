@@ -1,7 +1,8 @@
 ---
-title: "Semantic search in DuckDB"
-sidebarTitle: "Search with Python"
-description: "Build a ticket search table with text, topics and embeddings."
+title: "Build a search index with Python assets"
+sidebarTitle: "Indexing with Python"
+icon: "python"
+description: "Store text, topics and embeddings in DuckDB for semantic search."
 ---
 
 A search for *past invoices* matches “Where can I see my billing history?” even though the two phrases share no words. This recipe uses Python assets to add an embedding column to the [quickstart](/start/extraction) tickets and query the saved table from a new process. The [Components version](/recipes/component-search) defines the same operations in YAML.
@@ -66,7 +67,7 @@ uv run --no-editable dagster dev \
   -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```
 
-Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) for the table preview. Materialize `ticket_embeddings` again and check [its event](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) for **two cache hits and zero embedding calls**. Dagster loads the saved tickets from the filesystem and the example reuses the embeddings cached in SQLite.
+Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) for the table preview. Materialize `ticket_embeddings` again and check [its event](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) for **two cache hits and zero embedding calls**. Dagster loads the saved tickets from the filesystem. The example’s `AI` resource sets [`cache_path`](/operations/cache#cache-location) to `example/.state-tickets/embeddings.sqlite`, so it can read both model responses from the earlier run.
 
 To change the topic list, materialize `ticket_topics` and `ticket_index` together. If you change the source tickets, refresh all four assets.
 

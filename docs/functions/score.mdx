@@ -6,17 +6,11 @@ icon: "gauge"
 
 import { Score } from "/snippets/scales.mdx"
 
-<Badge color="purple">Decision model</Badge>
-
-`ai.score()` asks a [decision model](/providers/generation#decision-models) to rate each input on a scale you describe in words. You can use the resulting numbers to rank records or set a cutoff for which rows move on to the next asset.
-
-## Rating scale
-
-Describe at least two distinct levels, from lowest to highest. Dagster AI numbers them starting at zero. A scale with three levels produces a `float` from `0.0` to `2.0`. [`ai.score.map`](/modeling/collections) returns one score per input in the original order.
-
-A model that reports an expected score can return a value between levels. Equal probability on levels `1` and `2` gives `1.5`. Use [classify](/functions/classify) when you need the name of one level.
+Use `ai.score` to **rate each input on an ordered scale**. You define what each level means. The result is a number you can use to sort tickets or set a cutoff for escalation.
 
 <Score />
+
+Describe at least two levels, from lowest to highest. Here a local fixture recognizes an outage and assigns it the highest rating on a three-level scale.
 
 ```python {7}
 from dagster_ai import AI
@@ -34,17 +28,30 @@ print(scores)
 [0.0, 2.0]
 ```
 
+## How it works
+
+Dagster AI numbers levels starting at zero. With three levels the result is a `float` from `0.0` to `2.0`. [`ai.score.map`](/modeling/collections) returns one score per ticket, in order.
+
+A model that reports an expected score can return a value between levels. Equal probability on levels `1` and `2` gives `1.5`. Use [classify](/functions/classify) when you need the name of one level.
+
+## Configuration and compatible models
+
+Choose a [decision model](/providers/generation#decision-models) that can rate ordered levels, such as [TypeSafe Jev](/providers/jev#how-jev-answers). With [provider access configured](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"`. You can also register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
+
+Give the same level descriptions to every model you compare. Moving “Full outage” to a different position would change the meaning of stored scores.
+
 ## Score and confidence
 
 The score tells you where an input falls on your scale. [Confidence](/providers/decisions) tells you how certain the model is about that rating. A low score can have high confidence. Set `min_confidence` to treat a rating with low or missing confidence as [unresolved](/providers/decisions#uncertainty).
 
 Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
 
-```python {5,6}
+```python {6,7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 levels = ["No disruption", "Slower service", "Full outage"]
+
 rating = ai.score(
     "Outage in all regions", levels, details=True
 )

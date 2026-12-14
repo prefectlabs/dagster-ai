@@ -30,22 +30,38 @@ from .adapters import (
     PydanticEmbedder,
     StructuredGenerator,
 )
+from .routing import pydantic_capabilities
 from .types import ConfigurationError, InvalidResponse, Reply, Request, TransientError
 
 
 @lru_cache(maxsize=256)
 def resolve(name: str, role: type[Adapter], field: str) -> Adapter:
     """Planning uses credential-free profiles. Execution verifies the actual model class."""
+    if name == "cloudflare-decisions:@cf/cloudflare/clairic":
+        raise ConfigurationError(
+            f"{field}: use cloudflare:@cf/cloudflare/clairic for cast or estimate"
+        )
     try:
         provider, identifier = models.parse_model_id(name)
         if not identifier or (not provider and name != "test"):
             raise ConfigurationError(f"{field}: expected a Pydantic AI model ID")
         if provider:
             infer_provider_class(provider)
-        if role is Embedder:
-            return PydanticEmbedder(name)
         profile = models.infer_model_profile(name)
-    except (ImportError, ValueError, exceptions.UserError):
+        capabilities = pydantic_capabilities(name) if provider else set()
+        if role is Embedder:
+            if "embed" not in capabilities and (
+                capabilities or profile.get("supports_text_output") is False
+            ):
+                raise ConfigurationError(f"{field}: {name} is not an embedding model")
+            return PydanticEmbedder(name)
+        if "embed" in capabilities:
+            raise ConfigurationError(f"{field}: {name} only supports embeddings")
+    except ImportError as exc:
+        raise ConfigurationError(
+            f"{field}: {name} requires an optional provider dependency. {exc}"
+        ) from None
+    except (ValueError, exceptions.UserError):
         raise ConfigurationError(
             f"{field}: check Pydantic AI provider and installed extras"
         ) from None
@@ -85,8 +101,10 @@ async def _decide(model: DecisionModel, request: Request) -> Reply:
                 instructions=request.question, criteria={k: k for k in request.options}
             )
         }
-    else:
+    elif request.operation == "decide":
         questions = {"q": NoulQuestion(instructions=request.question)}
+    else:
+        raise ConfigurationError("unsupported decision operation")
     models.check_allow_model_requests()
     response = await model.decide(
         DecisionRequest(state=request.state, questions=questions),

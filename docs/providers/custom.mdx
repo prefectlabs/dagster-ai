@@ -1,6 +1,7 @@
 ---
-title: "Local classifiers"
-description: "Use an existing classifier or a Python rule as a decision model."
+title: "Custom adapters"
+icon: "puzzle-piece"
+description: "Register your own classifiers, rules and specialized models."
 ---
 
 Wrap your classifier in a `DecisionAdapter` to use it with `ai.classify()` and [decision fields](/modeling/routing). If your provider already supports [Pydantic AI decision models](/providers/generation#decision-models), you can give the resource its model ID directly.
@@ -56,8 +57,28 @@ For generation, subclass `Generator`. The schema in `request.schema` describes a
 
 Copy `request.key` into the reply and respect `request.timeout` and `request.max_tokens`. A successful reply defaults to `finish="complete"`. Report `input_tokens`, `output_tokens` and total `tokens` when available. Leave unknown usage and the adapter’s per-call [estimated cost](/operations/costs#unknown-prices) as `None`.
 
+## Specialized operations
+
+Subclass `Adapter` and declare the capabilities you implement. The client checks these names when choosing from [ordered models](/operations/configuration#selecting-models). It passes the search query or task description in `request.question`. All positions and indices start at zero.
+
+| Capability | Keys in `request.state` | What to put in `Reply.value` |
+| --- | --- | --- |
+| `fields` | `text` | One record in a list matching the cast schema |
+| `locate` | `text` | A list of matches with `start`, exclusive `end` and exact `text` |
+| `box` | `image` | Normalized `left`, `top`, `right` and `bottom` edges |
+| `rerank` | `documents`, `k` | The top `k` distinct candidates in order, each with `index` and `score` |
+| `parse` | `pdf` | Ordered pages with `index`, `markdown` and optional `blocks` |
+| `estimate` | `text`, `bounds` | A record with `p10`, `median` and `p90` |
+| `forecast` | `history`, `horizon` | One finite number per future period |
+| `segment` | `frames` | A list of [masks](/functions/segment) for the single frame |
+| `track` | `frames` | One record per object with an `id` and aligned [frames](/functions/track) |
+
+Image, PDF and frame data arrive as base64 strings. Return JSON-compatible values. The client validates replies before caching them.
+
+Keep capability checks inexpensive. A `fields` adapter can implement `schema_error(schema)` and return a reason when the requested schema is unsupported, or `None` when it fits. Use `check()` for required packages or credentials. It runs on cache misses before dispatch, so a missing dependency can raise `ConfigurationError` with the installation command for the selected adapter.
+
 ## Model revisions
 
-Choose a name outside the reserved `fixture:` prefix. Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/provenance) uses the revision to identify reusable answers.
+Choose a name outside the reserved `fixture:` prefix. Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/cache#cache-invalidation) uses the revision to identify reusable answers.
 
 Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.

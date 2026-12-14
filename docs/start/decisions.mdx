@@ -6,17 +6,13 @@ icon: "table-columns"
 
 import { Enrich } from "/snippets/records.mdx"
 
-<Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
-
-`ai.enrich()` adds fields to records you already have. It returns one record per input, preserving the original values and order. Only the new fields need a model, so you can refresh them without repeating the work that produced the rows.
+Use `ai.enrich` when you already have rows and want to **add fields**. For example, a support system may already store tasks. You can assign a team to each task while keeping its original description and position.
 
 <Enrich />
 
-Define the output as a subclass of the input Pydantic model. Keep the inherited field types unchanged and declare the fields you want to add. Pass one record to `ai.enrich` or use [`ai.enrich.map`](/modeling/collections) for a batch of records of the same type.
+Define the output as a subclass of the input Pydantic model. Here the only new field is `team`. Its description asks the question and its `Literal` type supplies the allowed answers.
 
-The new fields determine which models run. A `Literal` field lets a decision model select one value based on the existing record. The field description supplies the question.
-
-```python {9,15} wrap
+```python {16} wrap
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -31,6 +27,7 @@ class RoutedTask(Task):
 
 ai = AI(decision_model="fixture:local-routing-v3")
 task = Task(task="Review billing terms")
+
 result = ai.enrich(task, RoutedTask)
 
 print(result)
@@ -40,7 +37,66 @@ print(result)
 task='Review billing terms' team='billing'
 ```
 
-A new free-text field would also require an LLM. See [field types](/modeling/fields#field-types) for the full mapping.
+## How it works
+
+Dagster AI copies the existing fields and asks models for the new ones. The enriched record keeps the original field values. Use [`ai.enrich.map`](/modeling/collections) to add fields to multiple records of the same type in order.
+
+When the input is still a document, [extract](/modeling/fields) the records first. Saving those rows lets you change routing rules later without reading the document again.
+
+## Configuration and compatible models
+
+This example needs only a classifier. For a hosted alternative, set `decision_model="typesafe:jev-latest"` after [configuring access](/providers/specialists#typesafe). Adding a free-text explanation would also require a language model such as `openai:gpt-4o-mini`.
+
+Use [field settings](/modeling/routing) to give a particular decision its own model or limit which columns it can read. Check the plan with `ai.plan(RoutedTask, Task)`.
+
+## Enrich extracted records
+
+A transcript contains two possible follow-ups. Extract the tasks first, then add two decisions to each one. Which team owns it? Did the person agree to do it?
+
+[Extract](/modeling/fields) returns a list of tasks. You can pass that list directly to `enrich`. The [evidence](/modeling/sources) on each task gives the second model the speaker’s original words.
+
+```python {26,28}
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from dagster_ai import AI, Citation, Source
+
+class Task(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+
+class Reviewed(Task):
+    team: Literal["security", "pricing", "other"] = Field(
+        description="Which team owns this task?"
+    )
+    accepted: bool = Field(description="Did the owner agree to do it?")
+
+ai = AI(llm="fixture:tasks-v1", decision_model="fixture:decisions-v1")
+call = Source(
+    id="call-1",
+    version="1",
+    text="Alex: I’ll send the security report by Friday.\nSam: Maybe Jo could check pricing?",
+)
+
+tasks = ai.extract(call, Task)
+
+reviewed = ai.enrich.map(tasks, Reviewed)
+
+for row in reviewed:
+    print(row.owner, row.team, row.accepted, row.evidence.quote)
+```
+
+```text Output
+Alex security True Alex: I’ll send the security report by Friday.
+Jo pricing False Sam: Maybe Jo could check pricing?
+```
+
+The second row shows why the evidence matters. Sam mentioned Jo, but Jo never agreed. A reminder queue can now use ordinary Python to keep only the accepted tasks.
+
+You can also ask for `ai.extract(call, Reviewed)` directly if you always need both decisions. Keeping the two calls separate gives you a place to save the original tasks, review them, or update the team assignments later.
 
 ## Shared context
 
@@ -48,7 +104,7 @@ When a decision depends on information outside the record, pass additional [sour
 
 For example, a task can describe what someone planned to do. A later message can tell you whether they did it. You can refresh the status from new messages while keeping the original task intact.
 
-```python {10,22}
+```python {10,23}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Source
@@ -70,6 +126,7 @@ email = Source(
     id="m1", version="1", text="Sam: I sent the pricing."
 )
 ai = AI(decision_model="fixture:decisions-v1")
+
 tracked = ai.enrich.map(tasks, TrackedTask, context=[email])
 
 for item in tracked:

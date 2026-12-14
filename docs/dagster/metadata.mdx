@@ -1,13 +1,12 @@
 ---
-title: "Model usage in Dagster"
-sidebarTitle: "Model usage"
+title: "Dagster metadata"
 icon: "chart-column"
 description: "See which models ran, how long they took and how many tokens they used."
 ---
 
-Dagster AI records usage per asset output. An **operation** is a Python call such as `ai.label`. It can make several **model calls**, answer multiple **decisions** in one call, or reuse a cached response without contacting the model. These counts appear separately in the asset’s **Events** tab.
+Open an asset’s **Events** tab in Dagster and select a materialization to see the work that produced that output. An **operation** is a Python call such as `ai.label`. It can make several **model calls**, answer multiple **decisions** in one call, or reuse a cached response without contacting the model. Dagster AI records each count separately.
 
-For example, requesting the same summary twice can produce one model call and one cache hit. In this event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
+For example, requesting the same summary twice on one client can produce one model call and one [cache hit](/operations/cache). In this event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
 ![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
 
@@ -58,7 +57,7 @@ Each output starts with fresh totals. Calls through several clients in one asset
 | `unresolved`, `errors`, `failed_operations` | Unresolved attempts, execution errors and failed public calls. A successful fallback can leave a nonzero attempt count |
 | `model_usage` | Breakdown by model ID, including calls, tokens, cost, cache hits, decisions and errors |
 | `models`, `model_versions`, `prompt_versions`, `schema_versions` | Model IDs and revisions, prompt versions and generated schema fingerprints |
-| `provenance` | Opaque references to [private traces](/operations/provenance) |
+| `provenance` | References to [model traces](/operations/provenance#dagster-metadata). Looking up an attempt requires access to the worker’s client or its SQLite file |
 
 If an operation fails, the log includes counts and timing. An unhandled failure leaves a failed step without a successful materialization for that output. Automatic metadata omits prompts, document text, choices and predictions.
 

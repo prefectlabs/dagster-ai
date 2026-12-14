@@ -1,0 +1,77 @@
+---
+title: "Provider setup"
+icon: "plug"
+description: "Find the model ID, worker credentials and optional packages for the provider you use."
+---
+
+Choose [which model should run](/providers/generation) and configure it where the code executes. In a notebook that's your Python environment. In Dagster it's the worker running the asset. Keep API keys in environment variables on that worker.
+
+## External requests
+
+Set `allow_external=True` and list each approved ID in `allowed_models`. Use `models` to give the client a priority order. An ID can be allowed for an explicit override without being a candidate for automatic selection.
+
+For example, a PDF pipeline can read pages with Mistral and find clauses with Perplexity. The first ID supports `parse`. When you pass `document.source` to `locate`, the client selects the second ID because it can return character positions.
+
+```python {4,5,7}
+from dagster_ai import AI
+
+models = [
+    "mistral:mistral-ocr-4-1",
+    "perplexity:pplx-decider-v1.3",
+]
+ai = AI(models=models, allow_external=True, allowed_models=models)
+```
+
+Creating the client sends no data. You can [inspect a record plan](/modeling/routing#inspecting-inputs) before running it. If you also use local adapters or fixtures on a client with an allowlist, include their IDs in the list too.
+
+## Cloudflare
+
+Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The base installation includes the HTTP client.
+
+| Model ID | Use it for |
+| --- | --- |
+| `cloudflare-decisions:@cf/cloudflare/clef` | [Decisions](/providers/generation#decision-models) such as choosing a category |
+| `cloudflare:@cf/cloudflare/clairic` | [Casting](/functions/cast) a flat record or [estimating](/functions/estimate) a quantity with percentiles |
+
+[Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) accepts one record with text, integer and floating-point fields, including optional values. Each text field can incur another pass over the input. A missing required answer raises `Unresolved`. Use a language model for [repeated records with evidence](/modeling/fields).
+
+## Cohere
+
+Set `COHERE_API_KEY`. For [rerank](/functions/rerank), choose `cohere:rerank-v5.0-fast` or `cohere:rerank-v5.0-pro`. The built-in client sends the query and the shortlisted texts to [Cohere Rerank](https://docs.cohere.com/docs/rerank). It needs no additional SDK.
+
+## Mistral
+
+Set `MISTRAL_API_KEY`. For [parse](/functions/parse), use `mistral:mistral-ocr-4-1`, `mistral:mistral-ocr-4-0` or `mistral:mistral-ocr-latest`. The built-in client sends the PDF to [Mistral OCR](https://docs.mistral.ai/studio/document-processing). It needs no additional SDK.
+
+## OpenAI
+
+Set `OPENAI_API_KEY` and install the provider package. Choose an ID for the work you want to do. For instance, `openai:gpt-4o-mini` writes text and structured records, `openai:text-embedding-3-small` creates [vectors](/modeling/embeddings), and `openai-decisions:gpt-6-luna` handles [decisions](/providers/generation#decision-models).
+
+```bash
+uv add 'pydantic-ai-slim[openai]>=2.81,<3'
+```
+
+## Perplexity
+
+Set `PERPLEXITY_API_KEY`. For [locate](/functions/locate) on text, use `perplexity:pplx-decider-v1.3` or `perplexity:pplx-decider-flash-v1.3`. The built-in client asks [Decider](https://docs.perplexity.ai/docs/decisions/decisions) for the exact matching words and their character offsets. It needs no additional SDK.
+
+## TypeSafe
+
+Set `TYPESAFE_API_KEY`. Use `typesafe:jev-latest` for [decision operations](/providers/jev#how-jev-answers) or pin `typesafe:jev-1.14.0` for decisions and [image locations](/functions/locate#image-locations). [Jev's image support](https://typesafe.ai/blog/jev-1-14) requires a version of the SDK that includes `Box`.
+
+From the repository checkout, install the `typesafe` extra. If you're adding the library to a different project, request `dagster-ai[typesafe]` from the same local path you used for [installation](/start/install).
+
+```bash
+uv sync --extra typesafe
+```
+
+## Local models
+
+Register your own name for a local implementation in [`AI.adapters()`](/providers/custom). Use that name in `models` or on a call with `model=`. Your application controls the weights, hardware and revision.
+
+| Operation | Setup |
+| --- | --- |
+| [Forecast](/functions/forecast) | `SeasonalNaive` needs only a period. `TimesFM` takes a loaded [TimesFM 3](https://github.com/google-research/timesfm) engine with `predict_batch` and NumPy. |
+| [Segment](/functions/segment) and [track](/functions/track) | `Sam3` takes a [Transformers SAM 3 video model](https://huggingface.co/docs/transformers/en/model_doc/sam3_video) and processor. Install PyTorch, NumPy, Pillow and Transformers on the worker. |
+
+Dagster AI never downloads these weights. Its [text redaction guard](/operations/privacy) rejects binary inputs. Protect stored OCR text, positions and masks with the same access policy as the original files.

@@ -20,6 +20,7 @@ EXAMPLES = re.compile(
     flags=re.S | re.M,
 )
 PAGES = sorted(DOCS.rglob("*.mdx"))
+OPERATION_LINK = re.compile(r"^\| \[`(\w+)`\]\(/([^)]+)\)", re.M)
 
 
 def examples():
@@ -42,12 +43,18 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
 
 def test_documentation_navigation():
     config = json.loads((DOCS / "docs.json").read_text())
-    pages = [
-        page
-        for anchor in config["navigation"]["anchors"]
-        for group in anchor["groups"]
-        for page in group["pages"]
-    ]
+
+    def flatten(pages):
+        for entry in pages:
+            if isinstance(entry, str):
+                source = (DOCS / f"{entry}.mdx").read_text()
+                assert re.search(r"^icon: .+", source.split("---")[1], re.M), entry
+                yield entry
+            else:
+                assert entry["icon"]
+                yield from flatten(entry["pages"])
+
+    pages = list(flatten(config["navigation"]["groups"]))
     expected = [
         path.relative_to(DOCS).with_suffix("").as_posix()
         for path in PAGES
@@ -99,10 +106,14 @@ def test_quickstart_matches_file():
 @pytest.mark.parametrize(
     "page", [DOCS / "welcome.mdx", ROOT / "README.md"], ids=["welcome", "readme"]
 )
-def test_first_example_with_an_existing_asset(page):
+def test_ticket_example_with_an_existing_asset(page):
     """Run the published example exactly as a reader adding assets to a project would."""
     namespace = {}
-    code = EXAMPLES.search(page.read_text())["code"]
+    code = next(
+        match["code"]
+        for match in EXAMPLES.finditer(page.read_text())
+        if "def ticket_topics(" in match["code"]
+    )
     exec(compile(code, str(page), "exec"), namespace)
 
     @dg.asset
@@ -149,37 +160,101 @@ def test_all_documentation_images_are_local_and_used():
             assert path.read_bytes().startswith(b"\x89PNG")
 
 
-def test_ai_operation_navigation_matches_alphabetical_overview():
-    config = json.loads((DOCS / "docs.json").read_text())
-    groups = config["navigation"]["anchors"][0]["groups"]
-    pages = next(g["pages"] for g in groups if g["group"] == "AI operations")
-    overview = (DOCS / "functions/overview.mdx").read_text()
-    links = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
-    assert links == sorted(links)
-    assert pages == ["functions/overview", *(path for _, path in links)]
-    for page in pages:
-        frontmatter = (DOCS / f"{page}.mdx").read_text().split("---")[1]
-        assert "icon:" in frontmatter, page
+def sidebar():
+    groups = json.loads((DOCS / "docs.json").read_text())["navigation"]["groups"]
+    return {group["group"]: group["pages"] for group in groups}
 
 
-def test_operation_guides_and_indexes_agree_on_model_requirements():
+def test_operation_families_match_sidebar_and_readme():
+    from dagster_ai.routing import OPERATIONS
+
     overview = (DOCS / "functions/overview.mdx").read_text()
     readme = (ROOT / "README.md").read_text()
-    roles = {"llm", "decision model", "embedding model", "local rules"}
+    seen = []
+    index, *families = sidebar()["Operation guides"]
+    assert index == "functions/overview"
+    for family in families:
+        title = family["group"]
+        section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
+        links = OPERATION_LINK.findall(section)
+        pages = [path for _, path in links]
+        if title == "Decisions":
+            assert "](/providers/decisions)" in section
+            pages.append("providers/decisions")
+        if title == "Documents and media":
+            assert "](/modeling/sources)" in section
+            pages.append("modeling/sources")
+        assert pages == family["pages"], title
+        row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
+        for name, path in links:
+            assert f"[`{name}`](docs/{path}.mdx)" in row
+            assert callable(getattr(AI, name).map)
+            seen.append(name)
+    assert sorted(seen) == sorted(OPERATIONS)
 
-    def model_roles(text):
-        return {role for role in roles if role in text.lower()}
 
-    links = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
-    assert links
-    for name, path in links:
-        page = (DOCS / f"{path}.mdx").read_text()
-        badges = " ".join(re.findall(r"<Badge [^>]+>([^<]+)</Badge>", page))
-        expected = model_roles(badges)
-        assert expected, name
-        for index in (overview, readme):
-            row = next(line for line in index.splitlines() if line.startswith(f"| [`{name}`]"))
-            assert model_roles(row.split("|")[-2]) == expected, name
+@pytest.mark.parametrize(
+    ("name", "page"), OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
+)
+def test_operation_guide_layout(name, page):
+    guide = (DOCS / f"{page}.mdx").read_text()
+    assert f"{name}.map" in guide and "](/modeling/collections" in guide
+    frontmatter = guide.split("---")[1]
+    assert "icon:" in frontmatter
+    assert f'title: "{name.capitalize()}"' in frontmatter
+    example = EXAMPLES.search(guide)
+    assert example and example["output"]
+    intro = guide[: example.start()]
+    assert "<Badge" not in intro
+    illustration = re.search(r'import \{ (\w+).*? \} from "/(snippets/[\w-]+.mdx)"', intro)
+    assert illustration and f"<{illustration[1]}" in intro
+    assert f"export const {illustration[1]} " in (DOCS / illustration[2]).read_text()
+    lines = example["code"].splitlines()
+    call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}(?:\.map)?\(", line))
+    assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
+    assert str(call + 1) in re.findall(r"\d+", example["meta"])
+    assert re.findall(r"^## (.*)$", guide, re.M)[:2] == [
+        "How it works",
+        "Configuration and compatible models",
+    ]
+    config = guide.split("## Configuration and compatible models\n")[1].split("\n## ")[0]
+    assert "](/" in config and "`" in config
+
+
+def test_illustrations_repeat_without_user_input():
+    css = (DOCS / "style.css").read_text()
+    animations = re.findall(r"animation:\s*(ai-[\w-]+)\s+([^;]+);", css)
+    assert {name for name, _ in animations} >= {"ai-draw", "ai-reveal", "ai-flow"}
+    for name, settings in animations:
+        assert "infinite" in settings and "var(--cycle)" in settings, name
+
+
+def test_first_operations_link_to_their_guides():
+    groups = sidebar()
+    basics, mapping, models = groups["AI operations"]
+    assert (basics, mapping, models["group"]) == (
+        "functions/basics",
+        "modeling/collections",
+        "Models",
+    )
+    intro = OPERATION_LINK.findall((DOCS / f"{basics}.mdx").read_text())
+    directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
+    assert [name for name, _ in intro] == ["classify", "decide", "label", "cast", "extract"]
+    assert set(intro) <= set(directory)
+    pipelines = {group["group"]: group["pages"] for group in groups["Building pipelines"]}
+    assert "dagster/testing" in pipelines["Development"]
+    assert "dagster/component-settings" in pipelines["Dagster"]
+
+
+def test_every_recipe_is_discoverable_from_the_index():
+    index, *groups = sidebar()["Recipes"]
+    assert index == "recipes"
+    content = (DOCS / "recipes.mdx").read_text()
+    assert re.findall(r"^## (.+)$", content, re.M) == [group["group"] for group in groups]
+    for group in groups:
+        section = content.split(f"## {group['group']}\n")[1].split("\n## ")[0]
+        links = set(re.findall(r"\]\(/([^#)]+)(?:#[^)]+)?\)", section))
+        assert set(group["pages"]) <= links
 
 
 def test_incident_brief_demo_matches_documented_output(capsys):

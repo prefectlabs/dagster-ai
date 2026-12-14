@@ -1,0 +1,47 @@
+export const Estimate = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 163" role="img" aria-label="Days to payment. The estimated 10th percentile is 21 days, the median is 30 days and the 90th percentile is 38 days.">
+      <text className="caption" x="230" y="20">Days until payment</text>
+      <path d="M20 94 H440" className="rule" />
+      {[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(i =>
+        <path key={i} className="rule" d={`M${20+i*21} 91 v6`} />)}
+      <path d="M44 94 H401" pathLength="1" className="draw" stroke="var(--tint)" strokeWidth="18" />
+      <path d="M44 94 H401" pathLength="1" className="draw route" />
+      {["P10","Median","P90"].map((label,i) =>
+        <g key={label} transform={`translate(${[44,233,401][i]} 94)`}>
+          <g className="reveal" style={{"--delay": i*0.13+"s"}}>
+            <path d="M0 -10 V-20" className="rule" />
+            <rect x="-26" y="-54" width="52" height="34" rx="9" className={i===1 ? "result" : "sheet"} />
+            <text className="value" y="-31">{[21,30,38][i]}</text>
+            <circle r={i===1 ? 7 : 5} fill="var(--accent)" stroke="var(--paper)" strokeWidth="2"/>
+            <text className="caption" y="34">{label}</text>
+          </g>
+        </g>)}
+      <g className="reveal" style={{"--delay":"0.5s"}}>
+        <path d="M44 139 v7 H145 M310 146 H401 v-7" className="rule" />
+        <text className="caption" x="229" y="151">Central 80% interval</text>
+      </g>
+    </svg>
+  </div>
+);
+
+export const Forecast = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 182" role="img" aria-label="Seven days of orders are followed by three predictions. The seasonal baseline repeats Monday, Tuesday and Wednesday with 43, 39 and 41 orders.">
+      <rect x="302" y="7" width="150" height="167" rx="12" fill="var(--tint)" />
+      <text className="caption" x="153" y="28">Daily orders</text>
+      <text className="caption" x="377" y="28">Next 3 days</text>
+      <path className="rule" d="M21 137 H438 M302 13 V170" />
+      <path className="route draw" pathLength="1" d="M29 48 L71 60 L113 54 L155 57 L197 42 L239 123 L281 132" style={{stroke:"var(--ink)"}} />
+      <path className="route draw" pathLength="1" style={{"--delay":"0.7s"}} d="M281 132 L329 48 L377 60 L425 54" />
+      {[43,39,41,40,45,18,15,43,39,41].map((v,i) => (
+        <g key={i} transform={`translate(${i<7 ? 29+42*i : 329+48*(i-7)} 0)`}>
+          <text className="caption" y="162">{["M","T","W","T","F","S","S"][i%7]}</text>
+          <g className={i<7 ? "" : "reveal"} style={{"--delay":(i-7)*0.22+"s"}}>
+            <circle cy={177-v*3} r="4.5" fill={i<7 ? "var(--ink)" : "var(--accent)"} stroke="var(--paper)" strokeWidth="1.7"/>
+            {i>=7 && <text className="value" x={i===7 ? 9 : 0} y={205-v*3}>{v}</text>}
+          </g>
+        </g>))}
+    </svg>
+  </div>
+);

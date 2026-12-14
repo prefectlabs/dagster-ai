@@ -9,106 +9,174 @@
     "dark": "#E54594"
   },
   "navigation": {
-    "anchors": [
+    "groups": [
       {
-        "anchor": "Documentation",
-        "icon": "book-open",
-        "groups": [
+        "group": "Get started",
+        "icon": "rocket",
+        "pages": [
+          "welcome",
+          "start/install",
+          "start/extraction"
+        ]
+      },
+      {
+        "group": "AI operations",
+        "icon": "shapes",
+        "pages": [
+          "functions/basics",
+          "modeling/collections",
           {
-            "group": "Get started",
+            "group": "Models",
             "pages": [
-              "welcome",
-              "start/install",
-              "start/extraction"
-            ]
-          },
-          {
-            "group": "AI operations",
-            "pages": [
-              "functions/overview",
-              "functions/cast",
-              "functions/classify",
-              "functions/decide",
-              "modeling/embeddings",
-              "start/decisions",
-              "modeling/fields",
-              "functions/generate",
-              "functions/label",
-              "functions/prompt",
-              "functions/redact",
-              "functions/score",
-              "functions/summarize"
-            ]
-          },
-          {
-            "group": "AI assets",
-            "pages": [
-              "dagster/assets",
-              "dagster/catalog",
-              "dagster/component-settings",
-              "dagster/metadata",
-              "dagster/testing"
-            ]
-          },
-          {
-            "group": "Working with data",
-            "pages": [
-              "modeling/collections",
-              "modeling/sources",
-              "providers/decisions",
-              "functions/retrieval"
-            ]
-          },
-          {
-            "group": "Model configuration",
-            "pages": [
-              "operations/configuration",
               "providers/generation",
-              "providers/jev",
+              "providers/specialists",
+              "modeling/routing",
               "providers/custom",
-              "modeling/routing"
-            ]
-          },
-          {
-            "group": "Running in production",
-            "pages": [
-              "operations/provenance",
-              "operations/costs",
-              "operations/failures",
-              "operations/privacy",
-              "reference/troubleshooting"
-            ]
+              "operations/configuration"
+            ],
+            "icon": "microchip"
           }
         ]
       },
       {
-        "anchor": "Recipes",
+        "group": "Operation guides",
         "icon": "book",
-        "groups": [
+        "pages": [
+          "functions/overview",
           {
-            "group": "Customer calls",
+            "group": "Decisions",
             "pages": [
-              "start/demo",
-              "dagster/component",
-              "recipes/status",
-              "recipes/agent",
-              "recipes/retrieval"
-            ]
+              "functions/classify",
+              "functions/decide",
+              "functions/label",
+              "functions/score",
+              "providers/decisions"
+            ],
+            "icon": "code-branch"
           },
           {
-            "group": "Customer support",
+            "group": "Transformations",
+            "pages": [
+              "functions/cast",
+              "modeling/fields",
+              "start/decisions",
+              "functions/summarize",
+              "functions/redact"
+            ],
+            "icon": "shuffle"
+          },
+          {
+            "group": "Prompts and generation",
+            "pages": [
+              "functions/prompt",
+              "functions/generate"
+            ],
+            "icon": "wand-magic-sparkles"
+          },
+          {
+            "group": "Search",
+            "pages": [
+              "modeling/embeddings",
+              "functions/rerank"
+            ],
+            "icon": "magnifying-glass"
+          },
+          {
+            "group": "Predictions",
+            "pages": [
+              "functions/estimate",
+              "functions/forecast"
+            ],
+            "icon": "chart-line"
+          },
+          {
+            "group": "Documents and media",
+            "pages": [
+              "functions/parse",
+              "functions/locate",
+              "functions/segment",
+              "functions/track",
+              "modeling/sources"
+            ],
+            "icon": "photo-film"
+          }
+        ]
+      },
+      {
+        "group": "Building pipelines",
+        "icon": "diagram-project",
+        "pages": [
+          {
+            "group": "Dagster",
+            "pages": [
+              "dagster/assets",
+              "dagster/catalog",
+              "dagster/metadata",
+              "dagster/component-settings"
+            ],
+            "icon": "cubes"
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "dagster/testing",
+              "operations/provenance",
+              "reference/troubleshooting"
+            ],
+            "icon": "code"
+          },
+          {
+            "group": "Execution",
+            "pages": [
+              "operations/cache",
+              "operations/costs",
+              "operations/failures",
+              "operations/privacy"
+            ],
+            "icon": "gears"
+          }
+        ]
+      },
+      {
+        "group": "Recipes",
+        "icon": "book-open",
+        "pages": [
+          "recipes",
+          {
+            "group": "Decisions",
+            "icon": "check-double",
             "pages": [
               "recipes/tickets",
               "recipes/human-review",
-              "recipes/semantic-search",
-              "recipes/component-search",
+              "providers/jev"
+            ]
+          },
+          {
+            "group": "Documents and records",
+            "icon": "file-lines",
+            "pages": [
+              "recipes/status",
+              "recipes/contracts",
               "recipes/private-notes"
             ]
           },
           {
-            "group": "Contracts",
+            "group": "Search",
+            "icon": "magnifying-glass",
             "pages": [
-              "recipes/contracts"
+              "functions/retrieval",
+              "recipes/retrieval",
+              "recipes/semantic-search",
+              "recipes/component-search"
+            ]
+          },
+          {
+            "group": "Dagster",
+            "icon": "cubes",
+            "pages": [
+              "dagster/component",
+              "start/demo",
+              "recipes/agent"
             ]
           }
         ]
@@ -123,6 +191,10 @@
     {
       "source": "/reference/types",
       "destination": "/modeling/fields"
+    },
+    {
+      "source": "/start/compose",
+      "destination": "/modeling/collections"
     }
   ],
   "styling": {

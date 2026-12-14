@@ -84,12 +84,23 @@ class Source(BaseModel):
         start = self.text.find(quote)
         if not quote.strip() or start < 0 or self.text.find(quote, start + 1) >= 0:
             raise Unresolved(f"{digest(self.id)[:12]}: absent or ambiguous evidence")
+        return self.cite_at(start, start + len(quote))
+
+    def cite_at(self, start: int, end: int) -> "Citation":
+        """Identify a particular occurrence using Python string offsets."""
+        if (
+            type(start) is not int
+            or type(end) is not int
+            or not 0 <= start < end <= len(self.text)
+            or not self.text[start:end].strip()
+        ):
+            raise Unresolved("invalid evidence positions")
         return Citation(
             source_id=self.id,
             version=self.version,
             start=start,
-            end=start + len(quote),
-            quote=quote,
+            end=end,
+            quote=self.text[start:end],
             account=self.account,
             timestamp=self.timestamp,
         )
@@ -107,7 +118,7 @@ class Citation(BaseModel):
 
     def verify(self, source: Source) -> bool:
         try:
-            return self == source.cite(self.quote)
+            return self == source.cite_at(self.start, self.end)
         except Unresolved:
             return False
 

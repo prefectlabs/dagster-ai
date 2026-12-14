@@ -1,5 +1,7 @@
 ---
-title: "Redacting support notes"
+title: "Mask private details before indexing"
+sidebarTitle: "Redacting text"
+icon: "eraser"
 description: "Keep the request and deadline while hiding names, contact details and private pricing."
 ---
 
@@ -83,7 +85,7 @@ uv run --no-editable example/private_notes.py
 uv run --no-editable example/private_notes.py
 ```
 
-With an empty cache, the first run makes one detection call and three line decisions. The second reads four cached answers and reapplies the replacements. Neither run uses an LLM.
+The example sets [`cache_path`](/operations/cache#cache-location) to `example/.state-tickets/redaction.sqlite`. With an empty cache, the first run makes one detection call and three line decisions. The second reads four cached answers and reapplies the replacements. Neither run uses an LLM.
 
 ![Dagster shows three replacements, four cache hits and zero new model calls for support_notes](/images/support_notes.png)
 

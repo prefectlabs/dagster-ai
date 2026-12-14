@@ -1,0 +1,73 @@
+---
+title: "Parse"
+description: "Read a PDF into ordered pages and text you can use in another operation."
+icon: "file-lines"
+---
+
+import { Parse } from "/snippets/media.mdx"
+
+An invoice arrives as a scanned PDF. Before you can search it or pull out the total, you need the words on the page. `ai.parse` reads the file and gives you **both the individual pages and a single text source**.
+
+<Parse />
+
+Pass the PDF bytes directly. This example uses a [local replay](/start/install) of a one-page invoice. With a real file, use `Path("invoice.pdf").read_bytes()` from Python’s `pathlib`.
+
+```python {6}
+from dagster_ai import AI
+
+ai = AI(models=["fixture:specialists-v1"])
+pdf = b"%PDF-synthetic"
+
+document = ai.parse(pdf)
+
+print(document.pages[0].markdown)
+```
+
+```text Output
+Payment terms: Net 30.
+```
+
+## How it works
+
+Optical character recognition (OCR) turns words on a scanned page into text. Dagster AI checks that the returned pages are in order, starting at index zero. Each `Page` contains Markdown and can include the provider's layout blocks for regions such as tables.
+
+The `Document` also has a `source`. It joins the pages' Markdown with two newlines between pages. Its ID identifies the file content and its version identifies the resulting text. A [citation](/modeling/sources) points to positions in that text, while layout blocks use the provider’s page coordinates.
+
+Use [`ai.parse.map(pdfs)`](/modeling/collections) to read several files. You get one `Document` per file, each with its own pages and source.
+
+## Configuration and compatible models
+
+Use [Mistral OCR](/providers/specialists#mistral) with `MISTRAL_API_KEY` on the worker. Pin `mistral:mistral-ocr-4-1` for repeatable processing or use `mistral:mistral-ocr-latest` to follow the provider's latest version. A language model that accepts text alone needs the parsed text first.
+
+```python {5}
+from dagster_ai import AI
+
+ocr = "mistral:mistral-ocr-4-1"
+ai = AI(
+    models=[ocr],
+    allow_external=True,
+    allowed_models=[ocr],
+)
+```
+
+The adapter sends the file to the provider. The [request limit](/operations/costs) applies to the encoded payload, which can be larger than the file. The [text redaction guard](/operations/privacy) rejects binary inputs.
+
+## Use the text
+
+Keep the parsed result if several steps need to read the invoice. [Locate](/functions/locate) can find the payment terms, [cast](/functions/cast) can read the total, and [extract](/modeling/fields) can return each line item.
+
+```python {7}
+from dagster_ai import AI
+
+ai = AI(models=["fixture:specialists-v1"])
+
+document = ai.parse(b"%PDF-synthetic")
+
+terms = ai.locate(document.source, "Net 30")
+
+print(terms[0].quote, terms[0].verify(document.source))
+```
+
+```text Output
+Net 30 True
+```

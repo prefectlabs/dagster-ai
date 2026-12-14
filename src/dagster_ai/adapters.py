@@ -13,6 +13,16 @@ class Adapter:
     capabilities: ClassVar[frozenset[str]] = frozenset()
     external: ClassVar[bool] = False
 
+    def schema_error(self, schema: dict) -> str | None:
+        """Explain why a fields adapter cannot produce this schema, without loading a model."""
+        return None
+
+    def check(self) -> None:
+        """Validate dependencies on a cache miss without making a request."""
+
+    def reservation(self, request: Request, size: int) -> int:
+        return size + request.max_tokens
+
     def invoke(self, request: Request) -> Reply:
         raise NotImplementedError
 

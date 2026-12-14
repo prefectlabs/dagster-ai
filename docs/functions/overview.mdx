@@ -1,48 +1,86 @@
 ---
-title: "AI operations"
-sidebarTitle: "Overview"
-description: "Compare results, Python return types and model requirements."
+title: "All operations"
+description: "Choose an operation by the result you want to pass to the next step."
 mode: center
 icon: "grid-2"
 ---
 
-Start with what the next step in your pipeline needs. The same document can become a typed record, a list of matches, a summary, or a vector for search. Each operation pairs a task with a Python return type.
+The [five basics](/functions/basics) cover many everyday tasks. To find another operation, start with the kind of result you need.
 
-The types below are for a single input. `T` stands for the type you request or the type of the choices you supply.
+| Family | What do you need? |
+| --- | --- |
+| [Decisions](#decisions) | An answer from a set you define |
+| [Transformations](#transformations) | A different representation of existing data |
+| [Prompts and generation](#prompts-and-generation) | A custom response or new examples |
+| [Search](#search) | Related documents or the best match for a query |
+| [Predictions](#predictions) | An uncertain quantity or the next values in a series |
+| [Documents and media](#documents-and-media) | Text from a PDF, a location in a source or objects in images and video |
 
-<div className="operation-comparison">
+The tables below show the result for **one input**. `T` is the type you supply. For multiple inputs, [Mapping](/modeling/collections) shows when to pass a list directly and when to use `.map()`.
 
-| Operation | Result | Python type | Model |
-| --- | --- | --- | --- |
-| [`cast`](/functions/cast) | One converted value | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
-| [`classify`](/functions/classify) | Exactly one choice | `T` | <Badge color="purple">Decision model</Badge> |
-| [`decide`](/functions/decide) | A yes-or-no answer | `bool` | <Badge color="purple">Decision model</Badge> |
-| [`embed`](/modeling/embeddings) | A vector for search | `Vector` | <Badge color="green">Embedding model</Badge> |
-| [`enrich`](/start/decisions) | A record with new fields | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
-| [`extract`](/modeling/fields) | All matching records | `list[T]` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
-| [`generate`](/functions/generate) | Exactly `n` examples | `list[T]` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
-| [`label`](/functions/label) | Zero or more matches | `list[T]` | <Badge color="purple">Decision model</Badge> |
-| [`prompt`](/functions/prompt) | Text or a typed answer | `T` | <Badge color="blue">LLM</Badge> <Badge color="purple">Decision model</Badge> |
-| [`redact`](/functions/redact) | A masked copy of the input | `str` or `Source` | <Badge color="gray">Local rules</Badge> <Badge color="purple">Decision model</Badge> |
-| [`score`](/functions/score) | A rating on your scale | `float` | <Badge color="purple">Decision model</Badge> |
-| [`summarize`](/functions/summarize) | A shorter version of the text | `str` | <Badge color="blue">LLM</Badge> |
+## Decisions
 
-</div>
+When your pipeline already knows which answers it accepts, choose the operation by how many answers can apply. A ticket can go to exactly one team even if two teams need to know about it.
 
-`prompt` defaults to `str`. With `nullable=True`, `decide` and `classify` can return `None` when the model is uncertain. Every operation has a [`.map` method](/modeling/collections) that applies it independently to each input and returns a list of results.
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`classify`](/functions/classify) | Pick one team to own a ticket | `T` |
+| [`decide`](/functions/decide) | Does it need a reply? | `bool` |
+| [`label`](/functions/label) | Tag every topic it mentions | `list[T]` |
+| [`score`](/functions/score) | Rate the impact on a scale you supply | `float` |
 
-## Result shapes
+`classify(text, bool, question=...)` calls `decide`. Both support `nullable=True` when you want to keep an unresolved answer as `None`. See [Confidence and thresholds](/providers/decisions) for how all four operations handle uncertainty.
 
-[Cast](/functions/cast) converts each input into one value, which can itself be a record. [Enrich](/start/decisions) extends an existing record and preserves its original fields. Both operations keep the number of rows the same.
+## Transformations
 
-Several operations return a list. To choose among them, ask **what determines its length**. With [extract](/modeling/fields), every match in the source produces a record. With [label](/functions/label), the list contains whichever of your labels apply, from none to all of them. With [generate](/functions/generate), you specify the exact count.
+The number of output rows often settles the choice. `cast` gives you one value per input, even when that value is a whole record. `extract` gives you one row per match. `enrich` keeps every existing row and adds fields to it.
 
-For a collection of documents, [`ai.summarize(documents)`](/functions/summarize) gives you one summary of the collection. Use `ai.summarize.map(documents)` for one summary per document.
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`cast`](/functions/cast) | Read an invoice total as a number | `T` |
+| [`extract`](/modeling/fields) | Find all the line items | `list[T]` |
+| [`enrich`](/start/decisions) | Add an expense category to each item | `T` |
+| [`summarize`](/functions/summarize) | Condense each vendor note | `str` |
+| [`redact`](/functions/redact) | Mask contact details in a copy | `str` or `Source` |
 
-## Model selection
+## Prompts and generation
 
-The badges show the models an operation can use. An **LLM** writes text and fills open-ended fields. A **decision model** handles Booleans, choices and ratings. An **embedding model** creates vectors. Redaction starts with local rules and can optionally ask a local decision model to check each line.
+A prompt gives you one answer to your instruction. When you need a collection of new examples, `generate` lets you specify how many to create.
 
-For operations that support both an LLM and a decision model, the [result type](/modeling/fields#field-types) determines which models run. Casting text to `bool` takes only a decision model. Extracting tasks with a description and an approval flag uses an LLM to find the tasks and a decision model to check each flag.
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`prompt`](/functions/prompt) | Draft one update from several reports | `str` or `T` |
+| [`generate`](/functions/generate) | Create ten sample support tickets | `list[T]` |
 
-You can call each operation as a function from `dagster_ai` or as a method on the [`AI` client](/operations/configuration). Each operation also has a [Dagster Component](/dagster/component-settings) with the same model requirements.
+## Search
+
+You can compute a vector once for each document and search those vectors many times. If you already have search results, you can ask a model to compare the original query with the text of each candidate.
+
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`embed`](/modeling/embeddings) | Represent a question as numbers for similarity search | `Vector` |
+| [`rerank`](/functions/rerank) | Move the most relevant passages to the front | `list[T]` |
+
+The [document search recipe](/functions/retrieval) uses three local Python helpers to split text, find matches and fit them into a prompt.
+
+## Predictions
+
+For one predicted price, use `cast` with a numeric target and instructions. Use `estimate` when you also need a range. Use `forecast` when the order and spacing of past observations matter.
+
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`estimate`](/functions/estimate) | Predict days to payment with a median and interval | `Estimate` |
+| [`forecast`](/functions/forecast) | Predict orders for each of the next seven days | `list[float]` |
+
+## Documents and media
+
+Use `parse` to read the pages of a PDF, then pass its text to `locate` to highlight the exact words. For images, choose a rectangle for a crop or a pixel mask for an outline.
+
+| Operation | Example | Returns |
+| --- | --- | --- |
+| [`parse`](/functions/parse) | Read a PDF into pages and a versioned text source | `Document` |
+| [`locate`](/functions/locate) | Find a clause in text or a label in a photo | `list[Citation]` or `Box` |
+| [`segment`](/functions/segment) | Mark the pixels of each parcel | `list[Mask]` |
+| [`track`](/functions/track) | Follow each parcel across video frames | `list[Track]` |
+
+Use [sources and citations](/modeling/sources) to trace a match back to the exact words in a particular version of a document.

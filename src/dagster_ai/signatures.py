@@ -13,7 +13,9 @@ from typing_extensions import TypeForm
 from .decisions import Evidence
 from .inputs import DecisionInput
 from .redaction import Text
-from .types import Decision, Source
+from .retrieval import Passage
+from .specialists import Box, Estimate, Image, Mask, Ranked, Track
+from .types import Citation, Decision, Source
 
 V = TypeVar("V")
 T = TypeVar("T", bound=BaseModel)
@@ -307,3 +309,64 @@ class _Score(Protocol[Subjects, Answer, Details]):
 
 class Score(_Score[Evidence, float, Decision[float]], Protocol):
     map: _Score[Iterable[Evidence], list[float], list[Decision[float]]]
+
+
+Candidate = TypeVar("Candidate", str, Passage)
+
+
+class Locate(Protocol):
+    @overload
+    def __call__(self, inputs: Image, description: str, **kw) -> Box: ...
+    @overload
+    def __call__(
+        self, inputs: Document | Iterable[Source], description: str, **kw
+    ) -> list[Citation]: ...
+    @overload
+    def map(self, inputs: Iterable[Image], description: str, **kw) -> list[Box]: ...
+    @overload
+    def map(self, inputs: Iterable[Document], description: str, **kw) -> list[list[Citation]]: ...
+
+
+class Rerank(Protocol):
+    @overload
+    def __call__(
+        self, inputs: Iterable[Candidate], *, query: str, details: Literal[False] = ..., **kw
+    ) -> list[Candidate]: ...
+    @overload
+    def __call__(
+        self, inputs: Iterable[Candidate], *, query: str, details: Literal[True], **kw
+    ) -> list[Ranked[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Iterable[Candidate]],
+        *,
+        query: str,
+        details: Literal[False] = ...,
+        **kw,
+    ) -> list[list[Candidate]]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Iterable[Candidate]], *, query: str, details: Literal[True], **kw
+    ) -> list[list[Ranked[Candidate]]]: ...
+
+
+class EstimateQuantity(Protocol):
+    def __call__(
+        self, inputs: Document, question: str, *, bounds: tuple[float, float], **kw
+    ) -> Estimate: ...
+    def map(
+        self, inputs: Iterable[Document], question: str, *, bounds: tuple[float, float], **kw
+    ) -> list[Estimate]: ...
+
+
+class Segment(Protocol):
+    def __call__(self, image: Image, description: str, **kw) -> list[Mask]: ...
+    def map(self, image: Iterable[Image], description: str, **kw) -> list[list[Mask]]: ...
+
+
+class TrackObjects(Protocol):
+    def __call__(self, frames: Iterable[Image], description: str, **kw) -> list[Track]: ...
+    def map(
+        self, frames: Iterable[Iterable[Image]], description: str, **kw
+    ) -> list[list[Track]]: ...

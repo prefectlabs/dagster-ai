@@ -1,9 +1,10 @@
 ---
 title: "Failures and recovery"
+icon: "rotate-right"
 description: "Handle missing results, uncertain answers and failed requests separately."
 ---
 
-An empty list from `extract` means the operation succeeded and found no matches. A failed extraction raises an exception and preserves the previous manifest. Let the exception stop the asset so a provider outage can’t overwrite a valid dataset with an empty one.
+An empty list from `extract` means the operation succeeded and found no matches. A failed extraction raises an exception and preserves the previous [manifest](/modeling/sources#source-manifests). Let the exception stop the asset so a provider outage can’t overwrite a valid dataset with an empty one.
 
 ## Outcomes
 
@@ -48,6 +49,6 @@ An abstention follows your [review policy](/providers/decisions). To get a secon
 
 ## Recovering predictions
 
-A failed batch can still leave validated responses in the [prediction cache](/operations/provenance#cache-invalidation). Configure `cache_path` to reuse that work on a retry in a new process.
+A failed batch can still leave validated responses in the [prediction cache](/operations/cache). A retry in a new process can reuse those responses if it opens the same SQLite file. A retry on a fresh worker with an empty disk can repeat the calls.
 
 For a valid but incorrect prediction, repeating the same request may return the same cached answer. Update the model revision or decision criteria and rerun the affected operation against [reviewed examples](/dagster/testing#prediction-quality). Other steps can still reuse their predictions.

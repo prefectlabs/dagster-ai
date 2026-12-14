@@ -1,5 +1,6 @@
 ---
 title: "Privacy and retention"
+icon: "shield-halved"
 description: "Control which data reaches a model, a stored asset or a Dagster event."
 ---
 
@@ -31,7 +32,7 @@ Authenticate and authorize the caller before running a tool or reading stored re
 
 In a Python asset partitioned by account, use `ai.for_partition(context.partition_key)`. [Partitioned Components](/dagster/catalog#account-partitions) do this automatically. Using a date as the account creates a separate cache and [embedding space](/modeling/embeddings#model-compatibility) for each day.
 
-With a shared `cache_path`, two clients for the same account can reuse predictions. A client for a different account makes a new request even when the text and choices are identical.
+Two clients with the same access scope can reuse predictions in the same [local SQLite file](/operations/cache#cache-location). A client for a different account makes a new request even when the text and choices are identical.
 
 <AccountScope />
 

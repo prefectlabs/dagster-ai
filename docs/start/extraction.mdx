@@ -1,5 +1,6 @@
 ---
 title: "Quickstart"
+icon: "play"
 description: "Remove contact details and count support tickets by topic in two Dagster assets."
 ---
 
@@ -25,7 +26,7 @@ After the Dagster logs, youâ€™ll see the cleaned messages and the counts. Hereâ€
 
 ## How the pipeline works
 
-The first operation, [`redact`](/functions/redact), runs locally while reading the messages. Only the cleaned text becomes the `tickets` asset. The second operation, [`label`](/functions/label), returns one list of topics per message. A message with two topics contributes to both counts.
+The first operation, [`redact`](/functions/redact), runs locally while reading the messages. Only the cleaned text becomes the `tickets` asset. Both operations use [`.map()`](/modeling/collections), so each ticket is processed independently. The second operation, [`label`](/functions/label), returns one list of topics per message. A message with two topics contributes to both counts.
 
 The shared [`AI` resource](/dagster/assets#resources) supplies the decision model and enforces `require_redaction`. The operations work inside ordinary [Python assets](/dagster/assets).
 

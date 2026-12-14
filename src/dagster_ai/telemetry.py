@@ -1,11 +1,13 @@
 """Account for one public operation, even when it fans out over several model calls."""
 
+from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
 from threading import RLock
 from time import perf_counter
+from typing import Any, TypeVar, cast
 
 import dagster as dg
 
@@ -150,7 +152,10 @@ def _publish(ctx, output, ai, operation, measurement: Measurement, elapsed, fail
         )
 
 
-def observed(fn):
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def observed(fn: F) -> F:
     """Aggregate into Dagster's own per-output accumulator. No process-global run state."""
 
     @wraps(fn)
@@ -172,4 +177,4 @@ def observed(fn):
             with _lock:
                 _publish(*target, self, fn.__name__.lstrip("_"), measurement, elapsed, failed)
 
-    return wrapper
+    return cast(F, wrapper)

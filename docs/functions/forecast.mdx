@@ -1,0 +1,55 @@
+---
+title: "Forecast"
+description: "Use an ordered history to predict the next values in a series."
+icon: "chart-line"
+---
+
+import { Forecast } from "/snippets/predictions.mdx"
+
+A warehouse records the number of orders every day. To schedule staff for Monday through Wednesday, it needs **one prediction for each of the next three days**. Give `ai.forecast` the daily counts from oldest to newest and set `horizon=3`.
+
+<Forecast />
+
+A useful first forecast repeats the last complete week. Register `SeasonalNaive` under the name `"weekly"` and set its period to seven observations. This runs locally with no credentials, training or model downloads.
+
+```python {10}
+from dagster_ai import AI, SeasonalNaive
+
+class DemandAI(AI):
+    def adapters(self):
+        return {"weekly": SeasonalNaive("v1", period=7)}
+
+ai = DemandAI(models=["weekly"])
+orders = [43, 39, 41, 40, 45, 18, 15]
+
+next_days = ai.forecast(orders, horizon=3)
+
+print(next_days)
+```
+
+```text Output
+[43.0, 39.0, 41.0]
+```
+
+## How it works
+
+One list represents one history. Its spacing gives the horizon its units. For daily inputs, three means three days. For monthly inputs, it means three months. Fill or otherwise account for missing periods before you pass the values in.
+
+The weekly baseline uses last Monday’s count for next Monday and repeats the cycle as needed. Other models can use a longer history to learn patterns. Dagster AI checks that the result has exactly `horizon` finite numbers, starting with the period immediately after the last observation.
+
+To predict demand at several warehouses, give [`ai.forecast.map(histories, horizon=3)`](/modeling/collections) one history per warehouse. Each result contains the next three values for that warehouse.
+
+## Configuration and compatible models
+
+The library includes two ways to run a forecast locally.
+
+| Implementation | When to use it | What to supply |
+| --- | --- | --- |
+| `SeasonalNaive` | Establish a repeatable baseline | A period and at least one complete cycle |
+| [`TimesFM`](/providers/specialists#local-models) | Try a trained time-series model | A loaded TimesFM 3 engine with `predict_batch` and NumPy |
+
+Register the trained engine in `adapters()` as `TimesFM("weights-v1", engine=forecaster)` under a name such as `"demand"`. Then use `ai.forecast(orders, horizon=3, model="demand")` to compare it with the baseline on the same history. The revision identifies your weights and settings for [caching](/operations/cache).
+
+## Compare forecasts
+
+Hold back the last few observations and forecast those periods using only the earlier history. Compare the errors against the weekly baseline across several starting dates. If your input is a written description and you need a range for one quantity, use [estimate](/functions/estimate).

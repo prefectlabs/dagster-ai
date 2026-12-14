@@ -22,48 +22,11 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   background-color: rgb(247 37 133 / 13%);
 }
 
-/* Keep each operation and its Python return type together on narrow screens. */
-@media (max-width: 720px) {
-  .operation-comparison table,
-  .operation-comparison tbody {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .operation-comparison thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .operation-comparison tbody tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: baseline;
-    gap: 0.25rem;
-    padding: 0.75rem 0;
-  }
-
-  .operation-comparison tbody td {
-    padding: 0;
-    border: none;
-  }
-
-  .operation-comparison td:nth-child(3) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .operation-comparison td:nth-child(3)::before {
-    content: "→ ";
-  }
-
-  .operation-comparison td:nth-child(even) {
-    grid-column: 1 / -1;
-  }
+/* Keep the collapsed navigation in view on laptop screens. */
+@media (min-width: 64rem) and (max-height: 64rem) {
+  #sidebar-content div + div:has(> .sidebar-group-header) { margin-top: 0.75rem; }
+  #sidebar-content .sidebar-group-header { margin-bottom: 0.125rem; }
+  #sidebar-content .sidebar-group > li > :is(a, button) { padding-block: 0.1875rem; }
 }
 
 /* Operation illustrations */
@@ -159,43 +122,71 @@ html.dark .ai-figure {
 .ai-figure .selected text { font-weight: 650; }
 .ai-figure .selected .option { fill: var(--tint); stroke: var(--accent); stroke-width: 1.6; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ai-figure .draw {
-    stroke-dasharray: 1;
-    animation: ai-draw 0.8s ease-in-out calc(0.15s + var(--delay, 0s)) backwards;
-  }
-  .ai-figure .reveal {
-    animation: ai-reveal 0.45s ease-out calc(0.88s + var(--delay, 0s)) backwards;
-  }
+/* Use one clock for the paths and their results so staggered steps
+   never drift apart. Hold the answer, fade it, and repeat. */
+.ai-figure, img[src*="operations.svg"] {
+  --cycle: 5s;
+}
+
+.ai-figure .draw {
+  stroke-dasharray: 1;
+  animation: ai-draw var(--cycle) ease-in-out var(--delay, 0s) infinite backwards;
+}
+
+.ai-figure .reveal {
+  animation: ai-reveal var(--cycle) ease-out var(--delay, 0s) infinite backwards;
 }
 
 @keyframes ai-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
+  0%, 3% { stroke-dashoffset: 1; opacity: 1; }
+  19%, 77% { stroke-dashoffset: 0; opacity: 1; }
+  84%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
 @keyframes ai-reveal {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: translateY(0); }
+  0%, 17% { opacity: 0; transform: translateY(3px); }
+  27%, 77% { opacity: 1; transform: translateY(0); }
+  84%, 100% { opacity: 0; transform: translateY(0); }
 }
 
-/* Keep the shared SVG static in the README. Apply theme and motion on the page
-   so embedded images also respect the reader’s reduced motion preference. */
-img[src*="operations.svg"] { color-scheme: light; }
+/* Keep the welcome illustration's speech bubble visible as the answers fade. */
+@property --answer-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+img[src*="operations.svg"] {
+  color-scheme: light;
+  mask-image:
+    linear-gradient(to right, black 32%, transparent 33%),
+    linear-gradient(to right, rgb(0 0 0 / var(--answer-opacity)) 40%, transparent 48%);
+  mask-size: 100% 100%, 250% 100%;
+  mask-repeat: no-repeat;
+  animation: ai-flow var(--cycle) ease-in-out infinite;
+}
+
 html.dark img[src*="operations.svg"] { color-scheme: dark; }
 
-@media (prefers-reduced-motion: no-preference) {
-  img[src*="operations.svg"] {
-    mask-image: linear-gradient(to right, black 41%, transparent 49%);
-    mask-size: 250% 100%;
-    animation: ai-flow 1.35s ease-in-out 0.15s backwards;
+@keyframes ai-flow {
+  0%, 3% { mask-position: 0 0, 60% 0; --answer-opacity: 1; }
+  30%, 87% { mask-position: 0 0, 0 0; --answer-opacity: 1; }
+  100% { mask-position: 0 0, 0 0; --answer-opacity: 0; }
+}
+
+/* Keep the entire answer legible throughout the reduced-motion cycle. */
+@media (prefers-reduced-motion: reduce) {
+  .ai-figure .draw, .ai-figure .reveal, img[src*="operations.svg"] {
+    animation-name: ai-emphasis;
+    mask-image: none;
   }
 }
 
-@keyframes ai-flow {
-  from { mask-position: 47% 0; }
-  to { mask-position: 0 0; }
+@keyframes ai-emphasis {
+  0%, 100% { opacity: 0.88; }
+  25%, 80% { opacity: 1; }
 }
+
 
 .ai-confidence input:focus-visible {
   outline: 2px solid currentColor;

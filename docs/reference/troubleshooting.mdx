@@ -1,5 +1,6 @@
 ---
 title: "Troubleshooting"
+icon: "screwdriver-wrench"
 description: "Diagnose rejected requests, unexpected model calls and AI Component errors."
 ---
 
@@ -19,11 +20,13 @@ Booleans, classifications, labels and scores all need decision models. Check nes
 
 Check the class name, field path, type and description. For a list of strings, supply a fixed vocabulary to get label decisions. Give ambiguous decisions an explicit question. For optional fields, pair a concrete type with `None`.
 
-During extraction, include a field that identifies the record, such as the task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/operations/provenance) even when you omit it. The name `dc_evidence` is reserved for that automatic field.
+During extraction, include a field that identifies the record, such as the task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/sources#source-manifests) even when you omit it. The name `dc_evidence` is reserved for that automatic field.
 
 ## A rerun made unexpected model calls
 
-A new in-memory client starts with an empty cache. For a persistent cache, compare the path, access scope, prompt version, model revision, source version, permitted inputs and vocabulary.
+A new client starts with an empty cache by default. If you set `cache_path`, check that both workers opened the same [SQLite file](/operations/cache#cache-location). A relative path depends on the working directory. Two containers can have identical absolute paths on separate disks. For [distributed runs](/operations/cache#distributed-workers), save predictions in shared storage.
+
+If the file is the same, compare the access scope, prompt version, model revision, source version, permitted inputs and vocabulary.
 
 Changing [shared context](/start/decisions#shared-context) changes the input for every decision that reads it. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
 

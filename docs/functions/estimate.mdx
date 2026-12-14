@@ -1,0 +1,57 @@
+---
+title: "Estimate"
+description: "Predict a quantity and show how far the answer might vary."
+icon: "chart-column"
+---
+
+import { Estimate } from "/snippets/predictions.mdx"
+
+An invoice says “Net 30.” That tells you when payment is due. **When will the customer actually pay?** If you're planning cash flow, a typical payment time and a range of plausible delays are more useful than one guess.
+
+<Estimate />
+
+Give `ai.estimate` the evidence, a question that specifies the units, and the limits of the quantity. This [local fixture](/start/install) replays a sample prediction so you can inspect the result without credentials.
+
+```python {6}
+from dagster_ai import AI
+
+ai = AI(models=["fixture:specialists-v1"])
+invoice = "Net 30. This customer usually pays close to the due date."
+
+days = ai.estimate(invoice, "Days until payment", bounds=(0, 120))
+
+print(days.p10, days.median, days.p90)
+```
+
+```text Output
+21.0 30.0 38.0
+```
+
+## How it works
+
+The model predicts **three percentiles for one quantity**. Here the median is 30 days. The model puts 10% of the probability at or below about 21 days and 90% at or below about 38 days. The two endpoints give a central 80% prediction interval.
+
+You supplied `bounds=(0, 120)` to define the allowed range in days. The model supplied the narrower interval of 21 to 38 days. Dagster AI checks that the three values are finite, ordered and within your bounds. Use [`ai.estimate.map`](/modeling/collections) to get one `Estimate` per invoice.
+
+## Configuration and compatible models
+
+The built-in integration is [Cloudflare Clairic](/providers/specialists#cloudflare). Its numerical estimation request returns the percentiles directly. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic only for `estimate`.
+
+```python {5}
+from dagster_ai import AI
+
+clairic = "cloudflare:@cf/cloudflare/clairic"
+ai = AI(
+    operation_models={"estimate": clairic},
+    allow_external=True,
+    allowed_models=[clairic],
+)
+```
+
+You can also put Clairic in [`models`](/operations/configuration#selecting-models) or register an [adapter](/providers/custom#specialized-operations) that supplies all three percentiles. If all you need is a single predicted value, [cast](/functions/cast) can ask a language model for a number.
+
+## Check the interval
+
+Save each prediction before the invoice is paid. Once the payments arrive, count how often the actual delay fell between `p10` and `p90`. If only half of your payments fell inside the interval, planning around 80% coverage would underestimate the uncertainty.
+
+For a contractual due date, read the date and payment terms with `cast` and apply the calendar rule in Python. For a sequence of weekly receipts, use [forecast](/functions/forecast).

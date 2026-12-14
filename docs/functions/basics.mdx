@@ -1,0 +1,76 @@
+---
+title: "How operations work"
+sidebarTitle: "The basics"
+description: "Choose a task, give it data and use the result in your next step."
+icon: "puzzle-piece"
+mode: center
+---
+
+An **AI operation** is a Python function with one job. If a support ticket needs an owner, `classify` picks a team from the choices you give it. Your pipeline decides what to do with that choice.
+
+## Five operations to know
+
+| Operation | Use it when you need | Example result |
+| --- | --- | --- |
+| [`classify`](/functions/classify) | One choice, such as the team that owns a ticket | `"billing"` |
+| [`decide`](/functions/decide) | A yes or no answer to “Was a reply promised?” | `True` |
+| [`label`](/functions/label) | Every topic that applies, including none | `["tax", "fees"]` |
+| [`cast`](/functions/cast) | One typed value, such as a receipt total | `13.0` |
+| [`extract`](/modeling/fields) | All matches, such as each charge on a receipt | `[9.0, 4.0]` |
+
+The difference between `cast` and `extract` is how many results you expect. Ask for **the invoice total** with `cast`. Ask for **each line item** with `extract`. Either can return a fully typed record. You can compare all the return types in [All operations](/functions/overview).
+
+## One task per call
+
+Operations are **atomic**. Each call describes one task and returns its result. You supply the input and the constraints, such as the allowed teams. Dagster AI selects a [compatible model](/providers/generation) and checks that the answer is one of those teams.
+
+This example uses a [local model](/start/install) that recognizes a few keywords. You can run it without an API key.
+
+```python {7}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+ticket = "Can I change my billing address?"
+teams = ["billing", "support", "other"]
+
+owner = ai.classify(ticket, teams)
+
+print(owner)
+```
+
+```text Output
+billing
+```
+
+One operation can make several model requests. For example, extracting a record might involve finding the text and then classifying one field. Your code gets back the records in the type you asked for.
+
+## Combining operations
+
+Operations are **composable** because they return ordinary Python values. [Redact](/functions/redact) returns a string. You can give that string to two other operations, then use plain Python to assemble the row you want to store.
+
+```python {6,7,8}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+ticket = "Please email pricing to pat@example.com about billing."
+
+clean = ai.redact(ticket)
+owner = ai.classify(clean, ["billing", "support", "other"])
+topics = ai.label(clean, ["pricing", "security"])
+
+print(clean)
+print({"owner": owner, "topics": topics})
+```
+
+```text Output
+Please email pricing to [EMAIL] about billing.
+{'owner': 'billing', 'topics': ['pricing']}
+```
+
+The code fixes the order of the steps. Both decisions see the cleaned text. Neither needs the email address or the other decision. In [Dagster](/dagster/assets), you can save the cleaned tickets as an asset and refresh either decision independently.
+
+## Working with lists
+
+Every operation has a **`.map()` method**. The difference is what counts as one input. To assign a whole conversation to one team, call `ai.classify(messages, teams)`. To assign each message independently, call `ai.classify.map(messages, teams)`.
+
+[Mapping](/modeling/collections) shows how to keep results aligned with the original rows, even when a row has several matches or none at all.

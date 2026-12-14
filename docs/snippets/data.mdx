@@ -1,3 +1,31 @@
+export const Mapping = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 500 161" role="img"
+      aria-label="Classify assigns both messages together to billing. Classify.map assigns the first to billing and the second to security.">
+      <text className="caption" x="68" y="20">classify</text>
+      <text className="caption" x="250" y="20">Same messages</text>
+      <text className="caption" x="432" y="20">classify.map</text>
+      {["Billing notice", "Security review"].map((message, i) => (
+        <g key={message}>
+          <path className="route draw" pathLength="1"
+            d={i ? "M174 122 C138 122 146 90 120 90" : "M174 58 C138 58 146 90 120 90"} />
+          <path className="route draw" pathLength="1" d={`M326 ${58 + 64*i} h54`} />
+          <rect className="sheet" x="174" y={38+64*i} width="152" height="40" rx="8" />
+          <text textAnchor="middle" x="250" y={64+64*i}>{message}</text>
+        </g>
+      ))}
+      {[[68,90,"billing"],[432,58,"billing"],[432,122,"security"]].map(([x,y,team]) => (
+        <g key={y} transform={`translate(${x} ${y})`}>
+          <g className="reveal">
+            <rect className="result" x="-52" y="-18" width="104" height="36" rx="18" />
+            <text className="value" y="6">{team}</text>
+          </g>
+        </g>
+      ))}
+    </svg>
+  </div>
+)
+
 export const Batches = () => (
   <div className="ai-figure">
     <svg viewBox="0 0 460 178" role="img"

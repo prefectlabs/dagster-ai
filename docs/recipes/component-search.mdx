@@ -1,6 +1,7 @@
 ---
-title: "Semantic search with Components"
-sidebarTitle: "Search with Components"
+title: "Build a search index with Components"
+sidebarTitle: "Indexing with YAML"
+icon: "cubes"
 description: "Build a searchable DuckDB table from support tickets using Redact, Label, and Embed."
 ---
 
@@ -41,7 +42,7 @@ uv run --no-editable dagster dev \
   -m customer_intelligence.catalog -h 127.0.0.1 -p 3141
 ```
 
-Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). Both questions were already in the cache, so the second run reports two cache hits and zero model calls. If you override the embedding model, pass the same model ID with `--query-model` when you use `--search`.
+Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). The example configures a [local cache](/operations/cache#cache-location) at `example/.state-catalog/home/predictions.db`. Both questions are already there, so the second run reports two cache hits and zero model calls. If you override the embedding model, pass the same model ID with `--query-model` when you use `--search`.
 
 ## Change the topics
 

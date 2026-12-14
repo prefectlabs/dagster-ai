@@ -6,69 +6,67 @@ icon: "tags"
 
 import { Choices } from "/snippets/choices.mdx"
 
-<Badge color="purple">Decision model</Badge>
-
-`ai.classify(text, choices)` asks a [decision model](/providers/generation#decision-models) to pick exactly one of the choices you supply. Use [label](/functions/label) when several answers can apply at once.
+Classification assigns each input to **one of the categories you supply**. A ticket can mention both billing and security, but someone has to own the reply. Use `ai.classify` to pick the team. Use [label](/functions/label) to keep every topic the ticket mentions.
 
 <Choices />
 
-The simplest choices are distinct, nonempty strings. Use `question` to say what the choice represents and `instructions` to explain how to choose between similar options. If “none of the above” is a valid answer, include it in the list.
+For a routing decision, give the model the teams it can choose from. Include `"other"` if some tickets belong to neither team. This [local example](/start/install) uses a simple keyword rule so you can run it without a key.
 
-```python {5}
+```python {6}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-categories = ["billing", "security", "other"]
-category = ai.classify("Billing help", categories)
+teams = ["billing", "security", "other"]
 
-print(category)
+team = ai.classify("I need help with billing.", teams)
+
+print(team)
 ```
 
 ```text Output
 billing
 ```
 
-You can also pass a string `Literal` type or a string-valued enum class. With an enum, the result is a member of that enum. Pass a list as the input to choose one category for the whole collection. [`ai.classify.map`](/modeling/collections) returns one choice per input, in order.
+## How it works
 
-## Choosing Python objects
+Dagster AI gives the decision model your text, a question and the allowed choices. The model picks one option and Dagster AI returns the corresponding Python value. For a conversation, `ai.classify(messages, teams)` picks one team to handle the whole thread. [`ai.classify.map(messages, teams)`](/modeling/collections) picks a team for each message.
 
-When your choices are Python objects, use `key` to control how the model sees them. Dagster AI calls `key` on each object to get a unique, nonempty string. The model selects a string and `classify` returns the corresponding object.
+The question defines **what the categories mean**. A customer who has lost access to their billing account might need the security team to restore access before billing can help. Use `question="Which team should reply first?"` to distinguish those tasks. Use `instructions` to explain the tie-breaker, such as giving account access problems priority over payment issues.
 
-For example, a category can have both a name and an ID. The model chooses between `"billing"` and `"security"` using just the names. Your code gets the original dictionary, including its ID.
+Choices can be distinct nonempty strings, a string `Literal` type or a string-valued enum class. With an enum you get the selected member back.
 
-```python {11}
+## Configuration and compatible models
+
+Set `decision_model` to a [model that supports choices](/providers/generation#decision-models), such as TypeSafe Jev or Cloudflare Clef. You can also plug in a [local classifier](/providers/custom). The client needs a model that chooses among your options. A text completion alone would leave you to interpret the wording of its reply.
+
+For example, install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client can replace the fixture above. Creating it sends no data.
+
+```python {6}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
-categories = [
-    {"name": "billing", "id": 1},
-    {"name": "security", "id": 2},
-]
-selected = ai.classify(
-    "Billing help",
-    categories,
-    key=lambda category: category["name"],
+model = "typesafe:jev-latest"
+ai = AI(
+    allow_external=True,
+    decision_model=model,
+    allowed_models=[model],
 )
-
-print(selected)
-print(selected is categories[0])
 ```
 
-```text Output
-{'name': 'billing', 'id': 1}
-True
-```
+To change only classification, set `operation_models={"classify": model}` on the client. To change a single call, use `ai.classify(ticket, teams, model=model)`. The [selection rules](/operations/configuration#selecting-models) also let a field on a record use its own classifier.
 
-Even on a [cache hit](/operations/provenance#cache-invalidation), the lookup uses the objects you passed to this call. Changing an ID alone leaves the model’s choices unchanged. [Label](/functions/label) uses the same lookup for every match.
+## Boolean classification
+
+`ai.classify(text, bool, question="Does this need a reply?")` delegates to [`ai.decide(text, "Does this need a reply?")`](/functions/decide). Both use the same probability threshold. With `nullable=True`, `None` means the answer was unresolved. If “unknown” is a category the model should actively choose, include it among your string choices.
 
 ## Uncertain choices
 
 A model can abstain. You can also set `min_confidence` to reject answers with low or missing confidence. By default an unresolved choice raises `Unresolved`. Set `nullable=True` to keep the input’s position in a batch and return `None` for that choice.
 
-```python {7,8}
+```python {8,9}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
+
 results = ai.classify.map(
     ["Billing question", "Unsure about billing"],
     ["billing", "security", "other"],
@@ -85,6 +83,34 @@ print(results)
 
 `"other"` would be a successful classification. `None` means the model left the choice unresolved. Use [`details=True`](/providers/decisions) to inspect confidence and probabilities or [route unresolved inputs for review](/recipes/human-review).
 
-## Boolean classification
+## Classifying Python objects
 
-Passing `bool` as the choices delegates to [`decide`](/functions/decide). Supply a yes-or-no question and use `threshold` to set the probability required for either answer. The two operations share a cache entry for the same question and input.
+You can classify a ticket directly into one of your application’s Python objects. Use `key` to control how the model sees each option. Dagster AI calls `key` on each object to get a unique, nonempty string. The model selects a string and `classify` returns the corresponding object.
+
+For example, a category can have both a name and an ID. The model chooses between `"billing"` and `"security"` using just the names. Your code gets the original dictionary, including its ID.
+
+```python {10}
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+categories = [
+    {"name": "billing", "id": 1},
+    {"name": "security", "id": 2},
+]
+
+selected = ai.classify(
+    "Billing help",
+    categories,
+    key=lambda category: category["name"],
+)
+
+print(selected)
+print(selected is categories[0])
+```
+
+```text Output
+{'name': 'billing', 'id': 1}
+True
+```
+
+Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the objects you passed to this call. Changing an ID alone leaves the model’s choices unchanged. [Label](/functions/label) uses the same lookup for every match.

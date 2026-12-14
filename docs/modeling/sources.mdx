@@ -1,21 +1,97 @@
 ---
 title: "Sources and citations"
-description: "Link a record to the exact words that support it."
+description: "Keep a result connected to the exact document, version and words that support it."
+icon: "quote-left"
 ---
 
 import { Citation } from "/snippets/data.mdx"
 
-A `Source` identifies a document and its version. A `Citation` points to an exact passage in that version. Storing a citation alongside an extracted record lets readers check the evidence and helps your pipeline detect when the source has changed.
+A task list says Alex should send the report by Friday. Did Alex agree to do it? The answer depends on who said what in the meeting.
 
-The citation stores the start and end of the quote as character offsets. They work like a Python slice. The start points to the first character of the quote and the end points just past its last character.
+A **source** pairs the text you give an operation with an ID and a version. A **citation** identifies a passage in that version. You can keep a citation on each [extracted record](/modeling/fields) or use [locate](/functions/locate) to get the positions of the words themselves.
+
+## Evidence on records
+
+Add a `Citation` field to keep the quote on each record. The model supplies the words and Dagster AI checks that they appear exactly once in the source. Call `verify` to check a saved citation against a copy of the transcript.
+
+```python {8,16,19}
+from pydantic import BaseModel
+from dagster_ai import AI, Citation, Source
+
+class Task(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+
+transcript = Source(
+    id="meeting-17",
+    version="1",
+    text="Sam: Maybe Alex could send the report by Friday?",
+)
+ai = AI(llm="fixture:tasks-v1")
+task = ai.extract(transcript, Task)[0]
+
+print(task.owner, task.due)
+print(task.evidence.quote)
+print(task.evidence.verify(transcript))
+```
+
+```text Output
+Alex Friday
+Sam: Maybe Alex could send the report by Friday?
+True
+```
+
+`True` means the quote appears in this version of the transcript at the recorded position. Read the words and you’ll see that **Sam made a suggestion**. If your pipeline sends reminders, use a [separate decision](/modeling/fields#decision-fields) to check whether Alex agreed.
+
+## Source versions
+
+For one document you can pass a string directly to `extract`. Dagster AI derives an ID from the text, just as `Source.local(text)` does. Use a `Source` when you want the citation to point back to an ID in your own system. When [mapping over documents](/modeling/collections#grouped-extraction), supply one `Source` per document with unique IDs and a single account per batch.
+
+Keep the same `id` when you correct a transcript and change its `version`. Both are strings. A citation from version 1 fails verification against version 2 even if the quoted words are still there. Run extraction on the new version to get current citations. The [contract amendment recipe](/recipes/contracts) uses versioned citations to trace a payment term to the document that changed it.
+
+## Source manifests
+
+What if your result is just a number? `extract` still verifies a quote for each match. The client keeps those quotes separately in a **manifest**, a list of the documents it processed and the records it found in each one.
+
+For example, the two receipts below produce just one amount. Use `ai.manifest(float)` on the same client to see which receipt it came from and confirm that the other receipt was processed. Each entry has one group of citations per match, in result order.
+
+```python {8,9}
+from dagster_ai import AI, Source
+
+ai = AI(llm="fixture:text-v1")
+receipts = [
+    Source(id="a", version="1", text="Paid $50."),
+    Source(id="b", version="1", text="Payment pending."),
+]
+print(ai.extract(receipts, float, instructions="Monetary values"))
+for entry in ai.manifest(float):
+    quotes = [group[0]["quote"] for group in entry["citations"]]
+    print(entry["id"], quotes)
+```
+
+```text Output
+[50.0]
+a ['$50']
+b []
+```
+
+Receipt `b` has an empty list because it had no amount. A receipt left out of the batch would have no entry at all.
+
+Each successful extraction replaces the manifest for that output type and [client scope](/operations/privacy#access-scope). An empty batch clears it and a failed extraction leaves it intact. The record IDs in `entry["records"]` can change with the facts or source version, so use your own stable key to track a record across edits.
+
+By default the manifest lives on the client. Setting [`cache_path`](/operations/cache#cache-location) saves it in a local SQLite file. If a reviewer on another machine needs the quote, keep the `Citation` field on the row you publish to shared storage. Protect both copies like the original documents.
+
+## Exact quotes
+
+When you already know the passage, you can create a citation directly with `source.cite(quote)`. A missing, blank or repeated passage raises [`Unresolved`](/operations/failures). If the words occur twice, include enough surrounding text to identify one occurrence.
+
+If you already have exact positions, `source.cite_at(start, end)` identifies one occurrence even when words repeat. [Locate](/functions/locate) uses this positional check.
+
+Use `start` and `end` to highlight the quote. They work like a Python slice, with `end` just past the final character.
 
 <Citation />
-
-## Citation verification
-
-Call `source.cite(quote)` with an exact passage. It must occur once in the document. A missing or ambiguous quote raises [`Unresolved`](/operations/failures). Include enough surrounding text to make the passage unique.
-
-A citation stores the quote and its position along with the source ID, version, account and timestamp. `citation.verify(source)` checks that those values still agree with the source.
 
 ```python {4,6}
 from dagster_ai import Source
@@ -23,23 +99,13 @@ from dagster_ai import Source
 note = Source(id="note", version="2", text="See you on Friday.")
 citation = note.cite("Friday")
 
-print(citation.start, citation.end)
 print(note.text[citation.start:citation.end])
 print(citation.verify(note))
 ```
 
 ```text Output
-11 17
 Friday
 True
 ```
 
-During [extraction](/modeling/fields), the LLM proposes a quote and Python locates it. Verification proves the words appear in the source. To test the interpretation, [compare predictions with reviewed answers](/dagster/testing#prediction-quality).
-
-## Source identity
-
-For a single string, `extract` derives a local ID from the content, just as `Source.local(text)` does. For a collection, supply a `Source` for each document with `id`, `version` and `text` as strings. Use stable upstream IDs that are unique within each account’s batch. The optional fields default to `account=""` and `timestamp=0`.
-
-## Source revisions
-
-Change the version whenever the content changes. A citation from version 1 fails verification against version 2, even if the quote is unchanged. Reprocess the revised source to create new citations and replace the [current records](/operations/provenance).
+`citation.verify(source)` checks the quote, position, source ID and version. It also checks the source’s optional `account` and `timestamp`, which default to `""` and `0`.

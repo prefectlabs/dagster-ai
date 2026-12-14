@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from .adapters import DecisionAdapter
 from .plan import Job, Step
+from .routing import choose
 from .types import (
     BudgetExceeded,
     ConfigurationError,
@@ -267,7 +268,11 @@ def review(
                 schedule(step, i, 0, len(text))
     if question is not None:
         step = RedactionStep(
-            "redact.line", "decide", model or ai.decision_model, ("text",), question
+            "redact.line",
+            "decide",
+            choose(ai, "redact", model, capability="decide")[0],
+            ("text",),
+            question,
         )
         lines = 0
         for i, text in enumerate(previews):

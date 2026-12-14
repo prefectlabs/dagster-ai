@@ -6,20 +6,19 @@ icon: "play"
 
 import { Prompt } from "/snippets/text.mdx"
 
-<Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
-
-`ai.prompt()` runs a custom instruction and returns one answer. By default the answer is text. Set `result_type` to request a specific Python type. Use [`ai.prompt.map(instruction, context=rows)`](/modeling/collections) for one answer per row.
-
-Pass the data the instruction refers to as `context`. It can be text, a [source](/modeling/sources) or a JSON-serializable value. A list in `context` goes into **one** prompt. For a separate summary of each item, use [summarize](/functions/summarize).
+Use `ai.prompt` to **ask a custom question or give an open-ended instruction**. One call returns one answer, even if you give it several pieces of context.
 
 <Prompt />
 
-```python {6,8}
+Keep the instruction separate from the data it refers to. In this example the audience can change without editing the incident report. The local fixture uses its first sentence as the subject.
+
+```python {7}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 audience = "support team"
 update = "Invoice exports are delayed. Billing is on it."
+
 subject = ai.prompt(
     f"Write a subject line for the {audience}.",
     context=update,
@@ -32,7 +31,17 @@ print(subject)
 Invoice exports are delayed
 ```
 
-The local fixture uses the first sentence. With [your own LLM](/providers/generation), you can vary the instruction independently of the data, for example by changing the audience.
+## How it works
+
+The instruction tells the model what to do. The optional `context` supplies text, a [source](/modeling/sources) or another JSON-serializable value. A list in `context` goes into a single request for an answer. For one answer per item, use [`ai.prompt.map(instruction, context=rows)`](/modeling/collections).
+
+The default answer is a string. Set `result_type` to request a validated value, such as an integer, a category or a record.
+
+## Configuration and compatible models
+
+For open-ended text set `llm="openai:gpt-4o-mini"` or choose another [language model](/providers/generation). A Boolean or a fixed choice uses a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. A record can use both.
+
+[Configure access](/providers/specialists) for the IDs you use. On a single call you can choose the writer with `model=` and the model for decision fields with `decision_model=`.
 
 ## Typed results
 
@@ -40,7 +49,7 @@ Pass a Pydantic model or dataclass as `result_type` to get one validated record.
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python {17}
+```python {18}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -55,6 +64,7 @@ ai = AI(
     llm="fixture:text-v1",
     decision_model="fixture:decisions-v1",
 )
+
 brief = ai.prompt(
     "Prepare an incident brief.",
     result_type=Brief,
@@ -72,7 +82,7 @@ billing
 
 In a Dagster asset, [usage by model](/dagster/metadata#usage-by-model) shows the LLM request for the subject and the decision request for the team separately.
 
-## Model selection
+## Result types
 
 The result type determines which model runs. A prompt that asks only for a decision can run without an LLM.
 
@@ -88,10 +98,11 @@ The result type determines which model runs. A prompt that asks only for a decis
 
 An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
-```python {6}
+```python {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
+
 answer = ai.prompt(
     "Did the customer agree to the change?",
     result_type=bool | None,
