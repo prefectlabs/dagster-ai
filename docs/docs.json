@@ -142,20 +142,26 @@
         "pages": [
           "recipes",
           {
+            "group": "Data enrichment",
+            "icon": "table",
+            "pages": [
+              "recipes/dataframes",
+              "recipes/records",
+              "recipes/status"
+            ]
+          },
+          {
             "group": "Decisions",
             "icon": "check-double",
             "pages": [
-              "recipes/dataframes",
-              "recipes/tickets",
               "recipes/human-review",
               "providers/jev"
             ]
           },
           {
-            "group": "Documents and records",
+            "group": "Documents",
             "icon": "file-lines",
             "pages": [
-              "recipes/status",
               "recipes/contracts",
               "recipes/private-notes"
             ]

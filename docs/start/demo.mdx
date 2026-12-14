@@ -2,7 +2,7 @@
 title: "Recompute only what changed"
 sidebarTitle: "Incremental updates"
 icon: "arrows-rotate"
-description: "Build a reminder queue from customer calls and update it when new email arrives."
+description: "Separate extraction from later decisions so a change in one input only reruns the assets that depend on it."
 ---
 
 Split a pipeline into [Dagster assets](/dagster/assets) when different events change different results. In this example, [extraction](/dagster/component) depends on the call transcript. [Task status](/recipes/status) also depends on later emails. A new email can close a task while the original extraction stays valid.

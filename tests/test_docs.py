@@ -267,5 +267,5 @@ def test_incident_brief_demo_matches_documented_output(capsys):
 def test_generated_ticket_demo_matches_guide(capsys):
     demo = runpy.run_path(str(ROOT / "example/synthetic_tickets.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
-    guide = (DOCS / "recipes/tickets.mdx").read_text()
+    guide = (DOCS / "functions/generate.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide

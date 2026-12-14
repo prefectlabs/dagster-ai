@@ -1,11 +1,13 @@
 ---
-title: "Trace a revised term to its source"
+title: "Trace a change to a specific source version"
 sidebarTitle: "Tracing revisions"
 icon: "file-contract"
-description: "Trace a revised payment term to the amendment that changed it."
+description: "Keep a verifiable link from a revised value to the exact passage that supports it."
 ---
 
-If an amendment names the clause it replaces, you can look up that clause in Python and keep a [citation](/modeling/sources) to the new term. This example finds the payment terms for clause C5 among two amendments to the same contract.
+When a value changes, a reviewer needs to know which source justified the change. Store a [citation](/modeling/sources) alongside the new value. It identifies the document, the version you read, and the exact text that supported the update.
+
+If a revision names the record it replaces, use that identifier to find the right source. Here two amendments change different clauses of a contract. Only the amendment for clause C5 can supply its new payment terms.
 
 ```python {10,14}
 from dagster_ai import Source

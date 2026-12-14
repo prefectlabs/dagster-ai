@@ -7,7 +7,9 @@ description: "Find matching passages and fit them into a request with a size lim
 
 import { Pack } from "/snippets/data.mdx"
 
-A customer asks for “past invoices.” Your FAQ calls them “billing history.” To find the right paragraph, [embed](/modeling/embeddings) both the question and the paragraphs so you can compare their meanings.
+A long document may contain only a few passages relevant to a question. Retrieve those passages first so you can spend the available context on the parts most likely to help the model answer.
+
+For example, a customer asks for “past invoices.” Your FAQ calls them “billing history.” To find the right paragraph, [embed](/modeling/embeddings) both the question and the paragraphs so you can compare their meanings.
 
 Three local Python helpers handle the rest of the example. `chunk` splits the FAQ into passages. `retrieve` compares the saved vectors with the question's vector and returns matching passages. If you're sending the results to a model, `pack` fits complete passages into a size limit. You can stop at the matching text or substitute your existing search index for the lookup.
 

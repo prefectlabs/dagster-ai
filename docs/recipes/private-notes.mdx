@@ -2,10 +2,12 @@
 title: "Mask private details before indexing"
 sidebarTitle: "Redacting text"
 icon: "eraser"
-description: "Keep the request and deadline while hiding names, contact details and private pricing."
+description: "Mask sensitive spans or entire lines before storing text in a search index."
 ---
 
-Before you index a support note, you can remove the customer’s identity and a negotiated discount while keeping enough detail for someone to act on the invoice.
+A search index gives people a new way to find information that may have had a much smaller audience in the source system. Redact text before indexing it, then use the same cleaned copy for embeddings and search results.
+
+How much context should you keep? In this support note, a reader needs the invoice request and deadline. You can mask the customer’s name and email individually and remove the entire line about pricing.
 
 ```text Original
 Pat Lee needs an invoice. pat@example.com

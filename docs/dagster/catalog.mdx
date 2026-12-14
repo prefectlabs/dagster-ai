@@ -32,7 +32,7 @@ For **tables**, each column operation takes a list of dictionaries, one per row.
 
 Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
 
-For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. In the example project, the `assigned_promises` Python asset [maps a classifier](/recipes/tickets) over the extracted tasks and keeps each original citation.
+For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. In the example project, the `assigned_promises` Python asset [maps a classifier](/recipes/records) over the extracted tasks and keeps each original citation.
 
 For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 

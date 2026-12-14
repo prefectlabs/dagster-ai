@@ -5,7 +5,9 @@ icon: "python"
 description: "Store text, topics and embeddings in DuckDB for semantic search."
 ---
 
-A search for *past invoices* matches “Where can I see my billing history?” even though the two phrases share no words. This recipe uses Python assets to add an embedding column to the [quickstart](/start/extraction) tickets and query the saved table from a new process. The [Components version](/recipes/component-search) defines the same operations in YAML.
+If people search the same collection repeatedly, compute the document embeddings once and store them with the text. Each new search only needs an embedding for the query. Comparing vectors can find a match even when the query and the document share no words.
+
+Here a search for *past invoices* matches “Where can I see my billing history?” Python assets build the index from the [quickstart](/start/extraction) tickets and save it in DuckDB so another process can query it. The [Components version](/recipes/component-search) defines the same operations in YAML.
 
 ![The ticket pipeline labels and embeds cleaned messages in parallel, then writes both results to DuckDB](/images/ticketgraph.png)
 

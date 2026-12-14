@@ -61,7 +61,7 @@ print(topics)
 [['pricing', 'deadline'], []]
 ```
 
-For a [pandas DataFrame](/recipes/dataframes), pass a column to `.map()` and assign the returned list by position. For [typed records](/recipes/tickets), pair each input with its results using `zip(..., strict=True)`.
+For a [pandas DataFrame](/recipes/dataframes), pass a column to `.map()` and assign the returned list by position. For [typed records](/recipes/records), pair each input with its results using `zip(..., strict=True)`.
 
 Only the data changes between calls. The labels, instructions and model settings apply to every item. For a [different question or model per row](/functions/decide#different-questions), use `ai.decide.map` with `DecisionInput` objects.
 
