@@ -10,6 +10,7 @@ from pydantic_core import PydanticSerializationError
 
 from .inputs import DecisionInput, input_account
 from .plan import Job
+from .routing import choose
 from .types import BudgetExceeded, ConfigurationError, Source
 
 
@@ -150,8 +151,9 @@ def decision_batch(values, ai):
     return rows, count
 
 
-def decision_jobs(ai, inputs, base, retry_uncertain):
+def decision_jobs(ai, inputs, base, retry_uncertain, *, model=None):
     size = 0
+    default_model = None
     for item in inputs:
         if isinstance(item, DecisionInput):
             if base.question:
@@ -167,6 +169,11 @@ def decision_jobs(ai, inputs, base, retry_uncertain):
             state, identity, length = _evidence(ai, item)
         if not step.question.strip():
             raise ConfigurationError("question required")
+        # An explicit field binding can supply the only model for a question.
+        if not step.model:
+            if default_model is None:
+                default_model, _ = choose(ai, step.operation, model)
+            step = replace(step, model=default_model)
         if step.model == step.fallback and step.fallback:
             raise ConfigurationError("fallback must be another decision binding")
         if retry_uncertain and not step.fallback:

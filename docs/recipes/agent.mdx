@@ -1,9 +1,11 @@
 ---
-title: "Agent access"
+title: "Give an agent access to approved results"
+sidebarTitle: "Agent access"
+icon: "robot"
 description: "Let an assistant read checked reminders and request a refresh when the queue is stale."
 ---
 
-Give an assistant access to the approved reminder queue through `ReminderTools` in the [customer demo](/start/demo). The host application chooses the accounts the caller can access.
+A successful run can still produce an outdated answer if new inputs have arrived. In the [customer demo](/start/demo), `ReminderTools` checks the run and the input versions before an assistant can read the reminder queue. The host application chooses the accounts the caller can access.
 
 | Operation | Result |
 | --- | --- |

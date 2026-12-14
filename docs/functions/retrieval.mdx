@@ -1,20 +1,21 @@
 ---
-title: "Retrieval and context assembly"
-sidebarTitle: "Retrieve and pack"
+title: "Find passages for a prompt"
+sidebarTitle: "Finding passages"
+icon: "file-lines"
 description: "Find matching passages and fit them into a request with a size limit."
 ---
 
 import { Pack } from "/snippets/data.mdx"
 
-<Badge color="gray">Local Python</Badge>
+A customer asks for “past invoices.” Your FAQ calls them “billing history.” To find the right paragraph, [embed](/modeling/embeddings) both the question and the paragraphs so you can compare their meanings.
 
-Use `retrieve()` to rank passages you have already [embedded](/modeling/embeddings), then `pack()` to assemble the best matches for an agent. Both helpers run locally. You only need an embedding model to create the vectors.
+Three local Python helpers handle the rest of the example. `chunk` splits the FAQ into passages. `retrieve` compares the saved vectors with the question's vector and returns matching passages. If you're sending the results to a model, `pack` fits complete passages into a size limit. You can stop at the matching text or substitute your existing search index for the lookup.
 
 ## Passage retrieval
 
 `retrieve(query, vectors, sources)` returns a ranked list of `Passage` objects. Each one contains the matching text, a similarity score, and the source coordinates. Pass a query vector created with `input_type="query"` and document vectors from the same [embedding space](/modeling/embeddings#model-compatibility).
 
-The text you embed determines how much comes back in each match. To search parts of a document, call `chunk` before embedding it. Each chunk retains the original [source](/modeling/sources) and character offsets. By default `chunk` splits at line breaks and divides long lines into pieces of at most 512 characters. Set `size` to change that limit.
+The text you embed determines how much comes back in each match. For example, you can [search speaker turns](/recipes/retrieval) to return just the part of a conversation that mentions the topic. To search parts of a document, call `chunk` before embedding it. Each chunk retains the original [source](/modeling/sources) and character offsets. By default `chunk` splits at line breaks and divides long lines into pieces of at most 512 characters. Set `size` to change that limit.
 
 ```python {12}
 from dagster_ai import AI, Source, chunk, retrieve
@@ -40,6 +41,8 @@ faq Billing history is in Settings.
 `retrieve` ranks passages by cosine similarity and checks the source version and content fingerprint. By default it returns up to five matches (`k=5`) with a `score` strictly above `min_score=0.0`. A zero query vector gives an empty list.
 
 Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
+
+You can [rerank](/functions/rerank) the selected passages with the original query before passing them to `pack`.
 
 ## Context size
 

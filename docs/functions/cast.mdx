@@ -6,27 +6,37 @@ icon: "right-to-bracket"
 
 import { Cast } from "/snippets/records.mdx"
 
-<Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
-
-`ai.cast()` converts each input into one value of the Python type you choose. Use it to put free-form responses into a consistent format so you can calculate totals, compare values or group rows.
+Use `ai.cast` to turn each input into **one value of a Python type**. For example, converting amounts written in words to numbers lets you add them to the same column as amounts written in digits.
 
 <Cast />
 
-The target type determines how Dagster AI interprets the input. For open-ended values such as a number or a string, an LLM performs the conversion. Use `instructions` to specify rules such as the units or the desired format.
+Pass the type you want back. The [local fixture](/start/install) recognizes the phrase below. With a language model, you can add `instructions` to specify a unit or a formatting rule.
 
 ```python {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 
-print(ai.cast("three hundred dollars", float))
+amount = ai.cast("three hundred dollars", float)
+
+print(amount)
 ```
 
 ```text Output
 300.0
 ```
 
-The local fixture recognizes the sample phrase. If a document can contain several independent amounts and you want a record of each one, use [extract](/modeling/fields).
+## How it works
+
+A single input produces one value, which can itself be a list or a record. Dagster AI uses the target type to plan the questions the model needs to answer, then validates the result. Use [`ai.cast.map`](/modeling/collections) to get one value per input.
+
+For the total of an invoice, cast the document to a number. For every line item, [extract](/modeling/fields) a record per match. For a predicted amount with an interval, use [estimate](/functions/estimate).
+
+## Configuration and compatible models
+
+Use `llm="openai:gpt-4o-mini"` for open-ended values, or [Clairic](/providers/specialists#cloudflare) for a number, text or a flat record of those fields. Put `"cloudflare:@cf/cloudflare/clairic"` first in [`models`](/operations/configuration#selecting-models) if you want it to handle compatible records and leave nested ones to a language model.
+
+A Boolean, enum or fixed set of choices goes to a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. When a record contains both kinds of fields, you can [assign models by field](/modeling/routing#scalar-fields).
 
 ## List values
 

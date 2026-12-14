@@ -2,7 +2,7 @@
   "name": "dagster-ai-private-docs",
   "private": true,
   "scripts": {
-    "docs": "cd docs && mint dev --no-open --no-telemetry --port 3187",
+    "docs": "cd docs && mint dev --no-open --no-telemetry --port 3188",
     "docs:check": "cd docs && mint validate --no-telemetry && mint broken-links --no-telemetry"
   },
   "devDependencies": {

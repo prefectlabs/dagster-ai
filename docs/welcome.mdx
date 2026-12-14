@@ -1,32 +1,18 @@
 ---
 title: "Dagster AI"
+icon: "house"
 sidebarTitle: "Welcome"
 mode: center
 description: "AI for data pipelines"
 ---
 
-Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
-
-A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](/functions/overview) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
+Dagster AI is a library of **composable AI operations for data pipelines**. Each operation does one job, like classifying a ticket or extracting line items from a receipt. You write the steps in Python, and Dagster AI calls the models and validates their answers. You can build the whole pipeline without an agent.
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](/images/operations.svg)
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](/dagster/assets) or a [Dagster Component](/dagster/catalog), Dagster AI records which models ran and how much work they did. When the data changes, the [prediction cache](/operations/provenance#cache-invalidation) can reuse responses for unchanged inputs.
+## Dagster assets
 
-## AI assets
-
-When two operations use the same input, you can give each one its own asset. That lets you change the model or settings for one operation and reuse the other’s results.
-
-For example, two assets read the same `tickets` dataset. [`label`](/functions/label) returns a list of matching topics for each ticket. [`embed`](/modeling/embeddings) returns a vector that represents the meaning of each ticket.
-
-When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
-
-<Tabs>
-  <Tab title="Python assets" icon="python">
-
-You can call any Dagster AI operation inside an existing `@dg.asset`. To share model settings across assets, register `AI` once as a [Dagster resource](/dagster/assets#resources).
-
-Here `tickets` supplies the messages. The shared `ai` resource supplies a decision model for `label` and an embedding model for `embed`.
+Suppose you already have a `tickets` asset. You want a topic report and a searchable index. Each takes one line of AI code in a downstream asset.
 
 ```python {6,10} wrap
 import dagster as dg
@@ -41,11 +27,43 @@ def ticket_embeddings(tickets, ai: AI):
     return ai.embed.map(tickets)
 ```
 
-The [quickstart](/start/extraction) runs the labeling step locally. The [DuckDB recipe](/recipes/semantic-search) runs the full graph and queries the resulting table.
+[`label`](/functions/label) picks every topic that applies. [`embed`](/modeling/embeddings) returns a vector for search. Both use [`.map()`](/modeling/collections) to process each ticket independently. If you change the topics, you can rebuild `ticket_topics` and keep the existing embeddings.
 
-  </Tab>
-  <Tab title="Dagster Components" icon="cubes">
+The [`AI` resource](/dagster/assets#resources) supplies the models. Dagster records [model usage](/dagster/metadata) on each asset. The [quickstart](/start/extraction) runs the labeling pipeline locally without an API key.
 
+## From tickets to topics
+
+What if the tickets contain email addresses? Use [redact](/functions/redact) once to mask contact details before either model sees them. The cleaned messages are ordinary strings, so you can pass them directly to [label](/functions/label) and [embed](/modeling/embeddings).
+
+The local models below recognize a few sample topics and give each message a four-number vector. You can [run this example](/start/install) without an API key.
+
+```python {10,11,12}
+from dagster_ai import AI
+
+ai = AI(models=["fixture:decisions-v1", "fixture:tickets-v1"])
+tickets = [
+    "Where is my billing history? pat@example.com",
+    "Does pricing include a security review?",
+    "Thanks!",
+]
+
+clean = ai.redact.map(tickets)
+topics = ai.label.map(clean, ["billing", "pricing", "security"])
+vectors = ai.embed.map(clean)
+
+for text, labels, vector in zip(clean, topics, vectors, strict=True):
+    print(text, labels, len(vector.values))
+```
+
+```text Output
+Where is my billing history? [EMAIL] ['billing'] 4
+Does pricing include a security review? ['pricing', 'security'] 4
+Thanks! [] 4
+```
+
+The final ticket has no matching topics. Its empty list keeps the topics and vectors aligned so you can join them by position. See [The basics](/functions/basics) for more ways to combine operations.
+
+<Accordion title="Define the same assets with Dagster Components" icon="cubes">
 The same operations can run on a table. Both Components read its `question` column. Label adds a `topics` column. Embed adds an `embedding` column and a `space` column that identifies which vectors can be compared.
 
 Each definition goes in its own `defs.yaml` file. The Dagster+ Component editor exposes the [same settings](/dagster/component-settings).
@@ -73,29 +91,31 @@ attributes:
 ```
 
 The [DuckDB recipe with Components](/recipes/component-search) runs the full pipeline locally without an API key.
-
-  </Tab>
-</Tabs>
+</Accordion>
 
 ## Model configuration and usage
 
-The [AI resource](/operations/configuration) sets default models for the pipeline. A single operation or [field](/modeling/routing) can use a different model. External calls require [explicit permission](/operations/privacy#provider-access).
+[Configure models](/operations/configuration) once for the pipeline. A single operation or [field](/modeling/routing) can use a different model. External calls require [explicit permission](/operations/privacy#provider-access).
 
-Dagster automatically records [model usage](/dagster/metadata) on each asset. The **Events** tab shows which models ran, how long they took, and how many results came from the cache. A [private trace](/operations/provenance) connects each prediction to its inputs without putting the source text in the usage metadata.
+Dagster automatically records [model usage](/dagster/metadata) on each asset. The **Events** tab shows which models ran, how long they took, and how many results came from the cache. A [private trace](/operations/provenance) shows individual requests, retries and cache hits. For the original words behind an extracted record, keep a [citation](/modeling/sources) on the record.
 
 ## Recipes
 
+[Browse all recipes](/recipes) by task and see which operations each example combines.
+
 <CardGroup cols={2}>
-  <Card title="Human review" icon="inbox" href="/recipes/human-review">
+  <Card title="Review uncertain decisions" icon="inbox" href="/recipes/human-review">
     A routing pipeline assigns tickets to a team and holds low-confidence decisions for review. The next run picks up the reviewer’s choices.
   </Card>
-  <Card title="Customer follow-ups" icon="list-check" href="/start/demo">
+  <Card title="Update extracted records" icon="list-check" href="/start/demo">
     A sales pipeline extracts commitments from call transcripts and uses later emails to clear completed tasks from a reminder queue.
   </Card>
-  <Card title="Context pipelines" icon="magnifying-glass" href="/recipes/semantic-search">
+  <Card title="Build a search index" icon="magnifying-glass" href="/recipes/semantic-search">
     A DuckDB table stores redacted messages, topics, and embeddings for semantic search.
   </Card>
-  <Card title="Synthetic test data" icon="flask" href="/recipes/tickets#synthetic-inputs">
+  <Card title="Generate test data" icon="flask" href="/recipes/tickets#synthetic-inputs">
     A test pipeline generates examples that match a Python type so development can begin before production data is available.
   </Card>
 </CardGroup>
+
+Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.

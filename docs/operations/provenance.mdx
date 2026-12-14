@@ -1,54 +1,72 @@
 ---
-title: "Provenance and reuse"
-description: "Trace an answer back to its source and see which results a rerun can reuse."
+title: "Model traces"
+icon: "route"
+description: "Inspect the requests behind a prediction, including cache hits, retries and fallbacks."
 ---
 
-To investigate a surprising answer, start with Dagster lineage for the input dataset, follow the row’s [citation](/modeling/sources) to the original passage, then check the private trace for the model and inputs behind the prediction.
+A Dagster [materialization event](/dagster/metadata) tells you how many times an asset called a model. A **trace** shows what happened on each attempt. Use it to see which model handled a request, whether the answer came from the [cache](/operations/cache) and why a decision went to review.
 
-## Source manifests
+For example, a ticket router might try two models before returning one answer. The trace lets you see how confident the first model was and which model supplied the answer you used.
 
-A manifest records which sources [extraction](/modeling/fields) processed, including sources with no matches. Use `ai.manifest(output_type)` to distinguish a source that produced zero results from one that was absent from the batch. Each entry identifies the source and its version and lists its record IDs and citations.
+## Client trace
 
-```python {7}
-from dagster_ai import AI, Source
+Read `ai.trace` to see the attempts made by the current `AI` client. Here the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
 
-ai = AI(llm="fixture:text-v1")
-sources = [Source(id="a", version="2", text="No amounts listed.")]
+```python {8,9,13}
+from dagster_ai import AI
 
-print(ai.extract(sources, float, instructions="Monetary values"))
-entry = ai.manifest(float)[0]
-print(entry["id"], entry["version"], entry["records"])
+ai = AI(decision_model="fixture:decisions-v1")
+team = ai.classify(
+    "Unsure about a billing issue",
+    ["billing", "support"],
+    min_confidence=0.8,
+    fallback="fixture:local-routing-v3",
+    retry_uncertain=True,
+)
+
+print(team)
+for attempt in ai.trace:
+    print(attempt["model"], attempt["confidence"], attempt["hit"])
 ```
 
 ```text Output
-[]
-a 2 []
+billing
+fixture:decisions-v1 0.0 False
+fixture:local-routing-v3 1.0 False
 ```
 
-The manifest holds verified passages even for a scalar result such as `float`. Protect it like the source text. Record IDs depend on the source version and extracted facts. To follow the same record across revisions, keep a stable ID from your source system.
-
-The current manifest covers the most recent successful extraction for that type and [client scope](/operations/privacy#access-scope). Supply the complete collection for that scope. An empty collection clears the manifest. A failure preserves the previous one.
-
-## Cache invalidation
-
-A saved asset lets downstream consumers read the result without running the operation. The prediction cache works **inside** an operation. When you rerun an asset, Dagster AI looks up each model request independently. By default the cache lives on the client. Configure `cache_path` to reuse responses across runs.
-
-| Change | Work required |
-| --- | --- |
-| Source content or version | Recompute facts and affected decisions |
-| One decision’s criteria, options or model revision | Recompute that decision and any dependent fields whose inputs change |
-| Shared instructions | Recompute the generation and decisions that received them |
-| Boolean threshold or minimum confidence | Reapply the cutoff to the cached response |
-| Query versus document input | Compute the corresponding embedding |
-| Embedding model | Rebuild the vectors in the new space |
-| Client access scope | Use a separate cache namespace |
-
-The cache key includes permitted input values, source identity, model binding and revision, prompt version and the relevant schema or question. Change `cache_epoch` to invalidate old entries deliberately.
+Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [decision signals](/providers/decisions#decision-signals) for how to read them.
 
 ## Dagster metadata
 
-Look for `ai/provenance` alongside [model usage](/dagster/metadata) in the materialization event. Each opaque reference identifies a private trace. Pass it to `ai.provenance(reference)` from a client with the same cache path and access scope.
+The asset’s **Events** tab shows totals and a list of references under `ai/provenance`. The worker keeps the detailed traces in memory by default. To inspect them after the worker exits, set [`cache_path`](/operations/cache#cache-location) **before the run** and retain that SQLite file.
 
-A persistent cache keeps the traces available after the worker exits. With the default in-memory cache, they live only as long as the client.
+If a container exits and its disk disappears, the totals and references remain in Dagster’s event log. The references alone can’t recover the traces. For a review workflow, save the [evidence](/modeling/sources) or [confidence scores](/providers/decisions) you need with the asset output.
 
-For the current client, `ai.trace` shows attempts and cache hits. Boolean and label decisions retain the probability of yes. Classifications can record the distribution and confidence separately. Restrict access to [cached records and traces](/operations/privacy).
+Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
+
+```python {10,15,16}
+from tempfile import TemporaryDirectory
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def topics(ai: AI):
+    return ai.label("Billing question", ["billing", "support"])
+
+with TemporaryDirectory() as folder:
+    path = f"{folder}/predictions.db"
+    worker = AI(cache_path=path, decision_model="fixture:decisions-v1")
+    run = dg.materialize_to_memory([topics], resources={"ai": worker})
+    event = run.asset_materializations_for_node("topics")[0]
+    reader = AI(cache_path=path)
+    for reference in event.metadata["ai/provenance"].value:
+        for attempt in reader.provenance(reference):
+            print(attempt["operation"], attempt["model"], attempt["hit"])
+```
+
+```text Output
+label fixture:decisions-v1 False
+```
+
+A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. To see the words behind an extracted record, follow its [citation](/modeling/sources) to the original document.

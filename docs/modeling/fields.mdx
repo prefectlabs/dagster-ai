@@ -6,19 +6,18 @@ icon: "magnifying-glass"
 
 import { Cities } from "/snippets/records.mdx"
 
-<Badge color="blue">LLM</Badge> <Badge color="purple">Decision model for judgments</Badge>
-
-`ai.extract()` finds every occurrence of the information you want in a document. Use it when you know what each record should look like but don’t know how many the text contains. Give it the type of **one** match and you’ll get a list, which can be empty.
+Use `ai.extract` to find **every matching record** in a document. Give it the type of one match. You get a list that can be empty, so you can process a receipt with no refunds and a receipt with several in the same pipeline.
 
 <Cities />
 
-Use `instructions` to specify what counts as a match. This matters when the source contains values of the same type with different meanings. Both an order number and a price are numbers, but only one is a monetary amount.
+Use `instructions` to distinguish values of the same type. In this receipt the order number and the amounts are all numbers. The local example looks for monetary values and skips the order number.
 
-```python {5}
+```python {6}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
 receipt = "Order 14 cost $300 with a $20 refund."
+
 amounts = ai.extract(
     receipt, float, instructions="Monetary values"
 )
@@ -30,15 +29,25 @@ print(amounts)
 [300.0, 20.0]
 ```
 
-The local fixture recognizes dollar amounts. Use [cast](/functions/cast) if you need one value for the entire input. For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
+## How it works
+
+The model identifies matches and supplies a quote for each one. Dagster AI checks that the quote occurs at a unique position in the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the evidence in each row. When you need exact offsets for repeated phrases, use [locate](/functions/locate).
+
+For one value representing the entire document, use [cast](/functions/cast). For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
+
+## Configuration and compatible models
+
+Set `llm="openai:gpt-4o-mini"` or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
+
+If your type also includes Boolean answers, choices or ratings, configure a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
 
 ## Structured records
 
 Define a Pydantic model or dataclass for one match. An LLM finds the records and supplies the open-ended fields. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-Dagster AI verifies a supporting quote against the source for each match. Add a [`Citation`](/modeling/sources) field to keep that evidence on the record. Otherwise, you can look up the quote in the [source manifest](/operations/provenance#source-manifests).
+Dagster AI checks that each match quotes an exact passage in the input. Add a [`Citation`](/modeling/sources) field to keep the quote on the record. If you leave it out, use `ai.extract` on an `AI` client so you can look up the quote in [`ai.manifest`](/modeling/sources#source-manifests).
 
-```python {13}
+```python {8,13,16}
 from pydantic import BaseModel
 from dagster_ai import Citation, extract
 
@@ -54,12 +63,12 @@ Sam: I’ll review the draft."""
 tasks = extract(notes, Task, llm="fixture:tasks-v1")
 
 for task in tasks:
-    print(task.owner, task.due)
+    print(task.owner, task.due, task.evidence.quote, sep=" | ")
 ```
 
 ```text Output
-Alex Monday
-Sam None
+Alex | Monday | Alex: I’ll prepare the report by Monday.
+Sam | None | Sam: I’ll review the draft.
 ```
 
 ## Field types

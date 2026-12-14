@@ -6,9 +6,9 @@ A pipeline can extract records from documents, summarize conversations, or add e
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](docs/images/operations.svg)
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster AI records which models ran and how much work they did. When the data changes, the prediction cache can reuse responses for unchanged inputs.
+Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster AI records which models ran and how much work they did. You can [reuse predictions](docs/operations/cache.mdx) by caching responses locally or saving results in your warehouse.
 
-## AI assets
+## Dagster assets
 
 When two operations use the same input, you can give each one its own asset. That lets you change the model or settings for one operation and reuse the other’s results.
 
@@ -72,32 +72,28 @@ uv run --no-editable dagster dev -f example/ticket_search.py -h 127.0.0.1 -p 313
 
 ![Dagster asset graph for a pipeline that redacts support tickets, labels topics, and creates embeddings for a DuckDB search index](docs/images/ticketgraph.png)
 
-Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. Dagster AI automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
+Select `ticket_embeddings` and click **Materialize** to run just that asset again. Open [Events](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) and look for **two cache hits and zero model calls**. The example sets `cache_path` to `example/.state-tickets/embeddings.sqlite`, so the asset can read both vectors from the first run. Dagster AI automatically records [model calls, token usage, elapsed time, and cache hits](docs/dagster/metadata.mdx) on each AI asset.
 
 ## Choose an AI operation
 
-The same operations work in a notebook, a Python asset, or a Dagster Component. Choose one by the result you need. For example, `classify` picks a single value from your choices. `label` can return any subset of them, including an empty list.
+Every operation works in a notebook or Python asset. The [Component catalog](COMPONENTS.md) lists the subset available in YAML. Choose one by the result you need. For example, `classify` picks a single value from your choices. `label` can return any subset of them, including an empty list.
 
-| Operation | Result | Model |
-| --- | --- | --- |
-| [`cast`](docs/functions/cast.mdx) | One value of the requested type per input | LLM or decision model by type |
-| [`classify`](docs/functions/classify.mdx) | One of the supplied choices | Decision model |
-| [`decide`](docs/functions/decide.mdx) | A yes-or-no answer | Decision model |
-| [`embed`](docs/modeling/embeddings.mdx) | A vector for similarity search | Embedding model |
-| [`enrich`](docs/start/decisions.mdx) | The original record with additional fields | LLM or decision model by field |
-| [`extract`](docs/modeling/fields.mdx) | A list of matches supported by the source | LLM + decision model as needed |
-| [`generate`](docs/functions/generate.mdx) | A fixed number of synthetic examples | LLM + decision model as needed |
-| [`label`](docs/functions/label.mdx) | Every matching label in the supplied order | Decision model |
-| [`prompt`](docs/functions/prompt.mdx) | One answer to an instruction, as text or a typed value | LLM or decision model by type |
-| [`redact`](docs/functions/redact.mdx) | A copy with sensitive text masked | Local rules, optional decision model |
-| [`score`](docs/functions/score.mdx) | A numeric rating on an ordered scale | Decision model |
-| [`summarize`](docs/functions/summarize.mdx) | One summary per input | LLM |
+| Family | Operations |
+| --- | --- |
+| Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx) |
+| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`enrich`](docs/start/decisions.mdx), [`summarize`](docs/functions/summarize.mdx), [`redact`](docs/functions/redact.mdx) |
+| Prompts and generation | [`prompt`](docs/functions/prompt.mdx), [`generate`](docs/functions/generate.mdx) |
+| Search | [`embed`](docs/modeling/embeddings.mdx), [`rerank`](docs/functions/rerank.mdx) |
+| Predictions | [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx) |
+| Documents and media | [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |
+
+A change in instructions or model can often use the same operation. Use `cast` for one predicted price and `estimate` when your next step needs a median and the 10th and 90th percentiles. The [document search recipe](docs/functions/retrieval.mdx) shows how to combine `embed` with the local Python helpers `chunk`, `retrieve` and `pack`.
 
 The [operation guide](docs/functions/overview.mdx) compares return types and model requirements. For runnable examples, try [generating a test set](example/synthetic_tickets.py), [writing a typed incident brief](example/incident_brief.py), or [tracking customer follow-ups](docs/start/demo.mdx).
 
 ## Configure models
 
-The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx). Each model role has its own optional default.
+The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx) and [provider integrations](docs/providers/specialists.mdx). Set `models` in priority order and override individual operations with `operation_models`. Each existing role also has an optional default.
 
 - `llm` writes summaries and extracts open-ended fields.
 - `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
@@ -112,13 +108,15 @@ Start with the [two-asset quickstart](docs/start/extraction.mdx), [privacy guide
 <details>
 <summary>Preview the Mintlify docs</summary>
 
-From the repository root with Node 22 or 24 and npm, run the following commands and open [the local preview](http://localhost:3187/welcome).
+From the repository root with Node 22 or 24 and npm, run the following commands.
 
 ```bash
 npm ci
 npm run docs:check
 npm run docs
 ```
+
+Keep the preview running while you read. Open the URL Mintlify prints, usually [localhost:3188](http://localhost:3188/welcome). If another checkout already uses that port, the printed URL identifies the new preview.
 
 </details>
 

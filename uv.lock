@@ -457,9 +457,16 @@ version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "dagster" },
+    { name = "httpx2" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim" },
     { name = "typing-extensions" },
+]
+
+[package.optional-dependencies]
+typesafe = [
+    { name = "pydantic-ai-slim", extra = ["typesafe"] },
+    { name = "typesafe-sdk" },
 ]
 
 [package.dev-dependencies]
@@ -477,10 +484,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dagster", specifier = "==1.13.33" },
+    { name = "httpx2", specifier = ">=2.18,<3" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pydantic-ai-slim", specifier = ">=2.81,<3" },
+    { name = "pydantic-ai-slim", extras = ["typesafe"], marker = "extra == 'typesafe'", specifier = ">=2.81,<3" },
+    { name = "typesafe-sdk", marker = "extra == 'typesafe'", specifier = ">=0.7.6,<1" },
     { name = "typing-extensions", specifier = ">=4.15" },
 ]
+provides-extras = ["typesafe"]
 
 [package.metadata.requires-dev]
 dev = [

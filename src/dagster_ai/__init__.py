@@ -1,6 +1,7 @@
 """AI operations for data pipelines in Dagster."""
 
-from .adapters import DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
+from .adapters import Adapter, DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
+from .backends.local import Sam3, SeasonalNaive, TimesFM
 from .client import AI, chunk
 from .component import ExtractComponent, extraction_asset, report
 from .components.cast import CastComponent
@@ -17,6 +18,7 @@ from .components.summarize import SummarizeComponent
 from .inputs import DecisionInput
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
 from .retrieval import Passage, pack, retrieve
+from .specialists import Box, Document, Estimate, Image, Mask, Page, Ranked, Track
 from .telemetry import metadata_for
 from .types import (
     BudgetExceeded,
@@ -39,6 +41,13 @@ from .types import (
 # Compatibility for the original explicit import. New code uses dagster_ai.types.
 from .types import Rubric as Rubric
 
+estimate = AI.estimate
+forecast = AI.forecast
+locate = AI.locate
+parse = AI.parse
+rerank = AI.rerank
+segment = AI.segment
+track = AI.track
 cast = AI.cast
 classify = AI.classify
 decide = AI.decide
@@ -53,6 +62,25 @@ score = AI.score
 summarize = AI.summarize
 
 __all__ = [
+    "Sam3",
+    "SeasonalNaive",
+    "TimesFM",
+    "Adapter",
+    "Box",
+    "Document",
+    "Estimate",
+    "Image",
+    "Mask",
+    "Page",
+    "Ranked",
+    "Track",
+    "estimate",
+    "forecast",
+    "locate",
+    "parse",
+    "rerank",
+    "segment",
+    "track",
     "AI",
     "prompt",
     "generate",

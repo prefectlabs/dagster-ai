@@ -6,15 +6,13 @@ icon: "compress"
 
 import { Summarize } from "/snippets/text.mdx"
 
-<Badge color="blue">LLM</Badge>
-
-`ai.summarize(text)` returns a shorter version of the text as a string. Use `instructions` to describe the audience, length and details to preserve.
-
-Pass a list of documents to `ai.summarize` for one summary covering all of them. To add a summary column to the original rows, use [`ai.summarize.map`](/modeling/collections). The results follow input order.
+Use `ai.summarize` to write **one shorter version of each document**. A support team can scan a column of summaries and open the original ticket when it needs more detail.
 
 <Summarize />
 
-```python {9,10}
+Use `instructions` to describe the audience, length and details to preserve. The local example keeps the first sentence of each ticket.
+
+```python {9}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -26,6 +24,7 @@ tickets = [
 summaries = ai.summarize.map(
     tickets, instructions="Keep the main problem."
 )
+
 print(summaries)
 ```
 
@@ -33,4 +32,14 @@ print(summaries)
 ['I need a copy of my invoice.', 'My export is empty.']
 ```
 
-The offline fixture keeps the first sentence of each input. Configure [your LLM](/providers/generation) to write summaries for your data. If you need to verify individual facts against the original text, [extract](/modeling/fields) can return a supporting quote for each result.
+## How it works
+
+`ai.summarize(tickets)` asks a language model for a single summary of the whole inbox. [`ai.summarize.map(tickets)`](/modeling/collections) gives you one summary per ticket, in order.
+
+If a reviewer needs to verify specific facts, [extract](/modeling/fields) can keep a supporting quote for each one.
+
+## Configuration and compatible models
+
+Use a [language model](/providers/generation) that can write text. Setting `llm="openai:gpt-4o-mini"` applies to open-ended work across your client. Use `operation_models={"summarize": "openai:gpt-4o-mini"}` when you want a separate default just for summaries.
+
+[Configure provider access](/providers/specialists#openai) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.

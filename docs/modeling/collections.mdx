@@ -1,20 +1,33 @@
 ---
-title: "Batches"
-description: "Process several inputs together and keep results aligned with the original rows."
+title: "Mapping over inputs"
+sidebarTitle: "Mapping"
+description: "Choose whether to apply an operation to a whole list or to each item in it."
+icon: "layer-group"
 ---
 
-import { Batches } from "/snippets/data.mdx"
+import { Mapping, Batches } from "/snippets/data.mdx"
 
-A call describes one task. Add `.map` to repeat it independently for each input. For example, `ai.classify(messages, teams)` picks one team for the conversation. `ai.classify.map(messages, teams)` picks a team for each message. Both use the same list of teams.
+A support team can assign **one owner to a conversation** or **one owner to each message**. Both tasks start with the same list of messages.
 
-```python {6,7}
+<Mapping />
+
+With `ai.classify(messages, teams)`, the model sees both messages together. With `ai.classify.map(messages, teams)`, it sees each message separately. Both calls use the same set of teams.
+
+```python {10,11}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-messages = ["Billing question", "Security question"]
-teams = ["billing", "security"]
-print(ai.classify(messages, teams))
-print(ai.classify.map(messages, teams))
+messages = [
+    "Why did I get a second billing notice?",
+    "Does security need to review it?",
+]
+teams = ["billing", "security", "other"]
+
+owner = ai.classify(messages, teams)
+owners = ai.classify.map(messages, teams)
+
+print(owner)
+print(owners)
 ```
 
 ```text Output
@@ -22,22 +35,24 @@ billing
 ['billing', 'security']
 ```
 
-Every AI operation has a `.map` method, both on the client and on the standalone function. It consumes an iterable once and returns a list in input order, even if the requests finish out of order. One input gives a one-element list. An empty batch gives `[]`.
+The second message says “it.” The whole thread tells the model what “it” means. Use a single call when the answer depends on that context. Use `.map()` when each row should stand on its own.
 
-<Note>
-If you used an earlier version with implicit batching, change calls like `ai.classify(rows, choices)` to `ai.classify.map(rows, choices)` to keep getting one result per row. A plain list can now be the evidence for a single answer.
-</Note>
+## One result per input
+
+**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. It reads the iterable once and returns a list in input order. Mapping over an empty list gives `[]`. Mapping over one item gives a one-element list. Requests can finish in any order.
 
 <Batches />
 
-Mapping adds exactly one outer list. For example, `ai.label.map` keeps an empty list for every input with no matching labels. You can add the results to the original rows without shifting them.
+You can pass that list straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
 
-```python {5}
+```python {6,7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
-lines = ["I’ll send pricing by Friday.", "Good morning."]
-topics = ai.label.map(lines, labels=["pricing", "deadline"])
+ai = AI(models=["fixture:decisions-v1"])
+messages = ["I’ll send pricing to pat@example.com by Friday.", "Good morning."]
+
+clean = ai.redact.map(messages)
+topics = ai.label.map(clean, ["pricing", "deadline"])
 
 print(topics)
 ```
@@ -46,72 +61,84 @@ print(topics)
 [['pricing', 'deadline'], []]
 ```
 
-## Result shapes
+Only the data changes between calls. The labels, instructions and model settings apply to every item. For a [different question or model per row](/functions/decide#different-questions), use `ai.decide.map` with `DecisionInput` objects.
 
-Only the data varies. Every input uses the same target type, choices, labels or scoring scale. In the table, `T` means the type you asked for. For [classification](/functions/classify#choosing-python-objects) and [labeling](/functions/label), `T` is the type of the supplied choices.
+<Note>
+If you used implicit batching in an earlier version, add `.map` to keep getting one result per row. For example, change `ai.label(tickets, topics)` to `ai.label.map(tickets, topics)`.
+</Note>
 
-| Operation | Ordinary call | With `.map` |
+## One collection, one task
+
+An input can itself be a collection. To forecast demand at one warehouse, pass its full history of daily orders to `ai.forecast(history, horizon=7)`. For five warehouses, use `ai.forecast.map(histories, horizon=7)` with a list of five histories.
+
+| Operation | One task | Independent tasks |
 | --- | --- | --- |
-| `cast` | `T` | `list[T]` |
-| `extract` | `list[T]` | `list[list[T]]` |
-| `generate` | `list[T]` | `list[list[T]]` |
-| `prompt` | `T` | `list[T]` |
-| `summarize` | `str` | `list[str]` |
-| `score` | `float` | `list[float]` |
-| `enrich` | `T` | `list[T]` |
-| `decide` | `bool` | `list[bool]` |
-| `classify` | `T` | `list[T]` |
-| `label` | `list[T]` | `list[list[T]]` |
-| `redact` | `str` or `Source` | List of masked inputs |
-| `embed` | `Vector` | `list[Vector]` |
+| [Summarize](/functions/summarize) | One digest of all reports | One summary per report |
+| [Rerank](/functions/rerank) | One ranking of a shortlist | One ranking per shortlist |
+| [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
+| [Track](/functions/track) | Follow an object across frames | Track it separately in each video |
 
-Most operations map over their first argument. [Prompt](/functions/prompt) and [generate](/functions/generate) map over `context`. This keeps the instruction fixed while varying the material each request can see. With `generate.map`, each context gets its own list of `n` examples.
+For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply the inputs as `context=`. For example, `ai.prompt.map("Write a title", context=reports)` keeps the instruction fixed and returns one title per report.
 
-```python {5}
-from dagster_ai import AI
-
-ai = AI(llm="fixture:text-v1")
-tickets = ["Payment failed. Retrying.", "Report ready. See attached."]
-subjects = ai.prompt.map("Write an email subject", context=tickets)
-print(subjects)
-```
-
-```text Output
-['Payment failed', 'Report ready']
-```
-
-For [different questions](/functions/decide#different-questions) on different rows, map over `DecisionInput` objects. Each carries its own question and evidence. The client checks the whole stage against the [remaining budget](/operations/costs) before any calls go out.
+Some operations take a specific kind of input. [`parse`](/functions/parse) takes one PDF, [`embed`](/modeling/embeddings) takes one text or chunk, and [`enrich`](/start/decisions) takes one record. Use `.map()` for several of these. Every record in `enrich.map` sees the same [extra context](/start/decisions#shared-context), so group records by account before supplying private correspondence.
 
 ## Grouped extraction
 
-`extract` combines all matches in source order. Use `extract.map` when you need one list per [source](/modeling/sources), including an empty list for any source with no matches. Use versioned sources to preserve citation coordinates across runs. You can also map over strings for local work.
+Suppose three receipts contain two charges, no charges and one charge. `extract` finds the three amounts. `extract.map` keeps a list for each receipt, including an empty list for the second receipt. You need those groups to calculate the totals.
 
-```python {9}
+Here the receipts are [versioned sources](/modeling/sources#source-versions). Give each one a unique ID to preserve the coordinates of every quote.
+
+```python {11,12}
 from dagster_ai import AI, Source
 
 ai = AI(llm="fixture:text-v1")
 receipts = [
-    Source(id="1", version="1", text="Paid $50 and $6 tax"),
-    Source(id="2", version="1", text="Payment pending"),
-    Source(id="3", version="1", text="Paid $12"),
+    Source(id="a", version="1", text="Paid $50 and $6 tax."),
+    Source(id="b", version="1", text="Payment pending."),
+    Source(id="c", version="1", text="Paid $12."),
 ]
-amounts = ai.extract.map(
-    receipts, float, instructions="Monetary"
-)
+task = "Monetary amounts"
+
+amounts = ai.extract(receipts, float, instructions=task)
+by_receipt = ai.extract.map(receipts, float, instructions=task)
 
 print(amounts)
+print(by_receipt)
+print([sum(group, 0.0) for group in by_receipt])
 ```
 
 ```text Output
+[50.0, 6.0, 12.0]
 [[50.0, 6.0], [], [12.0]]
+[56.0, 0.0, 12.0]
 ```
 
-The [manifest](/operations/provenance#source-manifests) keeps an entry for each versioned source in either case. With plain strings, `ai.extract(["$10", "$20"], int)` joins the text with a newline and processes one document. `ai.extract.map(["$10", "$20"], int)` processes two documents independently.
+You can now match each total to its receipt by position. The [source manifest](/modeling/sources#source-manifests) also keeps the quotes behind each amount.
 
-Repeated strings and groups of strings keep their positions in the result, even when the client reuses a model response. If you supply versioned sources, give each one a unique ID within the batch so citations identify a single document.
+[Locating text](/functions/locate#multiple-documents) works the same way. `ai.locate(sources, phrase)` returns all citations together. `ai.locate.map(sources, phrase)` gives you one list per source, so you can tell which documents contain the phrase.
 
-[Enrichment](/start/decisions) takes records of the same input type. Every row sees the same extra context, so split batches by account before supplying customer correspondence.
+If you pass a list of plain strings to `extract`, Dagster AI joins them with a newline and reads them as one document. `extract.map` reads each string as a separate document. Repeated strings keep their positions even when two inputs share a cached response.
+
+## Result shapes
+
+Mapping adds one outer list to the operation’s return type. In the table, `T` stands for a chosen Python type or one of your choices. These examples use the default result settings.
+
+| Operation | One call | With `.map()` |
+| --- | --- | --- |
+| `classify`, `cast`, `enrich` | `T` | `list[T]` |
+| `decide` | `bool` | `list[bool]` |
+| `score` | `float` | `list[float]` |
+| `label`, `extract`, `generate`, `rerank` | `list[T]` | `list[list[T]]` |
+| `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
+| `embed` | `Vector` | `list[Vector]` |
+| `estimate` | `Estimate` | `list[Estimate]` |
+| `forecast` | `list[float]` | `list[list[float]]` |
+| `parse` | `Document` | `list[Document]` |
+| `locate` on text | `list[Citation]` | `list[list[Citation]]` |
+| `locate` on an image | `Box` | `list[Box]` |
+| `segment` | `list[Mask]` | `list[list[Mask]]` |
+| `track` | `list[Track]` | `list[list[Track]]` |
 
 ## Concurrency and retries
 
-One Python call can make several model requests. The [client](/operations/configuration) limits concurrent requests and checks each response key before assembling the result. A [failed batch](/operations/failures) raises by default. Validated answers can still be reused on retry.
+One Python call can make several model requests. Before starting a stage, the client checks the [remaining budget](/operations/costs) for all the requests it needs. It can reuse identical responses and run independent requests concurrently. A [failed batch](/operations/failures) raises by default. Validated answers can still be reused on retry.

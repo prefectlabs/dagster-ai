@@ -6,27 +6,38 @@ icon: "eraser"
 
 import { Redact } from "/snippets/text.mdx"
 
-<Badge color="gray">Local rules</Badge> <Badge color="purple">Optional decision model</Badge>
-
-`redact()` masks sensitive details in a copy of your text. Use it before storing a document or sending it to a model so you can keep the useful parts of the text while limiting what you share. The built-in rules run locally with no API key or model calls.
-
-The rules replace matches with category markers and preserve the surrounding text. A single string returns a string, a [`Source`](/modeling/sources) returns a new source, and [`ai.redact.map`](/modeling/collections) keeps the input order.
+Use `ai.redact` to **mask sensitive details in a copy** of your data. A support message can keep its question and deadline while the customer’s email disappears before indexing.
 
 <Redact />
 
-```python {5}
-from dagster_ai import redact
+The built-in rules run locally. This example needs no model or API key.
 
+```python {6}
+from dagster_ai import AI
+
+ai = AI()
 ticket = "Write to me at pat@example.com."
 
-print(redact(ticket))
+clean = ai.redact(ticket)
+
+print(clean)
 ```
 
 ```text Output
 Write to me at [EMAIL].
 ```
 
-For finer control, add a [local span detector](/recipes/private-notes#use-your-own-detector) to mark exact character ranges, or supply a `question` for a [local decision model](/recipes/private-notes#choose-what-to-remove) to evaluate each nonblank line. Both see the text after the initial rules. A positive or unresolved decision masks the entire line.
+## How it works
+
+Rules replace recognized spans with category markers and preserve the surrounding text. A string returns a string. A [`Source`](/modeling/sources) returns a new source. Use [`ai.redact.map`](/modeling/collections) to clean a collection in order.
+
+The operation returns a cleaned copy. Your application still controls the original data and where it is stored.
+
+## Configuration and compatible models
+
+Start with `AI()` and add [private terms](#private-terms) you want to mask. For names or patterns specific to your organization, register a [local detector](/recipes/private-notes#use-your-own-detector) and pass its ID as `detector=`.
+
+To remove whole lines, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). For example, `fixture:discounts-v1` recognizes sample pricing notes. The detector and the decision model see the text after the initial rules. A positive or unresolved decision masks the whole line. Remote models cannot perform this step.
 
 ## Redaction at ingestion
 

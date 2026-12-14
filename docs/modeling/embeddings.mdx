@@ -6,19 +6,11 @@ icon: "vector-square"
 
 import { Embed } from "/snippets/text.mdx"
 
-<Badge color="green">Embedding model</Badge>
-
-`ai.embed()` turns text into a **vector**, a list of numbers that represents its meaning. Think of a vector as the coordinates of a point on a map. An embedding model places similar ideas close together, so you can find related documents even when they use different words.
+Use `ai.embed` to turn text into a **vector**, a list of numbers that represents its meaning. A search for “past invoices” can then find “billing history” even though the two phrases have no words in common.
 
 <Embed />
 
-For search, store a vector alongside each document. When someone searches, embed their query with the same model and compare its vector with the ones you stored. You only need to process the documents again when they or the model change.
-
-## Document vectors
-
-Pass one string to get a `Vector`, or use [`ai.embed.map`](/modeling/collections) to get one vector per item in input order. The default `input_type="document"` tells the model you’re preparing text for search. Use [redact](/functions/redact) first to control what the model receives.
-
-Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or [chunk](/functions/retrieval), the vector also identifies the source version and character range it represents.
+Keep a vector alongside each document. This local example checks for billing, pricing, security and history, in that order. Trained models learn associations from data and typically use many more dimensions.
 
 ```python {9}
 from dagster_ai import AI
@@ -29,7 +21,9 @@ tickets = [
     "Does pricing include a security review?",
 ]
 
-for vector in ai.embed.map(tickets):
+vectors = ai.embed.map(tickets)
+
+for vector in vectors:
     print(vector.values)
 ```
 
@@ -38,7 +32,17 @@ for vector in ai.embed.map(tickets):
 [0.0, 1.0, 1.0, 0.0]
 ```
 
-You can read this example’s four numbers directly. The local model checks for billing, pricing, security and history, in that order. A trained model learns associations from data and typically uses many more dimensions.
+## How it works
+
+An embedding model places related passages near each other in the same coordinate system. The default `input_type="document"` prepares text for storage. Embed the question with `input_type="query"` and compare that vector with the saved document vectors. The [document search recipe](/functions/retrieval) shows the lookup.
+
+Pass one string to get a `Vector`. Use [`ai.embed.map`](/modeling/collections) for one vector per ticket. Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or a chunk, the vector also identifies the source version and character range.
+
+## Configuration and compatible models
+
+Set `embedding_model="openai:text-embedding-3-small"` after [configuring OpenAI](/providers/specialists#openai), or use another [compatible embedding model](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
+
+The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
 ## Query vectors
 
@@ -46,10 +50,11 @@ Set `input_type="query"` for a search phrase. Some models encode queries differe
 
 `query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search). The local fixture maps “past invoices” and “billing history” to the same vector.
 
-```python {5,7}
+```python {6,8}
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
+
 docs = ai.embed.map(["billing history", "security review"])
 query = ai.embed("past invoices", input_type="query")
 
@@ -59,8 +64,6 @@ print([query.similarity(doc) for doc in docs])
 ```text Output
 [2.0, 0.0]
 ```
-
-To add a vector column to an existing table, the [Embed Component](/dagster/component-settings#embed) can store both the values and space alongside each row.
 
 ## Model compatibility
 

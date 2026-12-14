@@ -1,5 +1,6 @@
 ---
 title: "Client configuration"
+icon: "sliders"
 description: "Set model defaults, access rules and execution limits on the AI resource."
 ---
 
@@ -25,23 +26,62 @@ print(ai.label("Security review", labels))
 ['security']
 ```
 
+## Selecting models
+
+List models in priority order. Each operation uses the **first compatible model**. An embedder can appear first and still leave a classification to the next model in the list.
+
+```python {4,5,10}
+from dagster_ai import AI
+
+ai = AI(
+    models=["fixture:tickets-v1", "fixture:decisions-v1"],
+    operation_models={"classify": "fixture:local-routing-v3"},
+)
+
+print(ai.embed("billing").model)
+print(ai.classify("billing", ["billing", "other"], details=True).model)
+print(ai.label("billing", ["billing", "security"]))
+```
+
+```text Output
+fixture:tickets-v1
+fixture:local-routing-v3
+['billing']
+```
+
+For each step Dagster AI checks the following settings in order.
+
+1. [Field overrides](/modeling/routing), with the call taking precedence over the client.
+2. An explicit `model=` or role argument on the call.
+3. The operation’s entry in `operation_models`.
+4. The client’s role default, when the operation has one.
+5. The first compatible ID in `models`, from left to right.
+
+A record can need several steps. An override for `extract` selects the model that finds records. A `classify` override selects the model that chooses a team on each record. A field override can change just one of those decisions.
+
+Model selection happens before dispatch. An incompatible explicit choice, denied model or missing dependency raises an error. Installing a provider never changes the priority order. After a model is selected, a request failure follows the [retry and fallback policy](/operations/failures). The rest of the list is never used as a retry queue.
+
+Use [supported model IDs](/providers/specialists) or [registered adapters](/providers/custom) in the list. For an unlisted Pydantic AI ID, supply a role default or an explicit override. External calls still require an exact match in `allowed_models` and `allow_external=True`.
+
 ## Model settings
 
-Set only the [models](/providers/generation) you use. There’s no implicit LLM. A [field override](/modeling/routing) takes priority over a default. At the same level, a setting on the call takes priority over the client.
+Set only the [models](/providers/generation) you use. There’s no implicit LLM.
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
+| `models` | `[]` | Ordered candidates for unbound work |
+| `operation_models` | `{}` | Default model IDs by operation name |
 | `decision_model` | Unset | Boolean, classification, labeling and scoring model |
 | `llm` | Unset | Language model for open-ended work. `generator` is the original spelling |
 | `embedding_model` | Unset | Model for document and query vectors |
-| `field_models` | `{}` | Model IDs by decision field |
+| `field_models` | `{}` | Model IDs by decision field or scalar field in a single-record cast |
 | `questions` | `{}` | Criteria by field, overriding field descriptions |
 | `field_inputs` | Available facts | Permitted inputs for each decision |
 | `vocabularies` | `{}` | Fixed options for `str` and `list[str]` fields |
 | `fallbacks` | `{}` | Alternate decision models after transient failures |
-| `min_confidence` | `None` | Optional minimum confidence for classifications and scores |
+| `min_confidence` | `None` | [Minimum confidence](/providers/decisions) for categorical choices and scores |
 | `retry_uncertain` | `False` | Allow an approved fallback to answer an unresolved decision |
-| `threshold` | `0.90` | Boolean and per-label cutoff in the interval (0.5, 1] |
+| `threshold` | `0.90` | [Probability cutoff](/providers/decisions) for Boolean answers and individual labels in the interval (0.5, 1] |
 
 A call can narrow the fields a model sees or raise the threshold for a direct decision.
 
@@ -55,7 +95,7 @@ A call can narrow the fields a model sees or raise the threshold for a direct de
 | `tenant` | `"local"` | Organization that owns the data |
 | `account` | `""` | Optional account restriction |
 | `authority` | `"private"` | Access scope for reuse |
-| `cache_path` | `""` | In-memory cache or path to a private SQLite file |
+| `cache_path` | `""` | In memory on this client by default. Set a [local SQLite file path](/operations/cache#cache-location) to keep responses on the worker’s disk |
 | `cache_epoch` | `"1"` | Change to invalidate cached responses |
 | `prompt_version` | `"1"` | Version of shared instructions |
 

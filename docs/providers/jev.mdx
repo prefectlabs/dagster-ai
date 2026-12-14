@@ -1,10 +1,11 @@
 ---
-title: "Jev through Pydantic AI"
-sidebarTitle: "Jev decision models"
+title: "Use different models for two fields"
+sidebarTitle: "Models by field"
+icon: "code-branch"
 description: "Use TypeSafe’s Jev for all decisions or just the fields you choose."
 ---
 
-[Jev](https://pydantic.dev/docs/ai/models/typesafe/) is one of the [decision models](/providers/generation#decision-models) you can configure through Pydantic AI. Set `decision_model="typesafe:jev-latest"` on the same resource you use for text and embeddings.
+A support ticket needs both a category and an urgency flag. If you already have a classifier for categories, you can keep it and ask [Jev](https://pydantic.dev/docs/ai/models/typesafe/) to decide whether a reply is urgent. This recipe shows how to inspect that division of work before sending a ticket.
 
 ## Configuration
 

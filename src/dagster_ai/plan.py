@@ -8,6 +8,7 @@ from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
+from .routing import choose
 from .types import Citation, ConfigurationError, Rubric, vocabulary
 
 
@@ -56,7 +57,9 @@ class Job:
 class Plan:
     output: type[BaseModel]
     generated: Any = None
+    schema: dict = field(default_factory=dict)
     generator: str = ""
+    work: str = "generate"
     steps: list[Step] = field(default_factory=list)
     containers: dict[str, tuple[bool, bool]] = field(default_factory=dict)
     citations: list[str] = field(default_factory=list)
@@ -66,8 +69,13 @@ class Plan:
     scalar: bool = False
     dataclass_type: Any = None
 
+    additional: list["Plan"] = field(default_factory=list)
+
+    def fact_plans(self):
+        return [self, *self.additional] if self.generated else []
+
     def generation_step(self, state):
-        return Step("generate", "generate", self.generator, tuple(state), self.instruction)
+        return Step(self.work, self.work, self.generator, tuple(state), self.instruction)
 
     def convert(self, item):
         if self.scalar:
@@ -241,6 +249,11 @@ def compile_plan(
         )
 
     facts_type = walk(output)
+    split = {}
+    if casting and not prompting and example_count is None and facts_type:
+        for key in list(routes):
+            if key in facts_type.model_fields and key not in plan.containers:
+                split[key] = routes.pop(key)
     for mapping in (routes, projections, criteria, fallbacks, choices):
         for key in mapping:
             if key not in decisions:
@@ -266,17 +279,48 @@ def compile_plan(
         plan.use_text = True
         facts.add("text")
     if facts_type:
-        plan.generator = generator or ai.llm or ai.generator
-        plan.generated = create_model(
-            "Batch",
-            __config__=ConfigDict(extra="forbid", strict=True),
-            records=(list[facts_type], Field(min_length=example_count, max_length=example_count)),
-        )
+        if example_count is not None:
+            verb = "generate"
+        elif prompting:
+            verb = "prompt"
+        elif casting:
+            verb = "cast"
+        else:
+            verb = "enrich" if base is not None else "extract"
+        groups: dict[str | None, dict[str, Any]] = {}
+        for key, info in facts_type.model_fields.items():
+            groups.setdefault(split.get(key, generator), {})[key] = (info.annotation, info)
+        for index, (binding, group_fields) in enumerate(groups.items()):
+            part = plan
+            if index:
+                part = Plan(output, instruction=plan.instruction)
+                plan.additional.append(part)
+            target = (
+                facts_type
+                if len(groups) == 1
+                else create_model(
+                    facts_type.__name__,
+                    __config__=ConfigDict(extra="forbid", strict=True),
+                    **group_fields,
+                )
+            )
+            part.generated = create_model(
+                "Batch",
+                __config__=ConfigDict(extra="forbid", strict=True),
+                records=(list[target], Field(min_length=example_count, max_length=example_count)),
+            )
+            part.schema = part.generated.model_json_schema()
+            part.generator, part.work = choose(
+                ai,
+                verb,
+                binding,
+                field=prefix + (next(iter(group_fields)) if split else "facts"),
+                schema=part.schema,
+            )
     include_context = base is not None or (prompting and facts_type is not None)
     pending = {}
     for key, (op, options, nullable, description) in decisions.items():
-        model = routes.get(key, decision_model or ai.decision_model)
-        ai.route(model, op, prefix + key)
+        model, _ = choose(ai, op, routes.get(key, decision_model), field=prefix + key)
         fallback = fallbacks.get(key, "")
         if fallback == model:
             raise ConfigurationError(f"{key}: fallback must be another decision binding")
@@ -319,6 +363,4 @@ def compile_plan(
             step.stage = 1 + max((stages.get(i, 0) for i in step.inputs), default=0)
             stages[k] = step.stage
             plan.steps.append(step)
-    if facts_type:
-        ai.route(plan.generator, "generate", prefix + "facts")
     return plan

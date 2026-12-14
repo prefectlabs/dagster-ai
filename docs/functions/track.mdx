@@ -1,0 +1,47 @@
+---
+title: "Track"
+description: "Follow the same objects through a sequence of images."
+icon: "film"
+---
+
+import { Track } from "/snippets/media.mdx"
+
+A parcel moves down a conveyor belt and passes behind a pillar. Counting masks in every frame would count the same parcel many times. `ai.track` gives each object **an ID and a position for every frame**, including frames where it disappears.
+
+<Track />
+
+Pass equally sized images in playback order. This local replay shows a parcel visible in both frames. The loop counts how many frames contain each object.
+
+```python {6}
+from dagster_ai import AI, Image
+
+ai = AI(models=["fixture:specialists-v1"])
+frames = [Image(b"first frame"), Image(b"second frame")]
+
+tracks = ai.track(frames, "parcel")
+
+for item in tracks:
+    print(item.id, sum(mask is not None for mask in item.frames))
+```
+
+```text Output
+1 2
+```
+
+## How it works
+
+The model sees one ordered sequence. Each `Track` has an `id` and a `frames` list as long as the input. Position `i` holds the object's [pixel mask](/functions/segment) in frame `i`, or `None` if the model could not see it. An empty result means no object matched anywhere in the sequence.
+
+An ID belongs to one sequence. Keep the frame timestamps if you need elapsed time. Two separate calls can assign the same number to different objects.
+
+Use [`ai.track.map(videos, "parcel")`](/modeling/collections) to track parcels in several videos. Each input is a sequence of frames. For independent photos, use [`ai.segment.map`](/functions/segment).
+
+## Configuration and compatible models
+
+The [SAM 3 integration](/providers/specialists#local-models) supports both `segment` and `track`. Tracking uses the video model’s session to associate detections across frames. Running `segment` independently on each frame would leave that association to your code.
+
+Register a loaded `Sam3VideoModel` and processor with the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). With the name `"warehouse"` registered, use `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow and Transformers.
+
+## Sequence size
+
+The entire encoded sequence must fit the [request limits](/operations/costs). The text redaction guard rejects binary inputs. If you split footage into several calls, treat each clip as a new tracking session when counting objects.

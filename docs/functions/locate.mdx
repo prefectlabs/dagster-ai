@@ -1,0 +1,71 @@
+---
+title: "Locate"
+description: "Find exact words in text or a rectangle around an object in an image."
+icon: "location-crosshairs"
+---
+
+import { Locate, Segment } from "/snippets/media.mdx"
+
+Use `ai.locate` when the next step needs to **point to the answer**. A contract may mention “Net 30” twice. Returning the phrase alone would leave the reader guessing which occurrence to highlight.
+
+<Locate />
+
+Give the operation the source and a description of what to find. The local example matches literal text. Each citation includes the positions you can use to slice the original string.
+
+```python {6}
+from dagster_ai import AI, Source
+
+ai = AI(models=["fixture:specialists-v1"])
+terms = Source(id="a7", version="2", text="Old terms: Net 30. New terms: Net 30.")
+
+matches = ai.locate(terms, "Net 30")
+
+for match in matches:
+    print(match.start, match.end, match.quote, match.verify(terms))
+```
+
+```text Output
+11 17 Net 30 True
+30 36 Net 30 True
+```
+
+## How it works
+
+The input determines what a location means. Text has character positions. An image has a horizontal and a vertical axis.
+
+| Input | Result | What you can do with it |
+| --- | --- | --- |
+| `str` or `Source` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
+| `Image` | One `Box` | Crop the image using its four edges |
+
+For text, Dagster AI checks each quote against the source at the supplied offsets, removes duplicate positions and puts the matches in source order. No matches gives you an empty list. Verifying a citation confirms the words and position. A separate [decision](/functions/decide) can check what they mean.
+
+## Configuration and compatible models
+
+[Perplexity Decider](/providers/specialists#perplexity) returns text spans. It can take a description such as “the new payment terms.” [TypeSafe Jev](/providers/specialists#typesafe) returns an image box. Set `PERPLEXITY_API_KEY` for text and install `dagster-ai[typesafe]` with `TYPESAFE_API_KEY` for images.
+
+If you work with both kinds of data, put both IDs on one client. A call with text skips Jev and uses Decider. A call with an `Image` uses Jev. You can leave out the ID and credentials for a format you never use.
+
+```python {4,5}
+from dagster_ai import AI
+
+models = [
+    "typesafe:jev-1.14.0",
+    "perplexity:pplx-decider-v1.3",
+]
+ai = AI(models=models, allow_external=True, allowed_models=models)
+```
+
+An explicit `model=` must support the input you pass. If you pin the text model and pass an image, the client reports the missing image capability before sending the request.
+
+## Multiple documents
+
+`ai.locate(sources, description)` combines citations across versioned sources. Use [`ai.locate.map(sources, description)`](/modeling/collections#grouped-extraction) to keep one list per source, including empty lists. For a PDF, [parse](/functions/parse#use-the-text) the file and pass `document.source`.
+
+## Image locations
+
+Wrap encoded image bytes in `Image`. For example, `ai.locate(Image(photo), "the parcel")` gives you `left`, `top`, `right` and `bottom` edges between zero and one, measured from the top left. For a collection of photos, `ai.locate.map(photos, "the parcel")` gives you one box per image. Multiply horizontal edges by the width and vertical edges by the height to get pixel coordinates.
+
+<Segment />
+
+Jev predicts one rectangle. A prediction on its own does not establish that an object is present. To mark the foreground pixels of each matching object, use [segment](/functions/segment).

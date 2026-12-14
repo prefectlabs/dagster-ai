@@ -1,0 +1,17 @@
+# Model adapters
+
+An operation describes what a caller gets. A model ID selects an implementation for the requested work. For instance, `typesafe:jev-1.14.0` uses Pydantic AI for a Boolean question and the TypeSafe SDK for a box in an image.
+
+## Adding an implementation
+
+1. Reuse the existing Pydantic AI interfaces for generation, decisions and embeddings. For a different request or result, implement a [specialized adapter](../../docs/providers/custom.mdx) with a minimal set of capabilities.
+2. Register project engines in `AI.adapters()`. Built-in hosted models use [exact bindings](../../src/dagster_ai/backends/__init__.py). Keep imports of optional dependencies, credential checks and network calls out of model discovery. Declare `external = True` on remote adapters.
+3. Keep provider restrictions in the adapter. For example, Clairic's `schema_error` explains why it cannot fill a nested record. Automatic selection can move on to a compatible candidate. A user who explicitly chose Clairic gets the reason.
+4. Run through the shared runtime. Validate the provider response before caching it and reconstruct source-aware values on every read. Keep provider-specific IDs and credentials out of user-facing operation signatures.
+5. Exercise both [selection](../../tests/test_ordered_models.py) and [execution](../../tests/test_specialists.py), including an invalid reply, a protected input, a cache hit and a missing dependency. Use a mocked transport to test remote requests.
+
+## Provider references
+
+The [specialized model guide](../../docs/providers/specialists.mdx) lists supported IDs, credentials and links to provider documentation. The [Pydantic AI decision protocol](https://pydantic.dev/docs/ai/models/decision/) covers the existing choice, Boolean and scoring work. [Decider](https://docs.perplexity.ai/docs/decisions/decisions) adds source spans, while [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) provides field and quantile responses.
+
+[GLiNER2.5](https://fastino.ai/blog/gliner2-5-span-free-information-extraction) and [CalOn](https://arxiv.org/abs/2610.17113) are candidates for future extraction adapters. Preserve linked entities and event roles as a unit. Independently extracted lists cannot safely be joined by row position.

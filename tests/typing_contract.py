@@ -109,6 +109,28 @@ def verify_examples(ai: AI, source: Source) -> None:
     assert_type(ai.cast(source, bool | None), bool | None)
 
 
+def verify_specialists(ai: AI, source: Source) -> None:
+    from dagster_ai import Box, Citation, Document, Estimate, Image, Mask, Ranked, Track, locate
+
+    frame = Image(b"image")
+    assert_type(ai.locate(source, "terms"), list[Citation])
+    assert_type(locate.map([source], "terms"), list[list[Citation]])
+    assert_type(ai.locate(frame, "box"), Box)
+    assert_type(ai.rerank(["x"], query="x", details=True), list[Ranked[str]])
+    assert_type(ai.estimate("x", "days", bounds=(0, 90)), Estimate)
+    assert_type(ai.estimate.map([source], "days", bounds=(0, 90)), list[Estimate])
+    assert_type(ai.forecast([1.0], horizon=2), list[float])
+    assert_type(ai.parse(b"pdf"), Document)
+    assert_type(ai.segment(frame, "box"), list[Mask])
+    assert_type(ai.track([frame], "box"), list[Track])
+    assert_type(ai.locate.map([frame], "box"), list[Box])
+    assert_type(ai.rerank.map([["x"]], query="x", details=True), list[list[Ranked[str]]])
+    assert_type(ai.forecast.map([[1.0]], horizon=2), list[list[float]])
+    assert_type(ai.parse.map([b"pdf"]), list[Document])
+    assert_type(ai.segment.map([frame], "box"), list[list[Mask]])
+    assert_type(ai.track.map([[frame]], "box"), list[list[Track]])
+
+
 def verify_decision_inputs(ai: AI, candidate: Candidate) -> None:
     from dataclasses import dataclass
 

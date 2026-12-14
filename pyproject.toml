@@ -5,11 +5,15 @@ description = "AI operations for data pipelines in Dagster"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "dagster==1.13.33",
+    "httpx2>=2.18,<3",
     "pydantic>=2.11,<3",
     "pydantic-ai-slim>=2.81,<3",
     "typing-extensions>=4.15",
 ]
 classifiers = ["Private :: Do Not Upload"]
+
+[project.optional-dependencies]
+typesafe = ["pydantic-ai-slim[typesafe]>=2.81,<3", "typesafe-sdk>=0.7.6,<1"]
 
 [project.entry-points."dagster_dg_cli.registry_modules"]
 dagster_ai = "dagster_ai"

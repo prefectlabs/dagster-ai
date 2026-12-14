@@ -1,7 +1,11 @@
 ---
-title: "Customer follow-ups"
+title: "Recompute only what changed"
+sidebarTitle: "Incremental updates"
+icon: "arrows-rotate"
 description: "Build a reminder queue from customer calls and update it when new email arrives."
 ---
+
+Split a pipeline into [Dagster assets](/dagster/assets) when different events change different results. In this example, [extraction](/dagster/component) depends on the call transcript. [Task status](/recipes/status) also depends on later emails. A new email can close a task while the original extraction stays valid.
 
 On a call with Acme, the account team promises a security packet and a pricing sheet by Friday. A later email confirms delivery of the pricing sheet. An assistant reading the queue should now find just one reminder.
 
@@ -61,6 +65,8 @@ Only the two accepted tasks need new status decisions. The transcript, search ve
 
 ## Model calls by run
 
+The demo saves model responses in [a local SQLite file](/operations/cache#cache-location) at `example/.state/cache.sqlite` by default. Rerunning extraction with the same transcript and model can reuse that file. When only a new email arrives, the pipeline reads the saved `follow_ups` asset and skips extraction altogether.
+
 | Change | Extraction | Acceptance | Status | Embeddings |
 | --- | ---: | ---: | ---: | ---: |
 | First Acme run | 1 | 3 | 2 | 0 |
@@ -86,7 +92,7 @@ uv run python -m customer_intelligence.demo crm
 uv run python -m customer_intelligence.demo search
 ```
 
-See the [Python assets](/dagster/assets) in `example/src/customer_intelligence/pipeline.py` or define the same extraction asset in [YAML](/dagster/component).
+See the [Dagster assets](/dagster/assets) in `example/src/customer_intelligence/pipeline.py` or define the same extraction asset in [YAML](/dagster/component).
 
 ## Start over
 

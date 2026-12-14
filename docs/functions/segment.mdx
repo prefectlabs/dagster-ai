@@ -1,0 +1,56 @@
+---
+title: "Segment"
+description: "Mark the pixels of each matching object in an image."
+icon: "draw-polygon"
+---
+
+import { Segment } from "/snippets/media.mdx"
+
+A rectangular crop of a parcel includes some of the conveyor belt behind it. If you want to remove the background or measure how much of the image the parcel occupies, you need its outline. `ai.segment` returns **one pixel mask per matching object**.
+
+<Segment />
+
+Wrap the encoded image bytes in `Image` and describe the objects you want. The local example replays a tiny mask so you can read every pixel. With a real photo, pass the file's bytes to `Image`.
+
+```python {6}
+from dagster_ai import AI, Image
+
+ai = AI(models=["fixture:specialists-v1"])
+photo = Image(b"synthetic frame")
+
+masks = ai.segment(photo, "parcel")
+
+for mask in masks:
+    print(mask.width, mask.height, mask.runs)
+```
+
+```text Output
+2 1 [[0, 1]]
+```
+
+## How it works
+
+Each `Mask` has the dimensions of the image and a compact list of foreground pixels. Number the pixels from zero, reading left to right and then down the rows. Each pair in `runs` includes the first position and stops just before the second. In this two-pixel example, `[0, 1]` marks only the left pixel.
+
+To count the pixels in a mask, use `sum(end - start for start, end in mask.runs)`. An image with no matching objects gives you an empty list. For a rectangular crop, [locate](/functions/locate#image-locations) gives you the four edges directly.
+
+Use [`ai.segment.map(photos, "parcel")`](/modeling/collections) to get one list of masks per photo. To identify the same parcel across frames of a video, use [track](/functions/track).
+
+## Configuration and compatible models
+
+Use the [local SAM 3 integration](/providers/specialists#local-models). The same model handles a single image here and sequences in [track](/functions/track). Your worker loads a Transformers `Sam3VideoModel` and its processor. Dagster AI uses them to turn the description into foreground masks.
+
+Register the loaded pair once per client. The function below takes your existing objects and returns a client ready for `ai.segment(photo, "parcel")`. The name `warehouse` belongs to your project.
+
+```python {6,8}
+from dagster_ai import AI, Sam3
+
+def vision_client(model, processor):
+    class WarehouseAI(AI):
+        def adapters(self):
+            return {"warehouse": Sam3("v1", model=model, processor=processor)}
+
+    return WarehouseAI(models=["warehouse"])
+```
+
+Install PyTorch, NumPy, Pillow and Transformers in the worker environment. Change `"v1"` when you change weights or processing settings so [cached results](/operations/cache) stay tied to the right model. The text redaction guard rejects binary inputs.

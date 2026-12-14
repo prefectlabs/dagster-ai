@@ -1,13 +1,14 @@
 ---
 title: "Models by field"
+icon: "code-branch"
 description: "Choose a model, question and permitted inputs for each decision field."
 ---
 
 import { Routing } from "/snippets/data.mdx"
 
-A single record can combine text from an LLM with decisions from several models. The [field type](/modeling/fields#field-types) determines the operation. By default, all decision fields use the client’s `decision_model` and can read the available facts on the record.
+A single record can combine text from an LLM with decisions from several models. The [field type](/modeling/fields#field-types) determines the operation. Each decision follows the client's [model selection rules](/operations/configuration#selecting-models) and can read the available facts on the record by default.
 
-Use `field_models` to assign a specialist to a field. Use `field_inputs` to specify exactly which values the decision can use. These settings are independent. Two fields can use the same model with different inputs.
+Use `field_models` to [assign different models to different fields](/providers/jev#per-field-selection). Use `field_inputs` to specify exactly which values the decision can use. These settings are independent. Two fields can use the same model with different inputs.
 
 ## Field paths
 
@@ -64,13 +65,19 @@ During [enrichment](/start/decisions#shared-context), the default inputs also in
 
 ## Dependent decisions
 
-Include another decision field in `field_inputs` when its answer should inform the next decision. Dagster AI evaluates dependencies first and rejects cycles during planning. If you replace the first model and it gives the same answer, the second decision can [reuse its cached response](/operations/provenance#cache-invalidation) when its other inputs are unchanged.
+Include another decision field in `field_inputs` when its answer should inform the next decision. Dagster AI evaluates dependencies first and rejects cycles during planning. If you replace the first model and it gives the same answer, the second decision can [reuse its cached response](/operations/cache#cache-invalidation) when its other inputs are unchanged.
 
 ## Overrides
 
 Dagster AI looks for a field-specific model on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract` and `enrich`, `model` is shorthand for `llm`. A call can narrow the client’s permitted field inputs. Asking for additional fields fails before dispatch.
 
 Use `questions` to override a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
+
+## Scalar fields
+
+For a single-record [cast](/functions/cast), `field_models` can also assign a top-level text or numeric field to a specialist. For example, `field_models={"Invoice.vendor": "cloudflare:@cf/cloudflare/clairic"}` sends the vendor field to [Clairic](/providers/specialists). Each model receives the full source and only the schema for its own fields. Check the split with `ai.plan(Invoice, casting=True)`.
+
+For repeated records, the model finding the rows needs to keep related fields together. Extract each complete record first, then [enrich](/start/decisions) the identified rows.
 
 ## Runtime choices
 

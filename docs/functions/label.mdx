@@ -6,13 +6,11 @@ icon: "list-check"
 
 import { Choices } from "/snippets/choices.mdx"
 
-<Badge color="purple">Decision model</Badge>
-
-`ai.label(text, labels)` returns a list of all the labels that apply to the text. A decision model answers a separate yes-or-no question for each label, so any number can match. Use [classify](/functions/classify) when the choices are mutually exclusive.
+Labeling attaches **every applicable tag** to an input. A message about pricing and security belongs in both topic reports. A greeting can belong in neither. Use [classify](/functions/classify) to choose one owner. The [routing recipe](/recipes/tickets) adds both fields in a single call.
 
 <Choices multiple />
 
-The result follows the order of `labels`. Use [`ai.label.map`](/modeling/collections) to get one list per input. An empty list keeps the position of an input for which the model ruled out every label.
+Give `ai.label` the set of labels that matter to your report. This [local example](/start/install) checks which topic names appear in each message.
 
 ```python {7}
 from dagster_ai import AI
@@ -21,14 +19,26 @@ ai = AI(decision_model="fixture:decisions-v1")
 messages = ["Pricing and security", "Hello"]
 topics = ["billing", "pricing", "security"]
 
-print(ai.label.map(messages, topics))
+matches = ai.label.map(messages, topics)
+
+print(matches)
 ```
 
 ```text Output
 [['pricing', 'security'], []]
 ```
 
-Labels can be distinct strings, a string `Literal` type, or a string-valued enum. For [object choices](/functions/classify#choosing-python-objects), supply `key` to name each option and get back the original objects that matched. The [ticket routing recipe](/recipes/tickets) combines a single classification with multiple labels on one record.
+## How it works
+
+The model answers one yes-or-no question per label. Dagster AI collects the positive answers in the order you supplied the labels. An empty list means the model ruled out every label. Use [`ai.label.map`](/modeling/collections) to keep a separate list for each message, including the empty ones. `ai.label(messages, topics)` gives you one list of topics for the conversation.
+
+Labels can be distinct strings, a string `Literal` type or a string-valued enum. For [Python objects](/functions/classify#classifying-python-objects), supply `key` to name each option and get back the original objects that matched.
+
+## Configuration and compatible models
+
+Use a [decision model](/providers/generation#decision-models) that can evaluate several Boolean questions. For example, [TypeSafe Jev](/providers/jev#how-jev-answers) answers all the questions for one input in one request. Set `decision_model="typesafe:jev-latest"` after [configuring access](/providers/specialists#typesafe), or use `operation_models={"label": "typesafe:jev-latest"}` to change just this operation.
+
+A [custom adapter](/providers/custom#decision-results) must supply an answer for every label. A classifier that only names one winner would lose the other matches.
 
 ## Uncertain labels
 

@@ -152,12 +152,13 @@ class Runtime:
             raise BudgetExceeded("unknown price or cost limit")
 
     def estimate(self, adapter, name, req):
+        adapter.check()
         size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
         if size > self.client.max_bytes:
             raise BudgetExceeded("payload limit")
         if self.client.max_cost is not None and adapter.estimated_cost is None:
             raise BudgetExceeded("unknown price or cost limit")
-        tokens = 0 if name.startswith("fixture:") else size + req.max_tokens
+        tokens = 0 if name.startswith("fixture:") else adapter.reservation(req, size)
         return _Budget(1, tokens, Decimal(str(adapter.estimated_cost or 0)))
 
     def _attempt(self, route: _Route, step, trace, reservation):

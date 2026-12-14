@@ -1,0 +1,105 @@
+export const Parse = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 184" role="img" aria-label="The invoice PDF becomes an ordered page with readable text. The payment terms Net 30 are available to the next operation.">
+      <g transform="translate(20 9)">
+        <path fill="var(--tint)" d="M0 7 H106 L138 38 V164 H0 Z" />
+        <path className="sheet" d="M6 0 H109 L143 34 V158 H6 Z" />
+        <path d="M109 0 V34 H143" className="sheet" />
+        <rect x="-4" y="13" width="55" height="26" rx="5" className="negative"/>
+        <text x="23" y="32" textAnchor="middle" fill="var(--berry)" className="heading">PDF</text>
+        <text x="20" y="65" className="heading">Invoice</text>
+        <path className="lines" d="M22 82 H126 M22 96 H70 M104 96 H126 M22 110 H62 M104 110 H126" />
+        <rect x="18" y="124" width="112" height="23" rx="3" fill="var(--tint)"/>
+        <text className="accent" x="74" y="141" textAnchor="middle">Net 30</text>
+      </g>
+      <path d="M179 89 H247 M239 81 L247 89 L239 97" pathLength="1" className="route draw" />
+      <g className="reveal">
+        <rect x="262" y="28" width="184" height="124" className="sheet" rx="10" />
+        <text className="caption" x="354" y="53">Page 1</text>
+        <path className="rule" d="M262 66 H446"/>
+        <text x="279" y="93">Payment terms</text>
+        <text className="value" x="311" y="126">Net 30</text>
+      </g>
+    </svg>
+  </div>
+);
+
+export const Locate = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 154" role="img" aria-label="Two copies of Net 30 in the same sentence have different start and end offsets, 11 to 17 and 30 to 36.">
+      <rect x="11" y="14" width="438" height="54" rx="10" className="sheet"/>
+      <g fill="var(--tint)">
+        <rect x="150" y="26" width="74" height="30" rx="5"/>
+        <rect x="356" y="26" width="74" height="30" rx="5"/>
+      </g>
+      <g fontSize="17" fontFamily="ui-monospace, monospace">
+        <text x="37" y="47">Old terms:</text>
+        <text x="157" y="47" className="accent">Net 30</text>
+        <text x="222" y="47">. New terms:</text>
+        <text x="362" y="47" className="accent">Net 30</text>
+        <text x="429" y="47">.</text>
+      </g>
+      {["[11:17]", "[30:36]"].map((offset,i)=>(
+        <g key={offset} style={{"--delay":i*0.25+"s"}}>
+          <path d={i===0 ? "M187 56 C187 85 133 71 133 103" : "M393 56 C393 85 331 71 331 103"} pathLength="1" className="route draw" />
+          <g className="reveal">
+            <rect className="result" x={i===0 ? 56 : 254} y="103" width="154" height="37" rx="10"/>
+            <text x={i===0 ? 133 : 331} y="128" className="value">text{offset}</text>
+          </g>
+        </g>))}
+    </svg>
+  </div>
+);
+
+export const Parcel = ({mask=false}) => (
+  <g>
+    <path className={mask ? "result" : "sheet"} d="M0 -35 L43 -16 V19 L0 40 L-43 19 V-16 Z" />
+    <path d="M-43 -16 L0 4 L43 -16 M0 4 V40 M-22 -25 L21 -6 V8" className="rule" />
+    <path d="M-35 -3 l21 10 v12 l-21 -10 Z" fill="var(--blush)" stroke="var(--berry)" />
+    <path d="M-31 2 l11 5 M-31 6 l6 3" stroke="var(--berry)" fill="none" />
+  </g>
+);
+
+export const Segment = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 178" role="img" aria-label="A bounding box includes the empty corners around a parcel. A mask follows its outline and marks only the foreground.">
+      {["Box", "Mask"].map((label,i)=>(
+        <g key={label} transform={`translate(${i===0?117:343} 72)`}>
+          <rect x="-98" y="-63" width="196" height="126" rx="11" className="sheet"/>
+          <path className="rule" d="M-97 9 H97" />
+          <ellipse cx="1" cy="31" rx="62" ry="13" fill="var(--tint)" />
+          <Parcel />
+          {i===0 ? (
+            <path className="route draw" pathLength="1" d="M-44 -36 H44 V41 H-44 Z"/>
+          ) : (
+            <g style={{"--delay":"0.25s"}}>
+              <path className="route draw" pathLength="1" d="M0 -35 L43 -16 V19 L0 40 L-43 19 V-16 Z" />
+              <path className="reveal" fill="var(--violet)" fillOpacity="0.48" d="M0 -35 L43 -16 V19 L0 40 L-43 19 V-16 Z" />
+            </g>
+          )}
+          <text className="caption" y="91">{label}</text>
+        </g>))}
+    </svg>
+  </div>
+);
+
+export const Track = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 172" role="img" aria-label="The same parcel is visible in frames one and three. Its track keeps an empty position for frame two, when it is hidden.">
+      {[0,1,2].map(i=>(
+        <g key={i} transform={`translate(${79+i*151} 77)`}>
+          <text className="caption" y="-54">Frame {i+1}</text>
+          <rect x="-69" y="-44" width="138" height="88" rx="8" className="sheet"/>
+          <path className="rule" d="M-68 23 H68" />
+          <rect x="-15" y="-43" width="30" height="86" fill="var(--dot)" />
+          <g style={{"--delay":i*0.38+"s"}}>
+            <g className="reveal">
+              {i!==1 && <g transform={`translate(${(i-1)*40} 1) scale(0.55)`}><Parcel mask /></g>}
+              <rect x="-42" y="54" width="84" height="32" rx="8" className={i===1?"option":"result"}/>
+              <text className="value" y="76" style={{fill:i===1?"var(--quiet)":"var(--accent)"}}>{i===1?"None":"ID 1"}</text>
+            </g>
+          </g>
+        </g>))}
+    </svg>
+  </div>
+);
