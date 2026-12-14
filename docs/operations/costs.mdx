@@ -51,7 +51,7 @@ These limits apply to a batch, a request or a client as indicated. A new client 
 
 The client checks known cache misses before each stage. It can only count the decisions needed for an extraction after it knows how many records the LLM found. Each retry consumes more of the allowance.
 
-For [Boolean decisions](/functions/decide), the client reserves requests, tokens and estimated cost for all distinct misses together, including every possible retry and reachable fallback. If any limit would be exceeded, the batch makes zero calls. Unused reservations are released when the batch finishes. Identical requests within one batch share an answer and retain their positions. With `decide_many`, `max_rows` counts distinct row identities and each question gets its own result.
+For each stage of a [mapped operation](/modeling/collections), the client reserves requests, tokens and estimated cost for all distinct misses together, including every possible retry and reachable fallback. If any limit would be exceeded, that stage makes zero calls. The client releases unused reservations when the stage finishes. Identical requests within one batch share an answer and retain their positions. When mapping over [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct row identities and each question gets its own result.
 
 For a non-fixture request, the client estimates token use by adding the serialized request size in bytes to the output allowance. Fixtures reserve zero. If reported usage exceeds the reservation, `BudgetExceeded` can arrive after the provider has run the request.
 

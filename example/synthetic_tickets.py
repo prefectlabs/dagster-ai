@@ -14,7 +14,7 @@ def sample_tickets(ai: AI) -> list[str]:
 @dg.asset(kinds={"AI", "classify"})
 def assigned_teams(sample_tickets: list[str], ai: AI) -> list[str]:
     """Route each question to one team."""
-    return ai.classify(sample_tickets, ["billing", "security", "other"])
+    return ai.classify.map(sample_tickets, ["billing", "security", "other"])
 
 
 assets = [sample_tickets, assigned_teams]

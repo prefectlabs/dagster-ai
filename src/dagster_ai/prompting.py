@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from pydantic_core import PydanticSerializationError, to_jsonable_python
 
+from .decisions import DecisionInput
 from .types import ConfigurationError, InvalidResponse, Source
 
 if TYPE_CHECKING:
@@ -13,10 +14,12 @@ if TYPE_CHECKING:
 
 def prompt_source(ai: "AI", context: object) -> Source:
     """Keep instructions separate from data, including structured context."""
+    if isinstance(context, DecisionInput):
+        raise ConfigurationError("pass only the evidence as prompt context")
     if isinstance(context, (Source, str)):
-        return ai._sources(context)[0][0]
+        return ai._sources(context)[0]
     if context is None:
-        return ai._sources("")[0][0]
+        return ai._sources("")[0]
 
     try:
         data = to_jsonable_python(context)
@@ -42,7 +45,7 @@ def prompt_source(ai: "AI", context: object) -> Source:
         raise ConfigurationError("account mismatch")
     if ai.require_redaction:
         ai.runtime.guard.check(data)
-    return ai._sources(text)[0][0]
+    return ai._sources(text)[0]
 
 
 def text_result(value: object) -> str:

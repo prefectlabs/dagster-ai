@@ -12,7 +12,7 @@ import { Score } from "/snippets/scales.mdx"
 
 ## Rating scale
 
-Describe at least two distinct levels, from lowest to highest. Dagster AI numbers them starting at zero. A scale with three levels produces a `float` from `0.0` to `2.0`. A [batch](/modeling/collections) returns one score per input in the original order.
+Describe at least two distinct levels, from lowest to highest. Dagster AI numbers them starting at zero. A scale with three levels produces a `float` from `0.0` to `2.0`. [`ai.score.map`](/modeling/collections) returns one score per input in the original order.
 
 A model that reports an expected score can return a value between levels. Equal probability on levels `1` and `2` gives `1.5`. Use [classify](/functions/classify) when you need the name of one level.
 
@@ -25,7 +25,7 @@ ai = AI(decision_model="fixture:decisions-v1")
 levels = ["No disruption", "Slower service", "Full outage"]
 tickets = ["How do I update my profile?", "Outage in all regions"]
 
-scores = ai.score(tickets, levels)
+scores = ai.score.map(tickets, levels)
 
 print(scores)
 ```

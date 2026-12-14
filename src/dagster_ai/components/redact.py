@@ -44,7 +44,7 @@ class RedactComponent(ColumnAsset):
         return {name: row[name] for name in self.keep_columns}
 
     def evaluate(self, context, ai, texts):
-        clean = ai.redact(
+        clean = ai.redact.map(
             texts,
             detector=self.detector or None,
             question=self.question or None,

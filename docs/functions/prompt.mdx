@@ -8,7 +8,7 @@ import { Prompt } from "/snippets/text.mdx"
 
 <Badge color="blue">LLM for open values</Badge> <Badge color="purple">Decision model for choices</Badge>
 
-`ai.prompt()` runs a custom instruction and returns one answer. By default the answer is text. Set `result_type` to request a specific Python type.
+`ai.prompt()` runs a custom instruction and returns one answer. By default the answer is text. Set `result_type` to request a specific Python type. Use [`ai.prompt.map(instruction, context=rows)`](/modeling/collections) for one answer per row.
 
 Pass the data the instruction refers to as `context`. It can be text, a [source](/modeling/sources) or a JSON-serializable value. A list in `context` goes into **one** prompt. For a separate summary of each item, use [summarize](/functions/summarize).
 

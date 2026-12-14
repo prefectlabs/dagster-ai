@@ -19,7 +19,7 @@ tickets = [
     "Where is my billing history?",
     "Unsure who handles this. My billing page will not load.",
 ]
-teams = ai.classify(
+teams = ai.classify.map(
     tickets, ["billing", "support"],
     min_confidence=0.8,
     nullable=True,

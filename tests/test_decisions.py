@@ -68,8 +68,8 @@ def test_one_record_is_one_structured_request(judge, record):
     (request,) = calls
     assert request.state == {"item": "tea", "count": 2}
     assert request.question == QUESTION
-    assert ai.decide([record], QUESTION) == [True]
-    assert ai.decide([], QUESTION) == []
+    assert ai.decide.map([record], QUESTION) == [True]
+    assert ai.decide.map([], QUESTION) == []
     assert ai.stats.calls == ai.stats.hits == 1
 
 
@@ -78,9 +78,9 @@ def test_record_identity_uses_json_content_and_preserves_positions(judge):
     first = Purchase(item="tea", count=2)
     same = {"count": 2, "item": "tea"}
     other = {"item": "pen", "options": [True, {"price": 0.5}, None]}
-    assert ai.decide([first, other, same], QUESTION) == [True, False, True]
+    assert ai.decide.map([first, other, same], QUESTION) == [True, False, True]
     assert len(calls) == 2 and other in [c.state for c in calls]
-    assert ai.decide([same, first], QUESTION) == [True, True]
+    assert ai.decide.map([same, first], QUESTION) == [True, True]
     assert ai.decide(replace(Order("tea", 2), count=3), QUESTION)
     assert len(calls) == 3
 
@@ -88,9 +88,9 @@ def test_record_identity_uses_json_content_and_preserves_positions(judge):
 def test_module_record_shapes():
     row = {"evidence": "yes"}
     assert decide(row, QUESTION, decision_model=MODEL) is True
-    assert decide([row], QUESTION, decision_model=MODEL) == [True]
-    assert decide([], QUESTION, decision_model=MODEL) == []
-    assert decide([Purchase(item="pen", count=1)], QUESTION, decision_model=MODEL) == [False]
+    assert decide.map([row], QUESTION, decision_model=MODEL) == [True]
+    assert decide.map([], QUESTION, decision_model=MODEL) == []
+    assert decide.map([Purchase(item="pen", count=1)], QUESTION, decision_model=MODEL) == [False]
 
 
 @pytest.mark.parametrize("scalar", [True, 0, 1.5])
@@ -114,7 +114,7 @@ def test_unsupported_evidence_never_dispatches(judge, invalid):
 def test_text_and_source_keep_their_original_scope(judge):
     ai, calls = judge
     source = Source(id="local-id", account="one", version="v1", text="tea")
-    assert ai.decide(iter(["tea", source]), QUESTION) == [True, True]
+    assert ai.decide.map(iter(["tea", source]), QUESTION) == [True, True]
     assert [c.state for c in calls] == [{"text": "tea"}] * 2
     assert calls[0].key != calls[1].key
     with pytest.raises(ConfigurationError):

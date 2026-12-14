@@ -31,7 +31,7 @@ Can I change my billing address?
 Where can I find your security report?
 ```
 
-The result is always a list, even with the default `n=1`. Dagster AI requests the examples in one batch and raises `InvalidResponse` if the model returns a different count. Repeating the same request can reuse a [cached result](/operations/provenance#cache-invalidation).
+The result is always a list, even with the default `n=1`. With [`ai.generate.map`](/modeling/collections), each item in `context` gets its own list of examples. Dagster AI requests the examples in one batch and raises `InvalidResponse` if the model returns a different count. Repeating the same request can reuse a [cached result](/operations/provenance#cache-invalidation).
 
 ## Typed examples
 

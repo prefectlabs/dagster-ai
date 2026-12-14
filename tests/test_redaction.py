@@ -61,9 +61,9 @@ def test_terms_are_literal_and_overlapping_matches_are_masked():
 def test_local_batch_ignores_models_and_leaves_no_store(tmp_path):
     path = tmp_path / "cache"
     ai = AI(cache_path=str(path), max_requests=0)
-    assert ai.redact(iter(["x", "a@example.org"])) == ["x", "[EMAIL]"]
+    assert ai.redact.map(iter(["x", "a@example.org"])) == ["x", "[EMAIL]"]
     assert not path.exists()
-    assert ai.redact([]) == []
+    assert ai.redact.map([]) == []
     assert ai.stats.calls == 0 and ai.trace == []
 
 
@@ -77,7 +77,7 @@ def test_input_limits():
     with pytest.raises(BudgetExceeded):
         AI(max_bytes=2).redact("☕")
     with pytest.raises(BudgetExceeded):
-        AI(max_rows=1).redact(["a", "b"])
+        AI(max_rows=1).redact.map(["a", "b"])
     with pytest.raises(ConfigurationError):
         AI().redact({"email": "unsafe@example.org"})
 
@@ -158,8 +158,8 @@ def recording(tmp_path):
 @pytest.mark.parametrize(
     "dispatch",
     [
-        lambda ai: ai.embed(["ok", "a@example.org"]),
-        lambda ai: ai.embed(chunk("a@example.org", size=3)),
+        lambda ai: ai.embed.map(["ok", "a@example.org"]),
+        lambda ai: ai.embed.map(chunk("a@example.org", size=3)),
         lambda ai: ai.summarize("202-555-0147"),
         lambda ai: ai.summarize("text", instructions="send it to a@example.org"),
         lambda ai: ai.decide("Project Quartz", "ok?", model="fallback", fallback="judge"),

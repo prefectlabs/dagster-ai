@@ -31,7 +31,7 @@ def test_native_totals_across_helpers_resources_and_runs(tmp_path):
     def routed(context, ai: AI):
         client.decide("outside asset", "secret criterion?")
         answer = ai.classify(secret, ["billing", "other"], instructions="secret prompt")
-        label(["pricing", "billing"], ["pricing", "billing"], decision_model=MODEL)
+        label.map(["pricing", "billing"], ["pricing", "billing"], decision_model=MODEL)
         context.add_output_metadata({"rows": 2})
         return answer
 

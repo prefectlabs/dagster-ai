@@ -24,7 +24,7 @@ class EmbedComponent(ColumnAsset):
         return [self.output_column] + ([self.space_column] if self.space_column else [])
 
     def evaluate(self, context, ai, texts):
-        vectors = ai.embed(texts, model=self.model_id or None)
+        vectors = ai.embed.map(texts, model=self.model_id or None)
         if vectors:
             spaces = {(v.space, v.dimensions) for v in vectors}
             if len(spaces) != 1:

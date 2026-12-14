@@ -12,7 +12,7 @@ import { Choices } from "/snippets/choices.mdx"
 
 <Choices multiple />
 
-The result follows the order of `labels`. For a [batch](/modeling/collections), you get one list per input. An empty list keeps the position of an input for which the model ruled out every label.
+The result follows the order of `labels`. Use [`ai.label.map`](/modeling/collections) to get one list per input. An empty list keeps the position of an input for which the model ruled out every label.
 
 ```python {7}
 from dagster_ai import AI
@@ -21,7 +21,7 @@ ai = AI(decision_model="fixture:decisions-v1")
 messages = ["Pricing and security", "Hello"]
 topics = ["billing", "pricing", "security"]
 
-print(ai.label(messages, topics))
+print(ai.label.map(messages, topics))
 ```
 
 ```text Output

@@ -10,7 +10,7 @@ import { Summarize } from "/snippets/text.mdx"
 
 `ai.summarize(text)` returns a shorter version of the text as a string. Use `instructions` to describe the audience, length and details to preserve.
 
-Each input gets its own summary. When you pass a [batch](/modeling/collections), the results follow input order, so you can add a summary column to the original rows. For one summary across several documents, give [prompt](/functions/prompt) the whole collection as `context`.
+Pass a list of documents to `ai.summarize` for one summary covering all of them. To add a summary column to the original rows, use [`ai.summarize.map`](/modeling/collections). The results follow input order.
 
 <Summarize />
 
@@ -23,7 +23,7 @@ tickets = [
     "My export is empty. I tried it twice.",
 ]
 
-summaries = ai.summarize(
+summaries = ai.summarize.map(
     tickets, instructions="Keep the main problem."
 )
 print(summaries)

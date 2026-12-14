@@ -42,12 +42,12 @@ class Client(AI):
 
 def test_boolean_classification_uses_the_same_decisions_and_cache():
     ai = AI(decision_model=MODEL)
-    assert ai.classify(iter(MESSAGES), bool, instructions=QUESTION, nullable=True) == [
+    assert ai.classify.map(iter(MESSAGES), bool, instructions=QUESTION, nullable=True) == [
         False,
         None,
         True,
     ]
-    assert ai.decide(MESSAGES, QUESTION, nullable=True) == [False, None, True]
+    assert ai.decide.map(MESSAGES, QUESTION, nullable=True) == [False, None, True]
     assert ai.stats.calls == ai.stats.hits == 3
     assert ai.stats.generations == 0
     assert all(t["operation"] == "decide" for t in ai.trace)
@@ -55,8 +55,8 @@ def test_boolean_classification_uses_the_same_decisions_and_cache():
 
 def test_standalone_and_client_return_the_same_three_python_values():
     opts = dict(nullable=True, decision_model=MODEL)
-    assert classify(MESSAGES, bool, question=QUESTION, **opts) == [False, None, True]
-    assert decide(MESSAGES, QUESTION, **opts) == [False, None, True]
+    assert classify.map(MESSAGES, bool, question=QUESTION, **opts) == [False, None, True]
+    assert decide.map(MESSAGES, QUESTION, **opts) == [False, None, True]
     assert classify("No", bool, question=QUESTION, **opts) is False
     assert decide("unsure", QUESTION, **opts) is None
 
@@ -114,7 +114,7 @@ class Team(Enum):
 def test_categorical_confidence_is_independent_of_boolean_threshold():
     ai = Client(decision_model="local")
     choices = [{"name": "billing"}, {"name": "support"}]
-    matched, held = ai.classify(
+    matched, held = ai.classify.map(
         ["0.8", "0.7999"], choices, key=lambda item: item["name"], min_confidence=0.8, nullable=True
     )
     assert matched is choices[0] and held is None
@@ -160,7 +160,7 @@ def test_nullable_record_boolean_matches_direct_boolean():
         accepted: bool | None = Field(description=QUESTION)
 
     ai = AI(decision_model=MODEL)
-    reviews = ai.enrich([Ticket(message=m) for m in MESSAGES], Review)
+    reviews = ai.enrich.map([Ticket(message=m) for m in MESSAGES], Review)
     assert [r.accepted for r in reviews] == [False, None, True]
     assert ai.stats.generations == 0
 
@@ -168,7 +168,7 @@ def test_nullable_record_boolean_matches_direct_boolean():
 def test_ternary_results_materialize_and_report_uncertainty():
     @dg.asset
     def approvals(ai: AI):
-        return ai.decide(MESSAGES, QUESTION, nullable=True)
+        return ai.decide.map(MESSAGES, QUESTION, nullable=True)
 
     result = dg.materialize_to_memory([approvals], resources={"ai": AI(decision_model=MODEL)})
     assert result.output_for_node("approvals") == [False, None, True]

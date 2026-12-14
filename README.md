@@ -22,6 +22,8 @@ You can call any Dagster AI operation inside an existing `@dg.asset`. To share m
 
 Here `tickets` supplies the messages. The shared `ai` resource supplies a decision model for `label` and an embedding model for `embed`.
 
+Every operation has a [`.map` method](docs/modeling/collections.mdx) for processing inputs independently. For example, `ai.label(tickets, topics)` labels the collection as a whole. Use `ai.label.map(tickets, topics)` for one list of topics per ticket. If you used implicit batching in an earlier version, add `.map` to keep the per-row behavior.
+
 ```python
 import dagster as dg
 from dagster_ai import AI
@@ -29,12 +31,12 @@ from dagster_ai import AI
 
 @dg.asset
 def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, ["billing", "pricing", "security"])
+    return ai.label.map(tickets, ["billing", "pricing", "security"])
 
 
 @dg.asset
 def ticket_embeddings(tickets, ai: AI):
-    return ai.embed(tickets)
+    return ai.embed.map(tickets)
 ```
 
 ### Dagster Components

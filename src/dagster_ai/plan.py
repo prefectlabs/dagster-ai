@@ -1,6 +1,7 @@
 """Compile a restricted generation schema and an ordered list of decisions."""
 
 import types
+from collections.abc import Callable
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
 from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
@@ -38,6 +39,17 @@ class Step:
     nullable: bool = False
     fallback: str = ""
     stage: int = 1
+
+
+@dataclass
+class Job:
+    """One model request in a stage. Only validated responses enter the cache."""
+
+    step: Step
+    state: dict
+    identity: list
+    schema: dict | None = None
+    validate: Callable | None = None
 
 
 @dataclass

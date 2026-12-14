@@ -23,7 +23,7 @@ from dagster_ai import AI
 
 @dg.asset
 def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, ["billing", "security"])
+    return ai.label.map(tickets, ["billing", "security"])
 ```
 
 For a single call you can also import a function such as `label` from `dagster_ai` and pass its model explicitly. Both forms record usage.
@@ -38,11 +38,11 @@ from dagster_ai import AI
 
 @dg.asset
 def tickets(ai: AI):
-    return ai.redact(["Billing question from pat@example.com"])
+    return ai.redact.map(["Billing question from pat@example.com"])
 
 @dg.asset
 def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, ["billing", "security"])
+    return ai.label.map(tickets, ["billing", "security"])
 
 client = AI(
     decision_model="fixture:decisions-v1",

@@ -37,7 +37,7 @@ tickets = [
     Ticket(id=2, subject="Billing history"),
 ]
 
-for row in ai.enrich(tickets, Triage):
+for row in ai.enrich.map(tickets, Triage):
     print(row.id, row.team, row.topics)
 
 print("Generations:", ai.stats.generations)

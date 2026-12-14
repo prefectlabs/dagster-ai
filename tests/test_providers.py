@@ -415,12 +415,12 @@ def test_structured_decision_wire_contract(transport):
     with pytest.raises(ConfigurationError):
         AI(**options).decide(state, item.question)
     with pytest.raises(ConfigurationError):
-        AI(**options).decide_many([item])
+        AI(**options).decide.map([item], details=True)
     assert not requests
     grants = ["item", "price", "memo"]
     ai = AI(**options, field_inputs={"Order.meal": grants, "decide": grants})
     replies.extend([response({"q": {"type": "noul", "noul": 0.93}}) for _ in range(2)])
-    (result,) = ai.decide_many([item])
+    (result,) = ai.decide.map([item], details=True)
     assert ai.decide(state, item.question) is True
     assert len(requests) == 2
     for _, request in requests:

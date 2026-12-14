@@ -43,12 +43,12 @@ def tickets(ai: AI):
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return ai.redact(inbox)
+    return ai.redact.map(inbox)
 
 @dg.asset(kinds={"label", "AI"})
 def ticket_topics(tickets, ai: AI):
     """Label tickets by topic."""
-    return ai.label(tickets, ["billing", "pricing", "security"])
+    return ai.label.map(tickets, ["billing", "pricing", "security"])
 
 if __name__ == "__main__":
     result = dg.materialize_to_memory(

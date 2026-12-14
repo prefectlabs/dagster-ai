@@ -93,17 +93,17 @@ def test_ai_asset_counts_unique_kinds_across_tags_and_options():
 def test_ai_asset_marks_lineage_before_materialization_and_keeps_native_metadata():
     @dg.asset
     def tickets(models: AI):
-        return models.redact(["Can I download my billing history?"])
+        return models.redact.map(["Can I download my billing history?"])
 
     @AI.asset
     def topics(tickets, models: AI):
-        return models.label(tickets, ["billing", "security"])
+        return models.label.map(tickets, ["billing", "security"])
 
     existing = {"python", "label"}
 
     @AI.asset(kinds=existing, group_name="support", tags={"team": "service"})
     def more_topics(tickets, models: AI):
-        return models.label(tickets, ["billing", "security"])
+        return models.label.map(tickets, ["billing", "security"])
 
     defs = dg.Definitions(
         assets=[tickets, topics, more_topics],

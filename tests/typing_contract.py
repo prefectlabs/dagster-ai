@@ -23,35 +23,35 @@ def verify_asset_decorator() -> None:
 
 def verify(ai: AI, candidate: Candidate, source: Source) -> None:
     assert_type(ai.decide("one", question="ok?"), bool)
-    assert_type(ai.decide([source], question="ok?"), list[bool])
+    assert_type(ai.decide.map([source], question="ok?"), list[bool])
     assert_type(ai.classify("one", choices=["a", "b"]), str)
-    assert_type(ai.classify(["one"], choices=["a", "b"]), list[str])
+    assert_type(ai.classify.map(["one"], choices=["a", "b"]), list[str])
     assert_type(ai.label("one", labels=["a"]), list[str])
-    assert_type(ai.label(["one"], labels=["a"]), list[list[str]])
+    assert_type(ai.label.map(["one"], labels=["a"]), list[list[str]])
     assert_type(ai.enrich(candidate, Reviewed), Reviewed)
-    assert_type(ai.enrich([candidate], Reviewed), list[Reviewed])
+    assert_type(ai.enrich.map([candidate], Reviewed), list[Reviewed])
     assert_type(ai.embed(source), Vector)
-    assert_type(ai.embed([source]), list[Vector])
+    assert_type(ai.embed.map([source]), list[Vector])
     assert_type(label("x", labels=["a"]), list[str])
     assert_type(classify("x", choices=["a"]), str)
-    assert_type(decide(["x"], question="?"), list[bool])
-    assert_type(enrich([candidate], Reviewed), list[Reviewed])
+    assert_type(decide.map(["x"], question="?"), list[bool])
+    assert_type(enrich.map([candidate], Reviewed), list[Reviewed])
 
 
 def verify_operations(ai: AI, source: Source) -> None:
     from dagster_ai import Decision, cast, extract, score, summarize
 
     assert_type(ai.cast("text", int), int)
-    assert_type(cast(["text"], int), list[int])
+    assert_type(cast.map(["text"], int), list[int])
     assert_type(extract(source, float), list[float])
     assert_type(ai.extract.map([source], int), list[list[int]])
     assert_type(extract.map([source], instructions="Find emails"), list[list[str]])
-    assert_type(summarize(["one"]), list[str])
+    assert_type(summarize.map(["one"]), list[str])
     assert_type(ai.classify("x", ["one", "two"], details=True), Decision[str])
-    assert_type(ai.label(["x"], ["one", "two"], details=True), list[Decision[list[str]]])
+    assert_type(ai.label.map(["x"], ["one", "two"], details=True), list[Decision[list[str]]])
     assert_type(decide("text", "yes?", details=True), Decision[bool])
     assert_type(ai.score("text", ["low", "high"]), float)
-    assert_type(score(["text"], ["low", "high"], details=True), list[Decision[float]])
+    assert_type(score.map(["text"], ["low", "high"], details=True), list[Decision[float]])
 
 
 def verify_redaction(ai: AI, source: Source) -> None:
@@ -59,18 +59,18 @@ def verify_redaction(ai: AI, source: Source) -> None:
 
     assert_type(redact("hello"), str)
     assert_type(ai.redact(source), Source)
-    assert_type(redact([source]), list[Source])
-    assert_type(ai.redact(["contact"]), list[str])
-    assert_type(ai.redact([source], detector="pii", question="Private?"), list[Source])
+    assert_type(redact.map([source]), list[Source])
+    assert_type(ai.redact.map(["contact"]), list[str])
+    assert_type(ai.redact.map([source], detector="pii", question="Private?"), list[Source])
     assert_type(redact("contact", detector="pii"), str)
 
 
 def verify_nullable(ai: AI, source: Source) -> None:
     assert_type(ai.decide("one", "ok?", nullable=True), bool | None)
-    assert_type(ai.decide([source], "ok?", nullable=True), list[bool | None])
+    assert_type(ai.decide.map([source], "ok?", nullable=True), list[bool | None])
     assert_type(ai.classify("one", bool, question="ok?", nullable=True), bool | None)
-    assert_type(ai.classify([source], ["a", "b"], nullable=True), list[str | None])
-    assert_type(decide(["x"], "ok?", nullable=True), list[bool | None])
+    assert_type(ai.classify.map([source], ["a", "b"], nullable=True), list[str | None])
+    assert_type(decide.map(["x"], "ok?", nullable=True), list[bool | None])
     assert_type(classify("x", ["a"], nullable=True), str | None)
 
 
@@ -94,7 +94,7 @@ def verify_examples(ai: AI, source: Source) -> None:
     assert_type(generate(Candidate, 2), list[Candidate])
     assert_type(generate(n=3, instructions="Example tickets"), list[str])
     assert_type(ai.cast(source, list[int]), list[int])
-    assert_type(cast([source], list[float]), list[list[float]])
+    assert_type(cast.map([source], list[float]), list[list[float]])
     assert_type(ai.cast(source, bool | None), bool | None)
 
 
@@ -109,12 +109,28 @@ def verify_decision_inputs(ai: AI, candidate: Candidate) -> None:
 
     row = {"item": "lunch", "amount": 10}
     assert_type(ai.decide(row, "Meal?"), bool)
-    assert_type(decide([row], "Meal?", nullable=True), list[bool | None])
+    assert_type(decide.map([row], "Meal?", nullable=True), list[bool | None])
     assert_type(ai.decide(candidate, "Meal?", details=True), Decision[bool])
-    assert_type(decide([candidate], "Meal?"), list[bool])
+    assert_type(decide.map([candidate], "Meal?"), list[bool])
     assert_type(ai.decide(Purchase("lunch"), "Meal?", nullable=True), bool | None)
-    assert_type(decide([Purchase("lunch")], "Meal?", details=True), list[Decision[bool]])
+    assert_type(decide.map([Purchase("lunch")], "Meal?", details=True), list[Decision[bool]])
     assert_type(ai.decide(7, "Positive?"), bool)
-    assert_type(decide([], "Meal?"), list[bool])
+    assert_type(decide.map([], "Meal?"), list[bool])
     item = DecisionInput(identity="a", field="dining", question="Meal?", revision="1", evidence=row)
-    assert_type(ai.decide_many([item], on_error="record"), list[Decision[bool]])
+    assert_type(ai.decide.map([item], on_error="record", details=True), list[Decision[bool]])
+
+
+def verify_explicit_map(ai: AI) -> None:
+    from dagster_ai import cast, generate, prompt, score
+
+    rows = ["a", "b"]
+    assert_type(ai.decide(rows, "Agreed?"), bool)
+    assert_type(ai.classify(rows, ["one", "two"]), str)
+    assert_type(ai.label(rows, ["one", "two"]), list[str])
+    assert_type(score(rows, ["low", "high"]), float)
+    assert_type(cast(rows, list[int]), list[int])
+    assert_type(ai.summarize(rows), str)
+    assert_type(prompt.map("Label", context=rows), list[str])
+    assert_type(ai.prompt.map("Agreed?", result_type=bool | None, context=rows), list[bool | None])
+    assert_type(generate.map(Candidate, context=rows), list[list[Candidate]])
+    assert_type(ai.generate.map(instructions="Examples", context=rows), list[list[str]])

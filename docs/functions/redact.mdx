@@ -10,7 +10,7 @@ import { Redact } from "/snippets/text.mdx"
 
 `redact()` masks sensitive details in a copy of your text. Use it before storing a document or sending it to a model so you can keep the useful parts of the text while limiting what you share. The built-in rules run locally with no API key or model calls.
 
-The rules replace matches with category markers and preserve the surrounding text. A single string returns a string, a [`Source`](/modeling/sources) returns a new source, and a batch keeps the input order.
+The rules replace matches with category markers and preserve the surrounding text. A single string returns a string, a [`Source`](/modeling/sources) returns a new source, and [`ai.redact.map`](/modeling/collections) keeps the input order.
 
 <Redact />
 
@@ -42,7 +42,7 @@ def tickets(ai: AI):
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return ai.redact(inbox)
+    return ai.redact.map(inbox)
 ```
 
 The [materialization event](/dagster/metadata) shows which categories matched and how often. The original values stay out of the event.

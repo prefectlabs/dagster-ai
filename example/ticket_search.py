@@ -26,7 +26,7 @@ def client():
 @AI.asset(kinds={"embed"})
 def ticket_embeddings(tickets, ai: AI):
     """Create a vector for each ticket."""
-    return ai.embed(tickets)
+    return ai.embed.map(tickets)
 
 
 @AI.asset(kinds={"duckdb", "search"})

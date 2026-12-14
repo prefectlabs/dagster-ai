@@ -1,25 +1,26 @@
 import math
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from dataclasses import asdict, replace
 from enum import Enum
 from functools import wraps
 from itertools import islice
 from threading import RLock
-from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, overload
+from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin
 
 import dagster as dg
-from pydantic import BaseModel, PrivateAttr, ValidationError
-from typing_extensions import TypeForm
+from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
 
+from . import signatures
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .decisions import DecisionInput, Evidence, decide_many, direct_jobs
+from .decisions import DecisionInput, decision_jobs
 from .fixtures import fixtures
-from .plan import Step, compile_plan, finite, unwrap
+from .operations import Operation, is_collection, operation
+from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
-from .redaction import Redactor, Text, derived, review
+from .redaction import Redactor, derived, review
 from .runtime import Runtime
-from .telemetry import count_rows, observed, record_redactions
+from .telemetry import record_redactions
 from .types import (
     BudgetExceeded,
     Chunk,
@@ -36,7 +37,6 @@ from .types import (
 
 _runtime_lock = RLock()
 
-T = TypeVar("T", bound=BaseModel)
 Input = str | Source
 V = TypeVar("V")
 
@@ -53,11 +53,15 @@ def generation_options(model, kwargs):
     return kwargs
 
 
-def criteria(question, instructions):
+def criteria(question, instructions, inputs=(), default=""):
+    if question is None and not any(isinstance(item, DecisionInput) for item in inputs):
+        question = default
     return "\n".join(x for x in (question, instructions) if x)
 
 
 def bounded(items, limit):
+    if not is_collection(items):
+        raise ConfigurationError("expected a collection of sources")
     rows = list(islice(items, limit + 1))
     if len(rows) > limit:
         raise BudgetExceeded("row limit")
@@ -114,6 +118,8 @@ def project(row, path, env):
 
 class AI(dg.ConfigurableResource):
     """A typed, scoped inference client. Subclass adapters() to install trusted bindings."""
+
+    model_config = ConfigDict(ignored_types=(Operation,))
 
     if TYPE_CHECKING:
         # Reuse both Dagster overloads, including completion for every asset option.
@@ -320,7 +326,7 @@ class AI(dg.ConfigurableResource):
             guard = self.runtime.guard
             for s in sources:
                 guard.check((s.text, s.id, s.version, s.account))
-        return sources, one
+        return sources
 
     def sensitive_terms(self) -> Iterable[str]:
         """Optionally load private literal terms locally, outside Dagster run config."""
@@ -332,55 +338,28 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("supply a collection of sensitive terms")
         return Redactor((*defaults, *terms))
 
-    @overload
-    def redact(  # type: ignore[overload-overlap]
-        self,
-        inputs: Text,
-        *,
-        terms: Iterable[str] = ...,
-        detector: str | None = ...,
-        question: str | None = ...,
-        model: str | None = ...,
-        threshold: float | None = ...,
-    ) -> Text: ...
-    @overload
-    def redact(
-        self,
-        inputs: Iterable[Text],
-        *,
-        terms: Iterable[str] = ...,
-        detector: str | None = ...,
-        question: str | None = ...,
-        model: str | None = ...,
-        threshold: float | None = ...,
-    ) -> list[Text]: ...
-    @observed
+    @operation(signatures.Redact)
     def redact(
         self, inputs, *, terms=(), detector=None, question=None, model=None, threshold=None
-    ) -> str | Source | list:
+    ) -> list:
         """Mask recognized patterns locally before storing or modeling the result."""
-        if isinstance(inputs, Mapping):
-            raise ConfigurationError("redact individual text fields")
-        one = isinstance(inputs, (str, Source))
-        rows = [inputs] if one else bounded(inputs, self.max_rows)
         if any(
             not isinstance(x, (str, Source))
             or (isinstance(x, Source) and self.account and x.account != self.account)
-            for x in rows
+            for x in inputs
         ):
             raise ConfigurationError("expected text or a source in the current account")
         if (
-            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in rows)
+            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in inputs)
             > self.max_bytes
         ):
             raise BudgetExceeded("input limit")
-        count_rows(len(rows), 0)
         rules = self._redactor(terms)
         counts: Counter[str] = Counter()
-        previews = [rules.preview(x, counts) for x in rows]
+        previews = [rules.preview(x, counts) for x in inputs]
         cleaned = review(
             self,
-            rows,
+            inputs,
             previews,
             counts,
             detector=detector,
@@ -388,10 +367,9 @@ class AI(dg.ConfigurableResource):
             model=model,
             threshold=threshold,
         )
-        result = [derived(item, text) for item, text in zip(rows, cleaned, strict=True)]
+        result = [derived(item, text) for item, text in zip(inputs, cleaned, strict=True)]
         record_redactions(counts)
-        count_rows(len(rows), len(result))
-        return result[0] if one else result
+        return result
 
     def _direct(
         self,
@@ -407,11 +385,12 @@ class AI(dg.ConfigurableResource):
         nullable=False,
         min_confidence=None,
         retry_uncertain=None,
+        on_error="raise",
     ):
         if type(nullable) is not bool or (nullable and op not in {"decide", "classify"}):
             raise ConfigurationError("nullable requires a Boolean flag on decide or classify")
-        if not question.strip():
-            raise ConfigurationError("question required")
+        if on_error not in ("raise", "record") or (on_error == "record" and not details):
+            raise ConfigurationError("on_error='record' requires details=True")
         if threshold is not None and (
             op not in {"label", "decide"}
             or type(threshold) not in (int, float)
@@ -424,52 +403,33 @@ class AI(dg.ConfigurableResource):
             or not (self.min_confidence or 0) <= min_confidence <= 1
         ):
             raise ConfigurationError("min_confidence must tighten a choice or score cutoff")
-        name = model or self.decision_model
-        self.route(name, op, op)
-        if fallback == name:
-            raise ConfigurationError("fallback must be another decision binding")
-        if fallback:
-            self.route(fallback, op, op)
-        elif retry_uncertain:
-            raise ConfigurationError("retry_uncertain requires a fallback decision model")
         step = Step(
-            op, op, name, ("text",), question, options, nullable=nullable, fallback=fallback
+            op,
+            op,
+            model or self.decision_model,
+            (),
+            question,
+            options,
+            nullable=nullable,
+            fallback=fallback,
         )
-        if op == "decide":
-            jobs, one = direct_jobs(self, inputs, step)
-            count_rows(len(jobs), 0)
-            out = self.runtime.decisions(
-                jobs,
-                details=details,
-                threshold=threshold,
-                retry_uncertain=self.retry_uncertain
-                if retry_uncertain is None
-                else retry_uncertain,
-            )
-            count_rows(len(jobs), len(out))
-            return out[0] if one else out
-        sources, one = self._sources(inputs)
-
-        def run(s):
-            return self.runtime.call(
-                step,
-                {"text": s.text},
-                [s.account, s.id, s.version],
-                threshold=threshold,
-                min_confidence=min_confidence,
-                details=details,
-                retry_uncertain=self.retry_uncertain
-                if retry_uncertain is None
-                else retry_uncertain,
-            )
-
-        self.runtime.preflight(
-            (step, {"text": s.text}, [s.account, s.id, s.version], None) for s in sources
+        jobs = list(decision_jobs(self, inputs, step, retry_uncertain))
+        results = self.runtime.run(
+            jobs,
+            details=details,
+            threshold=threshold,
+            min_confidence=min_confidence,
+            retry_uncertain=self.retry_uncertain if retry_uncertain is None else retry_uncertain,
+            record_errors=on_error == "record",
         )
-        count_rows(len(sources), 0)
-        out = self.runtime.batch(sources, run)
-        count_rows(len(sources), len(out))
-        return out[0] if one else out
+        if details:
+            return [
+                replace(answer, identity=item.identity)
+                if isinstance(item, DecisionInput)
+                else answer
+                for item, answer in zip(inputs, results, strict=True)
+            ]
+        return results
 
     def _choose(self, inputs, op, choices, key, question, **kw):
         if get_origin(choices) is Literal:
@@ -492,63 +452,13 @@ class AI(dg.ConfigurableResource):
                 return [lookup[v] for v in value]
             return lookup[value]
 
-        return (
-            restore(answers) if isinstance(inputs, (str, Source)) else [restore(v) for v in answers]
-        )
+        return [restore(v) for v in answers]
 
-    @overload
-    def decide(
-        self,
-        inputs: Evidence,
-        question: str,
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[False] = ...,
-        **kw,
-    ) -> bool: ...
-    @overload
-    def decide(
-        self,
-        inputs: Iterable[Evidence],
-        question: str,
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[False] = ...,
-        **kw,
-    ) -> list[bool]: ...
-    @overload
-    def decide(
-        self,
-        inputs: Evidence,
-        question: str,
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[True],
-        **kw,
-    ) -> bool | None: ...
-    @overload
-    def decide(
-        self,
-        inputs: Iterable[Evidence],
-        question: str,
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[True],
-        **kw,
-    ) -> list[bool | None]: ...
-    @overload
-    def decide(
-        self, inputs: Evidence, question: str, *, details: Literal[True], **kw
-    ) -> Decision[bool]: ...
-    @overload
-    def decide(
-        self, inputs: Iterable[Evidence], question: str, *, details: Literal[True], **kw
-    ) -> list[Decision[bool]]: ...
-    @observed
+    @operation(signatures.Decide)
     def decide(
         self,
         inputs,
-        question,
+        question=None,
         *,
         instructions="",
         details=False,
@@ -573,66 +483,7 @@ class AI(dg.ConfigurableResource):
             **kw,
         )
 
-    def decide_many(
-        self, items: Sequence[DecisionInput], *, on_error: Literal["raise", "record"] = "raise"
-    ) -> list[Decision[bool]]:
-        """Preflight all questions together and return detailed decisions in input order."""
-        return decide_many(self, items, on_error)
-
-    @overload
-    def classify(
-        self,
-        inputs: Input,
-        choices: Sequence[V] | type[V],
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[False] = ...,
-        **kw,
-    ) -> V: ...
-    @overload
-    def classify(
-        self,
-        inputs: Iterable[Input],
-        choices: Sequence[V] | type[V],
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[False] = ...,
-        **kw,
-    ) -> list[V]: ...
-    @overload
-    def classify(
-        self,
-        inputs: Input,
-        choices: Sequence[V] | type[V],
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[True],
-        **kw,
-    ) -> V | None: ...
-    @overload
-    def classify(
-        self,
-        inputs: Iterable[Input],
-        choices: Sequence[V] | type[V],
-        *,
-        details: Literal[False] = ...,
-        nullable: Literal[True],
-        **kw,
-    ) -> list[V | None]: ...
-    @overload
-    def classify(
-        self, inputs: Input, choices: Sequence[V] | type[V], *, details: Literal[True], **kw
-    ) -> Decision[V]: ...
-    @overload
-    def classify(
-        self,
-        inputs: Iterable[Input],
-        choices: Sequence[V] | type[V],
-        *,
-        details: Literal[True],
-        **kw,
-    ) -> list[Decision[V]]: ...
-    @observed
+    @operation(signatures.Classify)
     def classify(
         self,
         inputs,
@@ -654,8 +505,9 @@ class AI(dg.ConfigurableResource):
         if choices is bool:
             if key is not None or min_confidence is not None:
                 raise ConfigurationError("use threshold for a Boolean classification")
-            return self.decide(
+            return self._direct(
                 inputs,
+                "decide",
                 criteria(question, instructions),
                 model=model,
                 fallback=fallback,
@@ -667,14 +519,12 @@ class AI(dg.ConfigurableResource):
             )
         if threshold is not None:
             raise ConfigurationError("use min_confidence for a categorical classification")
-        if question is None:
-            question = "Select exactly one option"
         return self._choose(
             inputs,
             "classify",
             choices,
             key,
-            criteria(question, instructions),
+            criteria(question, instructions, inputs, "Select exactly one option"),
             model=model,
             details=details,
             nullable=nullable,
@@ -684,33 +534,7 @@ class AI(dg.ConfigurableResource):
             **kw,
         )
 
-    @overload
-    def label(
-        self, inputs: Input, labels: Sequence[V] | type[V], *, details: Literal[False] = ..., **kw
-    ) -> list[V]: ...
-    @overload
-    def label(
-        self,
-        inputs: Iterable[Input],
-        labels: Sequence[V] | type[V],
-        *,
-        details: Literal[False] = ...,
-        **kw,
-    ) -> list[list[V]]: ...
-    @overload
-    def label(
-        self, inputs: Input, labels: Sequence[V] | type[V], *, details: Literal[True], **kw
-    ) -> Decision[list[V]]: ...
-    @overload
-    def label(
-        self,
-        inputs: Iterable[Input],
-        labels: Sequence[V] | type[V],
-        *,
-        details: Literal[True],
-        **kw,
-    ) -> list[Decision[list[V]]]: ...
-    @observed
+    @operation(signatures.Label)
     def label(
         self,
         inputs,
@@ -718,7 +542,7 @@ class AI(dg.ConfigurableResource):
         *,
         instructions="",
         key=None,
-        question="Which labels apply?",
+        question=None,
         details=False,
         model=None,
         fallback="",
@@ -732,7 +556,7 @@ class AI(dg.ConfigurableResource):
             "label",
             labels,
             key,
-            criteria(question, instructions),
+            criteria(question, instructions, inputs, "Which labels apply?"),
             model=model,
             details=details,
             fallback=fallback,
@@ -741,30 +565,14 @@ class AI(dg.ConfigurableResource):
             **kw,
         )
 
-    @overload
-    def score(
-        self, inputs: Input, levels: Sequence[str], *, details: Literal[False] = ..., **kw
-    ) -> float: ...
-    @overload
-    def score(
-        self, inputs: Iterable[Input], levels: Sequence[str], *, details: Literal[False] = ..., **kw
-    ) -> list[float]: ...
-    @overload
-    def score(
-        self, inputs: Input, levels: Sequence[str], *, details: Literal[True], **kw
-    ) -> Decision[float]: ...
-    @overload
-    def score(
-        self, inputs: Iterable[Input], levels: Sequence[str], *, details: Literal[True], **kw
-    ) -> list[Decision[float]]: ...
-    @observed
+    @operation(signatures.Score)
     def score(
         self,
         inputs,
         levels,
         *,
         instructions="",
-        question="Score against these ordered levels",
+        question=None,
         details=False,
         model=None,
         fallback="",
@@ -779,7 +587,7 @@ class AI(dg.ConfigurableResource):
         return self._direct(
             inputs,
             "score",
-            criteria(question, instructions),
+            criteria(question, instructions, inputs, "Score against these ordered levels"),
             levels,
             model=model,
             details=details,
@@ -789,86 +597,50 @@ class AI(dg.ConfigurableResource):
             **kw,
         )
 
-    @overload
-    def embed(  # type: ignore[overload-overlap]
-        self,
-        inputs: Input | Chunk,
-        *,
-        model: str | None = ...,
-        input_type: Literal["document", "query"] = ...,
-    ) -> Vector: ...
-    @overload
-    def embed(
-        self,
-        inputs: Iterable[Input | Chunk],
-        *,
-        model: str | None = ...,
-        input_type: Literal["document", "query"] = ...,
-    ) -> list[Vector]: ...
-    @observed
+    @operation(signatures.Embed)
     def embed(self, inputs, *, model=None, input_type="document"):
         if input_type not in ("document", "query"):
             raise ConfigurationError("input_type must be document or query")
         name = model or self.embedding_model
-        adapter = self.route(name, "embed", "embed")
-        one = isinstance(inputs, (Source, str, Chunk))
-        items = [inputs] if one else bounded(inputs, self.max_rows)
-        sources, _ = self._sources([x.source if isinstance(x, Chunk) else x for x in items])
-
-        def run(pair):
-            x, s = pair
-            start, end = (x.start, x.end) if isinstance(x, Chunk) else (0, len(s.text))
-            if not 0 <= start <= end <= len(s.text):
+        sources = self._sources([x.source if isinstance(x, Chunk) else x for x in inputs])
+        step = Step("embed", "embed", name, ("text",), input_type)
+        jobs = []
+        spans = []
+        for x, source in zip(inputs, sources, strict=True):
+            start, end = (x.start, x.end) if isinstance(x, Chunk) else (0, len(source.text))
+            if not 0 <= start <= end <= len(source.text):
                 raise ConfigurationError("invalid span")
-            values, reported_revision = self.runtime.call(
-                Step("embed", "embed", name, ("text",), input_type),
-                {"text": s.text[start:end]},
-                [s.id, s.version, start, end],
-                with_revision=True,
+            spans.append((start, end))
+            jobs.append(
+                Job(
+                    step,
+                    {"text": source.text[start:end]},
+                    [source.account, source.id, source.version, start, end],
+                )
             )
-            return Vector(
-                source_id=s.id,
-                account=s.account,
-                input_type=input_type,
-                fingerprint=digest(s.text),
-                version=s.version,
-                model=name,
-                dimensions=len(values),
-                values=values,
-                start=start,
-                end=end,
-                space=digest(
-                    [self.runtime.store.scope, name, reported_revision or adapter.revision]
-                ),
+        result = []
+        replies = self.runtime.run(jobs, with_revision=True)
+        for source, (start, end), (values, revision) in zip(sources, spans, replies, strict=True):
+            result.append(
+                Vector(
+                    source_id=source.id,
+                    account=source.account,
+                    input_type=input_type,
+                    fingerprint=digest(source.text),
+                    version=source.version,
+                    model=name,
+                    dimensions=len(values),
+                    values=values,
+                    start=start,
+                    end=end,
+                    space=digest([self.runtime.store.scope, name, revision]),
+                )
             )
-
-        pairs = list(zip(items, sources, strict=True))
-        count_rows(len(items), 0)
-        self.runtime.preflight(
-            (
-                Step("embed", "embed", name, ("text",), input_type),
-                {"text": x.text if isinstance(x, Chunk) else s.text},
-                [
-                    s.id,
-                    s.version,
-                    x.start if isinstance(x, Chunk) else 0,
-                    x.end if isinstance(x, Chunk) else len(s.text),
-                ],
-                None,
-            )
-            for x, s in pairs
-        )
-        result = self.runtime.batch(pairs, run)
         if len({(v.space, v.dimensions) for v in result}) > 1:
             raise InvalidResponse("inconsistent embedding spaces or dimensions")
-        count_rows(len(items), len(result))
-        return result[0] if one else result
+        return result
 
-    def _facts(self, plan, state, identity, source=None, *, many=False):
-        if not plan.generated:
-            return [{}]
-        schema = plan.generated.model_json_schema()
-
+    def _generation_job(self, plan, state, identity, source, *, schema, many):
         def validate(rows):
             try:
                 parsed = plan.generated.model_validate({"records": rows}).model_dump(mode="json")[
@@ -894,32 +666,19 @@ class AI(dg.ConfigurableResource):
                     raise Unresolved("missing source evidence")
             return parsed
 
-        return self.runtime.call(
-            plan.generation_step(state),
-            state,
-            identity,
-            schema=schema,
-            validate=validate,
-        )
+        return Job(plan.generation_step(state), state, identity, schema, validate)
 
-    def _generate(self, plan, inputs):
-        if plan.generated:
-            schema = plan.generated.model_json_schema()
-            self.runtime.preflight(
-                (
-                    plan.generation_step(state),
-                    state,
-                    identity,
-                    schema,
-                )
-                for state, identity, src in inputs
-            )
-        return self.runtime.batch(inputs, lambda args: self._facts(plan, *args))
+    def _generate(self, plan, inputs, *, many=False):
+        if not plan.generated:
+            return [[{}] for _ in inputs]
+        schema = plan.generated.model_json_schema()
+        jobs = (self._generation_job(plan, *args, schema=schema, many=many) for args in inputs)
+        return self.runtime.run(jobs)
 
-    def _assemble(self, plan, entries, context=None, resolver=None, *, prompt_text=None):
+    def _assemble(self, plan, entries, context=None, resolver=None, *, prompt_texts=None):
         if len(entries) > self.max_rows:
             raise BudgetExceeded("result limit")
-        decision_context = prompt_text
+        decision_context = None
         if context is not None:
             decision_context = [s.model_dump() for s in context]
         for row, _, _ in entries:
@@ -934,7 +693,9 @@ class AI(dg.ConfigurableResource):
                 qualified = (
                     plan.output.__module__ + "." + plan.output.__qualname__ + "." + step.field
                 )
-                for row, identity, _ in entries:
+                for index, (row, identity, _) in enumerate(entries):
+                    if prompt_texts is not None:
+                        decision_context = prompt_texts[index]
                     for obj, key, env, indices in positions(row, step.field):
                         state = {
                             p: decision_context if p == "context" else project(row, p, env)
@@ -945,19 +706,10 @@ class AI(dg.ConfigurableResource):
                         )
             if len(jobs) > self.max_rows * len(plan.steps):
                 raise BudgetExceeded("nested fan-out")
-            self.runtime.preflight(
-                (step, state, identity, None) for step, state, identity, _, _ in jobs
+            answers = self.runtime.run(
+                (Job(step, state, identity) for step, state, identity, _, _ in jobs),
+                retry_uncertain=self.retry_uncertain,
             )
-
-            def evaluate(job):
-                step, state, identity, _, _ = job
-                return self.runtime.call(
-                    step, state, identity, retry_uncertain=self.retry_uncertain
-                )
-
-            answers = []
-            for start in range(0, len(jobs), self.max_rows):
-                answers.extend(self.runtime.batch(jobs[start : start + self.max_rows], evaluate))
             for (*_, obj, key), value in zip(jobs, answers, strict=True):
                 obj[key] = value
         items = []
@@ -984,13 +736,9 @@ class AI(dg.ConfigurableResource):
             items.append(plan.convert(item))
         return items
 
-    @property
-    def extract(self) -> "Extraction":
-        """Find all matches. Use extract.map to keep the groups for each source."""
-        return Extraction(self)
-
-    @observed
-    def _extract(self, inputs, output, *, instructions="", model=None, **kwargs) -> list[list]:
+    @operation(signatures.Extract, many=True)
+    def extract(self, inputs, output=str, *, instructions="", model=None, **kwargs) -> list:
+        """Find all matches in a document or a collection of versioned sources."""
         plan = compile_plan(
             self,
             output,
@@ -998,8 +746,26 @@ class AI(dg.ConfigurableResource):
             instructions=instructions,
             **generation_options(model, kwargs),
         )
-        sources, _ = self._sources(inputs, strict=True)
-        count_rows(len(sources), 0)
+        # A versioned collection is one result, with separate citation coordinates per source.
+        documents = []
+        sizes = []
+        for item in inputs:
+            if isinstance(item, (str, Source)):
+                group = [item]
+            elif isinstance(item, (list, tuple)) and item and all(isinstance(x, str) for x in item):
+                group = [self._document(item)]
+            else:
+                group = self._sources(item, strict=True)
+            documents.extend(group)
+            sizes.append(len(group))
+            if len(documents) > self.max_rows:
+                raise BudgetExceeded("row limit")
+        sources = self._sources(documents)
+        versioned = [s for s in documents if isinstance(s, Source)]
+        if len({s.id for s in versioned}) != len(versioned):
+            raise ConfigurationError("duplicate sources")
+        if len({s.account for s in sources}) > 1:
+            raise ConfigurationError("use a separate batch for each account")
         batches = [({"text": s.text}, [s.account, s.id, s.version], s) for s in sources]
         groups = self._generate(plan, batches)
         entries: list[tuple[dict, list, dict]] = []
@@ -1037,19 +803,11 @@ class AI(dg.ConfigurableResource):
         key = output.__module__ + "." + output.__qualname__
         self.runtime.store.put("history", digest([key, manifest]), manifest)
         self.runtime.store.put("current", key, manifest)
-        count_rows(len(sources), len(flat))
         results = iter(flat)
-        return [list(islice(results, len(group))) for group in groups]
+        lengths = iter(map(len, groups))
+        return [list(islice(results, sum(islice(lengths, size)))) for size in sizes]
 
-    @overload
-    def cast(self, inputs: Input, target: TypeForm[V], **kwargs) -> V: ...
-    @overload
-    def cast(self, inputs: Iterable[Input], target: TypeForm[V], **kwargs) -> list[V]: ...
-    @overload
-    def cast(self, inputs: Input, *, instructions: str, **kwargs) -> str: ...
-    @overload
-    def cast(self, inputs: Iterable[Input], *, instructions: str, **kwargs) -> list[str]: ...
-    @observed
+    @operation(signatures.Cast)
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
         target, nullable = unwrap(target)
@@ -1069,10 +827,12 @@ class AI(dg.ConfigurableResource):
                 raise ConfigurationError("specify a single decision model")
             kwargs["model"] = model or decision_model
             if target is bool:
-                return self.decide(inputs, instructions or "Is the input affirmative?", **kwargs)
+                return self.decide.map(
+                    inputs, instructions or "Is the input affirmative?", **kwargs
+                )
             if many:
-                return self.label(inputs, item, instructions=instructions, **kwargs)
-            return self.classify(inputs, target, instructions=instructions, **kwargs)
+                return self.label.map(inputs, item, instructions=instructions, **kwargs)
+            return self.classify.map(inputs, target, instructions=instructions, **kwargs)
         if nullable:
             raise ConfigurationError("only Boolean and categorical answers can abstain")
         plan = compile_plan(
@@ -1082,40 +842,11 @@ class AI(dg.ConfigurableResource):
             instructions=instructions,
             **generation_options(model, kwargs),
         )
-        sources, one = self._sources(inputs)
-        count_rows(len(sources), 0)
+        sources = self._sources([self._document(value) for value in inputs])
         batches = [({"text": s.text}, [s.account, s.id, s.version], None) for s in sources]
-        groups = self._generate(plan, batches)
-        entries = [
-            ((state.copy() if plan.use_text else group[0]), identity, {})
-            for (state, identity, _), group in zip(batches, groups, strict=True)
-        ]
-        items = self._assemble(plan, entries)
-        count_rows(len(sources), len(items))
-        return items[0] if one else items
+        return self._structured(plan, batches, many=False)
 
-    @overload
-    def generate(
-        self,
-        target: type[V],
-        n: int = 1,
-        instructions: str = "",
-        *,
-        context: object = None,
-        model: str | None = None,
-        decision_model: str | None = None,
-    ) -> list[V]: ...
-    @overload
-    def generate(
-        self,
-        *,
-        n: int = 1,
-        instructions: str,
-        context: object = None,
-        model: str | None = None,
-        decision_model: str | None = None,
-    ) -> list[str]: ...
-    @observed
+    @operation(signatures.Generate, over="context", many=True)
     def generate(
         self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
     ):
@@ -1126,7 +857,7 @@ class AI(dg.ConfigurableResource):
         """
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
-        if n > self.max_rows:
+        if n > self.max_rows or n * len(context) > self.max_rows:
             raise BudgetExceeded("example count exceeds max_rows")
         if not isinstance(instructions, str):
             raise ConfigurationError("instructions must be a string")
@@ -1139,35 +870,46 @@ class AI(dg.ConfigurableResource):
             generator=model,
             decision_model=decision_model,
         )
-        source = prompt_source(self, context)
-        identity = [source.account, source.id, source.version]
-        state = {"text": source.text} if context is not None else {}
-        count_rows(1, 0)
-        rows = self._facts(plan, state, identity, many=True)
-        results = self._assemble(plan, [(row, identity, {}) for row in rows])
-        count_rows(1, len(results))
-        return results
+        _, inputs = self._contexts(context)
+        return self._structured(plan, inputs, many=True)
 
-    @overload
-    def prompt(
-        self,
-        prompt: str,
-        result_type: TypeForm[V],
-        *,
-        context: object = None,
-        model: str | None = None,
-        decision_model: str | None = None,
-    ) -> V: ...
-    @overload
-    def prompt(
-        self,
-        prompt: str,
-        *,
-        context: object = None,
-        model: str | None = None,
-        decision_model: str | None = None,
-    ) -> str: ...
-    @observed
+    def _document(self, value):
+        if isinstance(value, (str, Source)):
+            return value
+        if not isinstance(value, (list, tuple)):
+            raise ConfigurationError("expected text or a collection of documents")
+        sources = self._sources(value)
+        if len({s.account for s in sources}) > 1:
+            raise ConfigurationError("account mismatch")
+        return Source(
+            id=digest([(s.account, s.id, s.version) for s in sources]),
+            version="collection",
+            text="\n".join(s.text for s in sources),
+            account=sources[0].account if sources else self.account,
+        )
+
+    def _contexts(self, contexts):
+        sources = self._sources([prompt_source(self, value) for value in contexts])
+        return sources, [
+            ({"text": s.text} if value is not None else {}, [s.account, s.id, s.version], None)
+            for s, value in zip(sources, contexts, strict=True)
+        ]
+
+    def _structured(self, plan, inputs, *, many, prompting=False):
+        groups = self._generate(plan, inputs, many=many)
+        entries, texts = [], []
+        for (state, identity, _), group in zip(inputs, groups, strict=True):
+            text = state.get("text", "")
+            for row in group:
+                entries.append(({"text": text} if plan.use_text else row, identity, {}))
+                texts.append(text)
+        results = self._assemble(plan, entries, prompt_texts=texts if prompting else None)
+        if not many:
+            return results
+        flat = iter(results)
+        return [list(islice(flat, len(group))) for group in groups]
+
+    @operation(signatures.Prompt, over="context")
     def prompt(self, prompt, result_type=str, *, context=None, model=None, decision_model=None):
         """Run one instruction and return a string or the requested Python type.
 
@@ -1177,18 +919,14 @@ class AI(dg.ConfigurableResource):
         """
         if not isinstance(prompt, str) or not prompt.strip():
             raise ConfigurationError("supply a nonempty prompt")
-        source = prompt_source(self, context)
-        identity = [source.account, source.id, source.version]
-        count_rows(1, 0)
+        sources, inputs = self._contexts(context)
         if result_type is str:
             step = Step(
                 "generate", "generate", model or self.llm or self.generator, ("text",), prompt
             )
-            state = {"text": source.text} if context is not None else {}
-            self.runtime.preflight([(step, state, identity, None)])
-            answer = self.runtime.call(step, state, identity, validate=text_result)
-            count_rows(1, 1)
-            return answer
+            return self.runtime.run(
+                Job(step, state, identity, validate=text_result) for state, identity, _ in inputs
+            )
 
         target, nullable = unwrap(result_type)
         many = get_origin(target) is list
@@ -1196,8 +934,8 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("specify the list item type")
         item = get_args(target)[0] if many else target
         if target is bool or finite(item):
-            return self.cast(
-                source,
+            return self.cast.map(
+                sources,
                 result_type,
                 instructions=prompt,
                 model=model,
@@ -1218,21 +956,12 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("a list of records needs at least one open field per record")
         count = "zero or more records" if many else "exactly one record"
         plan.instruction = f"Return {count}.\n{prompt}"
-        state = {"text": source.text} if context is not None or plan.use_text else {}
-        rows = self._facts(plan, state, identity, many=many)
-        entries = [(state if plan.use_text else row, identity, {}) for row in rows]
-        results = self._assemble(plan, entries, prompt_text=source.text)
-        count_rows(1, len(results))
-        return results if many else results[0]
+        return self._structured(plan, inputs, many=many, prompting=True)
 
-    @overload
-    def summarize(self, inputs: Input, **kwargs) -> str: ...
-    @overload
-    def summarize(self, inputs: Iterable[Input], **kwargs) -> list[str]: ...
-    @observed
+    @operation(signatures.Summarize)
     def summarize(self, inputs, *, instructions="", model=None):
         """Write one summary per input with an explicit language model."""
-        return self.cast(
+        return self.cast.map(
             inputs,
             str,
             model=model,
@@ -1241,11 +970,7 @@ class AI(dg.ConfigurableResource):
             ).strip(),
         )
 
-    @overload
-    def enrich(self, records: BaseModel, output: type[T], **kwargs) -> T: ...
-    @overload
-    def enrich(self, records: Iterable[BaseModel], output: type[T], **kwargs) -> list[T]: ...
-    @observed
+    @operation(signatures.Enrich)
     def enrich(
         self,
         records,
@@ -1257,25 +982,22 @@ class AI(dg.ConfigurableResource):
         instructions="",
         **kwargs,
     ):
-        one = isinstance(records, BaseModel)
-        items = [records] if one else bounded(records, self.max_rows)
-        if not items:
+        if not records:
             return []
-        base = type(items[0])
-        if not issubclass(base, BaseModel) or any(type(x) is not base for x in items):
+        base = type(records[0])
+        if not issubclass(base, BaseModel) or any(type(x) is not base for x in records):
             raise ConfigurationError("use homogeneous typed inputs")
-        count_rows(len(items), 0)
         plan = compile_plan(
             self, output, base, instructions=instructions, **generation_options(model, kwargs)
         )
-        sources, _ = self._sources(context, strict=True)
-        rows = [item.model_dump(mode="json") for item in items]
+        sources = self._sources(context, strict=True)
+        rows = [item.model_dump(mode="json") for item in records]
         if any(set(row) != set(base.model_fields) for row in rows):
             raise ConfigurationError("input must contain only the declared fields")
         accounts = {s.account for s in sources if s.account}
         if self.account:
             accounts.add(self.account)
-        for item in items:
+        for item in records:
             for name in base.model_fields:
                 value = getattr(item, name)
                 if isinstance(value, (Source, Citation)) and value.account:
@@ -1295,7 +1017,7 @@ class AI(dg.ConfigurableResource):
             ]
             return [row.get("id"), row.get("version"), sorted(accounts), sources]
 
-        inputs = [(row, identity(item, row), None) for item, row in zip(items, rows, strict=True)]
+        inputs = [(row, identity(item, row), None) for item, row in zip(records, rows, strict=True)]
         groups = self._generate(plan, inputs)
         entries = []
         for (row, identity, _), extensions in zip(inputs, groups, strict=True):
@@ -1303,41 +1025,4 @@ class AI(dg.ConfigurableResource):
             if row.keys() & extra.keys():
                 raise InvalidResponse("conflicting replacements")
             entries.append(({**row, **extra}, identity, row))
-        result = self._assemble(plan, entries, sources, citation_resolver)
-        count_rows(len(items), len(result))
-        return result[0] if one else result
-
-
-def _client(kwargs):
-    return AI(**{k: kwargs.pop(k) for k in list(kwargs) if k in AI.model_fields})
-
-
-class Extraction:
-    def __init__(self, client: AI | None = None):
-        self.client = client
-
-    @overload
-    def __call__(self, inputs: Input | Iterable[Source], output: type[V], **kwargs) -> list[V]: ...
-    @overload
-    def __call__(
-        self, inputs: Input | Iterable[Source], *, instructions: str, **kwargs
-    ) -> list[str]: ...
-    def __call__(self, inputs, output=str, *, instructions="", model=None, **kwargs):
-        """Return one list of findings in source order."""
-        ai = self.client or _client(kwargs)
-        return [
-            item
-            for group in ai._extract(
-                inputs, output, instructions=instructions, model=model, **kwargs
-            )
-            for item in group
-        ]
-
-    @overload
-    def map(self, inputs: Iterable[Source], output: type[V], **kwargs) -> list[list[V]]: ...
-    @overload
-    def map(self, inputs: Iterable[Source], *, instructions: str, **kwargs) -> list[list[str]]: ...
-    def map(self, inputs, output=str, *, instructions="", model=None, **kwargs):
-        """Return one group per versioned source, including empty groups."""
-        ai = self.client or _client(kwargs)
-        return ai._extract(inputs, output, instructions=instructions, model=model, **kwargs)
+        return self._assemble(plan, entries, sources, citation_resolver)

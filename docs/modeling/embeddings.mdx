@@ -16,7 +16,7 @@ For search, store a vector alongside each document. When someone searches, embed
 
 ## Document vectors
 
-Pass one string to get a `Vector`, or a collection to get one vector per item in input order. The default `input_type="document"` tells the model you’re preparing text for search. Use [redact](/functions/redact) first to control what the model receives.
+Pass one string to get a `Vector`, or use [`ai.embed.map`](/modeling/collections) to get one vector per item in input order. The default `input_type="document"` tells the model you’re preparing text for search. Use [redact](/functions/redact) first to control what the model receives.
 
 Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or [chunk](/functions/retrieval), the vector also identifies the source version and character range it represents.
 
@@ -29,7 +29,7 @@ tickets = [
     "Does pricing include a security review?",
 ]
 
-for vector in ai.embed(tickets):
+for vector in ai.embed.map(tickets):
     print(vector.values)
 ```
 
@@ -50,7 +50,7 @@ Set `input_type="query"` for a search phrase. Some models encode queries differe
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
-docs = ai.embed(["billing history", "security review"])
+docs = ai.embed.map(["billing history", "security review"])
 query = ai.embed("past invoices", input_type="query")
 
 print([query.similarity(doc) for doc in docs])

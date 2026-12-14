@@ -30,7 +30,7 @@ The local fixture recognizes the sample phrase. If a document can contain severa
 
 ## List values
 
-A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Passing a batch of strings adds an outer list so each input keeps its own result.
+A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Use `ai.cast.map` for a batch of strings. It adds an outer list so each input keeps its own result.
 
 ```python {6}
 from dagster_ai import AI
@@ -38,7 +38,7 @@ from dagster_ai import AI
 ai = AI(llm="fixture:text-v1")
 responses = ["one, two", "four, three"]
 
-print(ai.cast(responses, list[int]))
+print(ai.cast.map(responses, list[int]))
 ```
 
 ```text Output
@@ -93,7 +93,7 @@ from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
 
-print(ai.cast(["yes", "no", "unsure"], bool | None))
+print(ai.cast.map(["yes", "no", "unsure"], bool | None))
 ```
 
 ```text Output

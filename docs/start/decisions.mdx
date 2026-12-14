@@ -12,7 +12,7 @@ import { Enrich } from "/snippets/records.mdx"
 
 <Enrich />
 
-Define the output as a subclass of the input Pydantic model. Keep the inherited field types unchanged and declare the fields you want to add. Pass one input record or a batch of records of the same type.
+Define the output as a subclass of the input Pydantic model. Keep the inherited field types unchanged and declare the fields you want to add. Pass one record to `ai.enrich` or use [`ai.enrich.map`](/modeling/collections) for a batch of records of the same type.
 
 The new fields determine which models run. A `Literal` field lets a decision model select one value based on the existing record. The field description supplies the question.
 
@@ -70,7 +70,7 @@ email = Source(
     id="m1", version="1", text="Sam: I sent the pricing."
 )
 ai = AI(decision_model="fixture:decisions-v1")
-tracked = ai.enrich(tasks, TrackedTask, context=[email])
+tracked = ai.enrich.map(tasks, TrackedTask, context=[email])
 
 for item in tracked:
     print(item.owner, item.status)

@@ -28,7 +28,7 @@ def test_row_alignment_and_usage(run_component):
         {"id": 3, "question": "security"},
     ]
     result, meta = run_component(embed(resource_key="vectors", space_column="space"), ai, rows)
-    first, last = ai.embed(["billing", "security"])
+    first, last = ai.embed.map(["billing", "security"])
     assert result == [
         rows[0] | {"embedding": first.values, "space": first.space},
         rows[1] | {"embedding": None, "space": None},

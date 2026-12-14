@@ -8,7 +8,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .adapters import DecisionAdapter
-from .plan import Step
+from .plan import Job, Step
 from .types import (
     BudgetExceeded,
     ConfigurationError,
@@ -291,15 +291,13 @@ def review(
         source = [item.account, item.id, item.version] if isinstance(item, Source) else [ai.account]
         return [*source, step.field, start, fingerprints[row]]
 
-    runtime = ai.runtime
-    runtime.preflight(
-        (step, state, identity(step, row, start), None) for step, state, row, start, _ in jobs
+    results = ai.runtime.run(
+        (Job(step, state, identity(step, row, start)) for step, state, row, start, _ in jobs),
+        threshold=threshold,
+        details=True,
     )
     edits: list[list[Span]] = [[] for _ in previews]
-    for step, state, row, start, end in jobs:
-        result = runtime.call(
-            step, state, identity(step, row, start), threshold=threshold, details=True
-        )
+    for (step, _, row, start, end), result in zip(jobs, results, strict=True):
         if step.operation == "detect":
             edits[row].extend((a, b, kind) for a, b, kind in result.value)
         elif result.value is not False:

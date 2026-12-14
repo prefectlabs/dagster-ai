@@ -44,15 +44,15 @@ def test_memberships(text, expected):
 
 
 def test_order_and_scalars():
-    assert label(iter(["Friday", "hello"]), labels=TOPICS, decision_model=MODEL) == [
+    assert label.map(iter(["Friday", "hello"]), labels=TOPICS, decision_model=MODEL) == [
         ["deadline"],
         [],
     ]
     assert decide("I’ll send", question="promise?", decision_model=MODEL) is True
-    assert classify(
+    assert classify.map(
         ["hello", "I’ll help"], choices=["promise", "request", "other"], decision_model=MODEL
     ) == ["other", "promise"]
-    assert AI(decision_model=MODEL).decide([], question="x") == []
+    assert AI(decision_model=MODEL).decide.map([], question="x") == []
 
 
 @pytest.mark.parametrize("choices", [[], ["a", "a"], [" "], "ab", [False]])
@@ -267,7 +267,7 @@ def test_wrong_key(spies):
 
 def test_out_of_order(spies):
     cls, _, _ = spies
-    assert cls(decision_model="ordered").classify(
+    assert cls(decision_model="ordered").classify.map(
         ["first", "second"], choices=["first", "second"]
     ) == ["first", "second"]
 
@@ -286,7 +286,7 @@ def test_disallowed(spies):
 def test_budgets(spies, limits):
     cls, calls, _ = spies
     with pytest.raises(BudgetExceeded):
-        cls(decision_model="special", **limits).decide(["hello", "again"], question="?")
+        cls(decision_model="special", **limits).decide.map(["hello", "again"], question="?")
     assert not calls
 
 
@@ -333,7 +333,7 @@ def test_ambiguous_quote_never_replaces_current_results():
 def test_vectors():
     ai = AI(embedding_model="fixture:hash-v1")
     chunks = chunk(CALL)
-    vectors = ai.embed(chunks)
+    vectors = ai.embed.map(chunks)
     assert len(vectors) == 3 and vectors[1].start == chunks[1].start
     with pytest.raises(ConfigurationError):
         vectors[0].similarity(AI(tenant="other", embedding_model="fixture:hash-v1").embed("test"))
@@ -362,8 +362,8 @@ def test_partial_failure_reuses_validated_work(tmp_path):
 
     ai = Client(decision_model="fault", concurrency=1, cache_path=str(tmp_path / "test"))
     with pytest.raises(TransientError):
-        ai.decide(["a", "b"], question="ok?")
-    assert ai.decide(["a", "b"], question="ok?") == [True, True]
+        ai.decide.map(["a", "b"], question="ok?")
+    assert ai.decide.map(["a", "b"], question="ok?") == [True, True]
     assert attempts == ["a", "b", "b"]
 
 

@@ -21,7 +21,7 @@ ai = AI(decision_model="fixture:decisions-v1")
 replies = ["I can’t do it.", "I’m unsure.", "I’ll send it."]
 question = "Did the speaker agree to send it?"
 
-print(ai.decide(replies, question, nullable=True))
+print(ai.decide.map(replies, question, nullable=True))
 ```
 
 ```text Output
@@ -30,7 +30,7 @@ print(ai.decide(replies, question, nullable=True))
 
 ## Record inputs
 
-A mapping, Pydantic model or dataclass instance gives the model one record with named fields. Pass a list to get a list of answers, even for one record. An empty batch returns `[]`. The module function `dagster_ai.decide` follows the same rules.
+A mapping, Pydantic model or dataclass instance gives the model one record with named fields. Pass a list as one input to ask about the collection as a whole. Use [`.map`](/modeling/collections) to ask about each record independently. The module function `dagster_ai.decide` follows the same rules.
 
 ```python {6,7}
 from dagster_ai import AI
@@ -39,7 +39,7 @@ ai = AI(decision_model="fixture:decisions-v1")
 reply = {"speaker": "Nia", "evidence": "I’ll send the quote."}
 question = "Did the speaker commit to sending the quote?"
 print(ai.decide(reply, question))
-print(ai.decide([reply], question))
+print(ai.decide.map([reply], question))
 ```
 
 ```text Output
@@ -49,7 +49,7 @@ True
 
 Choose the fields you want to send. Mappings take string keys and JSON values. For Pydantic, the client requests a JSON dump of the declared fields by name, respecting serialization exclusions. For dataclasses it uses public constructor fields with `repr=True`. To send a subset, pass a mapping containing just those fields. Approving a field includes its nested contents.
 
-Text and [sources](/modeling/sources) still send just `{"text": ...}`. Booleans, integers and finite floats send `{"value": ...}`. Convert other objects explicitly. For an [external model](/operations/configuration), approve record or numeric fields on the client with `field_inputs={"decide": ["speaker", "evidence"]}` or `field_inputs={"decide": ["value"]}`.
+Text and [sources](/modeling/sources) send just `{"text": ...}`. Booleans, integers and finite floats send `{"value": ...}`. A list or tuple passed as one input sends `{"items": [...]}`. Convert other objects explicitly. For an [external model](/operations/configuration), approve record or numeric fields on the client with `field_inputs={"decide": ["speaker", "evidence"]}` or `field_inputs={"decide": ["value"]}`. Approve `items` for a whole collection. [Classify](/functions/classify), [label](/functions/label) and [score](/functions/score) take the same inputs and use their own operation names for approvals.
 
 ## Decision threshold
 
@@ -82,7 +82,7 @@ print(answer.p_yes, answer.value, answer.resolved)
 
 ## Different questions
 
-Use `ai.decide_many` when each question needs its own evidence or model. For example, a reviewer can check a commitment using only the reply, then check the proposed deadline using the reply and the date. Give both questions the same opaque row identity so they count as one input against `max_rows`.
+Use `ai.decide.map` with a list of `DecisionInput` objects when each question needs its own evidence or model. For example, a reviewer can check a commitment using only the reply, then check the proposed deadline using the reply and the date. Give both questions the same opaque row identity so they count as one input against `max_rows`.
 
 ```python {16}
 from dagster_ai import AI, DecisionInput
@@ -100,7 +100,7 @@ items = [
         evidence={"evidence": reply, "deadline": "Friday"},
     ),
 ]
-answers = ai.decide_many(items, on_error="record")
+answers = ai.decide.map(items, details=True, on_error="record")
 for answer in answers:
     print(answer.identity, answer.value, answer.error)
 ```
@@ -110,7 +110,7 @@ row-a True None
 row-a True None
 ```
 
-Each result is a `Decision[bool]` in input order. Inspect `model`, `configured_revision`, `reported_revision` and `cached` to see who answered. An empty reported revision means the adapter supplied none. An abstention has `value=None` and a `reason`. With `on_error="record"`, a failed inference has `value=None` and an `error` code such as `TransientError`, without the provider message. Configuration, redaction and budget failures always raise.
+As with a shared question, the default result is a list of Booleans. With `details=True`, each result is a `Decision[bool]` in input order. Inspect `model`, `configured_revision`, `reported_revision` and `cached` to see who answered. An empty reported revision means the adapter supplied none. An abstention has `value=None` and a `reason`. With `on_error="record"`, a failed inference has `value=None` and an `error` code such as `TransientError`, without the provider message. Configuration, redaction and budget failures always raise.
 
 Keep the row identity stable within its dataset and partition. Change `revision` when the rule changes. Both participate in the [cache key](/operations/provenance#cache-invalidation) along with the field, question, evidence and client scope. Only the question and evidence go to the provider.
 

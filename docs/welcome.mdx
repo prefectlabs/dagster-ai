@@ -34,11 +34,11 @@ from dagster_ai import AI
 
 @dg.asset
 def ticket_topics(tickets, ai: AI):
-    return ai.label(tickets, ["billing", "pricing", "security"])
+    return ai.label.map(tickets, ["billing", "pricing", "security"])
 
 @dg.asset
 def ticket_embeddings(tickets, ai: AI):
-    return ai.embed(tickets)
+    return ai.embed.map(tickets)
 ```
 
 The [quickstart](/start/extraction) runs the labeling step locally. The [DuckDB recipe](/recipes/semantic-search) runs the full graph and queries the resulting table.
