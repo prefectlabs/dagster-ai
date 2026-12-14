@@ -202,6 +202,10 @@ class Decision(Generic[V]):
     probabilities: dict[str, float] | None = None
     p_yes: float | dict[str, float | None] | None = None
     reason: str | None = None
+    configured_revision: str = ""
+    reported_revision: str = ""
+    identity: str | None = None
+    error: str | None = None
 
     @property
     def resolved(self) -> bool:

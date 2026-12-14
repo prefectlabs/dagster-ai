@@ -96,3 +96,25 @@ def verify_examples(ai: AI, source: Source) -> None:
     assert_type(ai.cast(source, list[int]), list[int])
     assert_type(cast([source], list[float]), list[list[float]])
     assert_type(ai.cast(source, bool | None), bool | None)
+
+
+def verify_decision_inputs(ai: AI, candidate: Candidate) -> None:
+    from dataclasses import dataclass
+
+    from dagster_ai import Decision, DecisionInput
+
+    @dataclass
+    class Purchase:
+        item: str
+
+    row = {"item": "lunch", "amount": 10}
+    assert_type(ai.decide(row, "Meal?"), bool)
+    assert_type(decide([row], "Meal?", nullable=True), list[bool | None])
+    assert_type(ai.decide(candidate, "Meal?", details=True), Decision[bool])
+    assert_type(decide([candidate], "Meal?"), list[bool])
+    assert_type(ai.decide(Purchase("lunch"), "Meal?", nullable=True), bool | None)
+    assert_type(decide([Purchase("lunch")], "Meal?", details=True), list[Decision[bool]])
+    assert_type(ai.decide(7, "Positive?"), bool)
+    assert_type(decide([], "Meal?"), list[bool])
+    item = DecisionInput(identity="a", field="dining", question="Meal?", revision="1", evidence=row)
+    assert_type(ai.decide_many([item], on_error="record"), list[Decision[bool]])

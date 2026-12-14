@@ -5,6 +5,7 @@ from dataclasses import asdict, replace
 from enum import Enum
 from functools import wraps
 from itertools import islice
+from threading import RLock
 from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, overload
 
 import dagster as dg
@@ -12,6 +13,7 @@ from pydantic import BaseModel, PrivateAttr, ValidationError
 from typing_extensions import TypeForm
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
+from .decisions import DecisionInput, Evidence, decide_many, direct_jobs
 from .fixtures import fixtures
 from .plan import Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
@@ -31,6 +33,8 @@ from .types import (
     digest,
     vocabulary,
 )
+
+_runtime_lock = RLock()
 
 T = TypeVar("T", bound=BaseModel)
 Input = str | Source
@@ -242,7 +246,10 @@ class AI(dg.ConfigurableResource):
                 or not self.authority
             ):
                 raise ConfigurationError("invalid client limits or scope")
-            self._runtime = Runtime(self)
+            # Concurrent first calls must share the same accounting window.
+            with _runtime_lock:
+                if self._runtime is None:
+                    self._runtime = Runtime(self)
         return self._runtime
 
     @property
@@ -428,6 +435,19 @@ class AI(dg.ConfigurableResource):
         step = Step(
             op, op, name, ("text",), question, options, nullable=nullable, fallback=fallback
         )
+        if op == "decide":
+            jobs, one = direct_jobs(self, inputs, step)
+            count_rows(len(jobs), 0)
+            out = self.runtime.decisions(
+                jobs,
+                details=details,
+                threshold=threshold,
+                retry_uncertain=self.retry_uncertain
+                if retry_uncertain is None
+                else retry_uncertain,
+            )
+            count_rows(len(jobs), len(out))
+            return out[0] if one else out
         sources, one = self._sources(inputs)
 
         def run(s):
@@ -479,7 +499,7 @@ class AI(dg.ConfigurableResource):
     @overload
     def decide(
         self,
-        inputs: Input,
+        inputs: Evidence,
         question: str,
         *,
         details: Literal[False] = ...,
@@ -489,7 +509,7 @@ class AI(dg.ConfigurableResource):
     @overload
     def decide(
         self,
-        inputs: Iterable[Input],
+        inputs: Iterable[Evidence],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -499,7 +519,7 @@ class AI(dg.ConfigurableResource):
     @overload
     def decide(
         self,
-        inputs: Input,
+        inputs: Evidence,
         question: str,
         *,
         details: Literal[False] = ...,
@@ -509,7 +529,7 @@ class AI(dg.ConfigurableResource):
     @overload
     def decide(
         self,
-        inputs: Iterable[Input],
+        inputs: Iterable[Evidence],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -518,11 +538,11 @@ class AI(dg.ConfigurableResource):
     ) -> list[bool | None]: ...
     @overload
     def decide(
-        self, inputs: Input, question: str, *, details: Literal[True], **kw
+        self, inputs: Evidence, question: str, *, details: Literal[True], **kw
     ) -> Decision[bool]: ...
     @overload
     def decide(
-        self, inputs: Iterable[Input], question: str, *, details: Literal[True], **kw
+        self, inputs: Iterable[Evidence], question: str, *, details: Literal[True], **kw
     ) -> list[Decision[bool]]: ...
     @observed
     def decide(
@@ -552,6 +572,12 @@ class AI(dg.ConfigurableResource):
             retry_uncertain=retry_uncertain,
             **kw,
         )
+
+    def decide_many(
+        self, items: Sequence[DecisionInput], *, on_error: Literal["raise", "record"] = "raise"
+    ) -> list[Decision[bool]]:
+        """Preflight all questions together and return detailed decisions in input order."""
+        return decide_many(self, items, on_error)
 
     @overload
     def classify(

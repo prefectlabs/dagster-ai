@@ -20,6 +20,7 @@ from .components.prompt import PromptComponent
 from .components.redact import RedactComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
+from .decisions import DecisionInput, Evidence
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector, Text
 from .retrieval import Passage, pack, retrieve
 from .telemetry import metadata_for
@@ -107,7 +108,7 @@ def enrich(records, output, **kwargs):
 
 @overload
 def decide(
-    inputs: Input,
+    inputs: Evidence,
     question: str,
     *,
     details: Literal[False] = ...,
@@ -116,7 +117,7 @@ def decide(
 ) -> bool: ...
 @overload
 def decide(
-    inputs: Iterable[Input],
+    inputs: Iterable[Evidence],
     question: str,
     *,
     details: Literal[False] = ...,
@@ -125,11 +126,11 @@ def decide(
 ) -> list[bool]: ...
 @overload
 def decide(
-    inputs: Input, question: str, *, details: Literal[False] = ..., nullable: Literal[True], **kw
+    inputs: Evidence, question: str, *, details: Literal[False] = ..., nullable: Literal[True], **kw
 ) -> bool | None: ...
 @overload
 def decide(
-    inputs: Iterable[Input],
+    inputs: Iterable[Evidence],
     question: str,
     *,
     details: Literal[False] = ...,
@@ -137,10 +138,10 @@ def decide(
     **kw,
 ) -> list[bool | None]: ...
 @overload
-def decide(inputs: Input, question: str, *, details: Literal[True], **kw) -> Decision[bool]: ...
+def decide(inputs: Evidence, question: str, *, details: Literal[True], **kw) -> Decision[bool]: ...
 @overload
 def decide(
-    inputs: Iterable[Input], question: str, *, details: Literal[True], **kw
+    inputs: Iterable[Evidence], question: str, *, details: Literal[True], **kw
 ) -> list[Decision[bool]]: ...
 def decide(
     inputs,
@@ -358,6 +359,7 @@ __all__ = [
     "pack",
     "retrieve",
     "Decision",
+    "DecisionInput",
     "score",
     "cast",
     "summarize",
