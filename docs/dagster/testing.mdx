@@ -17,7 +17,7 @@ def test_search_inputs():
     ai = AI(llm="test", embedding_model="test")
 
     questions = ai.generate(n=3, instructions="Support questions")
-    vectors = ai.embed(questions)
+    vectors = ai.embed.map(questions)
 
     assert len(questions) == len(vectors) == 3
     assert len({v.dimensions for v in vectors}) == 1
@@ -38,7 +38,7 @@ from dagster_ai import AI
 @dg.asset
 def teams(ai: AI):
     tickets = ["Billing help", "Security review"]
-    return ai.classify(tickets, ["billing", "security"])
+    return ai.classify.map(tickets, ["billing", "security"])
 
 run = dg.materialize_to_memory(
     [teams],

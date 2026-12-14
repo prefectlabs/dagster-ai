@@ -36,7 +36,7 @@ class DecideComponent(ReviewColumn):
         return [self.output_column] + ([self.probability_column] if self.probability_column else [])
 
     def evaluate(self, context, ai, texts):
-        decisions = ai.decide(
+        decisions = ai.decide.map(
             texts, self.question, threshold=self.threshold, details=True, **self.options()
         )
         return self.project_answers(decisions, "p_yes")

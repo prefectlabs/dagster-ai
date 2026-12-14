@@ -29,7 +29,7 @@ The types below are for a single input. `T` stands for the type you request or t
 
 </div>
 
-`prompt` defaults to `str`. With `nullable=True`, `decide` and `classify` can return `None` when the model is uncertain. For multiple inputs, see [batch return types](/modeling/collections#result-shapes).
+`prompt` defaults to `str`. With `nullable=True`, `decide` and `classify` can return `None` when the model is uncertain. Every operation has a [`.map` method](/modeling/collections) that applies it independently to each input and returns a list of results.
 
 ## Result shapes
 
@@ -37,7 +37,7 @@ The types below are for a single input. `T` stands for the type you request or t
 
 Several operations return a list. To choose among them, ask **what determines its length**. With [extract](/modeling/fields), every match in the source produces a record. With [label](/functions/label), the list contains whichever of your labels apply, from none to all of them. With [generate](/functions/generate), you specify the exact count.
 
-The same distinction applies to a collection of documents. [Summarize](/functions/summarize) gives you one summary per document. For a single report that draws on the whole collection, pass the documents together as context to [prompt](/functions/prompt).
+For a collection of documents, [`ai.summarize(documents)`](/functions/summarize) gives you one summary of the collection. Use `ai.summarize.map(documents)` for one summary per document.
 
 ## Model selection
 

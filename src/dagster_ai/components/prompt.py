@@ -29,9 +29,5 @@ class PromptComponent(TypedColumn):
         return value
 
     def evaluate(self, context, ai, texts, *, target):
-        # Check the whole column against the input size and privacy policies first.
-        sources, _ = ai._sources(texts)
-        return [
-            (column_value(ai.prompt(self.prompt, result_type=target, context=s, **self.models())),)
-            for s in sources
-        ]
+        values = ai.prompt.map(self.prompt, result_type=target, context=texts, **self.models())
+        return [(column_value(value),) for value in values]

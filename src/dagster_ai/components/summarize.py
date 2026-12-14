@@ -20,5 +20,7 @@ class SummarizeComponent(ColumnAsset):
     model_id: Annotated[str, control("Language model override", advanced=True)] = ""
 
     def evaluate(self, context, ai, texts):
-        summaries = ai.summarize(texts, instructions=self.instructions, model=self.model_id or None)
+        summaries = ai.summarize.map(
+            texts, instructions=self.instructions, model=self.model_id or None
+        )
         return [(s,) for s in summaries]

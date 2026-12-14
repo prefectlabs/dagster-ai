@@ -21,5 +21,5 @@ class CastComponent(TypedColumn):
     output_column: Annotated[str, control("Result column")] = "value"
 
     def evaluate(self, context, ai, texts, *, target):
-        values = ai.cast(texts, target, instructions=self.instructions, **self.models())
+        values = ai.cast.map(texts, target, instructions=self.instructions, **self.models())
         return [(column_value(v),) for v in values]

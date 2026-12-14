@@ -29,5 +29,5 @@ class LabelComponent(DecisionColumn):
         return self
 
     def evaluate(self, context, ai, texts):
-        matches = ai.label(texts, self.labels, threshold=self.threshold, **self.options())
+        matches = ai.label.map(texts, self.labels, threshold=self.threshold, **self.options())
         return [(labels,) for labels in matches]

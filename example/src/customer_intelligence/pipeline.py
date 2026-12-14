@@ -70,7 +70,7 @@ def track(ai, items, updates):
         raise ValueError("cross-account or non-subsequent evidence")
     accepted = [c for c in items if c.accepted is True]
     resolved = iter(
-        ai.enrich(accepted, TrackedCommitment, context=updates, citation_resolver=support)
+        ai.enrich.map(accepted, TrackedCommitment, context=updates, citation_resolver=support)
     )
     return [
         next(resolved)
@@ -138,7 +138,7 @@ def reminder_queue(
 def turn_vectors(context, transcripts: list[Source], ai: DemoAI) -> list[Vector]:
     scoped = ai.for_partition(context.partition_key)
     turns = chunk(transcripts)
-    vectors = scoped.embed(turns)
+    vectors = scoped.embed.map(turns)
     report(context, scoped, len(turns), vectors, Vector)
     return vectors
 

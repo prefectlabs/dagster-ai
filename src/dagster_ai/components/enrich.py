@@ -27,7 +27,7 @@ class EnrichComponent(UpstreamAsset):
         def compute(ctx, ai, records):
             if not isinstance(records, (list, tuple)):
                 raise ConfigurationError("Expected a batch of typed records")
-            rows = ai.enrich(
+            rows = ai.enrich.map(
                 records,
                 output,
                 instructions=self.instructions,

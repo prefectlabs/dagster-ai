@@ -3,10 +3,13 @@ import math
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from copy import deepcopy
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 from uuid import uuid4
 
+from .adapters import Adapter
+from .plan import Job
 from .redaction import RedactionStep
 from .store import Store
 from .telemetry import capture
@@ -88,6 +91,41 @@ def interpret(reply, step, threshold):
     return value
 
 
+def _low_confidence(reply, step, cutoff):
+    return (
+        step.operation in ("classify", "score")
+        and cutoff is not None
+        and (reply.confidence is None or reply.confidence < cutoff)
+    )
+
+
+def _resolved(reply, step, threshold, cutoff):
+    return interpret(reply, step, threshold) is not None and not _low_confidence(
+        reply, step, cutoff
+    )
+
+
+@dataclass
+class _Budget:
+    requests: int = 0
+    tokens: int = 0
+    cost: Decimal = Decimal(0)
+
+    def add(self, other: "_Budget", times: int = 1) -> None:
+        self.requests += other.requests * times
+        self.tokens += other.tokens * times
+        self.cost += other.cost * times
+
+
+@dataclass
+class _Route:
+    name: str
+    adapter: Adapter
+    request: Request
+    cached: dict | None
+    budget: _Budget | None = None
+
+
 class Runtime:
     def __init__(self, client):
         self.client = client
@@ -99,28 +137,37 @@ class Runtime:
         self.lock = threading.RLock()
         self.trace = []
         self.pool = ThreadPoolExecutor(max_workers=client.concurrency)
-        self.reserved = 0
-        self.spend = 0.0
+        # Dispatched attempts plus capacity held by in-flight stages.
+        self.allocated = _Budget()
 
-    def capacity(self, requests, tokens=0, cost=0):
+    def capacity(self, budget):
         ai = self.client
-        if self.stats.calls + requests > ai.max_requests:
+        if self.allocated.requests + budget.requests > ai.max_requests:
             raise BudgetExceeded("request limit")
-        if self.reserved + tokens > ai.max_tokens:
+        if self.allocated.tokens + budget.tokens > ai.max_tokens:
             raise BudgetExceeded("token allowance")
-        if ai.max_cost is not None and (cost is None or self.spend + cost > ai.max_cost):
+        if ai.max_cost is not None and self.allocated.cost + budget.cost > Decimal(
+            str(ai.max_cost)
+        ):
             raise BudgetExceeded("unknown price or cost limit")
 
-    def attempt(self, adapter, name, step, req, trace):
+    def estimate(self, adapter, name, req):
+        size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
+        if size > self.client.max_bytes:
+            raise BudgetExceeded("payload limit")
+        if self.client.max_cost is not None and adapter.estimated_cost is None:
+            raise BudgetExceeded("unknown price or cost limit")
+        tokens = 0 if name.startswith("fixture:") else size + req.max_tokens
+        return _Budget(1, tokens, Decimal(str(adapter.estimated_cost or 0)))
+
+    def _attempt(self, route: _Route, step, trace, reservation):
+        adapter, name, req = route.adapter, route.name, route.request
         estimate = adapter.estimated_cost
+        if route.budget is None:
+            raise BudgetExceeded("unreserved request")
         with self.lock:
-            size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
-            if size > self.client.max_bytes:
-                raise BudgetExceeded("payload limit")
-            reserve = 0 if name.startswith("fixture:") else size + req.max_tokens
-            self.capacity(1, reserve, estimate)
-            self.reserved += reserve
-            self.spend += estimate or 0
+            # Only capacity left over after dispatch is refundable.
+            reservation.add(route.budget, -1)
             trace.update(
                 dispatched=True,
                 estimated_cost=estimate,
@@ -159,7 +206,7 @@ class Runtime:
                 input_tokens=0 if used == 0 else reply.input_tokens,
                 output_tokens=0 if used == 0 else reply.output_tokens,
             )
-            if used is not None and used > reserve:
+            if used is not None and used > route.budget.tokens:
                 raise BudgetExceeded("usage exceeded reservation")
             return reply
         except ContextError as error:
@@ -176,7 +223,8 @@ class Runtime:
                         stats, metric, None if prior is None or delta is None else prior + delta
                     )
 
-    def prepare(self, step, state, identity, name, schema=None):
+    def _prepare(self, job: Job, name):
+        step, state, identity, schema = job.step, job.state, job.identity, job.schema
         ai = self.client
         if self.guard:
             self.guard.check((state, step.question, step.options, schema))
@@ -210,51 +258,106 @@ class Runtime:
             ai.timeout,
             ai.output_tokens,
         )
-        return adapter, req
+        return _Route(name, adapter, req, self.store.get("cache", req.key))
 
-    def preflight(self, jobs) -> None:
-        """Check every known miss at this stage before dispatching its first request."""
-        tokens = 0
-        price: float | None = 0.0
-        requests = 0
-        for step, state, identity, schema in jobs:
-            adapter, req = self.prepare(step, state, identity, step.model, schema)
-            if self.store.get("cache", req.key) is not None:
+    def _preflight(self, jobs, retry_uncertain, threshold, cutoff):
+        """Pin the authorized routes and cache snapshots used to price the stage."""
+        unique = {}
+        keys = []
+        budget = _Budget()
+        for job in jobs:
+            primary = self._prepare(job, job.step.model)
+            key = primary.request.key
+            keys.append(key)
+            if key in unique:
                 continue
-            size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
-            if size > self.client.max_bytes:
-                raise BudgetExceeded(f"{digest(identity)[:12]} payload limit")
-            requests += 1
-            if not step.model.startswith("fixture:"):
-                tokens += size + req.max_tokens
-            price = (
-                None
-                if price is None or adapter.estimated_cost is None
-                else price + adapter.estimated_cost
-            )
-            try:
-                self.capacity(requests, tokens, price)
-            except BudgetExceeded as exc:
-                raise BudgetExceeded(f"{digest(identity)[:12]} {step.field}: {exc}") from None
+            routes = [primary]
+            if job.step.fallback:
+                fallback = self._prepare(job, job.step.fallback)
+                if primary.cached is None or (
+                    retry_uncertain
+                    and not _resolved(
+                        Reply.model_validate(primary.cached), job.step, threshold, cutoff
+                    )
+                ):
+                    routes.append(fallback)
+            for route in routes:
+                if route.cached is None:
+                    route.budget = self.estimate(route.adapter, route.name, route.request)
+                    budget.add(route.budget, self.client.retries + 1)
+            unique[key] = job, routes
+        return keys, unique, budget
 
-    def call(
+    def run(
         self,
-        step,
-        state,
-        identity,
+        jobs,
         *,
-        schema=None,
-        validate=None,
-        threshold=None,
-        with_revision=False,
         details=False,
-        min_confidence=None,
         retry_uncertain=False,
+        threshold=None,
+        min_confidence=None,
+        record_errors=False,
+        with_revision=False,
+    ):
+        """Preflight and execute one stage, then restore input order and multiplicity."""
+        ai = self.client
+        threshold = ai.threshold if threshold is None else threshold
+        cutoff = ai.min_confidence if min_confidence is None else min_confidence
+        keys, unique, remaining = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        if not keys:
+            return []
+
+        def execute(entry):
+            job, routes = entry
+            return self._call(
+                job,
+                routes,
+                remaining,
+                details=details,
+                threshold=threshold,
+                cutoff=cutoff,
+                retry_uncertain=retry_uncertain,
+                record_errors=record_errors,
+                with_revision=with_revision,
+            )
+
+        with self.lock:
+            self.capacity(remaining)
+            self.allocated.add(remaining)
+        try:
+            if len(unique) == 1 or ai.concurrency == 1:
+                results = {k: execute(entry) for k, entry in unique.items()}
+            else:
+                with ThreadPoolExecutor(
+                    max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
+                ) as workers:
+                    results = dict(zip(unique, workers.map(execute, unique.values()), strict=True))
+            # Later stages can mutate generated records. Repeated rows need independent copies.
+            if len(unique) != len(keys):
+                return [deepcopy(results[key]) for key in keys]
+            return list(results.values())
+        finally:
+            with self.lock:
+                self.allocated.add(remaining, -1)
+
+    def _call(
+        self,
+        job: Job,
+        routes,
+        reservation,
+        *,
+        threshold,
+        cutoff,
+        with_revision,
+        details,
+        retry_uncertain,
+        record_errors,
     ):
         ai = self.client
-        for name in filter(None, [step.model, step.fallback]):
-            adapter, req = self.prepare(step, state, identity, name, schema)
-            key = req.key
+        step = job.step
+        for route in routes:
+            name, adapter, cached = route.name, route.adapter, route.cached
+            key = route.request.key
             for retry in range(ai.retries + 1):
                 started = time.monotonic()
                 trace = dict(
@@ -262,28 +365,25 @@ class Runtime:
                     field=step.field,
                     model=name,
                     revision=adapter.revision,
-                    source=digest(identity),
+                    source=digest(job.identity),
                     operation=step.operation,
-                    schema=digest(schema)[:16] if schema else None,
+                    schema=digest(job.schema)[:16] if job.schema else None,
                 )
                 try:
-                    cached = self.store.get("cache", key)
                     trace["hit"] = cached is not None
                     if cached is not None:
                         reply = Reply.model_validate(cached)
                         with self.lock:
                             self.stats.hits += 1
                     else:
-                        reply = self.attempt(adapter, name, step, req, trace)
+                        reply = self._attempt(route, step, trace, reservation)
                     if isinstance(step, RedactionStep):
-                        step.check_reply(reply, state["text"])
+                        step.check_reply(reply, job.state["text"])
                     if self.guard:
                         self.guard.check((reply.value, reply.probabilities, reply.revision))
-                    result = interpret(
-                        reply, step, threshold if threshold is not None else ai.threshold
-                    )
-                    if validate:
-                        result = validate(result)
+                    result = interpret(reply, step, threshold)
+                    if job.validate:
+                        result = job.validate(result)
                     if cached is None:
                         self.store.put("cache", key, reply.model_dump(mode="json"))
                     trace.update(
@@ -293,18 +393,18 @@ class Runtime:
                     )
                     if step.operation in ("decide", "label"):
                         trace["p_yes"] = reply.value
-                    cutoff = ai.min_confidence if min_confidence is None else min_confidence
-                    if (
-                        step.operation in ("classify", "score")
-                        and cutoff is not None
-                        and (reply.confidence is None or reply.confidence < cutoff)
-                    ):
+                    if _low_confidence(reply, step, cutoff):
                         result = None
                         trace["reason"] = (
                             "missing confidence" if reply.confidence is None else "low confidence"
                         )
                     if result is None:
-                        trace.setdefault("reason", "abstention or threshold")
+                        if step.operation == "decide":
+                            trace["reason"] = (
+                                "abstention" if reply.value is None else "below threshold"
+                            )
+                        else:
+                            trace.setdefault("reason", "abstention or threshold")
                         with self.lock:
                             self.stats.unresolved += 1
                         if retry_uncertain and step.fallback and name != step.fallback:
@@ -320,8 +420,10 @@ class Runtime:
                             probabilities=reply.probabilities,
                             p_yes=trace.get("p_yes"),
                             reason=trace.get("reason"),
+                            configured_revision=adapter.revision,
+                            reported_revision=reply.revision,
                         )
-                    return (result, reply.revision) if with_revision else result
+                    return (result, reply.revision or adapter.revision) if with_revision else result
                 except ContextError as error:
                     trace["error"] = type(error).__name__
                     if isinstance(error, Unresolved) and "reason" not in trace:
@@ -335,7 +437,25 @@ class Runtime:
                             continue
                         if name != step.fallback and step.fallback:
                             break
-                    raise type(error)(f"{digest(identity)[:12]} {step.field}: {error}") from None
+                    if (
+                        record_errors
+                        and isinstance(error, ExecutionError)
+                        and not isinstance(error, BudgetExceeded)
+                    ):
+                        return Decision(
+                            value=None,
+                            model=name,
+                            cached=cached is not None,
+                            configured_revision=adapter.revision,
+                            error=next(
+                                code.__name__
+                                for code in (TransientError, InvalidResponse, ExecutionError)
+                                if isinstance(error, code)
+                            ),
+                        )
+                    raise type(error)(
+                        f"{digest(job.identity)[:12]} {step.field}: {error}"
+                    ) from None
                 finally:
                     trace["elapsed_ms"] = round((time.monotonic() - started) * 1000, 3)
                     with self.lock:
@@ -346,13 +466,3 @@ class Runtime:
                             sink.events.append(trace)
                         self.store.put("trace", uuid4().hex, trace)
         raise ExecutionError("no successful attempt")
-
-    def batch(self, rows, fn):
-        if len(rows) > self.client.max_rows:
-            raise BudgetExceeded("row limit")
-        if not rows:
-            return []
-        with ThreadPoolExecutor(
-            max_workers=self.client.concurrency, initializer=capture.set, initargs=(capture.get(),)
-        ) as workers:
-            return list(workers.map(fn, rows))

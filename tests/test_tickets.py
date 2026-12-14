@@ -84,7 +84,7 @@ def test_topic_refresh_reuses_stored_embeddings(monkeypatch):
 
         @dg.asset
         def ticket_topics(tickets, ai: AI):
-            return ai.label(tickets, ["pricing", "billing"])
+            return ai.label.map(tickets, ["pricing", "billing"])
 
         assets = [
             project["tickets"],

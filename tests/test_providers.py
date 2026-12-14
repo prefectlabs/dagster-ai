@@ -8,6 +8,7 @@ from pydantic_ai import models
 from dagster_ai import (
     AI,
     ConfigurationError,
+    DecisionInput,
     ExecutionError,
     InvalidResponse,
     TransientError,
@@ -398,3 +399,34 @@ def test_structured_prompts_with_pydantic_ai_offline():
         assert isinstance(ai.prompt("Write a title", model="test", result_type=Title), Title)
         assert ai.prompt("Write a title", model="test")
         assert ai.stats.generations == 2
+
+
+def test_structured_decision_wire_contract(transport):
+    _, requests, replies = transport
+    options = dict(allow_external=True, allowed_models=[JEV], decision_model=JEV)
+    state = {"item": "lunch", "price": 10}
+    item = DecisionInput(
+        identity="private-id",
+        field="Order.meal",
+        revision="private-policy",
+        question="Is this dining?",
+        evidence=state,
+    )
+    with pytest.raises(ConfigurationError):
+        AI(**options).decide(state, item.question)
+    with pytest.raises(ConfigurationError):
+        AI(**options).decide.map([item], details=True)
+    assert not requests
+    grants = ["item", "price", "memo"]
+    ai = AI(**options, field_inputs={"Order.meal": grants, "decide": grants})
+    replies.extend([response({"q": {"type": "noul", "noul": 0.93}}) for _ in range(2)])
+    (result,) = ai.decide.map([item], details=True)
+    assert ai.decide(state, item.question) is True
+    assert len(requests) == 2
+    for _, request in requests:
+        body = request["json"]
+        assert body["state"] == state
+        assert body["questions"]["q"]["instructions"] == item.question
+        assert "private" not in str(body) and item.field not in str(body)
+    assert result.configured_revision == JEV and result.reported_revision == "pinned-jev"
+    assert result.p_yes == 0.93 and ai.stats.tokens == 22

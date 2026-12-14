@@ -239,7 +239,7 @@ attributes:
 
 [Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text. The original stays in the same row so a reviewer can check the summary. Use `instructions` to describe the audience, length or facts the summary should preserve.
 
-Each input produces a separate summary. For a single summary across multiple rows, pass the collection to [`ai.prompt`](/functions/prompt) in a Python asset.
+Each input produces a separate summary. For a single summary across multiple rows, pass the collection to [`ai.summarize`](/functions/summarize) in a Python asset.
 
 ```yaml
 type: dagster_ai.SummarizeComponent

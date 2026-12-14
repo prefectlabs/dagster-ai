@@ -8,7 +8,7 @@ from dagster_ai import AI, ConfigurationError, Source, chunk, pack, retrieve
 def test_retrieval_with_budget_and_evidence():
     ai = AI(embedding_model="fixture:tickets-v1")
     source = Source(id="t", version="1", text="Billing history ☕\nPricing and security\nNo topic")
-    vectors = ai.embed(chunk(source))
+    vectors = ai.embed.map(chunk(source))
     query = ai.embed("past invoices", input_type="query")
     hits = retrieve(query, vectors + vectors, [source])
     assert len(hits) == 1

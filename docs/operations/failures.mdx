@@ -31,7 +31,7 @@ from dagster_ai import AI, BudgetExceeded
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
 
 try:
-    ai.label(["security", "pricing"], labels=["security"])
+    ai.label.map(["security", "pricing"], labels=["security"])
 except BudgetExceeded:
     print("Requests sent:", ai.stats.calls)
 ```

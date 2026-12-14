@@ -15,7 +15,7 @@ from dagster_ai import AI, chunk, retrieve
 
 ai = AI(embedding_model="fixture:hash-v1")
 turns = chunk(CALL)
-vectors = ai.embed(turns)
+vectors = ai.embed.map(turns)
 query = ai.embed("migration", input_type="query")
 hits = retrieve(query, vectors, [turns[0].source], k=1)
 

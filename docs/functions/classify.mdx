@@ -28,7 +28,7 @@ print(category)
 billing
 ```
 
-You can also pass a string `Literal` type or a string-valued enum class. With an enum, the result is a member of that enum. A [batch](/modeling/collections) returns one choice per input, in order.
+You can also pass a string `Literal` type or a string-valued enum class. With an enum, the result is a member of that enum. Pass a list as the input to choose one category for the whole collection. [`ai.classify.map`](/modeling/collections) returns one choice per input, in order.
 
 ## Choosing Python objects
 
@@ -69,7 +69,7 @@ A model can abstain. You can also set `min_confidence` to reject answers with lo
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
-results = ai.classify(
+results = ai.classify.map(
     ["Billing question", "Unsure about billing"],
     ["billing", "security", "other"],
     min_confidence=0.8,
