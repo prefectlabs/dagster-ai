@@ -44,7 +44,7 @@ def seed():
     record("control", run("juniper", "build"), 3)
     control = ReminderTools(["juniper"]).read("juniper")
     record("warm", run("acme", "build"), 0)
-    print("CRM", crm()[1:])
+    print("CRM", crm())
     change("acme", model="faulty-v1")
     faulty = record("fault", run("acme", "recover", expect_failure=True), 3)
     assert faulty["checks"] == {"acceptance_reference": False} and set(faulty["assets"]) == {

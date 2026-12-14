@@ -201,10 +201,7 @@ def test_missing_confidence_and_score_contract():
 
 
 def test_rubric_score_never_generated():
-    class Ticket(BaseModel):
-        text: str
-
-    class Reviewed(Ticket):
+    class Reviewed(BaseModel):
         severity: Annotated[float, Rubric("routine", "degraded", "outage")] = Field(
             description="Customer impact"
         )
@@ -214,10 +211,10 @@ def test_rubric_score_never_generated():
     result = ai.score.map(["hello", "outage"], ["routine", "degraded", "outage"], details=True)
     assert [d.value for d in result] == [0.0, 2.0]
     assert result[1].probabilities == {"0": 0.0, "1": 0.0, "2": 1.0}
-    assert ai.enrich(Ticket(text="outage"), Reviewed).severity == 2.0
+    assert ai.cast("outage", Reviewed).severity == 2.0
     assert ai.stats.generations == 0
     with pytest.raises(ConfigurationError):
-        ai.enrich(Ticket(text="outage"), Reviewed, field_models={"Reviewed.severity": WRITER})
+        ai.cast("outage", Reviewed, field_models={"Reviewed.severity": WRITER})
 
 
 def test_nested_cast_separates_model_roles_and_supplies_prompt():
@@ -250,23 +247,20 @@ def test_nested_cast_separates_model_roles_and_supplies_prompt():
 
 
 def test_field_fallback_requires_opt_in_for_low_confidence():
-    class Message(BaseModel):
-        text: str
-
-    class Routed(Message):
+    class Routed(BaseModel):
         team: Team | None = Field(description="Owning team")
 
-    source = Message(text="unsure billing")
+    source = "unsure billing"
     config = dict(
         decision_model=MODEL,
         min_confidence=0.80,
         fallbacks={"Routed.team": "fixture:local-routing-v3"},
     )
     first = AI(**config)
-    assert first.enrich(source, Routed).team is None
+    assert first.cast(source, Routed).team is None
     assert first.stats.calls == 1
     second = AI(**config, retry_uncertain=True)
-    assert second.enrich(source, Routed).team is Team.BILLING
+    assert second.cast(source, Routed).team is Team.BILLING
     assert second.stats.calls == 2 and second.stats.generations == 0
 
 

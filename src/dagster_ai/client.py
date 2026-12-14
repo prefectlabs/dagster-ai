@@ -15,7 +15,7 @@ from . import signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .decisions import decision_batch, decision_jobs
 from .fixtures import fixtures
-from .inputs import DecisionInput, input_account
+from .inputs import DecisionInput
 from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
@@ -27,7 +27,6 @@ from .telemetry import record_redactions
 from .types import (
     BudgetExceeded,
     Chunk,
-    Citation,
     ConfigurationError,
     Decision,
     InvalidResponse,
@@ -291,10 +290,8 @@ class AI(dg.ConfigurableResource):
     def manifest(self, output):
         return self.runtime.store.get("current", output.__module__ + "." + output.__qualname__)
 
-    def plan(self, output: type[V], base: type[BaseModel] | None = None, **kwargs):
-        plan = compile_plan(
-            self, output, base, **generation_options(kwargs.pop("model", None), kwargs)
-        )
+    def plan(self, output: type[V], **kwargs):
+        plan = compile_plan(self, output, **generation_options(kwargs.pop("model", None), kwargs))
         entries = []
         for part in plan.fact_plans():
             entries.append(
@@ -304,7 +301,7 @@ class AI(dg.ConfigurableResource):
                     operation=part.work,
                     model=part.generator,
                     revision=self.route(part.generator, part.work, "facts").revision,
-                    inputs=["text"] if base is None else sorted(base.model_fields),
+                    inputs=["text"],
                     schema=part.schema,
                 )
             )
@@ -707,13 +704,10 @@ class AI(dg.ConfigurableResource):
             combined.append([record])
         return combined
 
-    def _assemble(self, plan, entries, context=None, resolver=None, *, prompt_texts=None):
+    def _assemble(self, plan, entries, *, prompt_texts=None):
         if len(entries) > self.max_rows:
             raise BudgetExceeded("result limit")
-        decision_context = None
-        if context is not None:
-            decision_context = [s.model_dump() for s in context]
-        for row, _, _ in entries:
+        for row, _ in entries:
             for path in sorted(plan.containers, key=lambda p: p.count(".")):
                 for obj, key, _, _ in positions(row, path):
                     obj.setdefault(key, {})
@@ -725,12 +719,10 @@ class AI(dg.ConfigurableResource):
                 qualified = (
                     plan.output.__module__ + "." + plan.output.__qualname__ + "." + step.field
                 )
-                for index, (row, identity, _) in enumerate(entries):
-                    if prompt_texts is not None:
-                        decision_context = prompt_texts[index]
+                for index, (row, identity) in enumerate(entries):
                     for obj, key, env, indices in positions(row, step.field):
                         state = {
-                            p: decision_context if p == "context" else project(row, p, env)
+                            p: prompt_texts[index] if p == "context" else project(row, p, env)
                             for p in step.inputs
                         }
                         jobs.append(
@@ -745,26 +737,13 @@ class AI(dg.ConfigurableResource):
             for (*_, obj, key), value in zip(jobs, answers, strict=True):
                 obj[key] = value
         items = []
-        for row, identity, original in entries:
-            if context is not None:
-                for path in plan.citations:
-                    for obj, key, _, _ in positions(row, path):
-                        cite = resolver(path, row, context) if resolver else None
-                        if cite is not None and (
-                            not isinstance(cite, Citation)
-                            or not any(cite.verify(s) for s in context)
-                        ):
-                            raise Unresolved("invalid supporting source")
-                        obj[key] = cite
+        for row, identity in entries:
             try:
                 if plan.use_text:
                     row.pop("text")
                 item = plan.output.model_validate(row)
             except ValidationError:
                 raise InvalidResponse(f"{digest(identity)[:12]}: invalid final record") from None
-            values = item.model_dump(mode="json")
-            if any(values[k] != v for k, v in original.items()):
-                raise InvalidResponse("changed inherited values")
             items.append(plan.convert(item))
         return items
 
@@ -871,7 +850,7 @@ class AI(dg.ConfigurableResource):
         sources, sizes = self._source_groups(inputs)
         batches = [({"text": s.text}, [s.account, s.id, s.version], s) for s in sources]
         groups = self._generate(plan, batches)
-        entries: list[tuple[dict, list, dict]] = []
+        entries: list[tuple[dict, list]] = []
         manifest = []
         for (_, identity, s), candidates in zip(batches, groups, strict=True):
             ids = []
@@ -891,7 +870,7 @@ class AI(dg.ConfigurableResource):
                 )
                 if plan.internal_quote:
                     row.pop("dc_evidence")
-                entries.append((row, identity, {}))
+                entries.append((row, identity))
             manifest.append(
                 dict(
                     id=s.id,
@@ -1015,7 +994,7 @@ class AI(dg.ConfigurableResource):
         for (state, identity, _), group in zip(inputs, groups, strict=True):
             text = state.get("text", "")
             for row in group:
-                entries.append(({"text": text} if plan.use_text else row, identity, {}))
+                entries.append(({"text": text} if plan.use_text else row, identity))
                 texts.append(text)
         results = self._assemble(plan, entries, prompt_texts=texts if prompting else None)
         if not many:
@@ -1086,50 +1065,3 @@ class AI(dg.ConfigurableResource):
                 "Summarize the text concisely, preserving key facts. " + instructions
             ).strip(),
         )
-
-    @operation(signatures.Enrich)
-    def enrich(
-        self,
-        records,
-        output,
-        *,
-        context=(),
-        citation_resolver=None,
-        model=None,
-        instructions="",
-        **kwargs,
-    ):
-        if not records:
-            return []
-        base = type(records[0])
-        if not issubclass(base, BaseModel) or any(type(x) is not base for x in records):
-            raise ConfigurationError("use homogeneous typed inputs")
-        plan = compile_plan(
-            self, output, base, instructions=instructions, **generation_options(model, kwargs)
-        )
-        sources = self._sources(context, strict=True)
-        account = input_account([sources, records], self.account)
-        rows = [item.model_dump(mode="json") for item in records]
-        if any(set(row) != set(base.model_fields) for row in rows):
-            raise ConfigurationError("input must contain only the declared fields")
-        account = input_account(rows, account)
-        if sum(len(str(r).encode()) for r in rows) > self.max_bytes:
-            raise BudgetExceeded("input limit")
-
-        def identity(item, row):
-            sources = [
-                (v.source_id, v.version, v.start, v.end)
-                for v in (getattr(item, k) for k in base.model_fields)
-                if isinstance(v, Citation)
-            ]
-            return [row.get("id"), row.get("version"), [account] if account else [], sources]
-
-        inputs = [(row, identity(item, row), None) for item, row in zip(records, rows, strict=True)]
-        groups = self._generate(plan, inputs)
-        entries = []
-        for (row, identity, _), extensions in zip(inputs, groups, strict=True):
-            extra = extensions[0]
-            if row.keys() & extra.keys():
-                raise InvalidResponse("conflicting replacements")
-            entries.append(({**row, **extra}, identity, row))
-        return self._assemble(plan, entries, sources, citation_resolver)

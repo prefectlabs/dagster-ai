@@ -11,6 +11,8 @@ from customer_intelligence.models import Commitment
 from customer_intelligence.runner import run
 from customer_intelligence.sources import calls, messages
 
+from dagster_ai import Unresolved
+
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
@@ -74,9 +76,44 @@ def test_resolution(isolated, message, status):
     items = ai.extract(calls("acme", storage.DEFAULT), Commitment)
     updates = messages("acme", dict(message=message))
     tracked = pipeline.track(ai, items, updates)
-    assert tracked[-1].status == status
-    assert bool(tracked[-1].update) == (status != "uncertain")
+    assert [row.evidence for row in tracked] == [item.evidence for item in items]
+    assert [row.status for row in tracked] == ["open", "proposed", status]
+    if status == "uncertain":
+        assert tracked[-1].update is None
+    else:
+        assert tracked[-1].update.verify(updates[0])
     assert [x.owner for x in pipeline.select(tracked, "friday")] == ["Priya"]
+
+
+def test_revised_message_rechecks_status_and_updates_citation(isolated):
+    ai = pipeline.client().for_partition("acme")
+    items = ai.extract(calls("acme", storage.DEFAULT), Commitment)
+    update = messages("acme", dict(message="sent"))[0]
+    revised = update.model_copy(update={"version": "2"})
+    prior = pipeline.track(ai, items, [update])
+    calls_before = ai.stats.calls
+    assert pipeline.track(ai, items, [update]) == prior
+    assert ai.stats.calls == calls_before
+    current = pipeline.track(ai, items, [revised])
+    assert ai.stats.calls == calls_before + 2
+    assert current[-1].update.verify(revised)
+    assert not current[-1].update.verify(update)
+
+
+def test_missing_support_blocks_completion(isolated):
+    ai = pipeline.client().for_partition("acme")
+    items = ai.extract(calls("acme", storage.DEFAULT), Commitment)
+    updates = messages("acme", dict(message="sent"))
+    with pytest.raises(Unresolved, match="absent"):
+        pipeline.support(items[0], "completed", updates)
+
+
+def test_ambiguous_support_blocks_completion(isolated):
+    ai = pipeline.client().for_partition("acme")
+    items = ai.extract(calls("acme", storage.DEFAULT), Commitment)
+    update = messages("acme", dict(message="sent"))[0]
+    with pytest.raises(Unresolved, match="ambiguous"):
+        pipeline.track(ai, items, [update, update.model_copy(update={"id": "another"})])
 
 
 def test_cross_account_or_early(isolated):

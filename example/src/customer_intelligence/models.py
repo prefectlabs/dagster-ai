@@ -16,9 +16,7 @@ class Commitment(BaseModel):
 
 
 class TrackedCommitment(Commitment):
-    status: Literal["proposed", "open", "completed", "withdrawn", "uncertain"] = Field(
-        description="Start open. Resolve against later account messages. Conflicts are uncertain."
-    )
+    status: Literal["proposed", "open", "completed", "withdrawn", "uncertain"]
     update: Citation | None
 
 
@@ -30,28 +28,11 @@ class Candidate(BaseModel):
 
 
 class Reviewed(Candidate):
-    accepted: bool | None = Field(description="Did this owner agree to this task?")
-    team: Literal["security", "billing", "other"] = Field(
-        description="Which team handles the task?"
-    )
-    topics: list[Literal["security", "pricing", "deadline"]] = Field(
-        description="Which topics does the task mention?"
-    )
+    accepted: bool | None
+    team: Literal["security", "billing", "other"]
+    topics: list[Literal["security", "pricing", "deadline"]]
 
 
-CRM = dict(
-    decision_model="fixture:decisions-v1",
-    field_models={
-        "Reviewed.accepted": "fixture:jev-acceptance-v1",
-        "Reviewed.team": "fixture:local-routing-v3",
-        "Reviewed.topics": "fixture:jev-topics-v2",
-    },
-    field_inputs={
-        "Reviewed.accepted": ["owner", "task", "evidence"],
-        "Reviewed.team": ["task"],
-        "Reviewed.topics": ["task"],
-    },
-)
 candidate = Candidate(
     id="t17",
     owner="Priya",
@@ -61,10 +42,28 @@ candidate = Candidate(
 
 
 def crm():
-    ai = AI(**CRM)
-    review = ai.enrich(candidate, Reviewed)
+    ai = AI(decision_model="fixture:decisions-v1")
+    review = Reviewed(
+        **candidate.model_dump(),
+        accepted=ai.decide(
+            candidate.model_dump(include={"owner", "task", "evidence"}),
+            question="Did this owner agree to this task?",
+            nullable=True,
+            model="fixture:jev-acceptance-v1",
+        ),
+        team=ai.classify(
+            candidate.task,
+            choices=["security", "billing", "other"],
+            model="fixture:local-routing-v3",
+        ),
+        topics=ai.label(
+            candidate.task,
+            labels=["security", "pricing", "deadline"],
+            model="fixture:jev-topics-v2",
+        ),
+    )
     assert review.accepted and review.team == "security" and review.topics == ["security"]
     assert (
         ai.stats.calls == 3 and ai.stats.generations == 0 and sum(ai.stats.judgments.values()) == 5
     )
-    return ai.plan(Reviewed, Candidate), review, ai.stats
+    return review, ai.stats

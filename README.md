@@ -81,7 +81,7 @@ Every operation works in a notebook or Python asset. The [Component catalog](COM
 | Family | Operations |
 | --- | --- |
 | Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx) |
-| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`enrich`](docs/start/decisions.mdx), [`summarize`](docs/functions/summarize.mdx), [`redact`](docs/functions/redact.mdx) |
+| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`summarize`](docs/functions/summarize.mdx), [`redact`](docs/functions/redact.mdx) |
 | Prompts and generation | [`prompt`](docs/functions/prompt.mdx), [`generate`](docs/functions/generate.mdx) |
 | Search | [`embed`](docs/modeling/embeddings.mdx), [`rerank`](docs/functions/rerank.mdx) |
 | Predictions | [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx) |
@@ -89,7 +89,7 @@ Every operation works in a notebook or Python asset. The [Component catalog](COM
 
 A change in instructions or model can often use the same operation. Use `cast` for one predicted price and `estimate` when your next step needs a median and the 10th and 90th percentiles. The [document search recipe](docs/functions/retrieval.mdx) shows how to combine `embed` with the local Python helpers `chunk`, `retrieve` and `pack`.
 
-The [operation guide](docs/functions/overview.mdx) compares return types and model requirements. For runnable examples, try [generating a test set](example/synthetic_tickets.py), [writing a typed incident brief](example/incident_brief.py), or [tracking customer follow-ups](docs/start/demo.mdx).
+The [operation guide](docs/functions/overview.mdx) compares return types and model requirements. For runnable examples, try [adding columns to a pandas DataFrame](docs/recipes/dataframes.mdx), [generating a test set](example/synthetic_tickets.py), [writing a typed incident brief](example/incident_brief.py), or [tracking customer follow-ups](docs/start/demo.mdx).
 
 ## Configure models
 

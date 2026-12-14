@@ -8,7 +8,6 @@ from .components.cast import CastComponent
 from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
-from .components.enrich import EnrichComponent
 from .components.generate import GenerateComponent
 from .components.label import LabelComponent
 from .components.prompt import PromptComponent
@@ -52,7 +51,6 @@ cast = AI.cast
 classify = AI.classify
 decide = AI.decide
 embed = AI.embed
-enrich = AI.enrich
 extract = AI.extract
 generate = AI.generate
 label = AI.label
@@ -118,7 +116,6 @@ __all__ = [
     "Jev",
     "StructuredGenerator",
     "extract",
-    "enrich",
     "decide",
     "classify",
     "label",
@@ -126,7 +123,6 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
-    "EnrichComponent",
     "GenerateComponent",
     "PromptComponent",
     "CastComponent",

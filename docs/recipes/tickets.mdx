@@ -5,41 +5,43 @@ icon: "tags"
 description: "Route each ticket to one team and tag every topic it mentions."
 ---
 
-“Does pricing include a security review?” belongs in both topic reports, but only one team should own the reply. Add both columns with [`ai.enrich()`](/start/decisions).
+“Does pricing include a security review?” belongs in both topic reports, but only one team should own the reply. Use [classify](/functions/classify) for the one owner and [label](/functions/label) for every matching topic.
 
-Use a `Literal` for the team to require exactly one choice and a list of literals for the topics to allow any subset. The ticket ID stays on each row for joining back to the support system. Only the subject goes to the decision models.
+Both [mapped operations](/modeling/collections) read only the subjects and return results in ticket order. Pair each ticket with its answers using `zip(..., strict=True)`, which raises if the lengths differ. Constructing a `Triage` validates the combined record, including the original ID that stayed local.
 
-```python {10,13}
+```python {23,26,28}
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from dagster_ai import AI
+
+Team = Literal["security", "billing", "other"]
+Topic = Literal["pricing", "security"]
 
 class Ticket(BaseModel):
     id: int
     subject: str
 
 class Triage(Ticket):
-    team: Literal["security", "billing", "other"] = Field(
-        description="Which team owns this ticket?"
-    )
-    topics: list[Literal["pricing", "security"]] = Field(
-        description="Which topics apply?"
-    )
+    team: Team
+    topics: list[Topic]
 
-ai = AI(
-    decision_model="fixture:decisions-v1",
-    field_models={"Triage.team": "fixture:local-routing-v3"},
-    field_inputs={
-        "Triage.team": ["subject"],
-        "Triage.topics": ["subject"],
-    },
-)
+ai = AI(decision_model="fixture:decisions-v1")
 tickets = [
     Ticket(id=1, subject="Security review pricing"),
     Ticket(id=2, subject="Billing history"),
 ]
+subjects = [ticket.subject for ticket in tickets]
 
-for row in ai.enrich.map(tickets, Triage):
+teams = ai.classify.map(
+    subjects, choices=Team, model="fixture:local-routing-v3"
+)
+tags = ai.label.map(subjects, labels=Topic)
+rows = [
+    Triage(**ticket.model_dump(), team=team, topics=topics)
+    for ticket, team, topics in zip(tickets, teams, tags, strict=True)
+]
+
+for row in rows:
     print(row.id, row.team, row.topics)
 
 print("Generations:", ai.stats.generations)
@@ -72,4 +74,4 @@ classify calls 2
 
 ## Change the routing policy
 
-You can [replace the team classifier](/modeling/routing) without redoing the topic decisions. Adding another topic changes the list of choices, so the topic model needs to evaluate the tickets again.
+With [cached responses](/operations/cache), changing the `model` on `classify.map` lets the topic decisions reuse their previous answers. Adding another topic changes the list of choices, so the topic model needs to evaluate the tickets again.

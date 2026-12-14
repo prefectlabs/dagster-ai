@@ -33,13 +33,12 @@ When your pipeline already knows which answers it accepts, choose the operation 
 
 ## Transformations
 
-The number of output rows often settles the choice. `cast` gives you one value per input, even when that value is a whole record. `extract` gives you one row per match. `enrich` keeps every existing row and adds fields to it.
+The number of output rows often settles the choice. `cast` gives you one value per input, even when that value is a whole record. `extract` gives you one row per match. For existing rows, [map an operation over a column](/recipes/dataframes) and assign the results.
 
 | Operation | Example | Returns |
 | --- | --- | --- |
 | [`cast`](/functions/cast) | Read an invoice total as a number | `T` |
 | [`extract`](/modeling/fields) | Find all the line items | `list[T]` |
-| [`enrich`](/start/decisions) | Add an expense category to each item | `T` |
 | [`summarize`](/functions/summarize) | Condense each vendor note | `str` |
 | [`redact`](/functions/redact) | Mask contact details in a copy | `str` or `Source` |
 

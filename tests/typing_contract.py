@@ -3,9 +3,9 @@
 from typing import assert_type
 
 import dagster as dg
-from customer_intelligence.models import Candidate, Reviewed
+from customer_intelligence.models import Candidate
 
-from dagster_ai import AI, Source, Vector, classify, decide, enrich, label
+from dagster_ai import AI, Source, Vector, classify, decide, label
 from dagster_ai.operations import operation
 
 
@@ -32,21 +32,18 @@ def verify_asset_decorator() -> None:
     assert_type(topics, dg.AssetsDefinition)
 
 
-def verify(ai: AI, candidate: Candidate, source: Source) -> None:
+def verify(ai: AI, source: Source) -> None:
     assert_type(ai.decide("one", question="ok?"), bool)
     assert_type(ai.decide.map([source], question="ok?"), list[bool])
     assert_type(ai.classify("one", choices=["a", "b"]), str)
     assert_type(ai.classify.map(["one"], choices=["a", "b"]), list[str])
     assert_type(ai.label("one", labels=["a"]), list[str])
     assert_type(ai.label.map(["one"], labels=["a"]), list[list[str]])
-    assert_type(ai.enrich(candidate, Reviewed), Reviewed)
-    assert_type(ai.enrich.map([candidate], Reviewed), list[Reviewed])
     assert_type(ai.embed(source), Vector)
     assert_type(ai.embed.map([source]), list[Vector])
     assert_type(label("x", labels=["a"]), list[str])
     assert_type(classify("x", choices=["a"]), str)
     assert_type(decide.map(["x"], question="?"), list[bool])
-    assert_type(enrich.map([candidate], Reviewed), list[Reviewed])
 
 
 def verify_operations(ai: AI, source: Source) -> None:

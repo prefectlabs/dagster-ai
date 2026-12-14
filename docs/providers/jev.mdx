@@ -41,17 +41,14 @@ Passing `bool` to [classify](/functions/classify#boolean-classification) asks th
 
 Use `field_models` to send individual decisions to another model. Each model must appear in `allowed_models`, including a local classifier. The [plan](/modeling/routing#inspecting-inputs) shows which questions go to Jev before you send any data.
 
-Here Jev evaluates the Boolean field. The local classifier gets the category decision. Both can use only the text field as input.
+Here Jev evaluates the Boolean field. The local classifier gets the category decision. This [cast](/functions/cast) has only decision fields, so both models use the source text directly.
 
-```python {19,20,29}
+```python {16,17,26}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
 
-class Message(BaseModel):
-    text: str
-
-class Classified(Message):
+class Classified(BaseModel):
     urgent: bool = Field(
         description="Does this require immediate action?"
     )
@@ -72,7 +69,7 @@ ai = AI(
     allowed_models=[jev, local],
 )
 
-for step in ai.plan(Classified, Message):
+for step in ai.plan(Classified, casting=True):
     print(step["field"], step["model"])
 ```
 

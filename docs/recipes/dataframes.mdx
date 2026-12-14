@@ -1,0 +1,98 @@
+---
+title: "Add columns to a DataFrame"
+sidebarTitle: "Pandas DataFrames"
+icon: "table"
+description: "Classify each expense, then use its new category and memo to make a second decision."
+---
+
+Give [`classify.map`](/functions/classify) the column that describes each expense. It returns one choice per item, in input order. Pandas can assign that list directly to a new column, even when the index contains expense IDs in no particular order.
+
+These examples use pandas and a local fixture. Install pandas separately if your project doesn't already use it.
+
+## One column
+
+Suppose a Dagster asset receives a DataFrame called `df`. Only the item description needs to go to the classifier. The submitted category stays on the frame so you can compare it with the prediction.
+
+`df.assign` returns a new DataFrame. The original still has its two columns, and expense 7 keeps its position between 41 and 11.
+
+```python {13,14}
+import pandas as pd
+from dagster_ai import AI
+
+df = pd.DataFrame(
+    {
+        "item": ["Client dining", "Office supplies", "Train travel"],
+        "submitted": ["dining", "dining", "travel"],
+    },
+    index=[41, 7, 11],
+)
+ai = AI(decision_model="fixture:decisions-v1", max_rows=3, max_requests=3)
+
+reviewed = df.assign(
+    category=ai.classify.map(df["item"], choices=["dining", "office", "travel", "other"])
+)
+
+print(reviewed["category"].to_dict())
+print(reviewed.index[reviewed["category"] != reviewed["submitted"]].tolist())
+```
+
+```text Output
+{41: 'dining', 7: 'office', 11: 'travel'}
+[7]
+```
+
+## Dependent columns
+
+Now suppose a reviewer wants to know whether the memo explains the business purpose of the expense. That question depends on the new category. Pass a callable to `assign` for the second column so pandas waits until it has assigned `category`.
+
+Pandas calls the lambda **once with the entire intermediate frame**. Selecting `category` and `memo` before `to_dict("records")` gives [`decide.map`](/functions/decide) one small dictionary per row. Each decision sees only that row's two values.
+
+```python {22,23,24}
+import pandas as pd
+from dagster_ai import AI
+
+df = pd.DataFrame(
+    {
+        "item": ["Client dining", "Office supplies", "Train travel"],
+        "memo": [
+            "I'll take the client to lunch to discuss renewal.",
+            "Miscellaneous",
+            "I'll visit the factory for the audit.",
+        ],
+    },
+    index=[41, 7, 11],
+)
+original = df.copy()
+ai = AI(
+    decision_model="fixture:decisions-v1", max_rows=3, max_requests=6,
+    field_inputs={"decide": ["category", "memo"]},
+)
+
+reviewed = df.assign(
+    category=ai.classify.map(df["item"], choices=["dining", "office", "travel", "other"]),
+    justified=lambda frame: ai.decide.map(
+        frame[["category", "memo"]].to_dict("records"),
+        question="Does the memo explain a business purpose for this category?",
+    ),
+)
+
+pd.testing.assert_frame_equal(df, original)
+pd.testing.assert_frame_equal(reviewed[df.columns], original)
+print(reviewed["category"].to_dict())
+print(reviewed["justified"].to_dict())
+```
+
+```text Output
+{41: 'dining', 7: 'office', 11: 'travel'}
+{41: True, 7: False, 11: True}
+```
+
+The fixture matches category names and answers yes to memos containing `I'll`. It lets you check row alignment offline. Evaluate the question with a [decision model](/providers/decisions) and reviewed examples before using it to flag real expenses.
+
+## Bounded batches
+
+For warehouse data, filter to a partition, select the columns you need and read a bounded batch into pandas. Keep a stable expense ID so you can write results back by key. Both `to_dict("records")` and [`.map()`](/modeling/collections) build lists in memory.
+
+Here `max_rows=3` limits each map. The two maps share the client's [request budget](/operations/costs) of six calls. The client checks each map separately, so the first can finish before the second exceeds the remaining budget. Allow for retries and fallbacks when you size the batch.
+
+The projection chooses what you send. `field_inputs` limits what the decision may receive and rejects unexpected keys. For an external decision model, approve the record fields and configure [provider access](/operations/privacy#provider-access).

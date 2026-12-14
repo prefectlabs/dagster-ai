@@ -177,7 +177,7 @@ def test_guard_blocks_before_dispatch(recording, dispatch):
     assert "a@example.org" not in str(exc.value)
 
 
-def test_enrichment_checks_only_the_authorized_projection(recording):
+def test_decision_checks_only_the_supplied_projection(recording):
     ai, calls, _ = recording
 
     class Detail(BaseModel):
@@ -192,9 +192,10 @@ def test_enrichment_checks_only_the_authorized_projection(recording):
 
     ticket = Ticket(assigned=Detail(email="a@example.org"), subject="billing")
     with pytest.raises(SensitiveDataError):
-        ai.enrich(ticket, Reviewed)
+        ai.decide(ticket, question="Resolved?")
     assert not calls
-    row = ai.enrich(ticket, Reviewed, field_inputs={"Reviewed.done": ["subject"]})
+    done = ai.decide(ticket.model_dump(include={"subject"}), question="Resolved?")
+    row = Reviewed(**ticket.model_dump(), done=done)
     assert row.done and row.assigned == ticket.assigned
     assert calls[0].state == {"subject": "billing"}
 

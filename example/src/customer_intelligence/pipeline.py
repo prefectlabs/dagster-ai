@@ -3,7 +3,7 @@ from pathlib import Path
 
 import dagster as dg
 
-from dagster_ai import AI, Source, Unresolved, Vector, chunk, report
+from dagster_ai import AI, BudgetExceeded, DecisionInput, Source, Unresolved, Vector, chunk, report
 
 from . import defs
 from .models import Commitment, TrackedCommitment
@@ -43,17 +43,18 @@ def follow_ups(context, transcripts: list[Source], ai: DemoAI) -> list[Commitmen
     return rows
 
 
-def support(path, row, context):
-    if row["status"] not in {"completed", "withdrawn"}:
+def support(item, status, updates):
+    if status not in {"completed", "withdrawn"}:
         return None
-    verb = "sent" if row["status"] == "completed" else "withdraw"
+    verb = "sent" if status == "completed" else "withdraw"
     matches = [
         s
-        for s in context
-        if s.text.startswith(row["owner"] + ":")
+        for s in updates
+        if item.owner
+        and s.text.startswith(item.owner + ":")
         and verb in s.text
         and any(
-            word in s.text and word in row["task"] for word in ("pricing", "security", "migration")
+            word in s.text and word in item.task for word in ("pricing", "security", "migration")
         )
     ]
     if len(matches) != 1:
@@ -62,24 +63,50 @@ def support(path, row, context):
 
 
 def track(ai, items, updates):
-    if any(
-        u.account != c.evidence.account or u.timestamp <= c.evidence.timestamp
-        for u in updates
-        for c in items
+    if len(updates) > ai.max_rows or len(items) > ai.max_rows:
+        raise BudgetExceeded("row limit")
+    if len({u.id for u in updates}) != len(updates):
+        raise ValueError("duplicate updates")
+    accounts = {c.evidence.account for c in items} | {u.account for u in updates}
+    if len(accounts) > 1 or (ai.account and accounts - {ai.account}):
+        raise ValueError("cross-account evidence")
+    if (
+        items
+        and updates
+        and min(u.timestamp for u in updates) <= max(c.evidence.timestamp for c in items)
     ):
-        raise ValueError("cross-account or non-subsequent evidence")
-    accepted = [c for c in items if c.accepted is True]
-    resolved = iter(
-        ai.enrich.map(accepted, TrackedCommitment, context=updates, citation_resolver=support)
-    )
-    return [
-        next(resolved)
-        if c.accepted is True
-        else TrackedCommitment(
-            **c.model_dump(), status="proposed" if c.accepted is False else "uncertain", update=None
+        raise ValueError("non-subsequent evidence")
+
+    context = [{"text": u.text} for u in updates]
+    versions = json.dumps([(u.id, u.version) for u in updates])
+    decisions = [
+        DecisionInput(
+            identity=json.dumps(
+                [c.evidence.account, c.evidence.source_id, c.evidence.start, c.evidence.end]
+            ),
+            revision=f"{c.evidence.version}:{versions}",
+            field="TrackedCommitment.status",
+            question="Start open. Resolve against later account messages. Conflicts are uncertain.",
+            evidence={"owner": c.owner, "task": c.task, "context": context},
         )
         for c in items
+        if c.accepted is True
     ]
+    statuses = iter(
+        ai.classify.map(decisions, choices=["open", "completed", "withdrawn", "uncertain"])
+    )
+    tracked = []
+    for item in items:
+        if item.accepted is True:
+            status = next(statuses)
+        else:
+            status = "proposed" if item.accepted is False else "uncertain"
+        tracked.append(
+            TrackedCommitment(
+                **item.model_dump(), status=status, update=support(item, status, updates)
+            )
+        )
+    return tracked
 
 
 @dg.asset(partitions_def=accounts)

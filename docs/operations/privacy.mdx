@@ -12,7 +12,7 @@ If an asset should contain only redacted text, [mask sensitive values](/function
 
 For decision fields, `field_inputs` controls which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. Use [`plan`](/modeling/routing#inspecting-inputs) to inspect these inputs before sending data.
 
-The LLM receives the full source for extraction and the full base record for enrichment. If it may see only selected fields, construct a smaller record first.
+The extraction LLM receives the full source. For [decisions on existing records](/recipes/dataframes), select the fields each operation needs before you call it.
 
 Set `require_redaction=True` to reject known patterns and configured private terms in requests and replies. Optional [redaction models](/recipes/private-notes) run locally on text with those patterns and terms already masked. The request guard checks the rules independently and won’t rerun either model.
 

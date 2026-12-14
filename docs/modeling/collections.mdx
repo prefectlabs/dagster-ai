@@ -61,6 +61,8 @@ print(topics)
 [['pricing', 'deadline'], []]
 ```
 
+For a [pandas DataFrame](/recipes/dataframes), pass a column to `.map()` and assign the returned list by position. For [typed records](/recipes/tickets), pair each input with its results using `zip(..., strict=True)`.
+
 Only the data changes between calls. The labels, instructions and model settings apply to every item. For a [different question or model per row](/functions/decide#different-questions), use `ai.decide.map` with `DecisionInput` objects.
 
 <Note>
@@ -80,7 +82,7 @@ An input can itself be a collection. To forecast demand at one warehouse, pass i
 
 For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply the inputs as `context=`. For example, `ai.prompt.map("Write a title", context=reports)` keeps the instruction fixed and returns one title per report.
 
-Some operations take a specific kind of input. [`parse`](/functions/parse) takes one PDF, [`embed`](/modeling/embeddings) takes one text or chunk, and [`enrich`](/start/decisions) takes one record. Use `.map()` for several of these. Every record in `enrich.map` sees the same [extra context](/start/decisions#shared-context), so group records by account before supplying private correspondence.
+[`parse`](/functions/parse) takes one PDF and [`embed`](/modeling/embeddings) takes one text or chunk. Use `.map()` for several of these.
 
 ## Grouped extraction
 
@@ -125,7 +127,7 @@ Mapping adds one outer list to the operation’s return type. In the table, `T` 
 
 | Operation | One call | With `.map()` |
 | --- | --- | --- |
-| `classify`, `cast`, `enrich` | `T` | `list[T]` |
+| `classify`, `cast` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
 | `score` | `float` | `list[float]` |
 | `label`, `extract`, `generate`, `rerank` | `list[T]` | `list[list[T]]` |

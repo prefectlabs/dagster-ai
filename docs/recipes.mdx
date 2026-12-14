@@ -10,7 +10,8 @@ mode: center
 
 | Recipe | Operations |
 | --- | --- |
-| [Assign one owner and tag every relevant topic](/recipes/tickets) | `enrich` with `classify` and `label` |
+| [Add columns to a pandas DataFrame](/recipes/dataframes) | `classify.map` → `decide.map` |
+| [Assign one owner and tag every relevant topic](/recipes/tickets) | `classify.map` and `label.map` |
 | [Send uncertain predictions to a human reviewer](/recipes/human-review) | `classify` with a confidence cutoff |
 | [Use different models for two fields](/providers/jev) | `decide` with Jev, `classify` locally |
 | [Generate test inputs for a classifier](/recipes/tickets#synthetic-inputs) | `generate` → `classify` |
@@ -20,8 +21,7 @@ mode: center
 | Recipe | Operations |
 | --- | --- |
 | [Total charges for each receipt](/modeling/collections#grouped-extraction) | `extract.map` |
-| [Assign a team to each task in a transcript](/start/decisions#enrich-extracted-records) | `extract` → `enrich` |
-| [Update records when new evidence arrives](/recipes/status) | `enrich` with shared context |
+| [Update records when new evidence arrives](/recipes/status) | `classify.map` and `Source.cite` |
 | [Find the exact wording in a PDF](/functions/parse#use-the-text) | `parse` → `locate` |
 | [Trace a revised contract term to its source](/recipes/contracts) | `Source.cite` |
 | [Mask private details before indexing text](/recipes/private-notes) | `redact` with a local model |
@@ -41,5 +41,5 @@ mode: center
 | --- | --- |
 | [Extract records one partition at a time](/dagster/component) | `extract` with account partitions |
 | [Catch a bad prediction before publishing](/start/demo#the-incorrect-reminder) | `decide` with a blocking asset check |
-| [Recompute only what changed](/start/demo) | `extract` and `enrich` in separate assets |
+| [Recompute only what changed](/start/demo) | `extract` and `classify.map` in separate assets |
 | [Give an agent access to approved results](/recipes/agent) | Asset checks and run history |

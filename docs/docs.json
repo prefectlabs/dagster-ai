@@ -59,7 +59,6 @@
             "pages": [
               "functions/cast",
               "modeling/fields",
-              "start/decisions",
               "functions/summarize",
               "functions/redact"
             ],
@@ -146,6 +145,7 @@
             "group": "Decisions",
             "icon": "check-double",
             "pages": [
+              "recipes/dataframes",
               "recipes/tickets",
               "recipes/human-review",
               "providers/jev"

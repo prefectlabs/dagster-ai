@@ -26,35 +26,6 @@ export const Cast = () => (
   </div>
 );
 
-export const Enrich = () => (
-  <div className="ai-figure">
-    <svg viewBox="0 0 460 164" role="img"
-      aria-label="The original rows stay in order. A new language column adds English next to Hello, French next to Bonjour and Spanish next to Hola.">
-      <g transform="translate(40 10)">
-        <rect className="sheet" width="208" height="144" rx="10" />
-        <g className="reveal">
-          <rect className="result" x="214" width="166" height="144" rx="10" />
-          <path d="M230 19 h12 m-6 -6 v12" className="route" />
-          <text x="251" y="25" className="accent">Language</text>
-        </g>
-        <path className="rule" d="M60 0 V144 M0 36 H208 M0 72 H208 M0 108 H208" />
-        <text className="heading" x="20" y="25">ID</text>
-        <text className="heading" x="80" y="25">Text</text>
-        {[["Hello","English"], ["Bonjour","French"], ["Hola","Spanish"]].map(([text, language], i) => (
-          <g key={text} transform={`translate(0 ${i * 36 + 60})`}>
-            <text x="20" fill="var(--quiet)">{i+1}</text>
-            <text x="80">{text}</text>
-            <g className="reveal" style={{"--delay": `${0.2 + i*0.15}s`}}>
-              {i > 0 && <path className="rule" d="M214 -24 H380" />}
-              <text x="251" fill="var(--accent)">{language}</text>
-            </g>
-          </g>
-        ))}
-      </g>
-    </svg>
-  </div>
-);
-
 export const Cities = ({ generate = false }) => (
   <div className="ai-figure">
     <svg viewBox="0 0 460 162" role="img" aria-label={generate

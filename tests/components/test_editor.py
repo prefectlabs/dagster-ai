@@ -75,7 +75,7 @@ def test_saved_catalog_and_edited_labels(editor):
     for component in COMPONENTS:
         save(component)
     keys = {c.example["asset_key"] for c in COMPONENTS}
-    assert len(keys) == 12
+    assert len(keys) == 11
     assert get_app_managed_component_ids(instance.defs_state_storage, LOCATION) == keys
     assets = list(load().assets)
     assert {d.key.to_user_string() for d in assets} == keys
@@ -89,15 +89,19 @@ def test_saved_catalog_and_edited_labels(editor):
     settings = dict(
         resources={"ai": catalog.client(), "inbox_io": catalog.Inbox()}, instance=instance
     )
-    first = dg.materialize([*upstream, *assets, catalog.search_index], **settings)
+    downstream = [catalog.assigned_promises, catalog.search_index]
+    first = dg.materialize([*upstream, *assets, *downstream], **settings)
     assert first.success
     assert first.output_for_node("ticket_topics")[1]["topics"] == ["pricing", "security"]
-    assert first.output_for_node("assigned_promises")[0].team == "security"
+    promise = first.output_for_node("promises")[0]
+    assigned = first.output_for_node("assigned_promises")[0]
+    assert assigned.team == "security"
+    assert assigned.model_dump(exclude={"team"}) == promise.model_dump()
     assert "billing history" in catalog.search("past invoices")[0]
 
     save(LabelComponent, labels=["billing", "security"])
     refreshed = dg.materialize(
-        [*upstream, *load().assets, catalog.search_index],
+        [*upstream, *load().assets, *downstream],
         selection=["ticket_topics", "search_index"],
         **settings,
     )
