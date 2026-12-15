@@ -12,7 +12,7 @@ Use `ai.locate` when the next step needs to **point to the answer**. A contract 
 
 Give the operation the source and a description of what to find. The local example matches literal text. Each citation includes the positions you can use to slice the original string.
 
-```python {6}
+```python Find exact spans for payment terms {6}
 from dagster_ai import AI, Source
 
 ai = AI(models=["fixture:specialists-v1"])
@@ -46,7 +46,7 @@ For text, Dagster AI checks each quote against the source at the supplied offset
 
 If you work with both kinds of data, put both IDs on one client. A call with text skips Jev and uses Decider. A call with an `Image` uses Jev. You can leave out the ID and credentials for a format you never use.
 
-```python {4,5}
+```python Configure a span location model {4,5}
 from dagster_ai import AI
 
 models = [

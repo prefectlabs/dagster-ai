@@ -19,7 +19,7 @@ If you store predictions separately or reorder the records, join them by ID and 
 
 Each ticket has one owner and zero or more topics. [`classify`](/functions/classify) chooses the owner and [`label`](/functions/label) returns all applicable topics. Both operations can use the subject alone.
 
-```python {23,24,26}
+```python Extract the owner and topics for each ticket {23,24,26}
 from typing import Literal
 from pydantic import BaseModel
 from dagster_ai import AI

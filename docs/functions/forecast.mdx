@@ -12,7 +12,7 @@ A warehouse records the number of orders every day. To schedule staff for Monday
 
 A useful first forecast repeats the last complete week. Register `SeasonalNaive` under the name `"weekly"` and set its period to seven observations. This runs locally with no credentials, training or model downloads.
 
-```python {10}
+```python Forecast weekly orders {10}
 from dagster_ai import AI, SeasonalNaive
 
 class DemandAI(AI):

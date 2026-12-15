@@ -27,7 +27,7 @@ Choose a model by what it can return. Here are starting points for common tasks.
 
 For a single operation, pass `model=`. For several, give the client an ordered list. These local models let you see which one ran without sending any data.
 
-```python {6,7}
+```python Route tasks to different models {6,7}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:tickets-v1", "fixture:decisions-v1"])
@@ -78,7 +78,7 @@ Dagster AI checks compatibility during planning and verifies the resolved Pydant
 
 To enable remote inference, set `allow_external=True` and list the exact IDs in `allowed_models`. Once you set the list it also applies to local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it. Creating the client makes no model requests.
 
-```python {8,9,10}
+```python Configure shared generation and decision models {8,9,10}
 from dagster_ai import AI
 
 writer = "openai:gpt-4o-mini"
@@ -96,7 +96,7 @@ ai = AI(
 
 To run those models, install the matching `pydantic-ai-slim` extras and set `OPENAI_API_KEY` and `TYPESAFE_API_KEY` in the Dagster worker environment.
 
-```bash
+```bash inline
 uv add 'pydantic-ai-slim[openai,typesafe]>=2.81,<3'
 ```
 
@@ -108,7 +108,7 @@ For [offline tests](/dagster/testing), use `"test"` for the LLM or embedding mod
 
 Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract`.
 
-```python {8}
+```python Override a model for one call {8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")

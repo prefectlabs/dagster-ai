@@ -13,7 +13,7 @@ A support team can assign **one owner to a conversation** or **one owner to each
 
 With `ai.classify(messages, teams)`, the model sees both messages together. With `ai.classify.map(messages, teams)`, it sees each message separately. Both calls use the same set of teams.
 
-```python {10,11}
+```python Classify one message and label a batch {10,11}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -45,7 +45,7 @@ The second message says “it.” The whole thread tells the model what “it”
 
 You can pass that list straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
 
-```python {6,7}
+```python Label each input independently {6,7}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:decisions-v1"])
@@ -94,7 +94,7 @@ Use `extract.map` when you want to group matches by document. You get a list for
 
 For example, calculating a total per receipt requires knowing which charges belong together. These receipts are [versioned sources](/modeling/sources#source-versions). Each has a unique ID so you can also trace each amount to its quote.
 
-```python {11,12}
+```python Compare combined and grouped extraction {11,12}
 from dagster_ai import AI, Source
 
 ai = AI(llm="fixture:text-v1")

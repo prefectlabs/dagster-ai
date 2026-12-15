@@ -3,7 +3,6 @@ title: "How operations work"
 sidebarTitle: "The basics"
 description: "Choose a task, give it data and use the result in your next step."
 icon: "puzzle-piece"
-mode: center
 ---
 
 An **AI operation** is a Python function with one job. If a support ticket needs an owner, `classify` picks a team from the choices you give it. Your pipeline decides what to do with that choice.
@@ -26,7 +25,7 @@ Operations are **atomic**. Each call describes one task and returns its result. 
 
 This example uses a [local model](/start/install) that recognizes a few keywords. You can run it without an API key.
 
-```python {7}
+```python Route a support ticket {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -48,7 +47,7 @@ One operation can make several model requests. For example, extracting a record 
 
 Operations are **composable** because they return ordinary Python values. [Redact](/functions/redact) returns a string. You can give that string to two other operations, then use plain Python to assemble the row you want to store.
 
-```python {6,7,8}
+```python Redact and classify a ticket {6,7,8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")

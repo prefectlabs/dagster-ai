@@ -12,7 +12,7 @@ For example, a ticket router might try two models before returning one answer. T
 
 Read `ai.trace` to see the attempts made by the current `AI` client. Here the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
 
-```python {8,9,13}
+```python Read the trace of a classification {8,9,13}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -45,7 +45,7 @@ If a container exits and its disk disappears, the totals and references remain i
 
 Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
 
-```python {14,19,20}
+```python Read provenance from a materialization {14,19,20}
 from tempfile import TemporaryDirectory
 import dagster as dg
 from dagster_ai import AI

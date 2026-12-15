@@ -19,7 +19,7 @@ Wrap the document in a [`Source`](/modeling/sources) with a stable ID and versio
 
 Here each speaker turn occupies one line. Searching for “migration” returns the speaker’s name and the suggestion in the same passage.
 
-```python {10,12,15}
+```python Find and cite a speaker’s exact words {10,12,15}
 from dagster_ai import AI, Source, chunk, retrieve
 
 ai = AI(embedding_model="fixture:hash-v1")

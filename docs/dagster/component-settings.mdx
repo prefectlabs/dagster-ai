@@ -24,7 +24,7 @@ For structured results, map names to Pydantic models in `SCHEMAS` in `dagster_ai
 
 This registry lets [Extract](#extract) return a `Commitment` for each task in a transcript.
 
-```python
+```python dagster_ai_registry.py
 from pydantic import BaseModel
 from dagster_ai import Citation
 
@@ -45,7 +45,7 @@ Set `partitions` to a name in the same module’s `PARTITIONS` mapping to [scope
 
 Choose `str`, `int`, `float`, `bool`, `list[str]`, `list[int]` or `list[float]` as the result type. You can also name a Pydantic model in your project’s `SCHEMAS` registry. The resulting column holds a dictionary for each record.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.CastComponent
 attributes:
   asset_key: survey_amounts
@@ -61,7 +61,7 @@ attributes:
 
 An unresolved answer fails the asset by default. Enable `nullable` to write null instead. Set `fallback` to try another decision model after a transient error and `retry_uncertain` to include [uncertain answers](/providers/decisions).
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.ClassifyComponent
 attributes:
   asset_key: assigned_tickets
@@ -83,7 +83,7 @@ attributes:
 
 Set `question` to the same yes-or-no question for every row. Use `threshold` to set the probability required to accept either answer and `probability_column` to retain the probability of yes.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.DecideComponent
 attributes:
   asset_key: agreements
@@ -101,7 +101,7 @@ attributes:
 
 Set `embedding_model` on the [shared resource](/dagster/catalog#configure-the-models) to configure both sides of a search. If you override `model_id` on Embed, pass that same ID as `model` to `ai.embed(query, input_type="query", model=...)`. Matching dimensions alone cannot establish compatibility.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.EmbedComponent
 attributes:
   asset_key: searchable_tickets
@@ -116,7 +116,7 @@ attributes:
 
 Set `output_type` to the [registered record type](#record-types-and-partitions) of one match. Use `instructions` to describe which matches to include. For account-specific sources, see [partitioned extraction](/dagster/component).
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.ExtractComponent
 attributes:
   asset_key: promises
@@ -131,7 +131,7 @@ attributes:
 
 Set `n` to the required count and `instructions` to describe the examples. `result_type` defaults to `str`. The asset records `ai/synthetic` in its metadata and fails if the model returns the wrong number of examples.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.GenerateComponent
 attributes:
   asset_key: sample_questions
@@ -146,7 +146,7 @@ A **decision model** checks each option independently. [Label](/functions/label)
 
 List the allowed values in `labels` in the order you want them returned. The `threshold` applies to each label. An [unresolved label](/functions/label#uncertain-labels) leaves the entire set unresolved and fails the asset.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.LabelComponent
 attributes:
   asset_key: ticket_topics
@@ -165,7 +165,7 @@ attributes:
 
 Put the instruction in `prompt`. Each row supplies separate context from `input_column`, so the prompt stays literal and needs no template variables. The optional `result_type` accepts the same types as [Cast](#cast).
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.PromptComponent
 attributes:
   asset_key: incident_notices
@@ -181,7 +181,7 @@ attributes:
 
 For a second pass, `detector` selects a local span detector and `question` describes which lines a local **decision model** should mask. Uncertain lines are masked too. If raw inputs must stay out of storage, [redact at ingestion](/functions/redact#redaction-at-ingestion).
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.RedactComponent
 attributes:
   asset_key: tickets
@@ -198,7 +198,7 @@ attributes:
 
 Set `confidence_column` to keep confidence separate from the rating. With `min_confidence` set, a low or missing confidence leaves the rating unresolved. Enable `nullable` to write null in that case. Choose a decision model that supports scoring.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.ScoreComponent
 attributes:
   asset_key: incident_severity
@@ -218,7 +218,7 @@ attributes:
 
 Each input produces a separate summary. For a single summary across multiple rows, pass the collection to [`ai.summarize`](/functions/summarize) in a Python asset.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.SummarizeComponent
 attributes:
   asset_key: incident_summaries

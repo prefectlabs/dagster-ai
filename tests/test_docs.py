@@ -33,7 +33,8 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
-    for line in re.findall(r"\d+", match["meta"]):
+    highlights = re.findall(r"\{([0-9, -]+)\}", match["meta"])
+    for line in re.findall(r"\d+", " ".join(highlights)):
         assert code.splitlines()[int(line) - 1].strip(), "Highlight an actual line"
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     exec(compile(padded, str(page), "exec"), {"__name__": "__main__"})

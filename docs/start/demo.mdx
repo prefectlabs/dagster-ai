@@ -30,7 +30,7 @@ On a call with Acme, the team promises a security packet and a pricing sheet by 
 
 Run these commands from the repository root. The demo uses synthetic conversations, local models and real Dagster runs. The `seed` command includes a deliberate failure and recovery. Skip it if you already have history you want to keep.
 
-```bash
+```bash Run the demo
 cd example
 source env.sh
 uv sync --locked
@@ -100,7 +100,7 @@ The demo’s `ops.reminder_queue.config.overdue_only` setting must match the cur
 
 In another terminal, start at the repository root. Use `read` to see the approved reminder and its evidence, `plan` to inspect the models assigned to each field, `crm` to classify an existing task without generation and `search` to find the suggestion in the transcript.
 
-```bash
+```bash Inspect the demo results
 cd example
 source env.sh
 uv run python -m customer_intelligence.demo read

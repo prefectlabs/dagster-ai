@@ -43,9 +43,8 @@ def test_settings_guide_matches_the_runnable_catalog():
     import re
 
     guide = Path(__file__).parents[2] / "docs/dagster/component-settings.mdx"
-    examples = [
-        yaml.safe_load(code) for code in re.findall(r"```yaml\n(.*?)```", guide.read_text(), re.S)
-    ]
+    blocks = re.findall(r"```yaml[^\n]*\n(.*?)```", guide.read_text(), re.S)
+    examples = [yaml.safe_load(block) for block in blocks]
     assert examples == sorted(
         [{"type": f"dagster_ai.{c.__name__}", "attributes": c.example} for c in COMPONENTS],
         key=lambda e: e["type"],

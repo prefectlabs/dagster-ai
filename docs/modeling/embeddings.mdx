@@ -12,7 +12,7 @@ Use `ai.embed` to turn text into a **vector**, a list of numbers that represents
 
 Keep a vector alongside each document. This local example checks for billing, pricing, security and history, in that order. Trained models learn associations from data and typically use many more dimensions.
 
-```python {9}
+```python Embed support tickets {9}
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
@@ -50,7 +50,7 @@ Set `input_type="query"` for a search phrase. Some models encode queries differe
 
 `query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search). The local fixture maps “past invoices” and “billing history” to the same vector.
 
-```python {6,8}
+```python Compare documents with a query vector {6,8}
 from dagster_ai import AI
 
 ai = AI(embedding_model="fixture:tickets-v1")
@@ -71,7 +71,7 @@ Use the same model, revision and [access scope](/operations/privacy#access-scope
 
 Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 
-```python {5}
+```python Configure an embedding model {5}
 from dagster_ai import AI
 
 model = "openai:text-embedding-3-small"

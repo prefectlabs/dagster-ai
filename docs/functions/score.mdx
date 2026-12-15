@@ -12,7 +12,7 @@ Use `ai.score` to **rate each input on an ordered scale**. You define what each 
 
 Describe at least two levels, from lowest to highest. Here a local fixture recognizes an outage and assigns it the highest rating on a three-level scale.
 
-```python {7}
+```python Score incident severity against a rubric {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -46,7 +46,7 @@ The score tells you where an input falls on your scale. [Confidence](/providers/
 
 Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
 
-```python {6,7}
+```python Read a score and its confidence {6,7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -69,7 +69,7 @@ When a score belongs on a record, put the scale in the field definition. Annotat
 
 The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields requires no LLM calls.
 
-```python {9} wrap
+```python Score a field during extraction {9} wrap
 from typing import Annotated
 from pydantic import BaseModel, Field
 from dagster_ai import AI

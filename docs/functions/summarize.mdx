@@ -12,7 +12,7 @@ Use `ai.summarize` to write **one shorter version of each document**. A support 
 
 Use `instructions` to describe the audience, length and details to preserve. The local example keeps the first sentence of each ticket.
 
-```python {9}
+```python Summarize each support ticket {9}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")

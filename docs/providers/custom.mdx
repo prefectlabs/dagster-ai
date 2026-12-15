@@ -12,7 +12,7 @@ Declare the operations your adapter supports in `capabilities`. Implement `invok
 
 Register the adapter by name in `AI.adapters()`. That name becomes a model ID you can use as the client default or for [one field](/modeling/routing). This example uses a keyword rule for classification.
 
-```python {6,13}
+```python Register a custom classifier {6,13}
 from dagster_ai import AI, DecisionAdapter, Reply
 
 class TeamRouter(DecisionAdapter):

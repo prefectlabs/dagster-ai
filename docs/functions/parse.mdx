@@ -12,7 +12,7 @@ An invoice arrives as a scanned PDF. Before you can search it or pull out the to
 
 Pass the PDF bytes directly. This example uses a [local replay](/start/install) of a one-page invoice. With a real file, use `Path("invoice.pdf").read_bytes()` from Python’s `pathlib`.
 
-```python {6}
+```python Extract text from a PDF {6}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:specialists-v1"])
@@ -39,7 +39,7 @@ Use [`ai.parse.map(pdfs)`](/modeling/collections) to read several files. You get
 
 Use [Mistral OCR](/providers/specialists#mistral) with `MISTRAL_API_KEY` on the worker. Pin `mistral:mistral-ocr-4-1` for repeatable processing or use `mistral:mistral-ocr-latest` to follow the provider's latest version. A language model that accepts text alone needs the parsed text first.
 
-```python {5}
+```python Configure an OCR model {5}
 from dagster_ai import AI
 
 ocr = "mistral:mistral-ocr-4-1"
@@ -58,7 +58,7 @@ To quote the exact wording in a PDF, parse it once and pass the resulting `Sourc
 
 For example, one step can locate payment terms on an invoice while others [read the total](/functions/cast) or [extract each line item](/modeling/fields).
 
-```python {7}
+```python Cite the parsed text {7}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:specialists-v1"])

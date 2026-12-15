@@ -26,7 +26,7 @@ Catch `TransientError` when you want to retry. Its parent `ExecutionError` also 
 
 Before a batch stage starts, Dagster AI checks the known cache misses against the client’s [remaining allowance](/operations/costs#client-limits). If they exceed the request limit, the whole stage fails before any of its requests go out. For example, labeling two different uncached inputs takes two requests.
 
-```python {7}
+```python Reject a batch before sending requests {7}
 from dagster_ai import AI, BudgetExceeded
 
 ai = AI(decision_model="fixture:decisions-v1", max_requests=1)

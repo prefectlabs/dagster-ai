@@ -12,7 +12,7 @@ Use `ai.prompt` to **ask a custom question or give an open-ended instruction**. 
 
 Keep the instruction separate from the data it refers to. In this example the audience can change without editing the incident report. The local fixture uses its first sentence as the subject.
 
-```python {7}
+```python Draft an update for support {7}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -49,7 +49,7 @@ Pass a Pydantic model or dataclass as `result_type` to get one validated record.
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python {18}
+```python Generate a typed incident brief {18}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -98,7 +98,7 @@ The result type determines which model runs. A prompt that asks only for a decis
 
 An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
-```python {7}
+```python Ask a Boolean question {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
