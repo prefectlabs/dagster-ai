@@ -165,6 +165,7 @@ class AI(dg.ConfigurableResource):
     max_cost: float | None = None
     _runtime: Runtime | None = PrivateAttr(default=None)
     _bindings: dict[str, Adapter] = PrivateAttr(default_factory=dict)
+    _marvin_lines: list[str] = PrivateAttr(default_factory=list)
 
     @field_validator("models", mode="before")
     @classmethod
@@ -279,6 +280,13 @@ class AI(dg.ConfigurableResource):
     @property
     def trace(self):
         return list(self.runtime.trace)
+
+    def marvin(self) -> str:
+        """Ask Marvin how he's doing. No inference required."""
+        from .marvin import quip
+
+        trace = self._runtime.trace if self._runtime else []
+        return quip(self._marvin_lines, trace[-1] if trace else None)
 
     def purge(self, *, before: float | None = None):
         self.runtime.store.purge(before)

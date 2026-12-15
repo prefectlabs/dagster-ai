@@ -232,3 +232,73 @@ html.dark img[src*="operations.svg"] { color-scheme: dark; }
 
 .ai-track span { display: block; height: 0.65rem; border-radius: inherit; }
 .ai-track i { position: absolute; top: -0.45rem; height: 1.55rem; width: 2px; background: var(--ink); }
+
+/* The asset popover opens above Mintlify's inline links (z-index 10). */
+.marvin-lineage { container-type: inline-size; position: relative; z-index: 11; }
+.marvin-lineage button:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.ai-figure.marvin-graph {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  max-width: 39rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.marvin-graph > svg { width: 36px; }
+.marvin-source { position: relative; }
+.marvin-asset {
+  display: block;
+  width: 100%;
+  background: var(--paper);
+  border: 1.5px solid color-mix(in srgb, var(--line) 65%, var(--paper));
+  border-radius: 9px;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+button.marvin-asset { cursor: pointer; }
+button.marvin-asset:is(:hover, [aria-expanded="true"]) { border-color: var(--accent); }
+
+.marvin-key, .marvin-status, #marvin-health span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+}
+
+.marvin-key {
+  justify-content: start;
+  gap: 6px;
+  font: 600 0.93rem/1.4 ui-monospace, monospace;
+  background: color-mix(in srgb, var(--line) 18%, var(--paper));
+}
+
+.marvin-status {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 9%, var(--paper));
+}
+
+.marvin-status span { color: var(--violet); }
+#marvin-health {
+  position: absolute;
+  inset: auto 0 calc(100% + 9px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 4px 16px #1c23421c;
+  padding: 6px 2px;
+}
+
+#marvin-health span:first-child b { color: var(--berry); }
+#marvin-health em { display: block; padding: 5px 10px; color: var(--quiet); }
+
+@container (max-width: 37rem) {
+  .ai-figure.marvin-graph { grid-template-columns: 1fr; max-width: 18rem; }
+  .marvin-graph > svg { transform: rotate(90deg); margin: 12px auto; }
+}

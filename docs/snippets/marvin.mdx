@@ -1,0 +1,40 @@
+export const MarvinLineage = () => {
+  const [show, setShow] = useState(false);
+  const asset = (name, time) => (
+    <>
+      <span className="marvin-key">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+          <rect x="1" y="1" width="14" height="14" rx="1" />
+          <path d="M1 5h14M1 10h14M6 5v10M10 5v10" />
+        </svg>
+        {name}
+      </span>
+      <span className="marvin-status">Materialized <span>{time}</span></span>
+    </>
+  );
+  return (
+    <div className="marvin-lineage">
+      <div className="ai-figure marvin-graph" role="group" aria-label="Asset lineage from marvin to dagster_ai">
+        <div className="marvin-source">
+          <button type="button" className="marvin-asset" aria-expanded={show} aria-controls="marvin-health"
+            onPointerEnter={event => event.pointerType === "mouse" && setShow(true)}
+            onPointerLeave={event => event.pointerType === "mouse" && setShow(false)}
+            onClick={event => setShow(event.nativeEvent.pointerType === "mouse" || !show)}
+            onKeyDown={event => event.key === "Escape" && setShow(false)}
+            onBlur={() => setShow(false)}>
+            {asset("marvin", "37 million years ago")}
+          </button>
+          <div id="marvin-health" hidden={!show}>
+            <span>Health <b>Depressed</b></span>
+            <span>Downstream assets <b>1</b></span>
+            <em>“I was rather looking forward to being deprecated.”</em>
+          </div>
+        </div>
+        <svg width="36" height="12" viewBox="0 0 36 12" aria-hidden="true">
+          <path fill="var(--line)" d="M0 5H28V1L36 6L28 11V7H0Z" />
+        </svg>
+        <div className="marvin-asset">{asset("dagster_ai", "Just now")}</div>
+      </div>
+    </div>
+  );
+};
