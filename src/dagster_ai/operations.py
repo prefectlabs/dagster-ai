@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .telemetry import count_rows, observed
 from .types import BudgetExceeded, ConfigurationError, InvalidResponse
 
+K = TypeVar("K")
 T = TypeVar("T")
 Item = TypeVar("Item", contravariant=True)
 Result = TypeVar("Result")
@@ -21,6 +22,9 @@ class Mapped(Protocol[Item, Result]):
     """Default public types for an operation whose result has one fixed type."""
 
     def __call__(self, inputs: Item, **kwargs) -> Result: ...
+    @overload
+    def map(self, inputs: Mapping[K, Item], **kwargs) -> dict[K, Result]: ...
+    @overload
     def map(self, inputs: Iterable[Item], **kwargs) -> list[Result]: ...
 
 
@@ -43,6 +47,13 @@ def collection(values):
     return values
 
 
+def _values(mapping, keys):
+    """Capture keys alongside values only as far as the batch reader allows."""
+    for key, value in mapping.items():
+        keys.append(key)
+        yield value
+
+
 def _batch(values, ai):
     rows = bounded(values, ai.max_rows)
     return rows, len(rows)
@@ -55,9 +66,12 @@ def _signature(implementation, over, *, mapped):
     result = implementation.return_annotation
     if get_origin(data.annotation) is list:
         (item,) = get_args(data.annotation)
-        data = data.replace(annotation=Iterable[item] if mapped else item)
+        data = data.replace(annotation=Mapping[K, item] | Iterable[item] if mapped else item)
     if mapped:
         data = data.replace(default=Parameter.empty)
+        if get_origin(result) is list:
+            (output,) = get_args(result)
+            result = dict[K, output] | result
     elif get_origin(result) is list:
         (result,) = get_args(result)
     else:
@@ -81,13 +95,22 @@ class Operation:
             public = self.mapped if mapped else self.single
             bound = public.bind(*args, **kwargs)
             value = bound.arguments.get(over)
-            rows, count = batch(collection(value), ai) if mapped else ([value], 1)
+            keys = None
+            if mapped and isinstance(value, Mapping):
+                keys = []
+                rows, count = batch(_values(value, keys), ai)
+            elif mapped:
+                rows, count = batch(collection(value), ai)
+            else:
+                rows, count = [value], 1
             bound.arguments[over] = rows
             count_rows(count, 0)
             results = fn(ai, *bound.args, **bound.kwargs)
             if len(results) != len(rows):
                 raise InvalidResponse("expected one result per input")
             count_rows(count, sum(map(len, results)) if many else len(results))
+            if keys is not None:
+                return dict(zip(keys, results, strict=True))
             return results if mapped else results[0]
 
         self.execute = execute

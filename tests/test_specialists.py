@@ -128,6 +128,11 @@ def test_specialist_mapping(name, values, args, options):
     op = getattr(client, name)
     standalone = getattr(Seasonal, name)
     expected = [op(value, *args, **options) for value in values]
+    assert op.map({42: values[0], 41: values[1]}, *args, **options) == {
+        42: expected[0],
+        41: expected[1],
+    }
+    assert standalone.map({}, *args, **settings, **options) == {}
     assert op.map(iter(values), *args, **options) == expected
     assert client.stats.calls == 2
     assert standalone.map([], *args, **settings, **options) == []

@@ -4,7 +4,7 @@ Fixed input and result types are inferred by @operation(). Both entry points
 share these types and the same runtime descriptor.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal, Protocol, TypeVar, overload
 
 from typing_extensions import TypeForm
@@ -16,21 +16,20 @@ from .retrieval import Passage
 from .specialists import Box, Estimate, Image, Mask, Ranked, Track
 from .types import Citation, Decision, Source
 
+K = TypeVar("K")
 V = TypeVar("V")
 Input = str | Source
 Document = Input | Sequence[Input]
 ErrorMode = Literal["raise", "record"]
 Choices = Sequence[V] | type[V]
 RaiseOnly = Literal["raise"]
-Subjects = TypeVar("Subjects", contravariant=True)
-Questions = TypeVar("Questions", contravariant=True)
-Answer = TypeVar("Answer", covariant=True)
-Nullable = TypeVar("Nullable", covariant=True)
-Details = TypeVar("Details", covariant=True)
 
 
 class Redact(Protocol):
     def __call__(self, inputs: Text, **kw) -> Text: ...
+    @overload
+    def map(self, inputs: Mapping[K, Text], **kw) -> dict[K, Text]: ...
+    @overload
     def map(self, inputs: Iterable[Text], **kw) -> list[Text]: ...
 
 
@@ -39,6 +38,10 @@ class Cast(Protocol):
     def __call__(self, inputs: Document, target: TypeForm[V], **kw) -> V: ...
     @overload
     def __call__(self, inputs: Document, *, instructions: str, **kw) -> str: ...
+    @overload
+    def map(self, inputs: Mapping[K, Document], target: TypeForm[V], **kw) -> dict[K, V]: ...
+    @overload
+    def map(self, inputs: Mapping[K, Document], *, instructions: str, **kw) -> dict[K, str]: ...
     @overload
     def map(self, inputs: Iterable[Document], target: TypeForm[V], **kw) -> list[V]: ...
     @overload
@@ -52,6 +55,12 @@ class Extract(Protocol):
     def __call__(
         self, inputs: Document | Iterable[Source], *, instructions: str, **kw
     ) -> list[str]: ...
+    @overload
+    def map(self, inputs: Mapping[K, Document], output: type[V], **kw) -> dict[K, list[V]]: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Document], *, instructions: str, **kw
+    ) -> dict[K, list[str]]: ...
     @overload
     def map(self, inputs: Iterable[Document], output: type[V], **kw) -> list[list[V]]: ...
     @overload
@@ -67,6 +76,14 @@ class Prompt(Protocol):
     def __call__(
         self, prompt: str, result_type: type[str] = ..., *, context: object = ..., **kw
     ) -> str: ...
+    @overload
+    def map(
+        self, prompt: str, result_type: TypeForm[V], *, context: Mapping[K, object], **kw
+    ) -> dict[K, V]: ...
+    @overload
+    def map(
+        self, prompt: str, result_type: type[str] = ..., *, context: Mapping[K, object], **kw
+    ) -> dict[K, str]: ...
     @overload
     def map(
         self, prompt: str, result_type: TypeForm[V], *, context: Iterable[object], **kw
@@ -89,6 +106,20 @@ class Generate(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
+        context: Mapping[K, object],
+        **kw,
+    ) -> dict[K, list[V]]: ...
+    @overload
+    def map(
+        self, *, n: int = ..., instructions: str, context: Mapping[K, object], **kw
+    ) -> dict[K, list[str]]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
         context: Iterable[object],
         **kw,
     ) -> list[list[V]]: ...
@@ -98,73 +129,185 @@ class Generate(Protocol):
     ) -> list[list[str]]: ...
 
 
-class _Decide(Protocol[Subjects, Questions, Answer, Nullable, Details]):
+class Decide(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Questions,
+        inputs: DecisionInput,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[False] = ...,
         **kw,
-    ) -> Answer: ...
+    ) -> bool: ...
     @overload
     def __call__(
         self,
-        inputs: Questions,
+        inputs: DecisionInput,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[True],
         **kw,
-    ) -> Nullable: ...
+    ) -> bool | None: ...
     @overload
     def __call__(
-        self, inputs: Questions, *, details: Literal[True], on_error: ErrorMode = ..., **kw
-    ) -> Details: ...
+        self, inputs: DecisionInput, *, details: Literal[True], on_error: ErrorMode = ..., **kw
+    ) -> Decision[bool]: ...
     @overload
     def __call__(
         self,
-        inputs: Subjects,
+        inputs: Evidence,
         question: str,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[False] = ...,
         **kw,
-    ) -> Answer: ...
+    ) -> bool: ...
     @overload
     def __call__(
         self,
-        inputs: Subjects,
+        inputs: Evidence,
         question: str,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[True],
         **kw,
-    ) -> Nullable: ...
+    ) -> bool | None: ...
     @overload
     def __call__(
         self,
-        inputs: Subjects,
+        inputs: Evidence,
         question: str,
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> Details: ...
-
-
-class Decide(_Decide[Evidence, DecisionInput, bool, bool | None, Decision[bool]], Protocol):
-    map: _Decide[
-        Iterable[Evidence],
-        Iterable[DecisionInput],
-        list[bool],
-        list[bool | None],
-        list[Decision[bool]],
-    ]
+    ) -> Decision[bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, DecisionInput],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> dict[K, bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, DecisionInput],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> dict[K, bool | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, DecisionInput],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[bool]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> dict[K, bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> dict[K, bool | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        question: str,
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[bool]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[DecisionInput],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> list[bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[DecisionInput],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> list[bool | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[DecisionInput],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> list[Decision[bool]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> list[bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> list[bool | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        question: str,
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> list[Decision[bool]]: ...
 
 
 class Classify(Protocol):
@@ -200,6 +343,38 @@ class Classify(Protocol):
         on_error: ErrorMode = ...,
         **kw,
     ) -> Decision[V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        choices: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> dict[K, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        choices: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> dict[K, V | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        choices: Choices[V],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[V]]: ...
     @overload
     def map(
         self,
@@ -258,6 +433,26 @@ class Label(Protocol):
     @overload
     def map(
         self,
+        inputs: Mapping[K, Evidence],
+        labels: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> dict[K, list[V]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        labels: Choices[V],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[list[V]]]: ...
+    @overload
+    def map(
+        self,
         inputs: Iterable[Evidence],
         labels: Choices[V],
         *,
@@ -277,31 +472,67 @@ class Label(Protocol):
     ) -> list[Decision[list[V]]]: ...
 
 
-class _Score(Protocol[Subjects, Answer, Details]):
+class Score(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Subjects,
+        inputs: Evidence,
         levels: Sequence[str],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         **kw,
-    ) -> Answer: ...
+    ) -> float: ...
     @overload
     def __call__(
         self,
-        inputs: Subjects,
+        inputs: Evidence,
         levels: Sequence[str],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> Details: ...
-
-
-class Score(_Score[Evidence, float, Decision[float]], Protocol):
-    map: _Score[Iterable[Evidence], list[float], list[Decision[float]]]
+    ) -> Decision[float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        levels: Sequence[str],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> dict[K, float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        levels: Sequence[str],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[float]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        levels: Sequence[str],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> list[float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        levels: Sequence[str],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> list[Decision[float]]: ...
 
 
 Candidate = TypeVar("Candidate", str, Passage)
@@ -314,6 +545,12 @@ class Locate(Protocol):
     def __call__(
         self, inputs: Document | Iterable[Source], description: str, **kw
     ) -> list[Citation]: ...
+    @overload
+    def map(self, inputs: Mapping[K, Image], description: str, **kw) -> dict[K, Box]: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Document], description: str, **kw
+    ) -> dict[K, list[Citation]]: ...
     @overload
     def map(self, inputs: Iterable[Image], description: str, **kw) -> list[Box]: ...
     @overload
@@ -329,6 +566,19 @@ class Rerank(Protocol):
     def __call__(
         self, inputs: Iterable[Candidate], *, query: str, details: Literal[True], **kw
     ) -> list[Ranked[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Iterable[Candidate]],
+        *,
+        query: str,
+        details: Literal[False] = ...,
+        **kw,
+    ) -> dict[K, list[Candidate]]: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Iterable[Candidate]], *, query: str, details: Literal[True], **kw
+    ) -> dict[K, list[Ranked[Candidate]]]: ...
     @overload
     def map(
         self,
@@ -348,6 +598,11 @@ class EstimateQuantity(Protocol):
     def __call__(
         self, inputs: Document, question: str, *, bounds: tuple[float, float], **kw
     ) -> Estimate: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Document], question: str, *, bounds: tuple[float, float], **kw
+    ) -> dict[K, Estimate]: ...
+    @overload
     def map(
         self, inputs: Iterable[Document], question: str, *, bounds: tuple[float, float], **kw
     ) -> list[Estimate]: ...
@@ -355,11 +610,19 @@ class EstimateQuantity(Protocol):
 
 class Segment(Protocol):
     def __call__(self, image: Image, description: str, **kw) -> list[Mask]: ...
+    @overload
+    def map(self, image: Mapping[K, Image], description: str, **kw) -> dict[K, list[Mask]]: ...
+    @overload
     def map(self, image: Iterable[Image], description: str, **kw) -> list[list[Mask]]: ...
 
 
 class TrackObjects(Protocol):
     def __call__(self, frames: Iterable[Image], description: str, **kw) -> list[Track]: ...
+    @overload
+    def map(
+        self, frames: Mapping[K, Iterable[Image]], description: str, **kw
+    ) -> dict[K, list[Track]]: ...
+    @overload
     def map(
         self, frames: Iterable[Iterable[Image]], description: str, **kw
     ) -> list[list[Track]]: ...

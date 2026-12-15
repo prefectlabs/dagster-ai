@@ -304,7 +304,8 @@ def test_generated_ticket_demo_matches_guide(capsys):
     assert f"```text Output\n{capsys.readouterr().out}```" in guide
 
 
-def test_lineage_example_materializes_all_four_assets():
+@pytest.fixture
+def lineage_example():
     page = DOCS / "dagster/assets.mdx"
     code = next(
         match["code"]
@@ -313,10 +314,47 @@ def test_lineage_example_materializes_all_four_assets():
     )
     namespace = {}
     exec(compile(code, str(page), "exec"), namespace)
-    job = namespace["defs"].resolve_implicit_global_asset_job_def()
+    return namespace
+
+
+def test_lineage_example_materializes_all_four_assets(lineage_example):
+    job = lineage_example["defs"].resolve_implicit_global_asset_job_def()
     result = job.execute_in_process()
     rows = result.output_for_node("ticket_triage")
     assert [(row["topics"], row["owner"]) for row in rows] == [
         (["billing"], "billing"),
         (["pricing", "security"], "security"),
     ]
+
+
+def test_lineage_reuses_owners_by_revision_across_materializations(lineage_example, tmp_path):
+    inbox = lineage_example["tickets"]()
+
+    @dg.asset
+    def tickets():
+        return inbox
+
+    downstream = [
+        lineage_example[name] for name in ("ticket_topics", "ticket_owners", "ticket_triage")
+    ]
+
+    def run(*selection):
+        return dg.materialize(
+            [tickets, *downstream],
+            resources={
+                "ai": AI(decision_model="fixture:decisions-v1"),
+                "io_manager": dg.FilesystemIOManager(base_dir=str(tmp_path)),
+            },
+            selection=list(selection) or None,
+        )
+
+    run()
+    inbox = dict(reversed(inbox.items()))
+    partial = ("tickets", "ticket_topics", "ticket_triage")
+    rows = run(*partial).output_for_node("ticket_triage")
+    assert [(row["id"], row["owner"]) for row in rows] == [(42, "security"), (41, "billing")]
+
+    del inbox[41, 1]
+    inbox[41, 2] = "Security review"
+    with pytest.raises(ValueError, match="Refresh ticket_owners"):
+        run(*partial)
