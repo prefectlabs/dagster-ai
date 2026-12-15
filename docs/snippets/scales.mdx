@@ -55,25 +55,37 @@ export const Decide = () => (
 
 export const Confidence = () => {
   const [cutoff, setCutoff] = useState(0.8);
-  const values = [0.60, 0.80, 0.95];
-  const review = values.filter(value => value < cutoff).length;
+  const predictions = [
+    {choice: "neutral", confidence: 0.60},
+    {choice: "negative", confidence: 0.80},
+    {choice: "positive", confidence: 0.95},
+  ];
+  const accepted = predictions.filter(prediction => prediction.confidence >= cutoff).length;
   return (
     <div className="ai-figure ai-confidence">
       <label>
         <span>Minimum confidence</span>
         <input type="range" min="0" max="1" step="0.05" value={cutoff}
-          aria-valuetext={`${cutoff.toFixed(2)}, ${review} of 3 need review`}
+          aria-valuetext={`${cutoff.toFixed(2)}, ${accepted} of 3 choices accepted`}
           onChange={event => setCutoff(Number(event.target.value))} />
         <span aria-hidden="true">{cutoff.toFixed(2)}</span>
       </label>
-      {values.map(value => (
-        <div key={value} className="ai-prediction">
-          <span>{value.toFixed(2)}</span>
+      <div className="ai-prediction ai-columns">
+        <span>Model pick</span>
+        <span>Confidence</span>
+        <span>Result</span>
+      </div>
+      {predictions.map(({choice, confidence}) => (
+        <div key={confidence} className="ai-prediction">
+          <span>{choice}</span>
           <div className="ai-track" aria-hidden="true">
-            <span style={{width: `${value*100}%`, background: value < cutoff ? "var(--rose)" : "var(--accent)"}} />
+            <span style={{width: `${confidence*100}%`, background: confidence < cutoff ? "var(--rose)" : "var(--accent)"}} />
             <i style={{left: `${cutoff*100}%`}} />
           </div>
-          <span>{value < cutoff ? "Review" : "Accept"}</span>
+          <span>{confidence.toFixed(2)}</span>
+          <samp style={{color: confidence < cutoff ? "var(--berry)" : "var(--accent)"}}>
+            {confidence < cutoff ? "None" : JSON.stringify(choice)}
+          </samp>
         </div>
       ))}
     </div>

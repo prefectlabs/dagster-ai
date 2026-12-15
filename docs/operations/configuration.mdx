@@ -15,7 +15,7 @@ For one call, import an [operation](/functions/overview) from `dagster_ai.ops` a
 | `openai:gpt-6.1-terra` | `openai:text-embedding-3-large` | `OPENAI_API_KEY` |
 | `anthropic:claude-sonnet-5-5` | [Configure separately](/modeling/embeddings#model-compatibility) | `ANTHROPIC_API_KEY` |
 
-Configuring **any model** on `AI` replaces all of that client’s defaults, including embeddings. Pass `AI(models=[])` to disable them without choosing a model. If a model fails, the client only tries another provider when you [configure a fallback](/providers/decisions#fallback-models).
+Configuring **any model** on `AI` replaces all of that client’s defaults, including embeddings. Pass `AI(models=[])` to disable them without choosing a model. If a model fails, the client only tries another provider when you [configure a fallback](/operations/failures#retries-and-fallback).
 
 Execution settings preserve these defaults. This client can make ten requests in total, with at most two running at once.
 
@@ -101,9 +101,9 @@ Model lists, role or field assignments, operation overrides, fallbacks and acces
 | `field_inputs` | Available facts | Permitted inputs for each decision |
 | `vocabularies` | `{}` | Fixed options for `str` and `list[str]` fields |
 | `fallbacks` | `{}` | Alternate decision models after transient failures |
-| `min_confidence` | `None` | [Minimum confidence](/providers/decisions) for categorical choices and scores |
+| `min_confidence` | `None` | Minimum confidence for [categorical choices](/functions/classify#uncertain-choices) and [scores](/functions/score#score-and-confidence) |
 | `retry_uncertain` | `False` | Allow an approved fallback to answer an unresolved decision |
-| `threshold` | `0.90` | [Probability cutoff](/providers/decisions) for Boolean answers and individual labels in the interval (0.5, 1] |
+| `threshold` | `0.90` | [Probability cutoff](/functions/decide#decision-threshold) for Boolean answers and individual labels in the interval (0.5, 1] |
 
 A call can narrow the fields a model sees or raise the threshold for a direct decision.
 

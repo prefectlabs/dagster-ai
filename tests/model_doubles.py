@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import replace
 
 from dagster_ai.adapters import Adapter, DecisionAdapter, Embedder, Generator
 from dagster_ai.types import Reply, digest
@@ -64,7 +65,10 @@ class Text(Generator):
                 ]
                 rows.append({field: convert(raw), "dc_evidence": quote})
         elif request.question.startswith("Transform") and "Summarize the text" in request.question:
-            rows = [{"value": text.split(". ")[0].rstrip(".") + "."}]
+            title = text.split(". ")[0].rstrip(".") + "."
+            if "short issue title" in request.question and "charged twice" in text:
+                title = "Duplicate charge"
+            rows = [{"value": title}]
         elif "subject" in properties:
             rows = [{"subject": text.partition(". ")[0].rstrip(".")}]
         elif properties.get("value", {}).get("type") == "array":
@@ -130,6 +134,8 @@ class Decisions(DecisionAdapter):
                 k: 0.98 if k.lower() in text or (k == "deadline" and "friday" in text) else 0.02
                 for k in request.options
             }
+        elif "Billing" in request.options and "charged twice" in text:
+            value = "Billing"
         elif "completed" in request.options:
             matches = set()
             for message in state.get("context", []):
@@ -213,6 +219,12 @@ class TicketEmbedder(Embedder):
     """Four hand-coded features make the tiny search example inspectable."""
 
     def invoke(self, request):
+        if "texts" in request.state:
+            values = [
+                self.invoke(replace(request, state={"text": text})).value
+                for text in request.state["texts"]
+            ]
+            return Reply(key=request.key, value=values, tokens=0)
         words = set(re.findall(r"\w+", request.state["text"].lower()))
         concepts = (
             {"billing", "invoice", "invoices"},
@@ -301,6 +313,21 @@ def example_reply(name, request):
         if request.schema.get("properties", {}).get("records", {}).get("minItems", 0) > 1:
             return Examples(name).invoke(request)
         return Text(name).invoke(request)
+    if request.operation == "classify":
+        # Keep illustrative predictions in the test provider so examples can use natural inputs.
+        predictions = {
+            "Works, but setup took hours.": ("neutral", 0.6),
+            "It keeps crashing.": ("negative", 0.8),
+            "Fast and easy!": ("positive", 0.95),
+            "I was charged twice.": ("billing", 0.95),
+            "I upgraded yesterday but my account still says Free.": (
+                ("billing", 0.6) if name.startswith("openai:") else ("support", 0.95)
+            ),
+        }
+        prediction = predictions.get(request.state.get("text"))
+        if prediction and prediction[0] in request.options:
+            choice, confidence = prediction
+            return Reply(key=request.key, value=choice, confidence=confidence, tokens=0)
     revision = "decisions-v1" if name.startswith("openai:") else name
     if "even as a suggestion" in request.question:
         revision = "faulty-v1"

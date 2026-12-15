@@ -11,7 +11,7 @@ An empty list from `extract` means the operation succeeded and found no matches.
 | Condition | Result | Recommended action |
 | --- | --- | --- |
 | No matching records | `[]` | Validate and publish the empty result |
-| Model abstains | `None` on nullable fields or with `nullable=True` on [decide](/functions/decide) and [classify](/functions/classify). Required answers raise `Unresolved` | [Route the record for review](/recipes/human-review) |
+| Model abstains or misses a [cutoff](/functions/overview#decisions) | `None` on nullable fields or with `nullable=True` on [decide](/functions/decide) and [classify](/functions/classify). Required answers raise `Unresolved` | [Route the record for review](/recipes/human-review) |
 | Explicit `"uncertain"` category | Valid classification | Apply the policy for that category |
 | Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
 | Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |
@@ -43,9 +43,11 @@ Requests sent: 0
 
 ## Retries and fallback
 
-Set `retries=1` for one more attempt after a transient failure. If it also fails, `fallback` can ask a second approved decision model the same question with the same permitted inputs. Use the [`fallbacks` mapping](/operations/configuration) for individual fields.
+An [ordered list of models](/providers/generation#selection-order) determines which model answers first. Set `retries=1` for one more attempt after a transient failure. If it also fails, `fallback` can ask a second approved decision model the same question with the same permitted inputs. Use the [`fallbacks` mapping](/operations/configuration) for individual fields.
 
-An abstention follows your [review policy](/providers/decisions). To get a second opinion on uncertain answers, supply a compatible fallback and enable `retry_uncertain=True`. A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
+To get a second opinion when the model abstains or misses the cutoff, set `fallback` and `retry_uncertain=True`. The same cutoff applies to both models. See [both attempts in the trace](/operations/provenance#client-trace).
+
+A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
 
 ## Recovering predictions
 

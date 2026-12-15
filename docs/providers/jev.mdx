@@ -66,7 +66,7 @@ ai = AI(
 )
 ```
 
-Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty) so you can evaluate changes against the same model.
+Pin a revision when choosing a [confidence cutoff](/functions/classify#choosing-a-cutoff) so you can evaluate changes against the same model.
 
 ## How Jev answers
 
@@ -79,4 +79,4 @@ Jev calls a yes-or-no question a *Noul*. A request can contain several of these,
 | `label` | One Noul question per label in a single request | Every applicable label |
 | [`score`](/functions/score) | One Score question with ordered levels | Expected score |
 
-Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/providers/decisions) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.
+Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/functions/classify#inspecting-a-decision) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.

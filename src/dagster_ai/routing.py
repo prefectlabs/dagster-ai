@@ -1,7 +1,8 @@
 """Select compatible models from a client’s configuration without making requests."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .backends import NATIVE_CAPABILITIES, guidance, native
+from .models import NATIVE_CAPABILITIES, guidance, native
+from .models.extraction import Extractor
 from .types import ConfigurationError
 
 DECISIONS = {"decide", "classify", "label", "score"}
@@ -20,6 +21,8 @@ def supports(adapter: Adapter, capability: str) -> bool:
         return False
     if capability == "generate":
         return isinstance(adapter, Generator)
+    if capability == "extract":
+        return isinstance(adapter, Extractor)
     if capability == "embed":
         return isinstance(adapter, Embedder)
     if capability in DECISIONS or capability == "detect":
@@ -30,7 +33,7 @@ def supports(adapter: Adapter, capability: str) -> bool:
 
 
 def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
-    """Ask the registered adapter, specialist backend or Pydantic AI."""
+    """Ask the registered adapter, specialized model or Pydantic AI."""
     if name in adapters:
         adapter = adapters[name]
         return {op for op in adapter.capabilities if supports(adapter, op)}
@@ -46,7 +49,17 @@ def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
     return features
 
 
-def choose(ai, operation, model=None, *, capability=None, field=None, schema=None):
+def choose(
+    ai,
+    operation,
+    model=None,
+    *,
+    capability=None,
+    field=None,
+    schema=None,
+    output=None,
+    instructions="",
+):
     """Return the model ID and work to dispatch. A binding is a commitment, not a hint."""
     capability = capability or ("generate" if operation in WRITING else operation)
     role = ""
@@ -87,6 +100,16 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
                 # An explicitly assigned role can name a Pydantic AI model
                 # newer than its installed catalog. Verify it through that role.
                 work = "generate" if ai.llm or ai.generator else "score"
+        if operation == "extract" and "extract" in features:
+            adapter = bindings[name]
+            if not isinstance(adapter, Extractor):
+                raise ConfigurationError("expected an extraction adapter")
+            if adapter.output is not output or instructions.strip():
+                reason = f"{name} requires {adapter.output.__name__} without free-form instructions"
+                if pinned:
+                    raise ConfigurationError(f"{label}: {reason}")
+                continue
+            work = "extract"
         if operation == "cast" and schema and "fields" in features:
             work = "fields"
         if not pinned and work not in features:

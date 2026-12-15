@@ -4,7 +4,9 @@ icon: "microchip"
 description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-The [default models](/operations/configuration#default-models) handle both text and decisions. For specialized tasks, choose a model by the result you need.
+Start with the operation. It defines what your code gets back. The model determines how to produce that result. The [default models](/operations/configuration#default-models) handle both text and decisions.
+
+For example, [`rank`](/functions/rank#specialized-models) returns your original items in the requested order. A language model can compare the whole list. A scoring model can rate items separately, letting Dagster AI reuse scores when the list changes. You get the same Python type either way, though the order, available scores and number of requests can differ.
 
 ## Find a compatible model
 
@@ -14,13 +16,14 @@ The [provider setup guide](/providers/specialists) lists the credentials and pac
 | --- | --- |
 | Select from known answers, including yes or no | A [general-purpose LLM with decision support](#decision-models) or a dedicated decision model |
 | Write text, read records or make examples | A general-purpose LLM |
+| [Find relationships or events](/modeling/fields#specialized-models) | GLiNER2 for pairs of related entities or CalOn for events and their participants |
 | Compare documents by meaning | An [embedding model](/modeling/embeddings) |
-| [Order items](/functions/rank) by an instruction or a query | A general-purpose LLM, a scoring model or a dedicated ranker |
+| [Order items](/functions/rank#specialized-models) by an instruction or a query | A general-purpose LLM, a scoring model or a dedicated ranker |
 | Read a PDF | Mistral OCR |
 | Find the positions of words in a source | Perplexity Decider |
 | Find a rectangle in a photo | TypeSafe Jev 1.14.0 |
 | Identify pixels or follow objects through frames | SAM 3 |
-| Fill invoice fields or predict a range | Cloudflare Clairic |
+| [Fill a flat record](/functions/cast#specialized-models) or [predict a range](/functions/estimate) | Cloudflare Clairic |
 | Predict the next values in a series | A seasonal baseline or TimesFM |
 
 [Specialized operations](/functions/overview#specialized-operations) need a dedicated model. `embed` can use the [default embedding model](/operations/configuration#default-models). Configure the others explicitly. For example, `estimate` requires a model that returns numerical percentiles. Configuring a language model for `cast` lets you ask for a single number, but it leaves `estimate` unavailable.
@@ -62,7 +65,9 @@ A [field override](/modeling/routing) takes priority over a call override, follo
 
 ## Decision models
 
-The [default general-purpose LLMs](/operations/configuration#default-models) answer decision questions through structured output and estimate their own confidence. A dedicated model such as Jev can return a probability for every choice, so you can inspect close calls and set a cutoff using [reviewed examples](/dagster/testing#prediction-quality). Measure agreement, latency, and cost on the same inputs when choosing between them. For a native decision API, use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
+For classification, a [general-purpose LLM](/operations/configuration#default-models) estimates its own confidence. A decision API returns confidence alongside a probability for each choice. Providers can report [different confidence values for the same probabilities](/functions/classify#specialized-models), so [test the cutoff](/dagster/testing#prediction-quality) whenever you switch models.
+
+For a native decision API, use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
 
 | Provider | Example decision model ID |
 | --- | --- |
@@ -71,9 +76,11 @@ The [default general-purpose LLMs](/operations/configuration#default-models) ans
 | OpenAI | `openai-decisions:gpt-6-luna` |
 | TypeSafe | [`typesafe:jev-latest`](/providers/jev) |
 
-For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom). Check that the model supports your operation and reports the [confidence signals](/providers/decisions) you plan to use.
+For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom).
 
-Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. Dagster AI currently supports structured decisions with the [two default LLMs](/operations/configuration#default-models). If you use a different LLM for writing, configure a separate decision model.
+Model selection happens before the prediction. For example, a classifier can pick a valid category and omit confidence. If you require [minimum confidence](/functions/classify#uncertain-choices), that choice stays unresolved unless you [configure a fallback](/operations/failures#retries-and-fallback) with `retry_uncertain=True`.
+
+Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. If your writing model supports neither, configure a separate decision model.
 
 ## Configure the resource
 

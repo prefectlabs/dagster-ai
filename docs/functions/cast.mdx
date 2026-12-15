@@ -21,7 +21,7 @@ print(amount)  # 300.0
 
 <OperationCard
   signature="ai.cast(inputs: str | Source | Document, target: type[T]) → T"
-  model="General-purpose LLM"
+  model="General-purpose LLM, decision model or Clairic"
 />
 
 ## How it works
@@ -32,9 +32,9 @@ For the total of an invoice, cast the document to a number. For every line item,
 
 ## Configuration and compatible models
 
-Use [either default model](/start/install#default-models) for open-ended values, or [Clairic](/providers/specialists#cloudflare) for a number, text or a flat record of those fields. Put `"cloudflare:@cf/cloudflare/clairic"` first in [`models`](/operations/configuration#selecting-models) if you want it to handle compatible records and leave nested ones to a language model.
+Use [either default model](/start/install#default-models) for open-ended values, lists and nested records. For text, numbers or a flat record, you can also use a [specialized model](#specialized-models) such as Cloudflare Clairic.
 
-A Boolean, enum or fixed set of choices goes to a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. When a record contains both kinds of fields, you can [assign models by field](/modeling/routing#scalar-fields).
+For `bool`, a string enum or a `Literal`, Dagster AI uses a [decision model](/providers/generation#decision-models). If a record mixes decisions with open-ended fields, you can [assign models by field](/modeling/routing#scalar-fields).
 
 ## List values
 
@@ -107,3 +107,9 @@ print(ai.cast.map(["yes", "no", "unsure"], bool | None))
 ```text Output
 [True, False, None]
 ```
+
+## Specialized models
+
+[Cloudflare Clairic](/providers/specialists#cloudflare) can fill a flat record such as an invoice with a vendor name and a numeric total. It accepts `str`, `int` and `float` fields, including optional ones. A missing required value raises `Unresolved`. Each text field can require another pass over the input.
+
+Put `"cloudflare:@cf/cloudflare/clairic"` before your general-purpose LLM in [`models`](/operations/configuration#selecting-models). Dagster AI selects Clairic for compatible records and skips it for lists and nested records. If you explicitly select Clairic with `model=` for an unsupported type, the call raises `ConfigurationError` before sending data.

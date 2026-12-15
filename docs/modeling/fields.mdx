@@ -24,26 +24,26 @@ print(amounts)  # [300.0, 20.0]
 
 <OperationCard
   signature="ai.extract(inputs: str | Source | Document, output: type[T]) → list[T]"
-  model="General-purpose LLM"
+  model="General-purpose LLM, GLiNER2 or CalOn"
 />
 
 ## How it works
 
-The model identifies matches and supplies a quote for each one. Dagster AI checks that the quote occurs at a unique position in the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the evidence in each row. When you need exact offsets for repeated phrases, use [locate](/functions/locate).
+Dagster AI checks each match against the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the supporting passage in each row. If you only need the positions of words or phrases, use [locate](/functions/locate).
 
 For one value representing the entire document, use [cast](/functions/cast). For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
 
 ## Configuration and compatible models
 
-Use [either default model](/start/install#default-models) or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
+Use [either default model](/start/install#default-models) or another [general-purpose LLM](/providers/generation) for free-form instructions, nested records or a mix of field types. For relationships and events, [specialized models](#specialized-models) can identify the participants and their positions in the text.
 
-If your type also includes Boolean answers, choices or ratings, configure a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
+A [decision model](/providers/generation#decision-models) handles Boolean answers, choices and ratings. Both default LLMs support these fields. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
 
 ## Structured records
 
-Define a Pydantic model or dataclass for one match. An LLM finds the records and supplies the open-ended fields. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
+Define a Pydantic model or dataclass for one match. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-Dagster AI checks that each match quotes an exact passage in the input. Add a [`Citation`](/modeling/sources) field to keep the quote on the record. If you leave it out, use `ai.extract` on an `AI` client so you can look up the quote in [`ai.manifest`](/modeling/sources#source-manifests).
+A general-purpose LLM supplies an exact quote for each record. Dagster AI checks that the quote occurs only once in the input. If you leave `Citation` out of the record, you can still look up the quote in [`ai.manifest`](/modeling/sources#source-manifests) on the client that ran the extraction.
 
 ```python inline {8,13,16}
 from pydantic import BaseModel
@@ -71,7 +71,7 @@ Sam | None | Sam: I’ll review the draft.
 
 ## Field types
 
-Each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
+When you use a general-purpose LLM, each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
 
 | Field | Result | Filled by |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text.
 
 ## Decision fields
 
-Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/providers/decisions#uncertainty).
+Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/functions/overview#decisions).
 
 For example, a request and a promise can describe the same task. A Boolean field can capture whether the proposed owner agreed to it. Here the decision model can read the task and its supporting quote.
 
@@ -123,3 +123,73 @@ If you already have records, [map the decisions over selected fields](/recipes/r
 ## Nested models
 
 The same rules apply inside nested Pydantic models. A required group can contain only decisions. For an optional group or a list of records, include a factual field such as a description so the LLM can establish which records exist. Use [field paths](/modeling/routing) to choose a model for a nested decision.
+
+## Specialized models
+
+Use **GLiNER2** to find pairs of related entities, such as a buyer and the company it acquired. Use **CalOn** to find events and the role each participant played. Both models return character offsets, so Dagster AI can cite two occurrences of the same phrase separately.
+
+Bind the model to a Pydantic record with string fields and an optional `Citation`. Install only the extra you need, load the engine once on the worker and change the adapter revision when you change weights to keep [cached results](/operations/cache) separate.
+
+### Relationships with GLiNER2
+
+In [GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md), `head` and `tail` give the direction of the relationship. Here, `buyer` acquired `target`. Even if an article covers several deals, each `Purchase` keeps the right pair together and cites the passage spanning both names.
+
+Install `dagster-ai[gliner2]`. From a repository checkout, run `uv sync --extra gliner2`.
+
+```python inline {3,13,20}
+from pydantic import BaseModel
+from dagster_ai import AI, Citation
+from dagster_ai.models.gliner2 import GLiNER2Relations
+
+class Purchase(BaseModel):
+    buyer: str
+    target: str
+    evidence: Citation
+
+def find_purchases(engine, articles):
+    class NewsAI(AI):
+        def adapters(self):
+            return {"deals": GLiNER2Relations(
+                "v1", engine=engine, output=Purchase,
+                relation="acquired", head="buyer", tail="target",
+            )}
+
+    ai = NewsAI(models=["deals"])
+
+    return ai.extract.map(articles, Purchase)
+```
+
+Pass a loaded [GLiNER2 engine](https://github.com/fastino-ai/GLiNER2) with `batch_extract_relations`. The adapter processes up to eight articles per call by default. Set `batch_size` on the adapter to change the limit.
+
+### Events with CalOn
+
+For a hiring event, [CalOn](https://github.com/extraordinarylab/calon) finds the word that signals the hire and identifies the employer and employee. Each string field names a role. Give the field a description when the role needs clarification. A missing or repeated role raises `Unresolved`.
+
+Install `dagster-ai[calon]`. From a repository checkout, run `uv sync --extra calon`.
+
+```python inline {3,12,18}
+from pydantic import BaseModel, Field
+from dagster_ai import AI
+from dagster_ai.models.calon import CalOnEvents
+
+class Hiring(BaseModel):
+    employer: str
+    employee: str = Field(description="The person hired")
+
+def find_hires(engine, articles):
+    class NewsAI(AI):
+        def adapters(self):
+            return {"hires": CalOnEvents(
+                "v1", engine=engine, output=Hiring, event="hiring",
+            )}
+
+    ai = NewsAI(models=["hires"])
+
+    return ai.extract.map(articles, Hiring)
+```
+
+Pass a loaded CalOn engine with `extract_events`. CalOn reads one English document of up to 1,024 tokens at a time. A citation spans the event trigger and its participants.
+
+### Choosing a model by record type
+
+If you register both adapters on one client, set `models=["deals", "hires"]`. An extraction for `Hiring` skips `deals` because it only supports `Purchase`. For other record types or free-form `instructions`, put a compatible LLM later in [`models`](/operations/configuration#selecting-models). Pinning an incompatible adapter with `model=` raises `ConfigurationError` before inference.

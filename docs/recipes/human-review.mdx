@@ -9,7 +9,7 @@ Put human review **between runs**. One asset saves the predictions and a second 
 
 ## Decide what goes to review
 
-Set a [confidence cutoff](/functions/classify#uncertain-choices) using examples your team has already reviewed. With `nullable=True`, `classify` returns `None` when it can’t choose confidently. Keep that distinct from a valid choice like “other” and from a [failed request](/operations/failures).
+Choose a [confidence cutoff](/dagster/testing#prediction-quality) on tickets your team has already reviewed. Recheck it for each model. With `nullable=True`, `classify` returns `None` when the model abstains or misses the cutoff. Treat that differently from a valid choice like “other” or a [failed request](/operations/failures).
 
 Store each prediction with the record ID and the revision the model saw. The publishing asset can then decide what to do without calling a model.
 
@@ -17,19 +17,19 @@ Store each prediction with the record ID and the revision the model saw. The pub
 | --- | --- |
 | A reviewer supplied an answer | The reviewed value, with the reviewer and time |
 | The model made a confident choice | The prediction |
-| The model returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
+| `classify` returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
 
 ## Example · Route support tickets
 
-Suppose the second ticket falls below the confidence cutoff because it mentions both billing and a technical issue. Your model may route both tickets automatically. Use the ID and revision your run actually withholds.
+In this run, the second prediction falls below the cutoff. Your results can vary by model. Use the ID and revision of a ticket in your review queue.
 
 ```python inline {10,11}
 from dagster_ai import AI
 
 ai = AI()
 tickets = [
-    "Where is my billing history?",
-    "Unsure who handles this. My billing page will not load.",
+    "I was charged twice.",
+    "I upgraded yesterday but my account still says Free.",
 ]
 teams = ai.classify.map(
     tickets, ["billing", "support"],
@@ -58,7 +58,7 @@ The `ticket_triage` asset saves both predictions. The command prints only the ti
   {
     "id": 42,
     "revision": 1,
-    "subject": "Unsure who handles this. My billing page will not load."
+    "subject": "I upgraded yesterday but my account still says Free."
   }
 ]
 ```
@@ -75,7 +75,7 @@ uv run --no-editable example/human_review.py route
 
 ### Record a review
 
-A page failing to load needs technical support. Record that choice for the exact revision you read. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
+To assign ticket 42 to support, record your choice against the revision you reviewed. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
 
 ```bash inline
 uv run --no-editable example/human_review.py review 42 \

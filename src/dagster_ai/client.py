@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_
 from . import ranking, signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
-from .backends import NATIVE_CAPABILITIES, guidance
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
+from .models import NATIVE_CAPABILITIES, guidance
 from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
@@ -262,7 +262,7 @@ class AI(dg.ConfigurableResource):
         role = {"generate": Generator, "embed": Embedder}.get(operation, DecisionAdapter)
         self._check_access(name, field, external=adapter is None or adapter.external)
         if adapter is None and name:
-            from .backends import native
+            from .models import native
 
             adapter = native(name, operation)
             if adapter is None and operation not in NATIVE_CAPABILITIES:
@@ -699,6 +699,15 @@ class AI(dg.ConfigurableResource):
 
     def _generation_job(self, plan, state, identity, source, *, many):
         def validate(rows):
+            evidence = []
+            if plan.work == "extract":
+                # Local extractors carry exact spans, even for repeated quotes.
+                (citation,) = plan.citations
+                evidence = [source.cite_at(row["start"], row["end"]) for row in rows]
+                rows = [
+                    {**row["fields"], citation: span.quote}
+                    for row, span in zip(rows, evidence, strict=True)
+                ]
             try:
                 parsed = plan.generated.model_validate({"records": rows}).model_dump(mode="json")[
                     "records"
@@ -709,7 +718,10 @@ class AI(dg.ConfigurableResource):
                 raise InvalidResponse("expected exactly one record")
             if len(parsed) > self.max_rows:
                 raise BudgetExceeded("candidate limit")
-            for row in parsed:
+            for index, row in enumerate(parsed):
+                if evidence:
+                    row[citation] = evidence[index].model_dump()
+                    continue
                 for path in plan.citations:
                     if source is None:
                         continue

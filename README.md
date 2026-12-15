@@ -43,9 +43,9 @@ Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a ba
 
 Use any AI operation inside a [Dagster asset](docs/dagster/assets.mdx#use-ai-in-an-asset) and get [LLM observability](docs/dagster/metadata.mdx) as part of your pipeline. Each materialization shows which models ran, how long the operations took and how many tokens the models reported.
 
-You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). For example, `AI.asset.extract(message, instructions="Email addresses", name="emails")` defines an asset that reads from `message`. Dagster runs the extraction when you materialize `emails`.
+You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). In the [welcome pipeline](docs/welcome.mdx#in-dagster), `AI.asset.redact(email, name="clean")` defines an asset that masks the address. Three downstream assets use the cleaned email to choose a team, extract order numbers and summarize the issue.
 
-![Dagster Lineage shows message flowing into emails, marked AI, and then domains. All three assets materialized.](docs/images/email-lineage.png)
+![Dagster shows email feeding clean. The team, orders and summary assets each read clean.](docs/images/email-lineage.png)
 
 ### Build a pipeline in Python
 
@@ -124,7 +124,7 @@ The [AI resource](docs/dagster/assets.mdx#resources) accepts [Pydantic AI model 
 - `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
 - `embedding_model` creates vectors for documents and queries.
 
-A model override can apply to one call or [one field](docs/modeling/routing.mdx). [Cross-provider fallback](docs/providers/decisions.mdx#fallback-models) is opt-in. Configuring any model on `AI` replaces that client’s [default models](docs/operations/configuration.mdx#default-models). Use `allowed_models` to restrict which IDs the client can use. Set `allow_external=False` to block provider requests.
+A model override can apply to one call or [one field](docs/modeling/routing.mdx). [Cross-provider fallback](docs/operations/failures.mdx#retries-and-fallback) is opt-in. Configuring any model on `AI` replaces that client’s [default models](docs/operations/configuration.mdx#default-models). Use `allowed_models` to restrict which IDs the client can use. Set `allow_external=False` to block provider requests.
 
 ## Documentation and development
 

@@ -27,8 +27,8 @@ def ledger():
                     id INTEGER PRIMARY KEY, subject TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
                 );
                 INSERT OR IGNORE INTO tickets (id, subject) VALUES
-                    (41, 'Where is my billing history?'),
-                    (42, 'Unsure who handles this. My billing page will not load.');
+                    (41, 'I was charged twice.'),
+                    (42, 'I upgraded yesterday but my account still says Free.');
                 CREATE TRIGGER IF NOT EXISTS bump_revision AFTER UPDATE OF subject ON tickets
                 WHEN NEW.subject <> OLD.subject BEGIN
                     UPDATE tickets SET revision = OLD.revision + 1 WHERE id = NEW.id;

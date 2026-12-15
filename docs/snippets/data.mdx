@@ -1,57 +1,29 @@
 export const Mapping = () => (
   <div className="ai-figure">
-    <svg viewBox="0 0 500 161" role="img"
-      aria-label="Classify assigns both messages together to billing. Classify.map assigns the first to billing and the second to security.">
-      <text className="caption" x="68" y="20">classify</text>
-      <text className="caption" x="250" y="20">Same messages</text>
-      <text className="caption" x="432" y="20">classify.map</text>
+    <svg viewBox="0 0 420 252" role="img" textAnchor="middle"
+      aria-label="classify assigns the whole conversation to billing. classify.map assigns the billing notice to billing and the security review to security.">
+      <text className="heading" fontFamily="ui-monospace, monospace" x="100" y="20">classify</text>
+      <text className="caption" x="335" y="20">One owner</text>
+      <rect className="sheet" x="13" y="34" width="174" height="70" rx="9" />
+
+      <path className="rule" d="M13 121 H407" />
+      <text className="heading" fontFamily="ui-monospace, monospace" x="100" y="149">classify.map</text>
+      <text className="caption" x="335" y="149">One per message</text>
       {["Billing notice", "Security review"].map((message, i) => (
         <g key={message}>
-          <path className="route draw" pathLength="1"
-            d={i ? "M174 122 C138 122 146 90 120 90" : "M174 58 C138 58 146 90 120 90"} />
-          <path className="route draw" pathLength="1" d={`M326 ${58 + 64*i} h54`} />
-          <rect className="sheet" x="174" y={38+64*i} width="152" height="40" rx="8" />
-          <text textAnchor="middle" x="250" y={64+64*i}>{message}</text>
+          <text x="100" y={61 + 27*i}>{message}</text>
+          <rect className="sheet" x="13" y={163 + 46*i} width="174" height="36" rx="9" />
+          <text x="100" y={187 + 46*i}>{message}</text>
         </g>
       ))}
-      {[[68,90,"billing"],[432,58,"billing"],[432,122,"security"]].map(([x,y,team]) => (
-        <g key={y} transform={`translate(${x} ${y})`}>
-          <g className="reveal">
-            <rect className="result" x="-52" y="-18" width="104" height="36" rx="18" />
-            <text className="value" y="6">{team}</text>
-          </g>
+      {[[69, "billing"], [181, "billing"], [227, "security"]].map(([y, team], i) => (
+        <g key={y} transform={`translate(0 ${y})`} style={{"--delay": `${i * 0.55}s`}}>
+          <path className="route" style={{stroke: "var(--line)"}} d="M200 0 H258 M251 -7 L258 0 L251 7" />
+          <path className="route draw" pathLength="1" d="M200 0 H258 M251 -7 L258 0 L251 7" />
+          <rect className="result" x="271" y="-18" width="128" height="36" rx="18" />
+          <text className="value" x="335" y="6">{team}</text>
         </g>
       ))}
-    </svg>
-  </div>
-)
-
-export const Batches = () => (
-  <div className="ai-figure">
-    <svg viewBox="0 0 460 178" role="img"
-      aria-label="Inputs A, B and C finish in the order B, C, A. The results still come back in order A, B, C.">
-      {["Inputs", "Finish order", "Results"].map((name, i) =>
-        <text key={name} className="caption" x={57+173*i} y="21">{name}</text>
-      )}
-      {["A", "B", "C"].map((id, i) => {
-        const y = i*48 + 58;
-        const finish = [154,58,106][i];
-        const color = ["var(--accent)", "var(--rose)", "var(--teal)"][i];
-        return (
-          <g key={id} style={{"--delay": `${[0.3,0,0.15][i]}s`}}>
-            <path pathLength="1" className="route draw" style={{stroke:color}}
-              d={`M57 ${y} C153 ${y} 134 ${finish} 230 ${finish} S307 ${y} 403 ${y}`} />
-            {[y,finish,y].map((cy, j) => (
-              <g key={j} transform={`translate(${57+j*173} ${cy})`}>
-                <g className={j === 2 ? "reveal" : ""}>
-                  <circle r="17" fill="var(--paper)" stroke={color} strokeWidth="2" />
-                  <text y="6" textAnchor="middle" className="heading">{id}</text>
-                </g>
-              </g>
-            ))}
-          </g>
-        );
-      })}
     </svg>
   </div>
 );

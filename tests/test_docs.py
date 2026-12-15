@@ -14,7 +14,7 @@ from model_doubles import Specialists, TicketEmbedder
 
 from dagster_ai import AI
 from dagster_ai.adapters import PydanticEmbedder
-from dagster_ai.backends.remote import Remote
+from dagster_ai.models.remote import Remote
 from dagster_ai.routing import ANTHROPIC, EMBEDDING, OPENAI
 
 pytestmark = pytest.mark.usefixtures("test_bindings", "example_provider")
@@ -55,6 +55,22 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
+    if "local_embedder" in namespace:
+        calls = []
+
+        def encode(texts):
+            calls.append(texts)
+            return [[float(len(t))] for t in texts]
+
+        class LocalAI(AI):
+            def adapters(self):
+                return {"local": namespace["local_embedder"](encode, "v1")}
+
+        ai = LocalAI(models=["local"], concurrency=1)
+        inputs = ["one", "two"]
+        assert len(ai.embed.map(inputs)) == 2
+        assert len(ai.embed.map(inputs, input_type="query")) == 2
+        assert calls == [inputs, ["one"], ["two"]]
     if "parcel_masks" in namespace or "count_frames" in namespace:
         frame = tmp_path / "parcel.jpg"
         frame.write_bytes(b"encoded photo")
@@ -81,13 +97,24 @@ def test_documentation_navigation():
                 assert entry["icon"]
                 yield from flatten(entry["pages"])
 
-    pages = list(flatten(config["navigation"]["groups"]))
+    sections = config["navigation"]["groups"]
+    assert all("icon" not in section for section in sections)
+    pages = [page for section in sections for page in flatten(section["pages"])]
     expected = [
         path.relative_to(DOCS).with_suffix("").as_posix()
         for path in PAGES
         if not path.is_relative_to(DOCS / "snippets")
     ]
     assert sorted(pages) == sorted(expected)
+
+    for redirect in config["redirects"]:
+        assert redirect["source"].lstrip("/") not in pages
+        path, _, anchor = redirect["destination"].lstrip("/").partition("#")
+        assert path in pages, redirect
+        if anchor:
+            source = (DOCS / f"{path}.mdx").read_text()
+            headings = re.findall(r"^#+ (.+)$", source, re.M)
+            assert anchor in {h.lower().replace(" ", "-") for h in headings}, redirect
 
 
 def test_partitioned_component_uses_documented_registry(tmp_path, monkeypatch):
@@ -133,20 +160,35 @@ def test_quickstart_matches_file():
 def test_welcome_pipeline_matches_python_operations():
     page = DOCS / "welcome.mdx"
     operations, pipeline = EXAMPLES.finditer(page.read_text())
-    readme = (ROOT / "README.md").read_text()
-    assert EXAMPLES.search(readme)["code"] == operations["code"]
     eager, dagster = {}, {}
     exec(compile(operations["code"], str(page), "exec"), eager)
     exec(compile(pipeline["code"], str(page), "exec"), dagster)
     run = dagster["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
-    assert eager["sentiment"] == "positive"
-    assert eager["emails"] == ["sam@example.com"]
-    assert run.output_for_node("emails") == eager["emails"]
-    assert run.output_for_node("domains") == ["example.com"]
-    assert (
-        run.asset_materializations_for_node("emails")[0].metadata["ai/operations"].value
-        == "extract"
-    )
+    assert "sam@example.com" not in eager["clean"]
+    assert eager["orders"] == [4821]
+    assert eager["team"] == "Billing"
+    assert eager["summary"] == "Duplicate charge"
+    for name, operation in (
+        ("clean", "redact"),
+        ("team", "classify"),
+        ("orders", "extract"),
+        ("summary", "summarize"),
+    ):
+        assert run.output_for_node(name) == eager[name]
+        assert dagster[name].dependency_keys == {
+            dg.AssetKey("email" if name == "clean" else "clean")
+        }
+        event = run.asset_materializations_for_node(name)[0]
+        assert event.metadata["ai/operations"].value == operation
+
+
+def test_readme_python_operations():
+    page = ROOT / "README.md"
+    example = EXAMPLES.search(page.read_text())
+    namespace = {}
+    exec(compile(example["code"], str(page), "exec"), namespace)
+    assert namespace["sentiment"] == "positive"
+    assert namespace["emails"] == ["sam@example.com"]
 
 
 @pytest.mark.parametrize("filename", ["ticket.py", "shortcut.py"])
@@ -237,9 +279,6 @@ def test_operation_families_match_sidebar_and_readme():
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
-        if title == "Decisions":
-            assert "](/providers/decisions)" in section
-            pages.append("providers/decisions")
         if title == "Transformations":
             assert "](/modeling/sources)" in section
             pages.append("modeling/sources")
@@ -300,12 +339,16 @@ def test_operation_guide_layout(name, page):
     call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
     assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
     assert str(call + 1) in re.findall(r"\d+", example["meta"])
-    assert re.findall(r"^## (.*)$", guide, re.M)[:2] == [
+    sections = re.findall(r"^## (.*)$", guide, re.M)
+    assert sections[:2] == [
         "How it works",
         "Configuration and compatible models",
     ]
     config = guide.split("## Configuration and compatible models\n")[1].split("\n## ")[0]
     assert "](/" in config and "`" in config
+    if "Specialized models" in sections:
+        assert "](#specialized-models)" in config
+        assert sections[-1] == "Specialized models"
 
 
 def test_operation_card():
@@ -317,9 +360,21 @@ def test_operation_card():
 def test_illustrations_repeat_without_user_input():
     css = (DOCS / "style.css").read_text()
     animations = re.findall(r"animation:\s*(ai-[\w-]+)\s+([^;]+);", css)
-    assert {name for name, _ in animations} >= {"ai-draw", "ai-reveal", "ai-flow"}
+    assert {name for name, _ in animations} >= {"ai-draw", "ai-reveal"}
     for name, settings in animations:
         assert "infinite" in settings and "var(--cycle)" in settings, name
+
+
+@pytest.mark.parametrize("diagram", ["overview", "operations"])
+def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
+    svg = (DOCS / "images" / f"{diagram}.svg").read_text()
+    animations = re.findall(r"animation:\s*([^;]+);", svg)
+    assert "none" in animations  # The #still target disables motion.
+    loops = [animation for animation in animations if animation != "none"]
+    assert loops and all("infinite" in loop for loop in loops)
+    assert "prefers-reduced-motion: no-preference" in svg
+    assert f"{diagram}.svg?motion=off#still" in (DOCS / "style.css").read_text()
+    assert ET.fromstring(svg).get("id") == "still"
 
 
 def test_first_operations_link_to_their_guides():
@@ -334,7 +389,7 @@ def test_first_operations_link_to_their_guides():
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
     assert [name for name, _ in intro] == ["classify", "decide", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
-    pipelines = {group["group"]: group["pages"] for group in groups["Building pipelines"]}
+    pipelines = {group["group"]: group["pages"] for group in groups["Pipelines"]}
     assert "dagster/testing" in pipelines["Development"]
     assert "dagster/component-settings" in pipelines["Dagster"]
 
@@ -442,7 +497,10 @@ def document_requests(monkeypatch, tmp_path):
 
     def embed(self, request):
         reply = TicketEmbedder(self.revision).invoke(request)
-        return reply.model_copy(update={"value": reply.value + [0.0] * (3072 - len(reply.value))})
+        batch = "texts" in request.state
+        vectors = reply.value if batch else [reply.value]
+        padded = [v + [0.0] * (3072 - len(v)) for v in vectors]
+        return reply.model_copy(update={"value": padded if batch else padded[0]})
 
     monkeypatch.setattr(PydanticEmbedder, "invoke", embed)
 

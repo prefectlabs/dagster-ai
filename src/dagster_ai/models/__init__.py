@@ -16,9 +16,9 @@ MODEL_IDS = {
     "parse": ("mistral:mistral-ocr-4-1", "mistral:mistral-ocr-4-0", "mistral:mistral-ocr-latest"),
 }
 _LOCAL = {
-    "forecast": "Register SeasonalNaive('v1', period=7) or a loaded TimesFM in AI.adapters().",
-    "segment": "Register Sam3 with a loaded video model and processor in AI.adapters().",
-    "track": "Register Sam3 with a loaded video model and processor in AI.adapters().",
+    "forecast": "Register SeasonalNaive or TimesFM from dagster_ai.models.local in AI.adapters().",
+    "segment": "Register Sam3 from dagster_ai.models.local with a video model and processor.",
+    "track": "Register Sam3 from dagster_ai.models.local with a video model and processor.",
 }
 NATIVE_CAPABILITIES = set(MODEL_IDS) | set(_LOCAL)
 

@@ -259,15 +259,20 @@ async def _run(name: str, request: Request) -> Reply:
     async with asyncio.timeout(request.timeout):
         if request.operation == "embed":
             embedder = AIEmbedder(name)
+            batch = "texts" in request.state
+            inputs = request.state["texts"] if batch else [request.state["text"]]
             result = await embedder.embed(
-                request.state["text"],
+                inputs if batch else inputs[0],
                 input_type="query" if request.question == "query" else "document",
             )
-            if len(result.embeddings) != 1:
-                raise InvalidResponse("expected one embedding")
+            vectors = [list(vector) for vector in result.embeddings]
+            if len(vectors) != len(inputs):
+                raise InvalidResponse("expected one embedding per input")
+            if len({len(vector) for vector in vectors}) != 1:
+                raise InvalidResponse("inconsistent embedding dimensions")
             return Reply(
                 key=request.key,
-                value=list(result.embeddings[0]),
+                value=vectors if batch else vectors[0],
                 **_tokens(result.usage),
                 revision=result.model_name,
             )

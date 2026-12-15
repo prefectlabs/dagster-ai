@@ -35,6 +35,8 @@ Pass one string to get a `Vector`. Its size depends on the model. Use [`ai.embed
 
 With `OPENAI_API_KEY` set, `AI()` selects `openai:text-embedding-3-large`, the [OpenAI default](/providers/specialists#openai). Otherwise, [configure an embedding model](#model-compatibility) before you start. See [compatible embedding models](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
 
+With OpenAI, [`ai.embed.map`](/modeling/collections#concurrency-and-retries) sends up to 32 uncached texts from the same account in one request. Each vector has its own cache entry. If you add one ticket to a collection you’ve already embedded, only that ticket goes to the model.
+
 The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
 ## Query vectors

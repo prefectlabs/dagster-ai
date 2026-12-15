@@ -47,7 +47,11 @@ For a direct call, read `request.state["text"]`. For a field decision, read the 
 | `label` | A mapping with an answer for every option |
 | `score` | A number between zero and the highest level index |
 
-Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings. For choices and scores, include `confidence` when available. [Local redaction](/recipes/private-notes#use-your-own-detector) also supports a detector that returns character offsets.
+Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings.
+
+For [classification](/functions/classify#uncertain-choices) and [scoring](/functions/score#score-and-confidence), put your model’s confidence in `Reply.confidence` as a number from 0 to 1. Dagster AI applies the caller’s `min_confidence` to that field. It never infers confidence from `Reply.probabilities`. The `TeamRouter` above only returns a team, so setting a minimum would leave its choices unresolved.
+
+[Local redaction](/recipes/private-notes#use-your-own-detector) also supports a detector that returns character offsets.
 
 ## Adapter inputs and outputs
 
@@ -79,12 +83,44 @@ Keep capability checks inexpensive. A `fields` adapter can implement `schema_err
 
 ## Batching requests
 
-By default, the client calls `invoke` once per distinct uncached input. If your model accepts several inputs at once, implement two optional methods.
+An adapter can batch some operations and run others individually. Callers use the same [`.map()`](/modeling/collections) either way. By default, each distinct uncached input gets its own call to `invoke`.
 
-1. Return a string from `batch_key(request, identity)` for inputs that can share a request. Return `None` to keep a request separate. The client already separates different models and operations.
-2. In `combine(requests)`, return one `Request` for the group. Your `invoke` method should return a single `Reply` with one value per request in order and usage for the whole call. A group of one uses the original request.
+1. Implement `batch_key(request, identity)`. Return `None` for a request that must run alone. Otherwise, return a string that identifies compatible requests. The client separates models and operations. Include any access boundaries and model settings that need to match.
+2. Optionally implement `batch_limit(request)` to cap the number of inputs per call. Return a positive integer or `None` for no count limit. The client also splits batches that exceed `max_bytes`.
+3. In `combine(requests)`, build one `Request` for the group. The client can call this method several times while planning, so keep inference in `invoke`. A single input uses its original request.
+4. For a combined request, return one `Reply` with a list of values in input order. Report usage for the entire call once.
 
-For example, TimesFM groups histories by horizon. TypeSafe Jev groups questions only when they can use the exact same evidence. Never combine evidence across different access scopes. Each member keeps its own validation and cache entry. Requests with fallback models run individually.
+For example, OpenAI embeddings group documents from the same account, up to 32 at a time. TypeSafe Jev groups questions only when they refer to the same evidence. Each answer keeps its own validation and cache entry. Requests with fallback models run individually.
+
+Here’s an adapter for a local encoder that accepts a list of texts and returns a list of vectors. It groups up to 16 documents from the same account. Queries run individually. Register the result of `local_embedder(encode, revision)` in `AI.adapters()`.
+
+```python inline {6,9,12,16}
+from dataclasses import replace
+from dagster_ai import Embedder, Reply
+
+def local_embedder(encode, revision):
+    class LocalEmbedder(Embedder):
+        def batch_key(self, request, identity):
+            return identity[0] if request.question == "document" else None
+
+        def batch_limit(self, request):
+            return 16
+
+        def combine(self, requests):
+            texts = [r.state["text"] for r in requests]
+            return replace(requests[0], state={"texts": texts})
+
+        def invoke(self, request):
+            if "texts" in request.state:
+                value = encode(request.state["texts"])
+            else:
+                value = encode([request.state["text"]])[0]
+            return Reply(key=request.key, value=value)
+
+    return LocalEmbedder(revision)
+```
+
+For embeddings, `identity[0]` is the source account and `request.question` holds the input type. The client keeps source IDs, versions and positions on the individual results.
 
 ## Model revisions
 

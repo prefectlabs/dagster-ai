@@ -108,8 +108,9 @@ figure:has(img[src*="overview.svg"], img[src*="operations.svg"])::before {
   mask-image: radial-gradient(ellipse, black 36%, transparent 76%);
 }
 
-/* Match the longer sequence inside the Welcome pipeline illustration. */
+/* Match each welcome diagram’s internal animation. */
 figure:has(img[src*="overview.svg"]) { --cycle: 9s; }
+figure:has(img[src*="operations.svg"]) { --cycle: 7s; }
 
 /* Sweep once per cycle, leaving the plain grid while the answers hold. */
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -208,37 +209,15 @@ html.dark .ai-figure {
   84%, 100% { opacity: 0; transform: translateY(0); }
 }
 
-/* Keep the welcome illustration's speech bubble visible as the answers fade. */
-@property --answer-opacity {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-img[src*="operations.svg"] {
-  color-scheme: light;
-  mask-image:
-    linear-gradient(to right, black 32%, transparent 33%),
-    linear-gradient(to right, rgb(0 0 0 / var(--answer-opacity)) 40%, transparent 48%);
-  mask-size: 100% 100%, 250% 100%;
-  mask-repeat: no-repeat;
-  animation: ai-flow var(--cycle) ease-in-out infinite;
-}
-
-img[src*="overview.svg"] { color-scheme: light; }
+/* Both welcome diagrams animate their paths inside the SVG. */
+img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme: light; }
 html.dark img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme: dark; }
 
-@keyframes ai-flow {
-  0%, 3% { mask-position: 0 0, 60% 0; --answer-opacity: 1; }
-  30%, 87% { mask-position: 0 0, 0 0; --answer-opacity: 1; }
-  100% { mask-position: 0 0, 0 0; --answer-opacity: 0; }
-}
-
-/* Keep the entire answer legible throughout the reduced-motion cycle. */
 @media (prefers-reduced-motion: reduce) {
-  /* Give the still frame its own URL so browsers don't reuse the animated image. */
+  /* Give still frames their own URLs so browsers don't reuse the animations. */
   img[src*="overview.svg"] { content: url("/images/overview.svg?motion=off#still"); }
-  .ai-figure .draw, .ai-figure .reveal, img[src*="operations.svg"] {
+  img[src*="operations.svg"] { content: url("/images/operations.svg?motion=off#still"); }
+  .ai-figure .draw, .ai-figure .reveal {
     animation-name: ai-emphasis;
     mask-image: none;
   }
@@ -263,18 +242,18 @@ html.dark img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme:
 .ai-confidence label, .ai-prediction {
   display: grid;
   align-items: center;
-  gap: 0.85rem;
-  grid-template-columns: 4ch minmax(0, 1fr) 4rem;
+  column-gap: clamp(0.5rem, 2vw, 1rem);
+  grid-template-columns: 5.5em minmax(0, 1fr) 4ch 5.75em;
   padding: 0.3rem 0;
 }
 
 .ai-confidence label {
-  margin-bottom: 0.25rem;
-  row-gap: 0;
   font-weight: 600;
+  margin-bottom: 0.5rem;
 }
 
 .ai-confidence label span:first-child { grid-column: 1 / -1; }
+.ai-confidence label span:last-child { color: var(--accent); }
 
 .ai-confidence input {
   grid-column: 2;
@@ -285,6 +264,17 @@ html.dark img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme:
   accent-color: var(--accent);
   cursor: pointer;
 }
+
+.ai-columns {
+  color: var(--quiet);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.35rem;
+}
+
+.ai-columns span:nth-child(2) { grid-column: 2 / 4; }
+.ai-columns span:last-child, .ai-prediction samp { text-align: right; }
+.ai-prediction samp { font: 600 0.92em ui-monospace, monospace; }
 
 .ai-track {
   position: relative;

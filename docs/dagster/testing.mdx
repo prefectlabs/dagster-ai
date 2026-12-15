@@ -26,7 +26,7 @@ assert [step["operation"] for step in steps] == ["generate", "classify"]
 
 ## Decision behavior
 
-For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/providers/decisions#uncertainty) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
+For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/functions/classify#uncertain-choices) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
 
 ## Block provider calls
 
@@ -48,6 +48,13 @@ Configure separate workers independently. Dagster AI’s external model policy s
 
 Type validation can catch an unexpected category. To catch a valid but incorrect choice, compare the model’s predictions against a representative set of reviewed examples. Match each prediction to its reference answer by ID.
 
-Measure **coverage** (the fraction of inputs the model resolved) separately from **accuracy on resolved inputs** (the fraction it got right). Raising the [confidence cutoff](/providers/decisions) can improve accuracy while sending more inputs to review. Evaluate both on the same inputs when changing the model or cutoff.
+Measure **coverage** (the fraction of inputs resolved) separately from **accuracy on resolved inputs** (the fraction of accepted answers that were correct). For example, suppose you try two [confidence cutoffs](/functions/classify#uncertain-choices) on the same 100 reviewed tickets.
+
+| Minimum confidence | Assigned automatically | Correct assignments | Sent to review |
+| --- | --- | --- | --- |
+| 0.70 | 90 of 100 | 81 of 90 (90%) | 10 |
+| 0.85 | 80 of 100 | 76 of 80 (95%) | 20 |
+
+Here the higher cutoff prevents five incorrect assignments and sends ten more tickets to review. Choose the tradeoff your team can handle. Repeat the comparison for each model on the same tickets, then check the chosen cutoff on a fresh set.
 
 A blocking asset check can enforce a minimum score before dependent steps publish the results. The [reminder pipeline](/start/demo#block-incorrect-predictions) uses one to catch a model that mistakes a suggestion for a promise. Keep private examples and predictions out of check metadata.

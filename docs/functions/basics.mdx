@@ -21,9 +21,7 @@ The difference between `cast` and `extract` is how many results you expect. Ask 
 
 ## One task per call
 
-Operations are **atomic**. Each call describes one task and returns its result. You supply the input and the constraints, such as the allowed teams. Dagster AI selects a [compatible model](/providers/generation) and checks that the answer is one of those teams.
-
-These examples use the [default models](/start/install#default-models). The answers can vary by model.
+Operations are **atomic**. Each call describes one task, even when Dagster AI makes several model requests. Here the task is to choose a team for one ticket using the [default models](/start/install#default-models).
 
 ```python inline {7}
 from dagster_ai import AI
@@ -41,7 +39,11 @@ print(owner)
 billing
 ```
 
-One operation can make several model requests. For example, extracting a record might involve finding the text and then classifying one field. Your code gets back the records in the type you asked for.
+- **The operation defines the result.** `classify` picks one of the teams you supplied. If several teams can share the ticket, use `label` to get a list.
+- **The model makes the prediction.** Switching to a [different classifier](/functions/classify#specialized-models) can change the winning team and what the model reports about its confidence. Your list of allowed teams stays the same.
+- **Your code decides what to accept.** Being on the list makes billing a valid answer. Whether to assign the ticket automatically is a separate question. A [confidence cutoff](/functions/classify#uncertain-choices) lets you leave uncertain tickets for review.
+
+The same pattern works [field by field](/modeling/routing). For example, `extract` can ask a language model for the subject of each ticket and a decision model for the team. You get one typed record per match.
 
 ## Combining operations
 
@@ -72,4 +74,4 @@ The code fixes the order of the steps. Both decisions see the cleaned text. Neit
 
 Every operation has a **`.map()` method**. The difference is what counts as one input. To assign a whole conversation to one team, call `ai.classify(messages, teams)`. To assign each message independently, call `ai.classify.map(messages, teams)`.
 
-[Mapping](/modeling/collections) shows how to keep results aligned with the original rows, even when a row has several matches or none at all.
+With `.map()`, you get one result per input, in order. A model that supports [batching](/modeling/collections#concurrency-and-retries) can process several inputs in one request without changing that rule. [Mapping](/modeling/collections) also works with dictionaries when you want to keep results by key.

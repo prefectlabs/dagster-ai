@@ -33,15 +33,19 @@ A model that reports an expected score can return a value between levels. Equal 
 
 ## Configuration and compatible models
 
-The [default models](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also choose a [decision model](/providers/generation#decision-models) that can rate ordered levels, such as [TypeSafe Jev](/providers/jev#how-jev-answers). With [provider access configured](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"`. You can also register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
+The [default LLMs](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also configure a [specialized model](#specialized-models) with `decision_model` or register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
 
 Give the same level descriptions to every model you compare. Moving “Full outage” to a different position would change the meaning of stored scores.
 
 ## Score and confidence
 
-The score tells you where an input falls on your scale. [Confidence](/providers/decisions) tells you how certain the model is about that rating. A low score can have high confidence. Set `min_confidence` to treat a rating with low or missing confidence as [unresolved](/providers/decisions#uncertainty).
+**`min_confidence` checks `rating.confidence`.** The rating itself can be anywhere on your scale. A model can be highly confident that severity is `0.0`.
 
-Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
+- A **general-purpose LLM** estimates its own confidence alongside the probabilities for each level.
+- A **decision API** computes confidence using its own rules. [TypeSafe Jev](https://docs.typesafe.ai/confidence#score) measures how far probability spreads from the most likely level. A split between distant levels lowers confidence more than a split between neighbors.
+- A [custom adapter](/providers/custom#decision-results) can supply `Reply.confidence` directly.
+
+Choose a minimum from 0 to 1. If you set one and the reported confidence is missing or too low, `score` raises `Unresolved`. Pass `details=True` to inspect `rating.confidence` and `rating.resolved` before using `rating.value`. [Check the cutoff](/dagster/testing#prediction-quality) again when you switch models.
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -87,3 +91,9 @@ print(row.severity, ai.stats.generations)
 ```text Output
 2.0 0
 ```
+
+## Specialized models
+
+[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, inspect `rating.probabilities` to see how the model distributed probability across the levels. The keys are strings starting at `"0"` for the first level. A score of `1.0` could mean the model was certain about “Slower service” or split evenly between “No disruption” and “Full outage.”
+
+After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.

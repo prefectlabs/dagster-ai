@@ -10,7 +10,7 @@ For example, a ticket router might try two models before returning one answer. T
 
 ## Client trace
 
-Read `ai.trace` to see the attempts made by the current `AI` client. This example reads the model IDs from `CLASSIFIER_MODEL` and `FALLBACK_MODEL`. Configure credentials for both providers. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
+Read `ai.trace` to see the attempts made by the current `AI` client. This example reads the model IDs from `CLASSIFIER_MODEL` and `FALLBACK_MODEL`. Configure credentials for both providers. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/operations/failures#retries-and-fallback) to classify the ticket.
 
 ```python inline {12,13,17}
 from os import environ
@@ -21,7 +21,7 @@ backup = environ["FALLBACK_MODEL"]
 models = [primary, backup]
 ai = AI(models=models, allow_external=True, allowed_models=models)
 team = ai.classify(
-    "Unsure about a billing issue",
+    "I upgraded yesterday but my account still says Free.",
     ["billing", "support"],
     min_confidence=0.8,
     fallback=backup,
@@ -35,18 +35,18 @@ for attempt in ai.trace:
 ```
 
 ```text Output
-billing
+support
 primary 0.6 False
-fallback 1.0 False
+fallback 0.95 False
 ```
 
-Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [decision signals](/providers/decisions#decision-signals) for how to read them.
+Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [Decisions](/functions/overview#decisions) for how to read them.
 
 ## Dagster metadata
 
 The asset’s **Events** tab shows totals and a list of references under `ai/provenance`. The worker keeps the detailed traces in memory by default. To inspect them after the worker exits, set [`cache_path`](/operations/cache#cache-location) **before the run** and retain that SQLite file.
 
-If a container exits and its disk disappears, the totals and references remain in Dagster’s event log. The references alone can’t recover the traces. For a review workflow, save the [evidence](/modeling/sources) or [confidence scores](/providers/decisions) you need with the asset output.
+If a container exits and its disk disappears, the totals and references remain in Dagster’s event log. The references alone can’t recover the traces. For a review workflow, save the [evidence](/modeling/sources) or [confidence scores](/functions/classify#inspecting-a-decision) you need with the asset output.
 
 Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
 
