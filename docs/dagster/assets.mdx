@@ -94,9 +94,9 @@ The shortcut accepts [operation arguments](/functions/overview) alongside Dagste
 
 ## Working with a collection
 
-The `tickets` asset in the graph holds a list of independent requests. We want a team for **each ticket**, so we use [`.map()`](/modeling/collections). The same shortcut works for [`label`](/functions/label), which picks every topic that applies to each ticket.
+The `tickets` asset in the graph holds a dictionary of messages keyed by ticket ID and revision. We want a team for **each ticket**, so we use [`.map()`](/modeling/collections). The same shortcut works for [`label`](/functions/label), which picks every topic that applies to each ticket.
 
-```python Route tickets by team {8,11}
+```python Route tickets by team {8,9}
 import dagster as dg
 from dagster_ai import AI
 
@@ -104,15 +104,15 @@ tickets = dg.AssetKey("tickets")
 teams = ["billing", "security", "support"]
 topics = ["billing", "pricing", "security"]
 
-ticket_owners = AI.asset.classify.map(
-    tickets, teams, name="ticket_owners"
-)
-ticket_topics = AI.asset.label.map(
-    tickets, topics, name="ticket_topics"
-)
+ticket_owners = AI.asset.classify.map(tickets, teams, name="ticket_owners")
+ticket_topics = AI.asset.label.map(tickets, topics, name="ticket_topics")
 ```
 
-Here we refer to the upstream asset by its key. Each mapped asset produces one list in input order, so `ticket_triage` can join the results by position. If the messages were all part of one conversation and you wanted one owner for the thread, you’d use `AI.asset.classify` on the whole list.
+Each call defines one asset. Dagster uses the asset key `tickets` to load the dictionary. Both operations read only the messages and return predictions under the same dictionary keys.
+
+Suppose the inbox refreshes in reverse order. You rebuild topics and reuse yesterday’s owners. A positional join with `zip(..., strict=True)` would still succeed because the lengths match, but each ticket would get the other ticket’s owner. **Join by key** so the order of each materialization can vary independently.
+
+For immutable messages, a unique ticket ID is enough. If a message can change, use `(id, revision)` and update the revision whenever the message changes. The final asset checks both sets of keys before joining. If a prediction is missing or belongs to an older revision, rematerialize the affected asset before rebuilding the table.
 
 <Accordion title="Run the four assets shown in Lineage">
 Save these definitions as `ticket_pipeline.py` in your [local checkout](/start/install). The final asset combines the two predictions with the original data.
@@ -122,38 +122,44 @@ import dagster as dg
 from dagster_ai import AI
 
 
+TicketKey = tuple[int, int]
+teams = ["billing", "security", "support"]
+topics = ["billing", "pricing", "security"]
+
+
 @dg.asset
-def tickets() -> list[str]:
+def tickets() -> dict[TicketKey, str]:
     """Load messages from the support inbox."""
-    return [
-        "Where is my billing history?",
-        "Does pricing include a security review?",
-    ]
+    return {
+        (41, 1): "Where is my billing history?",
+        (42, 1): "Does pricing include a security review?",
+    }
 
 
-ticket_topics = AI.asset.label.map(
-    tickets, ["billing", "pricing", "security"],
-    name="ticket_topics",
-    description="Tag each ticket with every topic that applies.",
-)
-ticket_owners = AI.asset.classify.map(
-    tickets, ["billing", "security", "support"],
-    name="ticket_owners",
-    description="Assign one team to each ticket.",
-)
+ticket_owners = AI.asset.classify.map(tickets, teams, name="ticket_owners")
+ticket_topics = AI.asset.label.map(tickets, topics, name="ticket_topics")
 
 
 @dg.asset
 def ticket_triage(
-    tickets: list[str],
-    ticket_topics: list[list[str]],
-    ticket_owners: list[str],
+    tickets: dict[TicketKey, str],
+    ticket_topics: dict[TicketKey, list[str]],
+    ticket_owners: dict[TicketKey, str],
 ) -> list[dict]:
     """Combine messages, topics and owners into one table."""
-    rows = zip(tickets, ticket_topics, ticket_owners, strict=True)
+    if ticket_topics.keys() != tickets.keys():
+        raise ValueError("Refresh ticket_topics for the current tickets")
+    if ticket_owners.keys() != tickets.keys():
+        raise ValueError("Refresh ticket_owners for the current tickets")
     return [
-        {"message": message, "topics": topics, "owner": owner}
-        for message, topics, owner in rows
+        {
+            "id": key[0],
+            "revision": key[1],
+            "message": message,
+            "topics": ticket_topics[key],
+            "owner": ticket_owners[key],
+        }
+        for key, message in tickets.items()
     ]
 
 

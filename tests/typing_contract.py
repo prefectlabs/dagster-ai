@@ -41,6 +41,12 @@ def verify_asset_factories() -> None:
 
 
 def verify(ai: AI, source: Source) -> None:
+    messages = {(41, 1): "billing"}
+    assert_type(classify.map(messages, ["billing"]), dict[tuple[int, int], str])
+    assert_type(ai.label.map(messages, ["billing"]), dict[tuple[int, int], list[str]])
+    assert_type(ai.embed.map(messages), dict[tuple[int, int], Vector])
+    assert_type(ai.prompt.map("Title", context=messages), dict[tuple[int, int], str])
+    assert_type(decide.map(messages, "Agreed?"), dict[tuple[int, int], bool])
     assert_type(ai.decide("one", question="ok?"), bool)
     assert_type(ai.decide.map([source], question="ok?"), list[bool])
     assert_type(ai.classify("one", choices=["a", "b"]), str)
@@ -82,6 +88,7 @@ def verify_redaction(ai: AI, source: Source) -> None:
 
 
 def verify_nullable(ai: AI, source: Source) -> None:
+    assert_type(ai.decide.map({41: source}, "ok?", nullable=True), dict[int, bool | None])
     assert_type(ai.decide("one", "ok?", nullable=True), bool | None)
     assert_type(ai.decide.map([source], "ok?", nullable=True), list[bool | None])
     assert_type(ai.classify("one", bool, question="ok?", nullable=True), bool | None)

@@ -39,7 +39,7 @@ The second message says “it.” The whole thread tells the model what “it”
 
 ## One result per input
 
-**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. It reads the iterable once and returns a list in input order. Mapping over an empty list gives `[]`. Mapping over one item gives a one-element list. Requests can finish in any order.
+**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. For lists and generators, it reads the iterable once and returns a list in input order. Mapping over an empty list gives `[]`. Mapping over one item gives a one-element list. Requests can finish in any order.
 
 <Batches />
 
@@ -69,9 +69,32 @@ Only the data changes between calls. The labels, instructions and model settings
 If you used implicit batching in an earlier version, add `.map` to keep getting one result per row. For example, change `ai.label(tickets, topics)` to `ai.label.map(tickets, topics)`.
 </Note>
 
+## Keep results by key
+
+When results will be saved or joined later, pass a dictionary to `.map()`. It processes each value independently and returns a dictionary with the same keys in insertion order. An empty dictionary gives `{}`. The keys stay in Python and never enter model requests or cache keys.
+
+```python Route tickets by ID
+from dagster_ai import AI
+
+ai = AI(decision_model="fixture:decisions-v1")
+tickets = {41: "Billing question", 42: "Security review"}
+teams = ["billing", "security"]
+
+owners = ai.classify.map(tickets, teams)
+print(owners)
+```
+
+```text Output
+{41: 'billing', 42: 'security'}
+```
+
+Only the outer dictionary supplies keys. For example, `ai.classify({"subject": "Billing question"}, teams)` sends one structured record. With `ai.classify.map({41: {"subject": "Billing question"}}, teams)`, the model sees that same record and you get `{41: "billing"}`.
+
+Use a unique key for each input. If records can change between runs, include the revision in the key and compare the result keys with the current input keys before joining, as in the [ticket pipeline](/dagster/assets#working-with-a-collection).
+
 ## Mapping in Dagster
 
-The [asset shortcut](/dagster/assets#the-asset-shortcut) makes the same distinction. When `messages` is an upstream asset, `AI.asset.classify(messages, teams, name="owner")` assigns the whole conversation to one team. `AI.asset.classify.map(messages, teams, name="owners")` produces a list of teams in message order. Either way, Dagster materializes a single downstream asset.
+The [asset shortcut](/dagster/assets#the-asset-shortcut) makes the same distinction. When `messages` is an upstream asset, `AI.asset.classify(messages, teams, name="owner")` assigns the whole conversation to one team. `AI.asset.classify.map(messages, teams, name="owners")` produces a list of teams for a list of messages or a dictionary of teams for a dictionary of messages. Either way, Dagster materializes a single downstream asset.
 
 ## One collection, one task
 
@@ -84,7 +107,7 @@ An input can itself be a collection. To forecast demand at one warehouse, pass i
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow an object across frames | Track it separately in each video |
 
-For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply the inputs as `context=`. For example, `ai.prompt.map("Write a title", context=reports)` keeps the instruction fixed and returns one title per report.
+For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply the inputs as `context=`. For example, `ai.prompt.map("Write a title", context=reports)` keeps the instruction fixed and returns one title per report. Pass a dictionary as `context=` to keep report IDs.
 
 [`parse`](/functions/parse) takes one PDF and [`embed`](/modeling/embeddings) takes one text or chunk. Use `.map()` for several of these.
 
@@ -127,7 +150,7 @@ If you pass a list of plain strings to `extract`, Dagster AI joins them with a n
 
 ## Result shapes
 
-Mapping adds one outer list to the operation’s return type. In the table, `T` stands for a chosen Python type or one of your choices. These examples use the default result settings.
+The table shows list inputs. For a dictionary with keys of type `K`, replace only the outer list with a dictionary. For example, `label.map` returns `dict[K, list[T]]`. In the table, `T` stands for a chosen Python type or one of your choices. These examples use the default result settings.
 
 | Operation | One call | With `.map()` |
 | --- | --- | --- |

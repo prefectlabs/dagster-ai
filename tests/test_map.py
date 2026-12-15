@@ -1,6 +1,6 @@
-"""A call describes one task. Mapping adds one ordered outer list."""
+"""A call describes one task. Mapping preserves input order and keys."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from inspect import Parameter, signature
 
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 import dagster_ai as dai
 from dagster_ai import AI, BudgetExceeded, ConfigurationError, DecisionAdapter, DecisionInput, Reply
-from dagster_ai.operations import operation
+from dagster_ai.operations import K, operation
 
 MODEL = "fixture:decisions-v1"
 WRITER = "fixture:text-v1"
@@ -31,8 +31,8 @@ def test_one_declaration_supplies_both_call_shapes():
         assert op.map(iter(["one", "four"])) == [3, 4]
         assert signature(op).parameters["inputs"].annotation is str
         assert signature(op).return_annotation is int
-        assert signature(op.map).parameters["inputs"].annotation == Iterable[str]
-        assert signature(op.map).return_annotation == list[int]
+        assert signature(op.map).parameters["inputs"].annotation == Mapping[K, str] | Iterable[str]
+        assert signature(op.map).return_annotation == dict[K, int] | list[int]
 
 
 def test_mapped_signatures_show_shared_options_and_require_context():
@@ -70,6 +70,8 @@ def test_map_matches_one_call_and_retains_empty_and_singleton_shapes(
             return fn(*args, context=data, **options)
         return fn(data, *args, **options)
 
+    assert run(operation.map, {}) == {}
+    assert run(operation.map, {(42, 1): value}) == {(42, 1): run(operation, value)}
     assert run(operation.map, []) == []
     assert run(operation.map, iter([value])) == [run(operation, value)]
 
@@ -96,6 +98,10 @@ def test_classify_collection_and_each_member_have_different_requests():
     assert all(r.options == tuple(choices) for r in requests)
     assert ai.classify.map([rows, rows[:1]], choices) == ["group", "group"]
     assert ai.stats.hits == 1
+    assert ai.classify({"subject": "three"}, choices) == "single"
+    assert requests[-1].state == {"subject": "three"}
+    assert ai.classify.map({41: {"subject": "three"}}, choices) == {41: "single"}
+    assert ai.stats.hits == 2
 
 
 def test_list_targets_and_choices_are_shared():
@@ -168,7 +174,7 @@ def test_question_records_are_ordinary_decision_inputs():
         dai.decide([item], "Agreed?", decision_model=MODEL)
 
 
-@pytest.mark.parametrize("value", ["one", b"bytes", {"a": "b"}, Message(text="one"), 123])
+@pytest.mark.parametrize("value", ["one", b"bytes", Message(text="one"), 123])
 def test_map_rejects_scalar_inputs_instead_of_iterating_them(value):
     with pytest.raises(ConfigurationError, match="iterable"):
         dai.decide.map(value, "Agreed?", decision_model=MODEL)
@@ -244,3 +250,20 @@ def test_cached_low_confidence_reserves_fallback_before_other_misses():
             retry_uncertain=True,
         )
     assert ai.stats.calls == 1
+
+
+def test_keys_stay_out_of_requests_and_cache_identity():
+    ai = AI(**SETTINGS, require_redaction=True)
+    teams = ["billing", "security"]
+    messages = {"pat@example.com": "Security review", 41: "Billing question"}
+    owners = ai.classify.map(messages, teams)
+    assert list(owners.items()) == [("pat@example.com", "security"), (41, "billing")]
+    assert ai.classify.map({42: "Billing question"}, teams) == {42: "billing"}
+    assert ai.stats.calls == 2 and ai.stats.hits == 1
+
+
+def test_keyed_map_preflights_rows():
+    ai = AI(**SETTINGS, max_rows=1)
+    with pytest.raises(BudgetExceeded, match="row limit"):
+        ai.classify.map({41: "billing", 42: "billing"}, ["billing", "other"])
+    assert ai.stats.calls == 0
