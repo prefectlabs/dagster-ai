@@ -26,7 +26,7 @@ assert [step["operation"] for step in steps] == ["generate", "classify"]
 
 ## Decision behavior
 
-For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/providers/decisions#uncertainty) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
+For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/functions/classify#uncertain-choices) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
 
 ## Block provider calls
 
@@ -48,7 +48,7 @@ Configure separate workers independently. Dagster AI’s external model policy s
 
 Type validation can catch an unexpected category. To catch a valid but incorrect choice, compare the model’s predictions against a representative set of reviewed examples. Match each prediction to its reference answer by ID.
 
-Measure **coverage** (the fraction of inputs resolved) separately from **accuracy on resolved inputs** (the fraction of accepted answers that were correct). For example, suppose you try two [confidence cutoffs](/providers/decisions#testing-a-cutoff) on the same 100 reviewed tickets.
+Measure **coverage** (the fraction of inputs resolved) separately from **accuracy on resolved inputs** (the fraction of accepted answers that were correct). For example, suppose you try two [confidence cutoffs](/functions/classify#uncertain-choices) on the same 100 reviewed tickets.
 
 | Minimum confidence | Assigned automatically | Correct assignments | Sent to review |
 | --- | --- | --- | --- |

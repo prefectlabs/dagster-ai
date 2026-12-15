@@ -9,7 +9,7 @@ Put human review **between runs**. One asset saves the predictions and a second 
 
 ## Decide what goes to review
 
-Choose a [confidence cutoff](/providers/decisions#testing-a-cutoff) on tickets your team has already reviewed. Recheck it for each model. With `nullable=True`, `classify` returns `None` when the model abstains or misses the cutoff. Treat that differently from a valid choice like “other” or a [failed request](/operations/failures).
+Choose a [confidence cutoff](/dagster/testing#prediction-quality) on tickets your team has already reviewed. Recheck it for each model. With `nullable=True`, `classify` returns `None` when the model abstains or misses the cutoff. Treat that differently from a valid choice like “other” or a [failed request](/operations/failures).
 
 Store each prediction with the record ID and the revision the model saw. The publishing asset can then decide what to do without calling a model.
 

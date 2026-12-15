@@ -32,7 +32,12 @@ When your pipeline already knows which answers it accepts, choose the operation 
 | [`label`](/functions/label) | Tag every topic it mentions | `list[T]` |
 | [`score`](/functions/score) | Rate the impact on a scale you supply | `float` |
 
-`classify(text, bool, question=...)` calls `decide`. Both support `nullable=True` when you want to keep an unresolved answer as `None`. See [Confidence and thresholds](/providers/decisions) for how all four operations handle uncertainty.
+The model makes a prediction. Your code decides when to accept it. The cutoff depends on the question you ask.
+
+- **Which choice or rating?** [Classify](/functions/classify#uncertain-choices) and [Score](/functions/score#score-and-confidence) accept any valid answer by default. Set `min_confidence` to accept only answers at or above that confidence. A confidence of `0.05` means the model is unsure.
+- **Yes or no?** [Decide](/functions/decide#decision-threshold) and [Label](/functions/label#uncertain-labels) use `threshold` to accept a strong yes or a strong no. At `p_yes=0.05`, the model strongly favors **no**. `classify(text, bool, question=...)` uses this rule too.
+
+All four operations accept `details=True`. Check `answer.resolved` before using `answer.value` because `False`, `[]` and `0.0` can all be valid answers. An unresolved decision has `value=None` and a `reason`.
 
 ## Transformations
 

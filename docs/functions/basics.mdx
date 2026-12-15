@@ -41,7 +41,7 @@ billing
 
 - **The operation defines the result.** `classify` picks one of the teams you supplied. If several teams can share the ticket, use `label` to get a list.
 - **The model makes the prediction.** Switching to a [different classifier](/functions/classify#specialized-models) can change the winning team and what the model reports about its confidence. Your list of allowed teams stays the same.
-- **Your code decides what to accept.** Being on the list makes billing a valid answer. Whether to assign the ticket automatically is a separate question. A [confidence cutoff](/providers/decisions) lets you leave uncertain tickets for review.
+- **Your code decides what to accept.** Being on the list makes billing a valid answer. Whether to assign the ticket automatically is a separate question. A [confidence cutoff](/functions/classify#uncertain-choices) lets you leave uncertain tickets for review.
 
 The same pattern works [field by field](/modeling/routing). For example, `extract` can ask a language model for the subject of each ticket and a decision model for the team. You get one typed record per match.
 

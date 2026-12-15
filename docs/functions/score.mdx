@@ -39,9 +39,9 @@ Give the same level descriptions to every model you compare. Moving “Full outa
 
 ## Score and confidence
 
-A model can give a ticket a severity of `0.0` with high confidence. `min_confidence` checks how sure the model is about that rating. The severity itself can be anywhere on your scale. If you set a cutoff, low or missing confidence leaves the rating [unresolved](/providers/decisions#uncertainty).
+A model can give a ticket a severity of `0.0` with high confidence. `min_confidence` checks how sure the model is about that rating. The severity itself can be anywhere on your scale. If you set a cutoff, low or missing confidence leaves the rating unresolved. By default, the call raises `Unresolved`.
 
-Pass `details=True` to inspect the score and confidence separately. The default LLMs estimate their own confidence. [Check your cutoff](/providers/decisions#testing-a-cutoff) on reviewed examples whenever you switch models.
+Pass `details=True` to get a `Decision` even when the model abstains or misses the cutoff. Check `rating.resolved` before using `rating.value`. The default LLMs estimate their own confidence. [Check your cutoff](/dagster/testing#prediction-quality) on reviewed examples whenever you switch models.
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -90,6 +90,6 @@ print(row.severity, ai.stats.generations)
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, inspect `rating.probabilities` to see how the model distributed probability across the levels. A score of `1.0` could mean the model was certain about “Slower service” or split evenly between “No disruption” and “Full outage.”
+[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, inspect `rating.probabilities` to see how the model distributed probability across the levels. The keys are strings starting at `"0"` for the first level. A score of `1.0` could mean the model was certain about “Slower service” or split evenly between “No disruption” and “Full outage.”
 
 After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.

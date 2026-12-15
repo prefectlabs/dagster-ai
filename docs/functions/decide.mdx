@@ -65,7 +65,7 @@ Text and [sources](/modeling/sources) send just `{"text": ...}`. Booleans, integ
 
 ## Decision threshold
 
-`threshold` sets the minimum probability required to accept either answer. A low probability of yes can be a [strong no](/providers/decisions#decision-signals). With the default `threshold=0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`. Raising the threshold widens the range of unresolved answers.
+`threshold` sets the minimum probability required to accept either answer. A low probability of yes can be a **strong no**. With the default `threshold=0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`. Raising the threshold widens the range of unresolved answers.
 
 Use `answer is None` to identify unresolved decisions. In Python, `if not answer` also captures a confident no. A [decision field](/modeling/fields#decision-fields) typed as `bool | None` preserves the same distinction.
 
@@ -89,7 +89,7 @@ print(answers)
 
 ## Decision details
 
-Pass `details=True` to get a [`Decision`](/providers/decisions) with the model’s probability (`p_yes`), the answer (`value`) and whether it met the threshold (`resolved`). You can inspect an unresolved decision this way without catching an exception.
+Pass `details=True` to get a `Decision` with the model’s probability (`p_yes`), the answer (`value`) and whether it met the threshold (`resolved`). You can inspect an unresolved decision this way without catching an exception.
 
 ```python inline {8}
 from dagster_ai import AI

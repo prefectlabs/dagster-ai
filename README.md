@@ -124,7 +124,7 @@ The [AI resource](docs/dagster/assets.mdx#resources) accepts [Pydantic AI model 
 - `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
 - `embedding_model` creates vectors for documents and queries.
 
-A model override can apply to one call or [one field](docs/modeling/routing.mdx). [Cross-provider fallback](docs/providers/decisions.mdx#fallback-models) is opt-in. Configuring any model on `AI` replaces that client’s [default models](docs/operations/configuration.mdx#default-models). Use `allowed_models` to restrict which IDs the client can use. Set `allow_external=False` to block provider requests.
+A model override can apply to one call or [one field](docs/modeling/routing.mdx). [Cross-provider fallback](docs/operations/failures.mdx#retries-and-fallback) is opt-in. Configuring any model on `AI` replaces that client’s [default models](docs/operations/configuration.mdx#default-models). Use `allowed_models` to restrict which IDs the client can use. Set `allow_external=False` to block provider requests.
 
 ## Documentation and development
 

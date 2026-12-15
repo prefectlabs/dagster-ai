@@ -105,6 +105,15 @@ def test_documentation_navigation():
     ]
     assert sorted(pages) == sorted(expected)
 
+    for redirect in config["redirects"]:
+        assert redirect["source"].lstrip("/") not in pages
+        path, _, anchor = redirect["destination"].lstrip("/").partition("#")
+        assert path in pages, redirect
+        if anchor:
+            source = (DOCS / f"{path}.mdx").read_text()
+            headings = re.findall(r"^#+ (.+)$", source, re.M)
+            assert anchor in {h.lower().replace(" ", "-") for h in headings}, redirect
+
 
 def test_partitioned_component_uses_documented_registry(tmp_path, monkeypatch):
     """Load the published registry and YAML the same way a Dagster project does."""
@@ -253,9 +262,6 @@ def test_operation_families_match_sidebar_and_readme():
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
-        if title == "Decisions":
-            assert "](/providers/decisions)" in section
-            pages.append("providers/decisions")
         if title == "Transformations":
             assert "](/modeling/sources)" in section
             pages.append("modeling/sources")

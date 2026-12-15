@@ -59,7 +59,7 @@ attributes:
 
 [Classify](/functions/classify) writes one of the strings in `choices` to each row. The **decision model** can also report confidence. Set `confidence_column` to retain that value and `min_confidence` to reject choices with low or missing confidence.
 
-An unresolved answer fails the asset by default. Enable `nullable` to write null instead. Set `fallback` to try another decision model after a transient error and `retry_uncertain` to include [uncertain answers](/providers/decisions).
+An unresolved answer fails the asset by default. Enable `nullable` to write null instead. Set `fallback` to try another decision model after a transient error and `retry_uncertain` to include [uncertain answers](/functions/overview#decisions).
 
 ```yaml defs.yaml
 type: dagster_ai.ClassifyComponent

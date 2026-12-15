@@ -87,7 +87,7 @@ A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text.
 
 ## Decision fields
 
-Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/providers/decisions#uncertainty).
+Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/functions/overview#decisions).
 
 For example, a request and a promise can describe the same task. A Boolean field can capture whether the proposed owner agreed to it. Here the decision model can read the task and its supporting quote.
 

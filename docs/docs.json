@@ -50,8 +50,7 @@
               "functions/classify",
               "functions/decide",
               "functions/label",
-              "functions/score",
-              "providers/decisions"
+              "functions/score"
             ],
             "icon": "code-branch"
           },
@@ -179,6 +178,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/providers/decisions",
+      "destination": "/functions/classify#uncertain-choices"
+    },
     {
       "source": "/functions/rerank",
       "destination": "/functions/rank"
