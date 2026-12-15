@@ -17,6 +17,10 @@ class Adapter:
         """Opt in to sharing a call among compatible cache misses."""
         return None
 
+    def batch_limit(self, request: Request) -> int | None:
+        """Maximum compatible inputs per dispatch. None keeps the full group."""
+        return None
+
     def combine(self, requests: list[Request]) -> Request:
         """Build a request whose reply contains one value per member, in order."""
         raise NotImplementedError
@@ -98,6 +102,19 @@ class Jev(PydanticDecision):
 
 class PydanticEmbedder(Embedder):
     external = True
+
+    def batch_key(self, request, identity):
+        # Only opt in where a list is one provider request. Some providers
+        # implement the same Python interface with one call per input.
+        if self.revision.startswith("openai:"):
+            return digest([identity[0], request.question])
+        return None
+
+    def batch_limit(self, request):
+        return 32
+
+    def combine(self, requests):
+        return replace(requests[0], state={"texts": [r.state["text"] for r in requests]})
 
     def invoke(self, request):
         from .providers import invoke

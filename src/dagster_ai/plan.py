@@ -301,6 +301,8 @@ def compile_plan(
                 binding,
                 field=prefix + (next(iter(group_fields)) if split else "facts"),
                 schema=part.schema,
+                output=output,
+                instructions=instructions,
             )
     include_context = prompting and facts_type is not None
     pending = {}

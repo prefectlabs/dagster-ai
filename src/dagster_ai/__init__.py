@@ -1,6 +1,7 @@
 """AI operations for data pipelines in Dagster."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator, Jev, StructuredGenerator
+from .backends.extraction import CalOnEvents, GLiNER2Relations
 from .backends.local import Sam3, SeasonalNaive, TimesFM
 from .client import AI, chunk
 from .component import ExtractComponent, extraction_asset, report
@@ -59,6 +60,8 @@ __all__ = [
     "Sam3",
     "SeasonalNaive",
     "TimesFM",
+    "GLiNER2Relations",
+    "CalOnEvents",
     "Adapter",
     "Box",
     "Document",

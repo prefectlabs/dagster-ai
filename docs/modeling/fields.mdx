@@ -24,18 +24,20 @@ print(amounts)  # [300.0, 20.0]
 
 <OperationCard
   signature="ai.extract(inputs: str | Source | Document, output: type[T]) → list[T]"
-  model="General-purpose LLM"
+  model="General-purpose LLM, GLiNER2 or CalOn"
 />
 
 ## How it works
 
-The model identifies matches and supplies a quote for each one. Dagster AI checks that the quote occurs at a unique position in the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the evidence in each row. When you need exact offsets for repeated phrases, use [locate](/functions/locate).
+A general-purpose LLM supplies a quote for each match. Dagster AI checks that the quote occurs at a unique position in the source. Local extraction models supply character offsets, so they can distinguish repeated quotes. In both cases, Dagster AI validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the evidence in each row. When you need exact offsets for repeated phrases, use [locate](/functions/locate).
 
 For one value representing the entire document, use [cast](/functions/cast). For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
 
 ## Configuration and compatible models
 
 Use [either default model](/start/install#default-models) or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
+
+For relationships and events, you can also [bind a local model](#local-extraction) to a specific record type. The call to `ai.extract` stays the same.
 
 If your type also includes Boolean answers, choices or ratings, configure a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
 
@@ -71,7 +73,7 @@ Sam | None | Sam: I’ll review the draft.
 
 ## Field types
 
-Each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
+When you use a general-purpose LLM, each field’s type determines how Dagster AI fills it in. The LLM finds the records, a decision model makes any judgments, and Python checks each quote against the source.
 
 | Field | Result | Filled by |
 | --- | --- | --- |
@@ -123,3 +125,51 @@ If you already have records, [map the decisions over selected fields](/recipes/r
 ## Nested models
 
 The same rules apply inside nested Pydantic models. A required group can contain only decisions. For an optional group or a list of records, include a factual field such as a description so the LLM can establish which records exist. Use [field paths](/modeling/routing) to choose a model for a nested decision.
+
+## Local extraction
+
+Use [GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md) when you want both ends of a relationship, such as who acquired whom. Use [CalOn](https://github.com/extraordinarylab/calon) when you want the participants in a particular event in English text of up to 1,024 tokens. Each match becomes one record, even when the same article mentions several deals or hires.
+
+Load the engines once on your worker using the libraries linked above. Register each engine with the Pydantic type it produces. Change the revision strings when you change the weights.
+
+```python inline {17,21}
+from pydantic import BaseModel
+from dagster_ai import AI, CalOnEvents, Citation, GLiNER2Relations
+
+class Purchase(BaseModel):
+    buyer: str
+    target: str
+    evidence: Citation
+
+class Hiring(BaseModel):
+    employer: str
+    employee: str
+
+def news_client(gliner, calon):
+    class NewsAI(AI):
+        def adapters(self):
+            return {
+                "deals": GLiNER2Relations(
+                    "v1", engine=gliner, output=Purchase,
+                    relation="acquired", head="buyer", tail="target",
+                ),
+                "hires": CalOnEvents(
+                    "v1", engine=calon, output=Hiring, event="hiring",
+                ),
+            }
+
+    return NewsAI(models=["deals", "hires"])
+```
+
+Create the client once with `ai = news_client(gliner, calon)`. The record type selects the model. GLiNER2 processes up to eight articles at a time by default. CalOn reads one article at a time. Both calls return a list of matches per article.
+
+```python inline {2,3}
+def extract_news(ai, articles):
+    purchases = ai.extract.map(articles, Purchase)
+    hires = ai.extract.map(articles, Hiring)
+    return purchases, hires
+```
+
+The local adapters accept string fields and one optional `Citation` field. GLiNER2 maps the two entities to `head` and `tail`. CalOn uses each field name as a role and its field description as guidance. A missing or repeated role raises `Unresolved`. The citation spans the matched entities or the event trigger and participants.
+
+For other record types or free-form `instructions`, put a compatible LLM later in [`models`](/operations/configuration#selecting-models). Pinning an incompatible adapter with `model=` raises `ConfigurationError` before inference.

@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import replace
 
 from dagster_ai.adapters import Adapter, DecisionAdapter, Embedder, Generator
 from dagster_ai.types import Reply, digest
@@ -213,6 +214,12 @@ class TicketEmbedder(Embedder):
     """Four hand-coded features make the tiny search example inspectable."""
 
     def invoke(self, request):
+        if "texts" in request.state:
+            values = [
+                self.invoke(replace(request, state={"text": text})).value
+                for text in request.state["texts"]
+            ]
+            return Reply(key=request.key, value=values, tokens=0)
         words = set(re.findall(r"\w+", request.state["text"].lower()))
         concepts = (
             {"billing", "invoice", "invoices"},

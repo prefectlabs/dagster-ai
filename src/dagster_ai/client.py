@@ -699,6 +699,15 @@ class AI(dg.ConfigurableResource):
 
     def _generation_job(self, plan, state, identity, source, *, many):
         def validate(rows):
+            evidence = []
+            if plan.work == "extract":
+                # Local extractors carry exact spans, even for repeated quotes.
+                (citation,) = plan.citations
+                evidence = [source.cite_at(row["start"], row["end"]) for row in rows]
+                rows = [
+                    {**row["fields"], citation: span.quote}
+                    for row, span in zip(rows, evidence, strict=True)
+                ]
             try:
                 parsed = plan.generated.model_validate({"records": rows}).model_dump(mode="json")[
                     "records"
@@ -709,7 +718,10 @@ class AI(dg.ConfigurableResource):
                 raise InvalidResponse("expected exactly one record")
             if len(parsed) > self.max_rows:
                 raise BudgetExceeded("candidate limit")
-            for row in parsed:
+            for index, row in enumerate(parsed):
+                if evidence:
+                    row[citation] = evidence[index].model_dump()
+                    continue
                 for path in plan.citations:
                     if source is None:
                         continue

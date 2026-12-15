@@ -163,6 +163,10 @@ class _Batch:
         return future.result()[key]
 
 
+def _payload_size(request):
+    return len(json.dumps(asdict(request), ensure_ascii=False).encode())
+
+
 class Runtime:
     def __init__(self, client):
         self.client = client
@@ -190,7 +194,7 @@ class Runtime:
 
     def estimate(self, adapter, req):
         adapter.check()
-        size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
+        size = _payload_size(req)
         if size > self.client.max_bytes:
             raise BudgetExceeded("payload limit")
         if self.client.max_cost is not None and adapter.estimated_cost is None:
@@ -302,7 +306,7 @@ class Runtime:
         """Pin the authorized routes and cache snapshots used to price the stage."""
         unique = {}
         keys = []
-        groups: dict[tuple[str, str, str], list[_Route]] = {}
+        groups: dict[tuple[str, str, str, int | None], list[_Route]] = {}
         dispatches = []
         for job in jobs:
             primary = self._prepare(job, job.step.model)
@@ -325,16 +329,19 @@ class Runtime:
             if primary.cached is None and not job.step.fallback:
                 batch_key = primary.adapter.batch_key(primary.request, job.identity)
             if batch_key is not None:
-                group = (primary.name, job.step.operation, batch_key)
+                limit = primary.adapter.batch_limit(primary.request)
+                if limit is not None and (type(limit) is not int or limit < 1):
+                    raise ConfigurationError("batch_limit must be a positive integer or None")
+                group = (primary.name, job.step.operation, batch_key, limit)
                 groups.setdefault(group, []).append(primary)
             else:
                 dispatches.extend(route for route in routes if route.cached is None)
 
-        for members in groups.values():
+        def combine(members):
             first = members[0]
             if len(members) == 1:
                 dispatches.append(first)
-                continue
+                return
             member_keys = [m.request.key for m in members]
             request = first.adapter.combine([m.request for m in members])
             shared = replace(
@@ -342,10 +349,20 @@ class Runtime:
                 request=replace(request, key=digest(member_keys)),
                 fields=tuple(unique[k][0].step.field for k in member_keys),
             )
+            if _payload_size(shared.request) > self.client.max_bytes:
+                middle = len(members) // 2
+                combine(members[:middle])
+                combine(members[middle:])
+                return
             batch = _Batch(shared, member_keys)
             for member in members:
                 member.batch = batch
             dispatches.append(shared)
+
+        for (*_, limit), members in groups.items():
+            size = limit or len(members)
+            for start in range(0, len(members), size):
+                combine(members[start : start + size])
 
         budget = _Budget()
         for route in dispatches:

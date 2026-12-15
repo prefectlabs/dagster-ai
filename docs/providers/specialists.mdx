@@ -71,6 +71,7 @@ Register your own name for a local implementation in [`AI.adapters()`](/provider
 
 | Operation | Setup |
 | --- | --- |
+| [Extract](/modeling/fields#local-extraction) | `GLiNER2Relations` takes a loaded GLiNER2 engine to find pairs of entities. `CalOnEvents` takes a loaded CalOn engine to identify events and their participants. |
 | [Forecast](/functions/forecast) | `SeasonalNaive` needs only a period. `TimesFM` takes a loaded [TimesFM 3](https://github.com/google-research/timesfm) engine with `predict_batch` and NumPy. |
 | [Segment](/functions/segment) and [track](/functions/track) | `Sam3` takes a [Transformers SAM 3 video model](https://huggingface.co/docs/transformers/en/model_doc/sam3_video) and processor. Install PyTorch, NumPy, Pillow and Transformers on the worker. |
 

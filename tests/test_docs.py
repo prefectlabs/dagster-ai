@@ -55,6 +55,22 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
+    if "local_embedder" in namespace:
+        calls = []
+
+        def encode(texts):
+            calls.append(texts)
+            return [[float(len(t))] for t in texts]
+
+        class LocalAI(AI):
+            def adapters(self):
+                return {"local": namespace["local_embedder"](encode, "v1")}
+
+        ai = LocalAI(models=["local"], concurrency=1)
+        inputs = ["one", "two"]
+        assert len(ai.embed.map(inputs)) == 2
+        assert len(ai.embed.map(inputs, input_type="query")) == 2
+        assert calls == [inputs, ["one"], ["two"]]
     if "parcel_masks" in namespace or "count_frames" in namespace:
         frame = tmp_path / "parcel.jpg"
         frame.write_bytes(b"encoded photo")
@@ -442,7 +458,10 @@ def document_requests(monkeypatch, tmp_path):
 
     def embed(self, request):
         reply = TicketEmbedder(self.revision).invoke(request)
-        return reply.model_copy(update={"value": reply.value + [0.0] * (3072 - len(reply.value))})
+        batch = "texts" in request.state
+        vectors = reply.value if batch else [reply.value]
+        padded = [v + [0.0] * (3072 - len(v)) for v in vectors]
+        return reply.model_copy(update={"value": padded if batch else padded[0]})
 
     monkeypatch.setattr(PydanticEmbedder, "invoke", embed)
 

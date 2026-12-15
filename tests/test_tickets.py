@@ -89,7 +89,7 @@ def test_topic_refresh_reuses_stored_embeddings(monkeypatch):
     with dg.DagsterInstance.get() as instance:
         first = dg.materialize(project["assets"], resources=resources, instance=instance)
         vectors = first.asset_materializations_for_node("ticket_embeddings")[0].metadata
-        assert vectors["ai/embedding_calls"].value == 2
+        assert vectors["ai/embedding_calls"].value == 1
         assert vectors["ai/generation_calls"].value == 0
 
         @dg.asset

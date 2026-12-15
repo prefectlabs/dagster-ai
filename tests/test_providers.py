@@ -12,6 +12,7 @@ from dagster_ai import (
     DecisionInput,
     ExecutionError,
     InvalidResponse,
+    Source,
     TransientError,
 )
 
@@ -550,3 +551,64 @@ def test_structured_decision_wire_contract(transport):
         assert "private" not in str(body) and item.field not in str(body)
     assert result.configured_revision == JEV and result.reported_revision == "pinned-jev"
     assert result.p_yes == 0.93 and ai.stats.tokens == 22
+
+
+def embedding_response(vectors):
+    return httpx.Response(
+        200,
+        json={
+            "object": "list",
+            "model": "text-embedding-3-small",
+            "data": [
+                {"embedding": v, "index": i, "object": "embedding"} for i, v in enumerate(vectors)
+            ],
+            "usage": {"prompt_tokens": 7, "total_tokens": 7},
+        },
+    )
+
+
+def test_embedding_batch_order_cache_and_usage(transport):
+    ai, requests, replies = transport
+    replies.extend([embedding_response([[1.0, 0.0], [0.0, 1.0]]), embedding_response([[0.5, 0.5]])])
+    docs = ai.embed.map({"a": "one", "b": "two", "c": "one"})
+    assert list(docs) == ["a", "b", "c"]
+    assert docs["a"] == docs["c"] and docs["b"] != docs["a"]
+    assert requests[0][1]["json"]["input"] == ["one", "two"]
+    assert ai.stats.tokens == 7
+    assert ai.embed.map(["two", "three"])[0] == docs["b"]
+    assert len(requests) == 2 and ai.stats.hits == 1 and ai.stats.tokens == 14
+
+
+def test_embedding_batches_are_account_scoped(transport):
+    ai, requests, replies = transport
+    replies.extend([embedding_response([[1.0]]), embedding_response([[1.0]])])
+    ai.embed.map([Source(id="doc", version="1", account=a, text=a) for a in ("one", "two")])
+    assert len(requests) == 2
+
+
+def test_embedding_batch_rejects_partial_reply(transport):
+    ai, requests, replies = transport
+    replies.extend([embedding_response([[1.0]]), embedding_response([[1.0], [2.0]])])
+    with pytest.raises(InvalidResponse):
+        ai.embed.map(["one", "two"])
+    assert len(ai.embed.map(["one", "two"])) == 2
+    assert len(requests) == 2 and not ai.stats.hits
+
+
+def test_embedding_batch_limit(transport):
+    ai, requests, replies = transport
+    ai = ai.model_copy(update={"concurrency": 1, "max_requests": 2})
+    replies.extend([embedding_response([[1.0]] * 32), embedding_response([[2.0]])])
+    inputs = [f"doc {i}" for i in range(33)]
+    vectors = ai.embed.map(inputs)
+    assert len(vectors) == 33 and vectors[-1] != vectors[0]
+    assert len(requests) == 2
+    assert requests[0][1]["json"]["input"] == inputs[:32]
+
+
+def test_embedding_payload_limit_splits_batch(transport):
+    ai, requests, replies = transport
+    ai = ai.model_copy(update={"max_bytes": 500})
+    replies.extend([embedding_response([[1.0]]), embedding_response([[2.0]])])
+    assert len(ai.embed.map(["a" * 200, "b" * 200])) == 2
+    assert len(requests) == 2
