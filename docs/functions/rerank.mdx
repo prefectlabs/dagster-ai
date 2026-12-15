@@ -12,7 +12,7 @@ A search for “export invoices” found three help articles. The general billin
 
 Your shortlist can come from a database, a keyword search or a vector index. This local example counts words shared with the query. Its scores are easy to inspect, and you can replace the scoring method without changing the code that consumes the results.
 
-```python {6}
+```python Rerank help articles for an invoice query {6}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:specialists-v1"])
@@ -39,7 +39,7 @@ Use `ai.rerank(hits, query=question)` when all the candidates compete for the sa
 
 The built-in [Cohere integration](/providers/specialists#cohere) accepts `cohere:rerank-v5.0-fast` and `cohere:rerank-v5.0-pro`. Set `COHERE_API_KEY` on the worker. This client selects the fast version for the call above.
 
-```python {5}
+```python Configure a reranking model {5}
 from dagster_ai import AI
 
 ranker = "cohere:rerank-v5.0-fast"
@@ -60,7 +60,7 @@ Retrieve more candidates than you intend to display, then give the original quer
 
 Here a [document search](/functions/retrieval) looks for up to ten candidates and `rerank` selects one. `pack` keeps the selected text and its source coordinates together.
 
-```python {11}
+```python Rerank retrieved FAQ matches {11}
 import json
 from dagster_ai import AI, Source, chunk, pack, retrieve
 

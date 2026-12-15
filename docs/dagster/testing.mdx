@@ -10,7 +10,7 @@ Offline tests tell you whether your code handles the model’s response correctl
 
 Use `llm="test"` for Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/), which generates placeholders from the output schema. Set `embedding_model="test"` for fixed-size vectors. These models let you check the number, type and dimensions of the results without contacting a provider.
 
-```python {4}
+```python Test the shape of generated output {4}
 from dagster_ai import AI
 
 def test_search_inputs():
@@ -31,7 +31,7 @@ The test vectors are identical. To test search ranking, use distinct vectors and
 
 For a predictable answer, use a local decision fixture or a [custom adapter](/providers/custom) that returns specific probabilities and abstentions. You can assert both the result and the [model usage](/dagster/metadata). For example, a classification should require zero LLM calls.
 
-```python {17,19}
+```python Test a classification asset with fixtures {17,19}
 import dagster as dg
 from dagster_ai import AI
 
@@ -59,7 +59,7 @@ The local fixture matches keywords. Test uncertain answers separately to verify 
 
 Put Pydantic AI’s request guard in a pytest fixture. It also covers code that creates its own client inside the test process.
 
-```python {6}
+```python Block provider requests in tests {6}
 import pytest
 from pydantic_ai import models
 

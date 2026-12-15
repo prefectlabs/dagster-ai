@@ -96,7 +96,7 @@ The shortcut accepts [operation arguments](/functions/overview) alongside Dagste
 
 The `tickets` asset in the graph holds a list of independent requests. We want a team for **each ticket**, so we use [`.map()`](/modeling/collections). The same shortcut works for [`label`](/functions/label), which picks every topic that applies to each ticket.
 
-```python {8,11}
+```python Route tickets by team {8,11}
 import dagster as dg
 from dagster_ai import AI
 
@@ -117,7 +117,7 @@ Here we refer to the upstream asset by its key. Each mapped asset produces one l
 <Accordion title="Run the four assets shown in Lineage">
 Save these definitions as `ticket_pipeline.py` in your [local checkout](/start/install). The final asset combines the two predictions with the original data.
 
-```python wrap
+```python ticket_pipeline.py wrap
 import dagster as dg
 from dagster_ai import AI
 
@@ -165,7 +165,7 @@ defs = dg.Definitions(
 )
 ```
 
-```bash
+```bash inline
 uv run --no-editable dagster dev -f ticket_pipeline.py
 ```
 

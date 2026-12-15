@@ -4,29 +4,9 @@
   background-color: rgba(247, 37, 133, 0.09);
 }
 
-html:not([data-page-mode="wide"]) #content-area {
-  max-width: 44rem !important;
-}
-
-/* Keep the highlighted line and its outer margins inside the code viewport. */
-#content-area pre.shiki > code:not([numberoflines="1"]) {
-  padding-right: 16px !important;
-}
-
-#content-area pre.shiki > code .line-highlight {
-  min-width: 100% !important;
-}
-
 html.dark :is(p, table, .prose, li) code:not(pre code) {
   color: #ff7bb6 !important;
   background-color: rgb(247 37 133 / 13%);
-}
-
-/* Keep the collapsed navigation in view on laptop screens. */
-@media (min-width: 64rem) and (max-height: 64rem) {
-  #sidebar-content div + div:has(> .sidebar-group-header) { margin-top: 0.75rem; }
-  #sidebar-content .sidebar-group-header { margin-bottom: 0.125rem; }
-  #sidebar-content .sidebar-group > li > :is(a, button) { padding-block: 0.1875rem; }
 }
 
 /* Operation illustrations */

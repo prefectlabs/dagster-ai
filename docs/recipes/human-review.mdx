@@ -23,7 +23,7 @@ Store each prediction with the record ID and the revision the model saw. The pub
 
 The local test model recognizes “billing” in both tickets. The word “unsure” makes it split its vote on the second, so only one answer clears the cutoff.
 
-```python {10,11}
+```python Route support tickets with abstention {10,11}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -46,14 +46,14 @@ print(teams)
 
 To try the whole pipeline, run the following commands from the [repository root](/start/install). The setup script creates a fresh Dagster instance and a local SQLite database for the two synthetic tickets. **Use the same terminal for the rest of the recipe.**
 
-```bash
+```bash Build the review queue
 source example/review.sh
 uv run --no-editable example/human_review.py triage
 ```
 
 The `ticket_triage` asset saves both predictions. The command prints only the tickets waiting for a person.
 
-```json
+```json Review queue
 [
   {
     "id": 42,
@@ -67,7 +67,7 @@ The `ticket_triage` asset saves both predictions. The command prints only the ti
 
 Try routing the tickets while the question is still open. Only ticket 41 goes to billing. Dagster records one assignment and one withheld ticket on `assigned_tickets`.
 
-```bash
+```bash Publish confident predictions
 uv run --no-editable example/human_review.py route
 ```
 
@@ -77,7 +77,7 @@ uv run --no-editable example/human_review.py route
 
 A page failing to load needs technical support. Record that choice for the exact revision you read. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
 
-```bash
+```bash Record a human decision
 uv run --no-editable example/human_review.py review 42 \
   --revision 1 --team support --reviewer Morgan
 ```
@@ -86,13 +86,13 @@ uv run --no-editable example/human_review.py review 42 \
 
 Run only the downstream asset again. It reads the saved assignments from `$DAGSTER_HOME/review.sqlite`. You’ll see both tickets, with Morgan listed as the reviewer for ticket 42. Ticket 41 keeps its original prediction.
 
-```bash
+```bash Rerun ticket routing
 uv run --no-editable example/human_review.py route
 ```
 
 Start Dagster and open [assigned_tickets → Events](http://127.0.0.1:3142/assets/assigned_tickets?view=events) to compare the two [materializations](/dagster/metadata). Both tickets now have a team. The `human_reviewed` count tells you that one assignment came from a person.
 
-```bash
+```bash Inspect the run in Dagster
 uv run --no-editable dagster dev \
   -f example/human_review.py -h 127.0.0.1 -p 3142
 ```

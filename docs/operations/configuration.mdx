@@ -8,7 +8,7 @@ For one call, import an [operation](/functions/overview) from `dagster_ai` and p
 
 Model settings select which provider handles each kind of work. Execution settings apply across the client’s operations. Here the client can make ten requests in total, with at most two running at once.
 
-```python {4,5}
+```python Set client-wide options {4,5}
 from dagster_ai import AI
 
 ai = AI(
@@ -30,7 +30,7 @@ print(ai.label("Security review", labels))
 
 List models in priority order. Each operation uses the **first compatible model**. An embedder can appear first and still leave a classification to the next model in the list.
 
-```python {4,5,10}
+```python Choose models by capability {4,5,10}
 from dagster_ai import AI
 
 ai = AI(

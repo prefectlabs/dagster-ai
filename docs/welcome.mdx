@@ -2,7 +2,6 @@
 title: "Dagster AI"
 icon: "house"
 sidebarTitle: "Welcome"
-mode: center
 description: "A standard library of small AI operations for data pipelines."
 ---
 
@@ -10,7 +9,7 @@ description: "A standard library of small AI operations for data pipelines."
 
 Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
 
-```python {5,8}
+```python Classify and extract from support text {5,8}
 from dagster_ai import AI
 
 ai = AI(models=["fixture:decisions-v1", "fixture:text-v1"])
@@ -47,7 +46,7 @@ Use any AI operation inside a [Dagster asset](/dagster/assets#use-ai-in-an-asset
 
 You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut). Here, `AI.asset.extract` defines the `emails` asset and connects it to `message`. Dagster runs the extraction when you materialize `emails`.
 
-```python {8,9,10,11,12}
+```python Define an extraction pipeline in Dagster {8,9,10,11,12}
 import dagster as dg
 from dagster_ai import AI
 
@@ -81,7 +80,7 @@ You can reuse the saved addresses in other assets or rerun `domains` without ask
 
 [Browse all recipes](/recipes) by task. If you already have the data, you can add predictions to a [pandas DataFrame](/recipes/dataframes) or [Pydantic records](/recipes/records).
 
-<CardGroup cols={2}>
+<Columns cols={2}>
   <Card title="Review uncertain decisions" icon="inbox" href="/recipes/human-review">
     Set aside low-confidence predictions for a reviewer and pick up their decisions on the next run.
   </Card>
@@ -94,6 +93,6 @@ You can reuse the saved addresses in other assets or rerun `domains` without ask
   <Card title="Generate test data" icon="flask" href="/functions/generate#reusable-test-inputs">
     Generate inputs once and compare classifiers on the same examples.
   </Card>
-</CardGroup>
+</Columns>
 
 Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.

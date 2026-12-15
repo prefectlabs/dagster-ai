@@ -16,7 +16,7 @@ Pydantic AI’s test model simulates these token counts and returns placeholder 
 
 You can check the same numbers in a test. Here a single call checks two possible labels, so the event records one request and two decisions.
 
-```python {16,18,19}
+```python Read metadata for a label asset {16,18,19}
 import dagster as dg
 from dagster_ai import AI
 
@@ -71,7 +71,7 @@ Expand **ai/model_usage** to compare requests, cache hits, tokens and cost by mo
 
 For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. Run the [local example](/start/install) to see both counts on one output.
 
-```bash
+```bash inline
 uv run --no-editable example/incident_brief.py
 ```
 

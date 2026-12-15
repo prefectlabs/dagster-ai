@@ -12,7 +12,7 @@ Use `ai.extract` to find **every matching record** in a document. Give it the ty
 
 Use `instructions` to distinguish values of the same type. In this receipt the order number and the amounts are all numbers. The local example looks for monetary values and skips the order number.
 
-```python {6}
+```python Extract amounts from a receipt {6}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -47,7 +47,7 @@ Define a Pydantic model or dataclass for one match. An LLM finds the records and
 
 Dagster AI checks that each match quotes an exact passage in the input. Add a [`Citation`](/modeling/sources) field to keep the quote on the record. If you leave it out, use `ai.extract` on an `AI` client so you can look up the quote in [`ai.manifest`](/modeling/sources#source-manifests).
 
-```python {8,13,16}
+```python Extract commitments into records {8,13,16}
 from pydantic import BaseModel
 from dagster_ai import Citation, extract
 
@@ -93,7 +93,7 @@ Dagster AI leaves decision fields out of the schema it sends to the LLM. Once th
 
 For example, a request and a promise can describe the same task. A Boolean field can capture whether the proposed owner agreed to it. Here the decision model can read the task and its supporting quote.
 
-```python {9}
+```python Decide whether each owner agreed {9}
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Citation
 

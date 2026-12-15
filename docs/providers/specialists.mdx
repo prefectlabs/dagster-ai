@@ -12,7 +12,7 @@ Set `allow_external=True` and list each approved ID in `allowed_models`. Use `mo
 
 For example, a PDF pipeline can read pages with Mistral and find clauses with Perplexity. The first ID supports `parse`. When you pass `document.source` to `locate`, the client selects the second ID because it can return character positions.
 
-```python {4,5,7}
+```python Configure specialist models {4,5,7}
 from dagster_ai import AI
 
 models = [
@@ -47,7 +47,7 @@ Set `MISTRAL_API_KEY`. For [parse](/functions/parse), use `mistral:mistral-ocr-4
 
 Set `OPENAI_API_KEY` and install the provider package. Choose an ID for the work you want to do. For instance, `openai:gpt-4o-mini` writes text and structured records, `openai:text-embedding-3-small` creates [vectors](/modeling/embeddings), and `openai-decisions:gpt-6-luna` handles [decisions](/providers/generation#decision-models).
 
-```bash
+```bash inline
 uv add 'pydantic-ai-slim[openai]>=2.81,<3'
 ```
 
@@ -61,7 +61,7 @@ Set `TYPESAFE_API_KEY`. Use `typesafe:jev-latest` for [decision operations](/pro
 
 From the repository checkout, install the `typesafe` extra. If you're adding the library to a different project, request `dagster-ai[typesafe]` from the same local path you used for [installation](/start/install).
 
-```bash
+```bash inline
 uv sync --extra typesafe
 ```
 

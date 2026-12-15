@@ -23,7 +23,7 @@ The two models both see the text after the initial rules. Each can still see det
 
 A reader needs the invoice request and deadline. The default rules mask the email address, a detector masks the customer’s name and a policy question removes the whole line about a negotiated discount.
 
-```python {10,11}
+```python Redact a note before indexing {10,11}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:discounts-v1")
@@ -52,7 +52,7 @@ The rewrite preserves every character outside the matches, including line breaks
 
 For a line that says only “Discount?” the example model abstains. Dagster AI masks it and counts the unresolved decision so you can see how often the policy hides potentially useful information.
 
-```python {6}
+```python Withhold text when a decision is uncertain {6}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:discounts-v1")
@@ -76,7 +76,7 @@ If your note is one long paragraph, a positive decision removes that entire para
 
 From the repository root, run the asset twice. It redacts the note as it reads it and returns only the cleaned copy.
 
-```bash
+```bash Run the redaction demo twice
 source example/tickets.sh
 uv run --no-editable example/private_notes.py
 uv run --no-editable example/private_notes.py
@@ -92,7 +92,7 @@ The [event](/dagster/metadata) records counts. The private cache holds offsets, 
 
 Wrap a local function in `SpanDetector`. It takes a string and returns the start, exclusive end and category of each match. This rule hides customer account IDs while leaving invoice numbers visible.
 
-```python {10}
+```python Define an account ID detector {10}
 import re
 from dagster_ai import AI, SpanDetector
 
@@ -122,7 +122,7 @@ If you implement a [decision adapter](/providers/custom) directly, declare the `
 
 One option is [OpenAI Privacy Filter](https://github.com/openai/privacy-filter), a local model for names, addresses, account numbers and other sensitive text. Install the [OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. The factory below loads the optional package when called.
 
-```python {9}
+```python Configure a local privacy filter {9}
 from dagster_ai import AI, PrivacyFilter
 
 def local_client(checkpoint, revision):

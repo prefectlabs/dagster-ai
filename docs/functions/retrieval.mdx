@@ -25,7 +25,7 @@ Start with sources the caller can read. If you already have ranked `Passage` obj
 
 Someone searches for “past invoices.” The relevant paragraph uses the words “billing history.” Here `chunk` gives each FAQ entry its own vector so we can select just the matching entry.
 
-```python {12}
+```python Retrieve an answer from an FAQ {12}
 from dagster_ai import AI, Source, chunk, retrieve
 
 ai = AI(embedding_model="fixture:tickets-v1")
@@ -56,7 +56,7 @@ You can [rerank](/functions/rerank) the selected passages with the original quer
 
 Each JSON entry keeps `text`, `source_id`, `version`, `start` and `end` so you can cite the passage. The `account` and `score` stay local. Here we give the search results a budget of 150 bytes.
 
-```python {8}
+```python Pack matches with source details {8}
 import json
 from dagster_ai import AI, Source, pack, retrieve
 

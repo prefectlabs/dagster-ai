@@ -12,7 +12,7 @@ Use `ai.cast` to turn each input into **one value of a Python type**. For exampl
 
 Pass the type you want back. The [local fixture](/start/install) recognizes the phrase below. With a language model, you can add `instructions` to specify a unit or a formatting rule.
 
-```python {5}
+```python Parse a dollar amount {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -42,7 +42,7 @@ A Boolean, enum or fixed set of choices goes to a [decision model](/providers/ge
 
 A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Use `ai.cast.map` for a batch of strings. It adds an outer list so each input keeps its own result.
 
-```python {6}
+```python Cast a collection of lists {6}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -59,7 +59,7 @@ print(ai.cast.map(responses, list[int]))
 
 Pass a dataclass or Pydantic model to convert each input into a record. Dagster AI validates each field against the type you declared. For instance, you can expand a city abbreviation into separate city and state fields.
 
-```python {11}
+```python Cast a structured location {11}
 from dataclasses import dataclass
 from dagster_ai import AI
 
@@ -79,7 +79,7 @@ Location(city='New York', state='New York')
 
 The default target is `str`. For a string result, supply `instructions` describing the transformation. You can use the same input to get a formatted string.
 
-```python {5}
+```python Normalize a city name {5}
 from dagster_ai import AI
 
 ai = AI(llm="fixture:text-v1")
@@ -98,7 +98,7 @@ For a type with a fixed set of answers, Dagster AI uses a decision model. A stri
 
 For `bool`, the default question is whether the input is affirmative. Pass your own question as `instructions` or choose `bool | None` to preserve uncertain answers.
 
-```python {5}
+```python Cast responses to decisions {5}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")

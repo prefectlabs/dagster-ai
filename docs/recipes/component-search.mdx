@@ -49,7 +49,7 @@ attributes:
 
 The example project includes the YAML, an inbox with two synthetic questions, and local models. Its Dagster instance lives in `example/.state-catalog/home`. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
 
-```bash
+```bash Run the catalog search
 uv sync --locked --all-packages --no-editable
 source example/catalog.sh
 uv run --no-editable python -m customer_intelligence.catalog \
@@ -67,7 +67,7 @@ The local embedding model recognizes a small set of synonyms and requires no cre
 
 To inspect a rerun, materialize the embedding asset again and refresh the index.
 
-```bash
+```bash Search a range of stored revisions
 uv run --no-editable python -m customer_intelligence.catalog \
   --asset searchable_tickets --asset search_index
 uv run --no-editable dagster dev \
@@ -82,7 +82,7 @@ Edit `label/defs.yaml` under the example’s `ai_defs` directory. A change to th
 
 Add `history` to `labels` and rerun these two assets from the repository root.
 
-```bash
+```bash Search with different filters
 source example/catalog.sh
 uv run --no-editable python -m customer_intelligence.catalog \
   --asset ticket_topics --asset search_index
@@ -106,7 +106,7 @@ In a project with the Dagster+ Component editor enabled, choose **Embed**. In th
 
 Open source Dagster reads the same settings from `defs.yaml`. With the [package installed](/start/install), the following command creates the file inside a Dagster project.
 
-```bash
+```bash Scaffold the embedding component
 dg scaffold defs dagster_ai.EmbedComponent \
   searchable_tickets
 ```
@@ -119,7 +119,7 @@ Saving the configuration defines the asset. Select **Materialize** to compute th
 
 A Component can also run in memory. This test builds the Embed asset from its Python class and checks the original ID alongside the new vector.
 
-```python {8,17}
+```python Test the embedding schema {8,17}
 import dagster as dg
 from dagster_ai import AI, EmbedComponent
 

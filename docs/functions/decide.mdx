@@ -12,7 +12,7 @@ Use `ai.decide` when the answer is **yes or no**. For example, a follow-up pipel
 
 Use [`.map()`](/modeling/collections) to ask the same question about three replies independently. The [local fixture](/start/install) recognizes these replies. Set `nullable=True` to keep the uncertain reply in its original position for review.
 
-```python {7}
+```python Decide whether each reply agrees {7}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -44,7 +44,7 @@ After [configuring provider access](/providers/specialists), use `model=` on the
 
 A mapping, Pydantic model or dataclass instance gives the model one record with named fields. Pass a list as one input to ask about the collection as a whole. Use [`.map`](/modeling/collections) to ask about each record independently. The module function `dagster_ai.decide` follows the same rules.
 
-```python {7,8}
+```python Decide from a record {7,8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -76,7 +76,7 @@ Use `answer is None` to identify unresolved decisions. In Python, `if not answer
 
 Pass `details=True` to get a [`Decision`](/providers/decisions) with the model’s probability (`p_yes`), the answer (`value`) and whether it met the threshold (`resolved`). You can inspect an unresolved decision this way without catching an exception.
 
-```python {8}
+```python Inspect confidence and abstention {8}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -100,7 +100,7 @@ print(answer.p_yes, answer.value, answer.resolved)
 
 Use `ai.decide.map` with a list of `DecisionInput` objects when each question needs its own evidence or model. For example, a reviewer can check a commitment using only the reply, then check the proposed deadline using the reply and the date. Give both questions the same opaque row identity so they count as one input against `max_rows`.
 
-```python {17}
+```python Ask different questions in one batch {17}
 from dagster_ai import AI, DecisionInput
 
 ai = AI(decision_model="fixture:decisions-v1", max_rows=1, max_requests=2)

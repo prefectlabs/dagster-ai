@@ -42,7 +42,7 @@ In a Dagster+ project with the Component editor enabled, the form for each opera
 
 For example, the **Summarize** Component can turn incident reports into status updates. Its upstream asset, `incidents`, returns a list of rows with a `report` column. The output asset, `incident_summaries`, keeps each report alongside its summary.
 
-```yaml
+```yaml defs.yaml
 type: dagster_ai.SummarizeComponent
 attributes:
   asset_key: incident_summaries
@@ -57,7 +57,7 @@ Column Components preserve row order and skip null inputs. Use a [Python asset](
 
 The project registers an [AI resource](/dagster/assets#resources) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project configures all three roles with local fixtures.
 
-```python
+```python Configure the AI resource
 import dagster as dg
 from dagster_ai import AI
 
@@ -77,7 +77,7 @@ A partitioned AI Component calls [`ai.for_partition(context.partition_key)`](/op
 
 Register the partition definition in `dagster_ai_registry.py` in the top-level package that contains your definitions. The keys in `PARTITIONS` are the names available to the Component.
 
-```python
+```python dagster_ai_registry.py
 import dagster as dg
 
 accounts = dg.StaticPartitionsDefinition(["acme", "juniper"])
@@ -86,7 +86,7 @@ PARTITIONS = {"accounts": accounts}
 
 Use the same partition definition on the upstream asset. Here `partitions: accounts` selects the registry entry. Each run labels the `question` column with a client scoped to the selected account.
 
-```yaml {5}
+```yaml defs.yaml {5}
 type: dagster_ai.LabelComponent
 attributes:
   asset_key: ticket_topics

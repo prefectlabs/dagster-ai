@@ -12,7 +12,7 @@ This pipeline [redacts](/functions/redact) contact details locally before asking
 
 Run these commands from the repository root with [Python and uv](/start/install). The example uses two synthetic tickets and a local model, so you can run it without an API key.
 
-```bash
+```bash Run the extraction example
 uv sync --locked --all-packages --no-editable
 uv run --no-editable example/quickstart.py
 ```
@@ -30,7 +30,7 @@ The `tickets` asset calls [`redact`](/functions/redact) while reading the inbox 
 
 Both assets use the same [`AI` resource](/dagster/assets#resources), which supplies the decision model and enforces `require_redaction`.
 
-```python {14,16} wrap
+```python example/quickstart.py {14,16} wrap
 from collections import Counter
 
 import dagster as dg

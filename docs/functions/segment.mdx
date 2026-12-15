@@ -12,7 +12,7 @@ A rectangular crop of a parcel includes some of the conveyor belt behind it. If 
 
 Wrap the encoded image bytes in `Image` and describe the objects you want. The local example replays a tiny mask so you can read every pixel. With a real photo, pass the file's bytes to `Image`.
 
-```python {6}
+```python Segment a frame {6}
 from dagster_ai import AI, Image
 
 ai = AI(models=["fixture:specialists-v1"])
@@ -42,7 +42,7 @@ Use the [local SAM 3 integration](/providers/specialists#local-models). The same
 
 Register the loaded pair once per client. The function below takes your existing objects and returns a client ready for `ai.segment(photo, "parcel")`. The name `warehouse` belongs to your project.
 
-```python {6,8}
+```python Configure a segmentation model {6,8}
 from dagster_ai import AI, Sam3
 
 def vision_client(model, processor):

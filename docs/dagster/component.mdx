@@ -19,7 +19,7 @@ For partitions that mean something else, such as dates, you can use the [Python 
 
 The [customer demo](/start/demo) groups call transcripts by account. Correcting one transcript means you can rematerialize `follow_ups` for just that customer. The YAML definition shares the Python version’s key, inputs, partitions and checks, so load only one version in each code location.
 
-```yaml
+```yaml defs/extraction/defs.yaml
 type: dagster_ai.ExtractComponent
 attributes:
   asset_key: follow_ups
@@ -37,7 +37,7 @@ If you already have the Python types in scope, import `extraction_asset` from `d
 
 In a Dagster project with the library installed, run these commands to find the Component and create a starter file. Dagster discovers the class through the `dagster_dg_cli.registry_modules` entry point.
 
-```bash
+```bash Find and scaffold the component
 uv run dg list components
 uv run dg scaffold defs \
   dagster_ai.ExtractComponent extraction
@@ -49,7 +49,7 @@ The scaffold starts with the [unpartitioned catalog example](/dagster/component-
 
 The demo already includes the generated file. After [initializing the store](/start/demo#first-run), run the alternative definition from the repository root.
 
-```bash
+```bash Materialize one account partition
 cd example
 source env.sh
 uv run python -m customer_intelligence.demo component

@@ -17,7 +17,7 @@ Call [`ai.plan`](/modeling/routing#inspecting-inputs) with the output type to ch
 
 Here [Jev](https://pydantic.dev/docs/ai/models/typesafe/) handles the urgency question. A local classifier handles the category. Both decisions can use the input text directly, so the plan needs no generation step.
 
-```python {16,17,26}
+```python Add a Jev decision to an existing classifier {16,17,26}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -58,7 +58,7 @@ The override affects only `Classified.category`. Remove it to use the default fo
 
 To run decisions with Jev, install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Enable external calls and include the model ID in `allowed_models`. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
 
-```python {5}
+```python Configure Jev for decisions {5}
 from dagster_ai import AI
 
 model = "typesafe:jev-latest"

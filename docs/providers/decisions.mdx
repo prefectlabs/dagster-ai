@@ -26,7 +26,7 @@ Suppose you automatically assign tickets when the model reports at least `0.80` 
 
 Set the cutoff on the [client](/operations/configuration) or on the call. A call can raise the client's cutoff. Pass `details=True` to inspect the decision even when it falls below the cutoff.
 
-```python {5,8,9}
+```python Route low-confidence answers to review {5,8,9}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
@@ -70,7 +70,7 @@ Your pipeline decides what happens next. The [human review recipe](/recipes/huma
 
 Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
 
-```python {5,9,10}
+```python Fallback after an uncertain choice {5,9,10}
 from dagster_ai import AI
 
 ai = AI(decision_model="fixture:decisions-v1")
