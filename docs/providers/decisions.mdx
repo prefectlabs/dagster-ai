@@ -1,30 +1,24 @@
 ---
 title: "Confidence and thresholds"
-description: "Choose when to accept a decision and what to do when the answer is uncertain."
+description: "Choose when your pipeline can act on a prediction and when to leave it for review."
 icon: "sliders"
 ---
 
 import { Confidence } from "/snippets/scales.mdx"
 
-A ticket says “I can’t open my billing page.” Should billing or support own it? If the model is unsure, you might want to leave the ticket unassigned until someone checks.
+A customer writes, “Unsure who handles this. My billing page will not load.” The model picks billing. Should your pipeline assign the ticket automatically?
 
-The cutoff depends on the **decision** you’re making.
-
-| Decision | Setting | When Dagster AI accepts the answer |
-| --- | --- | --- |
-| [Classify](/functions/classify) into categories or [score](/functions/score) on a scale | `min_confidence` | By default, any valid choice or rating passes. If you set a minimum, the model must report confidence at or above it. |
-| [Decide](/functions/decide) or classify with `bool` | `threshold` | At the default of `0.90`, a yes probability of `0.90` or higher gives `True`. A probability of `0.10` or lower gives `False`. |
-| [Label](/functions/label) | `threshold` | Each label must pass the Boolean test. One uncertain label leaves the whole set unresolved. |
-
-The same rules apply to [decision fields](/modeling/fields#decision-fields). For example, when you extract a ticket’s subject and assign a team, `min_confidence` applies only to the team choice. The record as a whole has no confidence score.
+**The model makes a prediction. You decide when to accept it.** Dagster AI applies your cutoff to the prediction. If the ticket needs review, your pipeline can keep processing the rest of the batch.
 
 ## Setting a cutoff
 
-Suppose you automatically assign tickets when the model reports at least `0.80` confidence. Move the slider to see which of three assignments would need review. The predictions stay the same as you change the cutoff.
+By default, [`classify`](/functions/classify) accepts any valid choice. Set `min_confidence=0.8` to accept only choices with at least `0.8` confidence. Add `nullable=True` to get `None` for each ticket below the cutoff.
+
+Move the slider to change the cutoff for three tickets. The model’s predictions stay fixed.
 
 <Confidence />
 
-Set the cutoff on the [client](/operations/configuration) or on the call. A call can raise the client's cutoff. Pass `details=True` to inspect the decision even when it falls below the cutoff.
+Use `details=True` to see why a ticket needs review. Here’s the first ticket at the original cutoff.
 
 ```python inline {5,8,9}
 from dagster_ai import AI
@@ -32,43 +26,75 @@ from dagster_ai import AI
 ai = AI()
 
 answer = ai.classify(
-    "Unsure about a billing issue",
+    "Unsure who handles this. My billing page will not load.",
     ["billing", "support"],
     min_confidence=0.8,
     details=True,
 )
 
-print(answer.value if answer.resolved else "Send to review")
-print(answer.confidence, answer.probabilities)
+print(answer.value)
+print(answer.reason, answer.confidence)
 ```
 
 ```text Output
-Send to review
-0.6 None
+None
+low confidence 0.6
 ```
 
-In this example the model reports `0.6` confidence, below the cutoff. The default language models estimate their own confidence and omit per-choice probabilities for classification. Treat these estimates as uncalibrated until you evaluate them on reviewed data.
+You can try another cutoff on the same [cached response](/operations/cache#cache-invalidation) without making another model request.
 
 ## Decision signals
 
-For a category or rating, `answer.confidence` tells you how certain the model is about its answer. Some models also return `answer.probabilities` for each choice or each level on a scale. A score uses the level’s index as a string key, starting at `"0"`.
+**What does a low number mean?** With `confidence=0.05`, the model is unsure of its choice. With `p_yes=0.05`, it strongly favors **no**.
 
-For a Boolean decision, `answer.p_yes` gives the probability of **yes**. A value of `0.02` strongly favors **no**. For labels, `answer.p_yes` maps each label to its own probability.
+| What you asked for | What Dagster AI checks | Setting |
+| --- | --- | --- |
+| [One category](/functions/classify) or [a rating](/functions/score) | Did the model report enough confidence in its answer? | `min_confidence` |
+| [Yes or no](/functions/decide) or [all matching labels](/functions/label) | Does the probability favor either yes or no strongly enough? | `threshold` |
 
-Models can report confidence differently. [Evaluate cutoffs](/dagster/testing#prediction-quality) on reviewed examples for your model and task. You can try new cutoffs against [cached responses](/operations/cache#cache-invalidation) without paying for new predictions.
+### Categories and ratings
+
+For `classify` and `score`, `min_confidence` checks **`answer.confidence`**. Without a cutoff, any valid choice or rating passes. With a cutoff, the model must supply confidence at or above it.
+
+The fields you get with `classify(..., details=True)` depend on the model.
+
+| Model | `answer.confidence` | `answer.probabilities` |
+| --- | --- | --- |
+| [Default general-purpose LLMs](/operations/configuration#default-models) | The LLM’s own estimate for its choice | `None` |
+| [TypeSafe Jev](/functions/classify#specialized-models) | Confidence reported by the decision API | A probability for each choice |
+
+Suppose billing gets a probability of `0.6` and support gets `0.4`, with `confidence=0.2`. At `min_confidence=0.5` the ticket stays unassigned. The winning probability exceeds the cutoff, but confidence falls below it.
+
+For a rating, `answer.value` is the score on your scale. A model can be very confident that a ticket has low severity. If the model supplies probabilities for each level, `answer.probabilities` uses string keys starting at `"0"`.
+
+### Yes or no
+
+With the default `threshold=0.90`, a probability of yes (`answer.p_yes`) at or above `0.90` gives `True`. At or below `0.10` it gives `False`. Anything in between leaves the decision unresolved. Passing `bool` to `classify` asks this same yes-or-no question.
+
+For `label`, each label gets its own yes-or-no question. You can inspect the answers in `answer.p_yes`, keyed by label. If every answer is no, the result is `[]`. If any answer is uncertain, the whole set is unresolved.
+
+These rules also apply to [decision fields](/modeling/fields#decision-fields). In a ticket record, a team choice uses `min_confidence` and a Boolean escalation flag uses `threshold`. Each field stands on its own.
 
 ## Uncertainty
 
-When a model abstains or misses the cutoff, the decision is **unresolved**. By default the call raises `Unresolved`. To keep processing the batch, choose how to represent the missing answer.
+If the model abstains or the answer misses the cutoff, Dagster AI raises `Unresolved` by default. Choose how your pipeline should handle that outcome.
 
-- Use `details=True` on any of the four operations to get a `Decision` with `value=None`, `resolved=False` and a `reason`. Test `answer.resolved` because `False` and an empty list of labels can both be valid answers.
-- Use `nullable=True` on `decide` or `classify` to get `None` for each unresolved input. On a record, allow `None` in the field’s type to keep the rest of the row.
+- **Keep the row.** On `classify` or `decide`, use `nullable=True` to return `None`. For a decision field, allow `None` in its type. [Mapping](/modeling/collections) preserves the position or key of each input.
+- **Inspect the decision.** On any of the four operations, pass `details=True` to get a `Decision`. Check `answer.resolved` before using `answer.value`. A valid answer can be `False`, `0.0` or `[]`. An unresolved decision has `value=None` and a `reason`.
 
-Your pipeline decides what happens next. The [human review recipe](/recipes/human-review) saves unassigned tickets for a reviewer. When [redacting private notes](/recipes/private-notes#handle-uncertainty), an uncertain decision hides the line. A failed request or malformed reply still raises an [execution error](/operations/failures).
+A [human review workflow](/recipes/human-review) can save the ticket for a reviewer. A [redaction policy](/recipes/private-notes#handle-uncertainty) can hide a line when the model is unsure. A failed request or malformed response is an [execution error](/operations/failures) and raises by default.
+
+## Testing a cutoff
+
+**A confidence cutoff of `0.8` doesn’t guarantee 80% accuracy.** Test several cutoffs on tickets your team has already reviewed. For each cutoff, count how many tickets you would assign automatically and how many of those assignments would be correct. [Repeat the comparison](/dagster/testing#prediction-quality) when you change models, even if both models report confidence on a scale from 0 to 1.
+
+Set a shared minimum on the [client](/operations/configuration#model-settings). An individual call can raise it.
 
 ## Fallback models
 
-Set `CLASSIFIER_MODEL` and `FALLBACK_MODEL` to the IDs of two approved classifiers and configure credentials for both. Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
+A [model list](/providers/generation#selection-order) chooses who answers first. A `fallback` gives a second model a chance after a transient failure. Add `retry_uncertain=True` to give it unresolved decisions too. The same cutoff applies to both models.
+
+Set `CLASSIFIER_MODEL` and `FALLBACK_MODEL` to the IDs of two approved classifiers and configure credentials for both. In this example the first classifier falls below the cutoff and the second clears it.
 
 ```python inline {9,13,14}
 from os import environ
@@ -80,7 +106,7 @@ models = [primary, backup]
 ai = AI(models=models, allow_external=True, allowed_models=models)
 
 answer = ai.classify(
-    "Unsure about a billing issue",
+    "Unsure who handles this. My billing page will not load.",
     ["billing", "support"],
     min_confidence=0.8,
     fallback=backup,

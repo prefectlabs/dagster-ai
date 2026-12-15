@@ -65,7 +65,7 @@ Text and [sources](/modeling/sources) send just `{"text": ...}`. Booleans, integ
 
 ## Decision threshold
 
-`threshold` sets the minimum probability required to accept either answer. Raising it widens the range of unresolved answers. At the default of `0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`.
+`threshold` sets the minimum probability required to accept either answer. A low probability of yes can be a [strong no](/providers/decisions#decision-signals). With the default `threshold=0.90`, a yes probability of `0.10` or less gives `False`, and `0.90` or more gives `True`. Raising the threshold widens the range of unresolved answers.
 
 Use `answer is None` to identify unresolved decisions. In Python, `if not answer` also captures a confident no. A [decision field](/modeling/fields#decision-fields) typed as `bool | None` preserves the same distinction.
 

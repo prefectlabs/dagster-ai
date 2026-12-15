@@ -51,7 +51,13 @@ If `ticket` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.
 
 ## Uncertain choices
 
-A model can abstain. You can also set `min_confidence` to reject answers with low or missing confidence. By default an unresolved choice raises `Unresolved`. Set `nullable=True` to keep the input’s position in a batch and return `None` for that choice.
+By default, `classify` accepts any valid choice. Set `min_confidence` to require confidence at or above a cutoff. If you set a cutoff and the model reports low or missing confidence, the choice is unresolved, just as if the model abstained.
+
+<Note>
+**Confidence depends on the model.** The default LLMs estimate their own confidence. [TypeSafe Jev](#specialized-models) reports confidence separately from each choice’s probability. In both cases, `min_confidence` checks `result.confidence`. [Test your cutoff](/providers/decisions#testing-a-cutoff) again when you switch models.
+</Note>
+
+An unresolved choice raises `Unresolved` by default. Use `nullable=True` to keep the input’s position in a batch and return `None` for that choice.
 
 ```python inline {8,9}
 from dagster_ai import AI
@@ -72,7 +78,7 @@ print(results)
 ['billing', None]
 ```
 
-`"other"` would be a successful classification. `None` means the model left the choice unresolved. Use [`details=True`](/providers/decisions) to inspect confidence and probabilities or [route unresolved inputs for review](/recipes/human-review).
+`"other"` is a valid choice. `None` means the pipeline has no accepted choice. Use [`details=True`](/providers/decisions#setting-a-cutoff) to see why or [send the ticket for review](/recipes/human-review).
 
 ## Classifying Python objects
 
@@ -120,7 +126,5 @@ teams = ["billing", "security", "support"]
 ticket = "I’m locked out of my billing account."
 
 result = ai.classify(ticket, teams, details=True)
-print(result.value, result.probabilities)
+print(result.value, result.confidence, result.probabilities)
 ```
-
-If you send uncertain results to review, [compare models](/dagster/testing#prediction-quality) on the same labeled inputs. Measure how many correct assignments you can publish at a given review rate. A threshold tuned on one model can behave differently on another.

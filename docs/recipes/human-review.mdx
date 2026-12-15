@@ -9,7 +9,7 @@ Put human review **between runs**. One asset saves the predictions and a second 
 
 ## Decide what goes to review
 
-Set a [confidence cutoff](/functions/classify#uncertain-choices) using examples your team has already reviewed. With `nullable=True`, `classify` returns `None` when it can’t choose confidently. Keep that distinct from a valid choice like “other” and from a [failed request](/operations/failures).
+Choose a [confidence cutoff](/providers/decisions#testing-a-cutoff) on tickets your team has already reviewed. Recheck it for each model. With `nullable=True`, `classify` returns `None` when the model abstains or misses the cutoff. Treat that differently from a valid choice like “other” or a [failed request](/operations/failures).
 
 Store each prediction with the record ID and the revision the model saw. The publishing asset can then decide what to do without calling a model.
 
@@ -17,7 +17,7 @@ Store each prediction with the record ID and the revision the model saw. The pub
 | --- | --- |
 | A reviewer supplied an answer | The reviewed value, with the reviewer and time |
 | The model made a confident choice | The prediction |
-| The model returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
+| `classify` returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
 
 ## Example · Route support tickets
 

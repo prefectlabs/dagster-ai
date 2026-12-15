@@ -42,7 +42,7 @@ A [custom adapter](/providers/custom#decision-results) must supply an answer for
 
 ## Uncertain labels
 
-The [threshold](/functions/decide#decision-threshold) applies to each label independently. If even one answer is uncertain, the whole set is unresolved. Returning a partial list could make an uncertain label look like a definite exclusion.
+Each label uses the same [yes-or-no threshold](/providers/decisions#yes-or-no) as `decide`. If the model confidently rules out every label, the result is `[]`. If even one answer is uncertain, the whole set is unresolved. Returning a partial list could make an uncertain label look like a definite exclusion.
 
 By default the call raises `Unresolved` in that case. Use [`details=True`](/providers/decisions) to inspect `resolved` and the per-label probabilities in `p_yes`.
 

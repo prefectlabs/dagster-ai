@@ -39,9 +39,9 @@ Give the same level descriptions to every model you compare. Moving “Full outa
 
 ## Score and confidence
 
-The score tells you where an input falls on your scale. [Confidence](/providers/decisions) tells you how certain the model is about that rating. A low score can have high confidence. Set `min_confidence` to treat a rating with low or missing confidence as [unresolved](/providers/decisions#uncertainty).
+A model can give a ticket a severity of `0.0` with high confidence. `min_confidence` checks how sure the model is about that rating. The severity itself can be anywhere on your scale. If you set a cutoff, low or missing confidence leaves the rating [unresolved](/providers/decisions#uncertainty).
 
-Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
+Pass `details=True` to inspect the score and confidence separately. The default LLMs estimate their own confidence. [Check your cutoff](/providers/decisions#testing-a-cutoff) on reviewed examples whenever you switch models.
 
 ```python inline {6,7}
 from dagster_ai import AI
