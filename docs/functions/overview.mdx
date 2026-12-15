@@ -34,7 +34,7 @@ When your pipeline already knows which answers it accepts, choose the operation 
 
 The model makes a prediction. Your code decides when to accept it. The cutoff depends on the question you ask.
 
-- **Which choice or rating?** [Classify](/functions/classify#uncertain-choices) and [Score](/functions/score#score-and-confidence) accept any valid answer by default. Set `min_confidence` to accept only answers at or above that confidence. A confidence of `0.05` means the model is unsure.
+- **Which choice or rating?** [Classify](/functions/classify#uncertain-choices) and [Score](/functions/score#score-and-confidence) accept any valid answer by default. Use `min_confidence` to filter answers by [the confidence the model reports](/functions/classify#uncertain-choices).
 - **Yes or no?** [Decide](/functions/decide#decision-threshold) and [Label](/functions/label#uncertain-labels) use `threshold` to accept a strong yes or a strong no. At `p_yes=0.05`, the model strongly favors **no**. `classify(text, bool, question=...)` uses this rule too.
 
 All four operations accept `details=True`. Check `answer.resolved` before using `answer.value` because `False`, `[]` and `0.0` can all be valid answers. An unresolved decision has `value=None` and a `reason`.

@@ -39,9 +39,13 @@ Give the same level descriptions to every model you compare. Moving “Full outa
 
 ## Score and confidence
 
-A model can give a ticket a severity of `0.0` with high confidence. `min_confidence` checks how sure the model is about that rating. The severity itself can be anywhere on your scale. If you set a cutoff, low or missing confidence leaves the rating unresolved. By default, the call raises `Unresolved`.
+**`min_confidence` checks `rating.confidence`.** The rating itself can be anywhere on your scale. A model can be highly confident that severity is `0.0`.
 
-Pass `details=True` to get a `Decision` even when the model abstains or misses the cutoff. Check `rating.resolved` before using `rating.value`. The default LLMs estimate their own confidence. [Check your cutoff](/dagster/testing#prediction-quality) on reviewed examples whenever you switch models.
+- A **general-purpose LLM** estimates its own confidence alongside the probabilities for each level.
+- A **decision API** computes confidence using its own rules. [TypeSafe Jev](https://docs.typesafe.ai/confidence#score) measures how far probability spreads from the most likely level. A split between distant levels lowers confidence more than a split between neighbors.
+- A [custom adapter](/providers/custom#decision-results) can supply `Reply.confidence` directly.
+
+Choose a minimum from 0 to 1. If you set one and the reported confidence is missing or too low, `score` raises `Unresolved`. Pass `details=True` to inspect `rating.confidence` and `rating.resolved` before using `rating.value`. [Check the cutoff](/dagster/testing#prediction-quality) again when you switch models.
 
 ```python inline {6,7}
 from dagster_ai import AI

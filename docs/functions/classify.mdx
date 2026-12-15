@@ -36,23 +36,29 @@ You can supply distinct nonempty strings, a string `Literal` type, a string-valu
 
 ## Configuration and compatible models
 
-Both [default LLMs](/start/install#default-models) can classify and estimate their own confidence. A [specialized decision model](#specialized-models) can also report a probability for each choice.
+You can classify with a [general-purpose LLM](/start/install#default-models) or a [specialized decision model](#specialized-models). Both return one choice. They differ in [how they report confidence](#uncertain-choices).
 
 Set [`decision_model`](/providers/generation#decision-models) for all decisions or `operation_models={"classify": model}` for classification alone. Use `ai.classify(review, sentiments, model=model)` to override a single call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
 
 ## Uncertain choices
 
-By default, `classify` accepts any valid choice. Set `min_confidence=0.8` to accept a choice only when the model reports confidence of at least `0.8`.
+**The model supplies `confidence`. You set `min_confidence`.** Dagster AI checks the cutoff after the model answers. By default, it accepts any valid choice.
 
-The call raises `Unresolved` if the model abstains or if the confidence you require is missing or too low. Set `nullable=True` to get `None` for those inputs and [review them separately](/recipes/human-review).
+| Model | Where `confidence` comes from |
+| --- | --- |
+| General-purpose LLM | Dagster AI asks the LLM to pick a category and estimate its own confidence from 0 to 1 in one response. Dagster AI doesn’t calculate it from token probabilities. |
+| [Decision model](#specialized-models) | The provider returns confidence alongside each option’s probability. Gemini Decisions uses the winning probability. Jev adjusts it for the number of choices. |
+| [Custom classifier](/providers/custom#decision-results) | Your adapter supplies `Reply.confidence` if available. Dagster AI never infers it from `Reply.probabilities`. |
 
-Move the slider to see which results become `None` as you raise the cutoff.
+With `min_confidence=0.8`, the reported confidence must be at least `0.8`. If the model abstains or the required confidence is missing or too low, the call raises `Unresolved`. Set `nullable=True` to get `None` for those inputs and [review them separately](/recipes/human-review).
+
+Move the slider to change the cutoff while keeping the predictions fixed.
 
 <Confidence />
 
 ### Inspecting a decision
 
-Pass `details=True` to get a `Decision` for each input, including unresolved ones. Check `answer.resolved` to decide whether to use the value or inspect the reason.
+Pass `details=True` to inspect `answer.confidence` even when the choice is unresolved. With a general-purpose LLM, `answer.probabilities` is `None`.
 
 ```python inline {7,8,9}
 from dagster_ai import AI
@@ -76,13 +82,13 @@ for answer in answers:
 0.95 positive
 ```
 
-The model picked `"neutral"` for the first review with confidence `0.6`, so `answer.value` is `None`. Lowering the cutoff to `0.6` would accept `"neutral"`.
+The first choice falls below `0.8`, so `answer.value` is `None` and `answer.reason` is `"low confidence"`. If a custom classifier omitted confidence, the reason would be `"missing confidence"`.
 
 ### Choosing a cutoff
 
-A cutoff of `0.8` doesn’t guarantee 80% accuracy. [Compare cutoffs on reviewed data](/dagster/testing#prediction-quality) to see how many inputs you can classify automatically and how often those classifications are correct.
+A cutoff of `0.8` doesn’t guarantee 80% accuracy. [Compare cutoffs on reviewed data](/dagster/testing#prediction-quality) to see how many inputs you can classify automatically and how often those classifications are correct. You can try different cutoffs on the same [cached predictions](/operations/cache#cache-invalidation).
 
-You can try different cutoffs on the same [cached predictions](/operations/cache#cache-invalidation). Repeat the comparison when you switch models because models can report different confidence levels for the same choice.
+Repeat the comparison when you change models or choices. Even two models that return identical probabilities can report [different confidence values](#specialized-models).
 
 ## Classifying an upstream asset
 
@@ -125,7 +131,16 @@ Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) reports confidence in its choice separately from the probability it assigns to each option. **`min_confidence` checks `answer.confidence`**. Use `answer.probabilities` to see how close the alternatives were.
+Decision APIs return both `answer.probabilities` for the individual options and `answer.confidence` for the choice. **Only `answer.confidence` determines whether the choice clears `min_confidence`.**
+
+Here both models assign `0.80` to positive, `0.15` to neutral and `0.05` to negative. Both pick positive. The cutoff is `min_confidence=0.8`.
+
+| Decision API | Calculation | Confidence | Result |
+| --- | --- | --- | --- |
+| [Google Gemini Decisions](https://aistudio.google.com/docs/decisions-api#confidence) | Uses the winning probability | `0.80` | Accepted |
+| [TypeSafe Jev](https://docs.typesafe.ai/confidence#choice) | Rescales the winning probability so an even split gives 0 and certainty gives 1 | `0.70` | Unresolved |
+
+With three choices, an even split is `1/3`. Jev’s calculation is `(0.80 - 1/3) / (1 - 1/3) = 0.70`.
 
 Install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client uses Jev for classification.
 

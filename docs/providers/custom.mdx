@@ -47,7 +47,11 @@ For a direct call, read `request.state["text"]`. For a field decision, read the 
 | `label` | A mapping with an answer for every option |
 | `score` | A number between zero and the highest level index |
 
-Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings. For choices and scores, include `confidence` when available. [Local redaction](/recipes/private-notes#use-your-own-detector) also supports a detector that returns character offsets.
+Return `None` to abstain. For scoring, explicitly add `"score"` to `capabilities`. Key optional level probabilities by their indices as strings.
+
+For [classification](/functions/classify#uncertain-choices) and [scoring](/functions/score#score-and-confidence), put your model’s confidence in `Reply.confidence` as a number from 0 to 1. Dagster AI applies the caller’s `min_confidence` to that field. It never infers confidence from `Reply.probabilities`. The `TeamRouter` above only returns a team, so setting a minimum would leave its choices unresolved.
+
+[Local redaction](/recipes/private-notes#use-your-own-detector) also supports a detector that returns character offsets.
 
 ## Adapter inputs and outputs
 

@@ -65,7 +65,7 @@ A [field override](/modeling/routing) takes priority over a call override, follo
 
 ## Decision models
 
-Both [default general-purpose LLMs](/operations/configuration#default-models) can answer decision questions. A dedicated decision model such as [Jev](/providers/jev) can also report a probability for each choice. See [Classify](/functions/classify#choosing-a-cutoff) for how to compare confidence across models.
+For classification, a [general-purpose LLM](/operations/configuration#default-models) estimates its own confidence. A decision API returns confidence alongside a probability for each choice. Providers can report [different confidence values for the same probabilities](/functions/classify#specialized-models), so [test the cutoff](/dagster/testing#prediction-quality) whenever you switch models.
 
 For a native decision API, use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
 
@@ -80,7 +80,7 @@ For a compatible System One endpoint, use the `system-one:` prefix with your mod
 
 Model selection happens before the prediction. For example, a classifier can pick a valid category and omit confidence. If you require [minimum confidence](/functions/classify#uncertain-choices), that choice stays unresolved unless you [configure a fallback](/operations/failures#retries-and-fallback) with `retry_uncertain=True`.
 
-Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. Dagster AI currently supports structured decisions with the [two default LLMs](/operations/configuration#default-models). If you use a different LLM for writing, configure a separate decision model.
+Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. If your writing model supports neither, configure a separate decision model.
 
 ## Configure the resource
 
