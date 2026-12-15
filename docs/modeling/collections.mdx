@@ -5,7 +5,7 @@ description: "Choose whether to apply an operation to a whole list or to each it
 icon: "layer-group"
 ---
 
-import { Mapping, Batches } from "/snippets/data.mdx"
+import { Mapping } from "/snippets/data.mdx"
 
 A support team can assign **one owner to a conversation** or **one owner to each message**. Both tasks start with the same list of messages.
 
@@ -39,11 +39,9 @@ The second message says “it.” The whole thread tells the model what “it”
 
 ## One result per input
 
-**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. For lists and generators, it reads the iterable once and returns a list in input order. Mapping over an empty list gives `[]`. Mapping over one item gives a one-element list. Requests can finish in any order.
+**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. For lists and generators, `.map()` reads the input once and returns a list **in input order**, even when requests finish out of order. An empty input gives `[]`, and a single item gives a one-element list.
 
-<Batches />
-
-You can pass that list straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
+You can pass the results straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
 
 ```python inline {6,7}
 from dagster_ai import AI
