@@ -13,7 +13,13 @@ def run(home, *args):
         PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "example/src")]),
     )
     return subprocess.run(
-        [sys.executable, "-m", "customer_intelligence.catalog", *args],
+        [
+            sys.executable,
+            str(ROOT / "tests/model_doubles.py"),
+            "-m",
+            "customer_intelligence.catalog",
+            *args,
+        ],
         check=True,
         capture_output=True,
         text=True,

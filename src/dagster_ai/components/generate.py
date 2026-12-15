@@ -15,7 +15,6 @@ class GenerateComponent(AIAsset):
         asset_key="sample_questions",
         instructions="Write three customer support questions.",
         n=3,
-        model_id="fixture:examples-v1",
     )
     instructions: Annotated[str, control("Describe the examples", multiline=True)]
     n: Annotated[int, control("Number of examples")] = 1

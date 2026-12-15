@@ -19,6 +19,9 @@ from dagster_ai import (
     TransientError,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 BUSINESS = "Is there a business purpose?"
 DINING = "Is this dining?"
 MEAL = DecisionInput(

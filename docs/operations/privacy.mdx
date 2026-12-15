@@ -18,7 +18,7 @@ Use [`ai.redact()`](/functions/redact) to mask sensitive text before it reaches 
 
 ## Provider access
 
-External requests require `allow_external=True` and an exact ID in `allowed_models`, including overrides and fallbacks. Supply credentials in the worker environment.
+`AI()` can send data to OpenAI or Anthropic through its [default models](/start/install#default-models). Set `allow_external=False` to block remote inference. Configuring a model on the client authorizes requests to it. Use `allowed_models` to restrict all calls, including overrides and fallbacks, to specific IDs. Supply credentials in the worker environment.
 
 Treat source text as untrusted. Keep schemas, field descriptions, instructions and custom adapter code under application control. Separate actions from generation.
 
@@ -42,7 +42,6 @@ from dagster_ai import AI
 
 with TemporaryDirectory() as folder:
     ai = AI(
-        decision_model="fixture:decisions-v1",
         cache_path=f"{folder}/predictions.db",
     )
     for account in ["acme", "acme", "juniper"]:

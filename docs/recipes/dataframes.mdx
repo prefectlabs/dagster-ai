@@ -23,7 +23,7 @@ For one input column, pass the Series directly. For several, select the columns 
 
 ## Example · Check submitted expense categories
 
-Install pandas with `uv add pandas` in your [Dagster AI project](/start/install). The example runs locally without an API key.
+Install pandas with `uv add pandas` in your [Dagster AI project](/start/install).
 
 Here we want to find disagreements between the submitted category and a prediction based solely on the item description. Keep both columns so you can compare them in pandas.
 
@@ -31,7 +31,7 @@ Here we want to find disagreements between the submitted category and a predicti
 import pandas as pd
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI(field_inputs={"decide": ["category", "memo"]})
 df = pd.DataFrame(
     {
         "item": ["Client dining", "Office supplies", "Train travel"],
@@ -65,7 +65,7 @@ For example, we can check whether a memo explains a business purpose **for the p
 import pandas as pd
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI(field_inputs={"decide": ["category", "memo"]})
 df = pd.DataFrame(
     {
         "item": ["Client dining", "Office supplies", "Train travel"],
@@ -95,7 +95,7 @@ print(reviewed["justified"].to_dict())
 {41: True, 7: False, 11: True}
 ```
 
-The fixture matches category names and answers yes to memos containing `I'll`. It lets you check row alignment offline. Evaluate the question with a [decision model](/providers/decisions) and reviewed examples before using it to flag real expenses.
+The model receives only `category` and `memo` for the second prediction. Evaluate the question with a [decision model](/providers/decisions) and reviewed examples before using it to flag real expenses.
 
 ## Bounded batches
 

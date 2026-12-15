@@ -10,17 +10,18 @@ For example, a ticket router might try two models before returning one answer. T
 
 ## Client trace
 
-Read `ai.trace` to see the attempts made by the current `AI` client. Here the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
+Read `ai.trace` to see the attempts made by the current `AI` client. This example configures two models. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
 
-```python Read the trace of a classification {8,9,13}
+```python Read the trace of a classification {9,10,14}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+models = ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]
+ai = AI(models=models)
 team = ai.classify(
     "Unsure about a billing issue",
     ["billing", "support"],
     min_confidence=0.8,
-    fallback="fixture:local-routing-v3",
+    fallback="anthropic:claude-sonnet-5-5",
     retry_uncertain=True,
 )
 
@@ -31,8 +32,8 @@ for attempt in ai.trace:
 
 ```text Output
 billing
-fixture:decisions-v1 0.0 False
-fixture:local-routing-v3 1.0 False
+openai:gpt-6.1-terra 0.6 False
+anthropic:claude-sonnet-5-5 1.0 False
 ```
 
 Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [decision signals](/providers/decisions#decision-signals) for how to read them.
@@ -60,7 +61,7 @@ topics = AI.asset.label(
 
 with TemporaryDirectory() as folder:
     path = f"{folder}/predictions.db"
-    worker = AI(cache_path=path, decision_model="fixture:decisions-v1")
+    worker = AI(cache_path=path)
     run = dg.materialize_to_memory([ticket, topics], resources={"ai": worker})
     event = run.asset_materializations_for_node("topics")[0]
     reader = AI(cache_path=path)
@@ -70,7 +71,7 @@ with TemporaryDirectory() as folder:
 ```
 
 ```text Output
-label fixture:decisions-v1 False
+label openai:gpt-6.1-terra False
 ```
 
 A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. To see the words behind an extracted record, follow its [citation](/modeling/sources) to the original document.

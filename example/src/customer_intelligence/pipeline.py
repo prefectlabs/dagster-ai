@@ -15,18 +15,14 @@ class DemoAI(AI):
     def for_partition(self, account):
         scoped = super().for_partition(account)
         data = scoped.model_dump()
-        data["field_models"]["Commitment.accepted"] = "fixture:" + settings(account)["model"]
+        data["questions"]["Commitment.accepted"] = settings(account)["criterion"]
         return AI(**data)
 
 
 def client():
     return DemoAI(
-        llm="fixture:tasks-v1",
-        decision_model="fixture:decisions-v1",
-        embedding_model="fixture:hash-v1",
         cache_path=str(ROOT / "cache.sqlite"),
         tenant="demo",
-        field_models={"TrackedCommitment.status": "fixture:resolution-v1"},
         field_inputs={
             "Commitment.accepted": ["owner", "task", "evidence"],
             "TrackedCommitment.status": ["owner", "task", "context"],

@@ -1,8 +1,8 @@
-"""Run against the installed package to see ordered selection and overrides offline."""
+"""Run against the installed package to see ordered selection and overrides with OpenAI and Anthropic credentials."""
 
 from dagster_ai import AI
 
-first, second = "fixture:local-routing-v3", "fixture:local-routing-v4"
+first, second = "openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"
 labels = ["billing", "other"]
 
 
@@ -11,8 +11,8 @@ def selected(ai: AI, **kwargs) -> str:
 
 
 if __name__ == "__main__":
-    ai = AI(models=["fixture:tickets-v1", first, second])
-    assert ai.embed("billing").model == "fixture:tickets-v1"
+    ai = AI(models=["openai:text-embedding-3-large", first, second])
+    assert ai.embed("billing").model == "openai:text-embedding-3-large"
     assert selected(ai) == first
     assert selected(AI(models=[second, first])) == second
     routed = AI(models=[first], operation_models={"classify": second})

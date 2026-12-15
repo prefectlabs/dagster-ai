@@ -10,12 +10,13 @@ An invoice says “Net 30.” That tells you when payment is due. **When will th
 
 <Estimate />
 
-Give `ai.estimate` the evidence, a question that specifies the units, and the limits of the quantity. This [local fixture](/start/install) replays a sample prediction so you can inspect the result without credentials.
+Give `ai.estimate` the evidence, a question that specifies the units, and the limits of the quantity. Set up [Cloudflare](/providers/specialists#cloudflare) to run this example.
 
-```python Estimate when an invoice will be paid {6}
+```python Estimate when an invoice will be paid {7}
 from dagster_ai import AI
 
-ai = AI(models=["fixture:specialists-v1"])
+models = ["cloudflare:@cf/cloudflare/clairic"]
+ai = AI(models=models)
 invoice = "Net 30. This customer usually pays close to the due date."
 
 days = ai.estimate(invoice, "Days until payment", bounds=(0, 120))
@@ -43,8 +44,6 @@ from dagster_ai import AI
 clairic = "cloudflare:@cf/cloudflare/clairic"
 ai = AI(
     operation_models={"estimate": clairic},
-    allow_external=True,
-    allowed_models=[clairic],
 )
 ```
 

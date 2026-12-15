@@ -10,27 +10,28 @@ A rectangular crop of a parcel includes some of the conveyor belt behind it. If 
 
 <Segment />
 
-Wrap the encoded image bytes in `Image` and describe the objects you want. The local example replays a tiny mask so you can read every pixel. With a real photo, pass the file's bytes to `Image`.
+Wrap the encoded image bytes in `Image` and describe the objects you want. Pass the [configured SAM 3 client](#configuration-and-compatible-models) and a photo path to this function. It prints the width, height and number of foreground pixels for each parcel.
 
-```python Segment a frame {6}
+```python Segment a frame {7}
+from pathlib import Path
 from dagster_ai import AI, Image
 
-ai = AI(models=["fixture:specialists-v1"])
-photo = Image(b"synthetic frame")
+def parcel_masks(ai: AI, path: Path):
+    photo = Image(path.read_bytes())
 
-masks = ai.segment(photo, "parcel")
+    masks = ai.segment(photo, "parcel")
 
-for mask in masks:
-    print(mask.width, mask.height, mask.runs)
+    for mask in masks:
+        print(mask.width, mask.height, sum(end - start for start, end in mask.runs))
 ```
 
 ```text Output
-2 1 [[0, 1]]
+1280 720 48620
 ```
 
 ## How it works
 
-Each `Mask` has the dimensions of the image and a compact list of foreground pixels. Number the pixels from zero, reading left to right and then down the rows. Each pair in `runs` includes the first position and stops just before the second. In this two-pixel example, `[0, 1]` marks only the left pixel.
+Each `Mask` has the dimensions of the image and a compact list of foreground pixels. Number the pixels from zero, reading left to right and then down the rows. Each pair in `runs` includes the first position and stops just before the second. For example, `[0, 1]` marks only the left pixel.
 
 To count the pixels in a mask, use `sum(end - start for start, end in mask.runs)`. An image with no matching objects gives you an empty list. For a rectangular crop, [locate](/functions/locate#image-locations) gives you the four edges directly.
 

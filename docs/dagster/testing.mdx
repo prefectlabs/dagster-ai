@@ -8,52 +8,26 @@ Offline tests tell you whether your code handles the model’s response correctl
 
 ## Output shapes
 
-Use `llm="test"` for Pydantic AI’s [TestModel](https://pydantic.dev/docs/ai/guides/testing/), which generates placeholders from the output schema. Set `embedding_model="test"` for fixed-size vectors. These models let you check the number, type and dimensions of the results without contacting a provider.
+Use `AI(allow_external=False)` to catch accidental provider calls. You can inspect the planned work for a configured model without sending data. For example, this test verifies that a category stays out of the generation step.
 
-```python Test the shape of generated output {4}
+```python Inspect the planned generation and classification steps
+from typing import Literal
+from pydantic import BaseModel, Field
 from dagster_ai import AI
 
-def test_search_inputs():
-    ai = AI(llm="test", embedding_model="test")
+class Ticket(BaseModel):
+    subject: str
+    team: Literal["billing", "support"] = Field(description="Who owns it?")
 
-    questions = ai.generate(n=3, instructions="Support questions")
-    vectors = ai.embed.map(questions)
-
-    assert len(questions) == len(vectors) == 3
-    assert len({v.dimensions for v in vectors}) == 1
-
-test_search_inputs()
+model = "openai:gpt-6.1-terra"
+ai = AI(models=[model])
+steps = ai.plan(Ticket, casting=True)
+assert [step["operation"] for step in steps] == ["generate", "classify"]
 ```
-
-The test vectors are identical. To test search ranking, use distinct vectors and queries with known matches, as in the [semantic search recipe](/recipes/semantic-search).
 
 ## Decision behavior
 
-For a predictable answer, use a local decision fixture or a [custom adapter](/providers/custom) that returns specific probabilities and abstentions. You can assert both the result and the [model usage](/dagster/metadata). For example, a classification should require zero LLM calls.
-
-```python Test a classification asset with fixtures {17,19}
-import dagster as dg
-from dagster_ai import AI
-
-@dg.asset
-def tickets():
-    return ["Billing help", "Security review"]
-
-teams = AI.asset.classify.map(
-    tickets, ["billing", "security"], name="teams"
-)
-
-run = dg.materialize_to_memory(
-    [tickets, teams],
-    resources={"ai": AI(decision_model="fixture:decisions-v1")},
-)
-
-assert run.output_for_node("teams") == ["billing", "security"]
-event = run.asset_materializations_for_node("teams")[0]
-assert event.metadata["ai/generation_calls"].value == 0
-```
-
-The local fixture matches keywords. Test uncertain answers separately to verify your [review policy](/providers/decisions#uncertainty).
+For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/providers/decisions#uncertainty) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
 
 ## Block provider calls
 

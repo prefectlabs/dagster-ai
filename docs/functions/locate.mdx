@@ -10,12 +10,13 @@ Use `ai.locate` when the next step needs to **point to the answer**. A contract 
 
 <Locate />
 
-Give the operation the source and a description of what to find. The local example matches literal text. Each citation includes the positions you can use to slice the original string.
+Give the operation the source and a description of what to find. Set up [Perplexity](/providers/specialists#perplexity) to locate the payment terms. Each citation includes the positions you can use to slice the original string.
 
-```python Find exact spans for payment terms {6}
+```python Find exact spans for payment terms {7}
 from dagster_ai import AI, Source
 
-ai = AI(models=["fixture:specialists-v1"])
+models = ["perplexity:pplx-decider-v1.3"]
+ai = AI(models=models)
 terms = Source(id="a7", version="2", text="Old terms: Net 30. New terms: Net 30.")
 
 matches = ai.locate(terms, "Net 30")
@@ -53,7 +54,7 @@ models = [
     "typesafe:jev-1.14.0",
     "perplexity:pplx-decider-v1.3",
 ]
-ai = AI(models=models, allow_external=True, allowed_models=models)
+ai = AI(models=models)
 ```
 
 An explicit `model=` must support the input you pass. If you pin the text model and pass an image, the client reports the missing image capability before sending the request.

@@ -1,5 +1,6 @@
 """Use actual Dagster runs for the tutorial, then query the durable table in new processes."""
 
+import os
 import runpy
 import subprocess
 import sys
@@ -11,6 +12,9 @@ import pytest
 
 from dagster_ai import AI, ConfigurationError
 
+pytestmark = pytest.mark.usefixtures("test_bindings", "example_provider")
+
+
 ROOT = Path(__file__).parents[1]
 
 
@@ -19,7 +23,13 @@ def tickets(tmp_path):
 
     def run(*args):
         return subprocess.run(
-            [sys.executable, str(ROOT / "example/ticket_search.py"), *args],
+            [
+                sys.executable,
+                str(ROOT / "tests/model_doubles.py"),
+                str(ROOT / "example/ticket_search.py"),
+                *args,
+            ],
+            env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
             check=True,
             capture_output=True,
             text=True,

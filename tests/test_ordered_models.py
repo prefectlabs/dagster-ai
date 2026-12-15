@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 
 from dagster_ai import AI, Adapter, ConfigurationError, DecisionInput, Generator, Reply, Source
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 FIRST = "fixture:local-routing-v3"
 SECOND = "fixture:local-routing-v4"
 DECIDE = "fixture:decisions-v1"
@@ -122,8 +125,8 @@ def test_first_model_incompatible_with_schema():
         ai.plan(Parent, casting=True, model=CLAIRIC)
 
 
-def test_model_list_does_not_extend_permission():
-    ai = AI(models=["perplexity:pplx-decider-v1.3", SPECIAL])
+def test_model_list_cannot_expand_access_policy():
+    ai = AI(models=["perplexity:pplx-decider-v1.3", SPECIAL], allowed_models=[SPECIAL])
     with pytest.raises(ConfigurationError, match="denied"):
         ai.locate("Net 30", "terms")
     assert not ai.trace
@@ -223,8 +226,8 @@ def test_redaction_only_considers_local_decision_models():
 
 
 def test_pinned_chat_model_cannot_embed():
-    name = "openai:gpt-4o-mini"
-    ai = AI(allowed_models=[name], allow_external=True)
+    name = "openai:gpt-6.1-terra"
+    ai = AI(allowed_models=[name])
     with pytest.raises(ConfigurationError, match="embedding"):
         ai.embed("x", model=name)
     assert ai.stats.calls == 0

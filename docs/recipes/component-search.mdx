@@ -47,7 +47,7 @@ attributes:
 
 ## Run the example locally
 
-The example project includes the YAML, an inbox with two synthetic questions, and local models. Its Dagster instance lives in `example/.state-catalog/home`. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
+The example project includes the YAML, an inbox with two synthetic questions, and an AI resource. Set `OPENAI_API_KEY` for the embedding and labeling steps. Its Dagster instance lives in `example/.state-catalog/home`. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
 
 ```bash Run the catalog search
 uv sync --locked --all-packages --no-editable
@@ -63,7 +63,7 @@ uv run --no-editable python -m customer_intelligence.catalog \
 Where can I see my billing history? [EMAIL]
 ```
 
-The local embedding model recognizes a small set of synonyms and requires no credentials. The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches the embedding model.
+The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches the embedding model.
 
 To inspect a rerun, materialize the embedding asset again and refresh the index.
 
@@ -136,15 +136,15 @@ context = dg.ComponentTree.for_test().load_context
 definitions = component.build_defs(context)
 run = dg.materialize_to_memory(
     [tickets, *definitions.assets],
-    resources={"ai": AI(embedding_model="fixture:tickets-v1")},
+    resources={"ai": AI()},
 )
 row = run.output_for_node("searchable_tickets")[0]
 
-print(row["id"], row["embedding"])
+print(row["id"], len(row["embedding"]))
 ```
 
 ```text Output
-1 [1.0, 0.0, 0.0, 1.0]
+1 3072
 ```
 
 For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources and defines the DuckDB asset in Python.

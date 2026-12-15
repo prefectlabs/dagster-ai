@@ -9,10 +9,12 @@ description: "A standard library of small AI operations for data pipelines."
 
 Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
 
+[Install Dagster AI](/start/install) to run this example.
+
 ```python Classify and extract from support text {5,8}
 from dagster_ai import AI
 
-ai = AI(models=["fixture:decisions-v1", "fixture:text-v1"])
+ai = AI()
 
 sentiment = ai.classify("Excellent service!", ["positive", "negative"])
 # "positive"
@@ -21,7 +23,7 @@ emails = ai.extract("To: sam@example.com", instructions="Email addresses")
 # ["sam@example.com"]
 ```
 
-[`classify`](/functions/classify) picks one of your choices. [`extract`](/modeling/fields) finds every match for your instructions. Both examples use [local test models](/start/install) and run without an API key.
+[`classify`](/functions/classify) picks one of your choices. [`extract`](/modeling/fields) finds every match for your instructions.
 
 ## Atomic, composable AI operations
 
@@ -66,7 +68,7 @@ def domains(emails: list[str]) -> list[str]:
 
 defs = dg.Definitions(
     assets=[message, emails, domains],
-    resources={"ai": AI(llm="fixture:text-v1")},
+    resources={"ai": AI()},
 )
 ```
 

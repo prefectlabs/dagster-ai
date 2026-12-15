@@ -10,12 +10,12 @@ Classification assigns each input to **one of the categories you supply**. A tic
 
 <Choices />
 
-For a routing decision, give the model the teams it can choose from. Include `"other"` if some tickets belong to neither team. This [local example](/start/install) uses a simple keyword rule so you can run it without a key.
+For a routing decision, give the model the teams it can choose from. Include `"other"` if some tickets belong to neither team.
 
 ```python Choose a support team {6}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 teams = ["billing", "security", "other"]
 
 team = ai.classify("I need help with billing.", teams)
@@ -37,18 +37,16 @@ Choices can be distinct nonempty strings, a string `Literal` type or a string-va
 
 ## Configuration and compatible models
 
-Set `decision_model` to a [model that supports choices](/providers/generation#decision-models), such as TypeSafe Jev or Cloudflare Clef. You can also plug in a [local classifier](/providers/custom). The client needs a model that chooses among your options. A text completion alone would leave you to interpret the wording of its reply.
+Both [default models](/start/install#default-models) return a structured choice and a self-reported confidence estimate. To use a dedicated classifier, set `decision_model` to a [model that supports choices](/providers/generation#decision-models), such as TypeSafe Jev or Cloudflare Clef. You can also plug in a [local classifier](/providers/custom). The client needs a model that chooses among your options. A text completion alone would leave you to interpret the wording of its reply.
 
-For example, install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client can replace the fixture above. Creating it sends no data.
+For example, install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This configuration directs classification to Jev. Creating it sends no data.
 
-```python Configure a classification model {6}
+```python Configure a classification model {5}
 from dagster_ai import AI
 
 model = "typesafe:jev-latest"
 ai = AI(
-    allow_external=True,
     decision_model=model,
-    allowed_models=[model],
 )
 ```
 
@@ -69,7 +67,7 @@ A model can abstain. You can also set `min_confidence` to reject answers with lo
 ```python Allow uncertain tickets to abstain {8,9}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 
 results = ai.classify.map(
     ["Billing question", "Unsure about billing"],
@@ -96,7 +94,7 @@ For example, a category can have both a name and an ID. The model chooses betwee
 ```python Choose from Python objects {10}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 categories = [
     {"name": "billing", "id": 1},
     {"name": "security", "id": 2},

@@ -79,6 +79,6 @@ Keep capability checks inexpensive. A `fields` adapter can implement `schema_err
 
 ## Model revisions
 
-Choose a name outside the reserved `fixture:` prefix. Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/cache#cache-invalidation) uses the revision to identify reusable answers.
+Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/cache#cache-invalidation) uses the revision to identify reusable answers.
 
 Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.

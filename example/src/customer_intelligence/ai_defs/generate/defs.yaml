@@ -3,4 +3,3 @@ attributes:
   asset_key: sample_questions
   instructions: Write three customer support questions.
   n: 3
-  model_id: fixture:examples-v1

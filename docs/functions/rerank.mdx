@@ -10,12 +10,13 @@ A search for “export invoices” found three help articles. The general billin
 
 <Rerank />
 
-Your shortlist can come from a database, a keyword search or a vector index. This local example counts words shared with the query. Its scores are easy to inspect, and you can replace the scoring method without changing the code that consumes the results.
+Your shortlist can come from a database, a keyword search or a vector index. This example uses [Cohere Rerank](/providers/specialists#cohere).
 
-```python Rerank help articles for an invoice query {6}
+```python Rerank help articles for an invoice query {7}
 from dagster_ai import AI
 
-ai = AI(models=["fixture:specialists-v1"])
+models = ["cohere:rerank-v5.0-fast"]
+ai = AI(models=models)
 titles = ["Billing help", "Export invoices", "Invite a user"]
 
 best = ai.rerank(titles, query="export invoices", k=2)
@@ -45,8 +46,6 @@ from dagster_ai import AI
 ranker = "cohere:rerank-v5.0-fast"
 ai = AI(
     operation_models={"rerank": ranker},
-    allow_external=True,
-    allowed_models=[ranker],
 )
 ```
 
@@ -60,11 +59,12 @@ Retrieve more candidates than you intend to display, then give the original quer
 
 Here a [document search](/functions/retrieval) looks for up to ten candidates and `rerank` selects one. `pack` keeps the selected text and its source coordinates together.
 
-```python Rerank retrieved FAQ matches {11}
+```python Rerank retrieved FAQ matches {12}
 import json
 from dagster_ai import AI, Source, chunk, pack, retrieve
 
-ai = AI(models=["fixture:tickets-v1", "fixture:specialists-v1"])
+models = ["openai:text-embedding-3-large", "cohere:rerank-v5.0-fast"]
+ai = AI(models=models)
 faq = Source.local("Billing history is in Settings.\nOpen Billing for past invoices.")
 question = "past invoices"
 vectors = ai.embed.map(chunk(faq))

@@ -28,7 +28,7 @@ Someone searches for “past invoices.” The relevant paragraph uses the words 
 ```python Retrieve an answer from an FAQ {12}
 from dagster_ai import AI, Source, chunk, retrieve
 
-ai = AI(embedding_model="fixture:tickets-v1")
+ai = AI()
 notes = Source(
     id="faq",
     version="3",
@@ -60,7 +60,7 @@ Each JSON entry keeps `text`, `source_id`, `version`, `start` and `end` so you c
 import json
 from dagster_ai import AI, Source, pack, retrieve
 
-ai = AI(embedding_model="fixture:tickets-v1")
+ai = AI()
 note = Source(id="faq", version="3", text="See billing history.")
 query = ai.embed("invoices", input_type="query")
 hits = retrieve(query, ai.embed.map([note]), [note])

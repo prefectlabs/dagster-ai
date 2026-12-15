@@ -6,6 +6,8 @@ from pydantic import BaseModel, ValidationError
 
 from dagster_ai import AI, BudgetExceeded, Generator, PromptComponent, Reply
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_literal_prompt_and_independent_row_context(run_component):
     requests = []

@@ -10,18 +10,19 @@ A parcel moves down a conveyor belt and passes behind a pillar. Counting masks i
 
 <Track />
 
-Pass equally sized images in playback order. This local replay shows a parcel visible in both frames. The loop counts how many frames contain each object.
+Pass equally sized images in playback order. Pass a [configured SAM 3 client](#configuration-and-compatible-models) and the image paths to this function. The loop counts how many frames contain each object.
 
-```python Track objects across frames {6}
+```python Track objects across frames {7}
+from pathlib import Path
 from dagster_ai import AI, Image
 
-ai = AI(models=["fixture:specialists-v1"])
-frames = [Image(b"first frame"), Image(b"second frame")]
+def count_frames(ai: AI, paths: list[Path]):
+    frames = [Image(path.read_bytes()) for path in paths]
 
-tracks = ai.track(frames, "parcel")
+    tracks = ai.track(frames, "parcel")
 
-for item in tracks:
-    print(item.id, sum(mask is not None for mask in item.frames))
+    for item in tracks:
+        print(item.id, sum(mask is not None for mask in item.frames))
 ```
 
 ```text Output

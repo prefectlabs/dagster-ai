@@ -18,6 +18,9 @@ from dagster_ai import (
     decide,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 MODEL = "fixture:decisions-v1"
 QUESTION = "Did the speaker commit to the work?"
 MESSAGES = ["No.", "I'm unsure.", "I’ll do it."]

@@ -23,6 +23,8 @@ from dagster_ai import (
     retrieve,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 @pytest.mark.parametrize(
     "value,expected",

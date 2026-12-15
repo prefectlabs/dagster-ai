@@ -1,4 +1,5 @@
 import math
+import os
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict, replace
@@ -14,13 +15,12 @@ from . import signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
 from .decisions import decision_batch, decision_jobs
-from .fixtures import fixtures
 from .inputs import DecisionInput
 from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
-from .routing import OPERATIONS, SPECIALISTS, choose, supports
+from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, SPECIALISTS, choose, supports
 from .runtime import Runtime
 from .specialists import Document, Estimate, Image, Mask, Track
 from .telemetry import record_redactions
@@ -110,25 +110,31 @@ def project(row, path, env):
 
 
 class AI(dg.ConfigurableResource):
-    """A typed, scoped inference client. Subclass adapters() to install trusted bindings."""
+    """A typed, scoped inference client.
 
-    model_config = ConfigDict(ignored_types=(Operation,))
+    AI() defaults to GPT-6.1 Terra or Claude Sonnet 5.5 based on worker
+    credentials, preferring OpenAI. Configuring models or access rules
+    replaces these defaults for this client. Pass models=[] to disable them.
+    Subclass adapters() to install trusted bindings.
+    """
+
+    model_config = ConfigDict(ignored_types=(Operation,), extra="forbid")
 
     asset: ClassVar[AssetFactories]
 
-    models: list[str] = []
+    models: list[str] | None = None
     operation_models: dict[str, str] = {}
-    llm: str = ""
-    generator: str = ""
-    decision_model: str = ""
-    embedding_model: str = ""
+    llm: str | None = None
+    generator: str | None = None
+    decision_model: str | None = None
+    embedding_model: str | None = None
     field_models: dict[str, str] = {}
     questions: dict[str, str] = {}
     field_inputs: dict[str, list[str]] = {}
     vocabularies: dict[str, list[str]] = {}
     fallbacks: dict[str, str] = {}
-    allowed_models: list[str] = []
-    allow_external: bool = False
+    allowed_models: list[str] | None = None
+    allow_external: bool | None = None
     require_redaction: bool = False
     tenant: str = "local"
     account: str = ""
@@ -149,7 +155,8 @@ class AI(dg.ConfigurableResource):
     output_tokens: int = 4096
     max_cost: float | None = None
     _runtime: Runtime | None = PrivateAttr(default=None)
-    _bindings: dict[str, Adapter] = PrivateAttr(default_factory=dict)
+    _defaults: tuple[str, ...] | None = PrivateAttr(default=None)
+    _bindings: dict[str, Adapter] | None = PrivateAttr(default=None)
     _marvin_lines: list[str] = PrivateAttr(default_factory=list)
 
     @field_validator("models", mode="before")
@@ -157,6 +164,13 @@ class AI(dg.ConfigurableResource):
     def ordered_models(cls, value):
         if isinstance(value, (set, frozenset)):
             raise ValueError("supply models in priority order")
+        return value
+
+    @field_validator("llm", "generator", "decision_model", "embedding_model")
+    @classmethod
+    def nonempty_role(cls, value):
+        if value is not None and not value.strip():
+            raise ValueError("expected a nonempty model ID")
         return value
 
     def for_partition(self, account: str):
@@ -186,6 +200,49 @@ class AI(dg.ConfigurableResource):
                 raise ConfigurationError(f"{name}: cannot raise or change deployment policy")
         return type(self)(**{**self.model_dump(), **limits})
 
+    def _configured_models(self) -> set[str]:
+        roles = (self.llm, self.generator, self.decision_model, self.embedding_model)
+        return {
+            *(self.models or ()),
+            *(name for name in roles if name),
+            *self.operation_models.values(),
+            *self.field_models.values(),
+            *self.fallbacks.values(),
+        }
+
+    def _default_models(self) -> tuple[str, ...] | None:
+        """Resolve once on the worker. None means this client opted out."""
+        if (
+            self.models is not None
+            or self.allow_external is not None
+            or self.allowed_models is not None
+            or self._configured_models()
+        ):
+            return None
+        with _runtime_lock:
+            if self._defaults is None:
+                if os.getenv("OPENAI_API_KEY", "").strip():
+                    self._defaults = (OPENAI, EMBEDDING)
+                elif os.getenv("ANTHROPIC_API_KEY", "").strip():
+                    self._defaults = (ANTHROPIC,)
+                else:
+                    self._defaults = ()
+            return self._defaults
+
+    def _check_access(self, name: str, field: str, *, external: bool) -> None:
+        if self.allowed_models is not None and name not in self.allowed_models:
+            raise ConfigurationError(f"{field}: provider denied for {name}")
+        if not external:
+            return
+        if self.allow_external is False:
+            raise ConfigurationError(f"{field}: external models disabled")
+        if (
+            self.allowed_models is None
+            and name not in self._configured_models()
+            and name not in (self._default_models() or ())
+        ):
+            raise ConfigurationError(f"{field}: provider denied or unregistered model {name}")
+
     def adapters(self) -> dict[str, Adapter]:
         return {}
 
@@ -193,21 +250,17 @@ class AI(dg.ConfigurableResource):
         unknown = self.operation_models.keys() - OPERATIONS
         if unknown:
             raise ConfigurationError(f"unknown operation_models keys: {sorted(unknown)}")
-        if any(not name.strip() for name in (*self.models, *self.operation_models.values())):
+        if any(not name.strip() for name in self._configured_models()):
             raise ConfigurationError("expected nonempty model IDs")
-        if not self._bindings:
-            custom = self.adapters()
-            if any(k.startswith("fixture:") for k in custom):
-                raise ConfigurationError("reserved fixture name")
-            self._bindings = {**fixtures(), **custom}
+        if self._bindings is None:
+            self._bindings = self.adapters()
         return self._bindings
 
     def route(self, name, operation, field):
         adapter = self._adapters().get(name)
         role = {"generate": Generator, "embed": Embedder}.get(operation, DecisionAdapter)
-        if adapter is None and name and not name.startswith("fixture:"):
-            if not self.allow_external or name not in self.allowed_models:
-                raise ConfigurationError(f"{field}: provider denied or unregistered model {name}")
+        self._check_access(name, field, external=adapter is None or adapter.external)
+        if adapter is None and name:
             from .backends import native
 
             adapter = native(name, operation)
@@ -223,10 +276,6 @@ class AI(dg.ConfigurableResource):
                 f"{field}: missing {required} capability on {name or 'unconfigured model'}. "
                 "Choose a compatible model=."
             )
-        if (self.allowed_models and name not in self.allowed_models) or (
-            adapter.external and (not self.allow_external or name not in self.allowed_models)
-        ):
-            raise ConfigurationError(f"{field}: provider denied")
         if not adapter.revision or (
             adapter.estimated_cost is not None
             and (not math.isfinite(adapter.estimated_cost) or adapter.estimated_cost < 0)

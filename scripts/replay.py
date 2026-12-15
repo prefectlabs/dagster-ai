@@ -1,4 +1,4 @@
-"""Synthetic regression matrix. These labels come from templates, never human evaluation."""
+"""Runs hundreds of billable requests. Synthetic regression matrix. These labels come from templates, never human evaluation."""
 
 import json
 import statistics
@@ -59,9 +59,10 @@ def replay(mixed):
     result = Counter()
     times = []
     ai = AI(
-        decision_model="fixture:decisions-v1",
-        generator="fixture:tasks-v1" if mixed else "",
-        field_inputs={"TrackedCommitment.status": ["owner", "task", "context"]},
+        field_inputs={
+            "decide": ["owner", "task", "evidence"],
+            "TrackedCommitment.status": ["owner", "task", "context"],
+        },
     )
     for known, source, messages, status in cases():
         start = time.perf_counter()
@@ -97,8 +98,8 @@ def replay(mixed):
         "generations": ai.stats.generations,
         "abstentions": ai.stats.unresolved,
         "p95_ms": round(statistics.quantiles(times, n=20)[18], 3),
-        "fixture_cost_per_status_match": ai.stats.estimated_cost / result["matched_expected_status"]
-        if result["matched_expected_status"]
+        "cost_per_status_match": ai.stats.estimated_cost / result["matched_expected_status"]
+        if ai.stats.estimated_cost is not None and result["matched_expected_status"]
         else None,
     }
 
@@ -107,7 +108,7 @@ if __name__ == "__main__":
     print(
         json.dumps(
             {
-                "scope": "120 synthetic template cases per path. No live inference or human labels.",
+                "scope": "120 synthetic template cases per path. Live inference, no human labels.",
                 "known_candidates": replay(False),
                 "mixed": replay(True),
             },

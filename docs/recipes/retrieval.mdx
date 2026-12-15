@@ -22,7 +22,7 @@ Here each speaker turn occupies one line. Searching for “migration” returns 
 ```python Find and cite a speaker’s exact words {10,12,15}
 from dagster_ai import AI, Source, chunk, retrieve
 
-ai = AI(embedding_model="fixture:hash-v1")
+ai = AI()
 call = Source(
     id="call-27",
     version="1",
@@ -41,7 +41,7 @@ assert call.text[hit.start:hit.end] == hit.text
 Marco: Maybe Liv could put together a migration plan?
 ```
 
-The local model hashes words into normalized vectors. It measures word overlap and can produce collisions. For matches based on meaning, choose a [trained embedding model](/modeling/embeddings#model-compatibility).
+Set `OPENAI_API_KEY` or [configure an embedding model](/modeling/embeddings#model-compatibility) before running this example.
 
 ## Decide when to rebuild
 

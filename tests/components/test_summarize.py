@@ -2,6 +2,8 @@ import pytest
 
 from dagster_ai import AI, ConfigurationError, SummarizeComponent
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_one_summary_per_row(run_component):
     source = [{"report": r} for r in ["Done. All clear.", None, "Outage. Investigating."]]

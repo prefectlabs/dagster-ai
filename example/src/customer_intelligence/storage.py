@@ -13,7 +13,12 @@ from pydantic import TypeAdapter
 from dagster_ai.types import digest
 
 ROOT = Path(os.environ.get("CONTEXT_HOME", Path(__file__).resolve().parents[2] / ".state"))
-DEFAULT = dict(model="jev-acceptance-v1", message="empty", policy="friday", call="original")
+DEFAULT = dict(
+    criterion="Did the owner explicitly agree to this task?",
+    message="empty",
+    policy="friday",
+    call="original",
+)
 PARENTS = {
     "transcripts": [],
     "account_messages": [],
@@ -58,7 +63,10 @@ def settings(account, con=None):
         with db() as c:
             return settings(account, c)
     row = con.execute("SELECT value FROM settings WHERE account=?", [account]).fetchone()
-    return json.loads(row[0]) if row else DEFAULT.copy()
+    if not row:
+        return DEFAULT.copy()
+    stored = json.loads(row[0])
+    return {key: stored.get(key, value) for key, value in DEFAULT.items()}
 
 
 def change(account, **kwargs):
@@ -72,12 +80,12 @@ def fingerprint(account, asset, state):
     keys = {
         "transcripts": ["call"],
         "account_messages": ["message"],
-        "follow_ups": ["call", "model"],
-        "commitment_status": ["call", "model", "message"],
+        "follow_ups": ["call", "criterion"],
+        "commitment_status": ["call", "criterion", "message"],
         "reminder_queue": list(DEFAULT),
         "turn_vectors": ["call"],
     }
-    return digest(["demo-v1", account, asset, {k: state[k] for k in keys[asset]}])
+    return digest(["demo-v2", account, asset, {k: state[k] for k in keys[asset]}])
 
 
 def latest(con, account, asset):

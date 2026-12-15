@@ -16,7 +16,7 @@ With `ai.classify(messages, teams)`, the model sees both messages together. With
 ```python Classify one message and label a batch {10,11}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI(field_inputs={"classify": ["items"]})
 messages = [
     "Why did I get a second billing notice?",
     "Does security need to review it?",
@@ -48,7 +48,7 @@ You can pass that list straight into the next operation. Here `redact.map` remov
 ```python Label each input independently {6,7}
 from dagster_ai import AI
 
-ai = AI(models=["fixture:decisions-v1"])
+ai = AI()
 messages = ["I’ll send pricing to pat@example.com by Friday.", "Good morning."]
 
 clean = ai.redact.map(messages)
@@ -76,7 +76,7 @@ When results will be saved or joined later, pass a dictionary to `.map()`. It pr
 ```python Route tickets by ID
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 tickets = {41: "Billing question", 42: "Security review"}
 teams = ["billing", "security"]
 
@@ -120,7 +120,7 @@ For example, calculating a total per receipt requires knowing which charges belo
 ```python Compare combined and grouped extraction {11,12}
 from dagster_ai import AI, Source
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 receipts = [
     Source(id="a", version="1", text="Paid $50 and $6 tax."),
     Source(id="b", version="1", text="Payment pending."),

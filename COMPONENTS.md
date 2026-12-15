@@ -8,7 +8,7 @@ Each Dagster AI operation has a Component. Configure one in a **Dagster+ locatio
 
 ## Example pipeline
 
-Run these commands from the repository root. The examples use synthetic rows and local models. No provider key is required.
+Run these commands from the repository root. Set `OPENAI_API_KEY` for the synthetic ticket examples, including embeddings.
 
 ```bash
 uv sync --locked --all-packages --no-editable
@@ -58,7 +58,7 @@ The local open source UI shows lineage, asset events and usage. A hosted Dagster
 1. Confirm that all eleven types appear and that the author has edit access.
 2. Create Embed with input `tickets`, text column `question`, output `searchable_tickets` and vector space column `space`.
 3. Save and reopen the definition. Check the defaults, advanced settings and resource binding.
-4. Materialize it. Confirm two rows, four dimensions and two embedding calls on a fresh cache. A repeat should show two hits and zero model calls.
+4. Materialize it. Confirm two rows, a consistent vector width and two embedding calls on a fresh cache. A repeat should show two hits and zero model calls.
 5. Edit a Label definition and check that it survives a code location reload. Confirm a read-only viewer cannot save edits.
 
 ## Design notes

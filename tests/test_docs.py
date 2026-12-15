@@ -9,8 +9,15 @@ from pathlib import Path
 
 import dagster as dg
 import pytest
+from model_doubles import Specialists, TicketEmbedder
 
 from dagster_ai import AI
+from dagster_ai.adapters import PydanticEmbedder
+from dagster_ai.backends.remote import Remote
+from dagster_ai.routing import ANTHROPIC, EMBEDDING, OPENAI
+
+pytestmark = pytest.mark.usefixtures("test_bindings", "example_provider")
+
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -37,7 +44,16 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     for line in re.findall(r"\d+", " ".join(highlights)):
         assert code.splitlines()[int(line) - 1].strip(), "Highlight an actual line"
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
-    exec(compile(padded, str(page), "exec"), {"__name__": "__main__"})
+    namespace = {"__name__": "__main__"}
+    exec(compile(padded, str(page), "exec"), namespace)
+    if "parcel_masks" in namespace or "count_frames" in namespace:
+        frame = tmp_path / "parcel.jpg"
+        frame.write_bytes(b"encoded photo")
+        ai = AI(models=["fixture:specialists-v1"])
+        if "parcel_masks" in namespace:
+            namespace["parcel_masks"](ai, frame)
+        else:
+            namespace["count_frames"](ai, [frame, frame])
     if match["output"] is not None:
         assert capsys.readouterr().out.rstrip() == match["output"]
 
@@ -342,7 +358,7 @@ def test_lineage_reuses_owners_by_revision_across_materializations(lineage_examp
         return dg.materialize(
             [tickets, *downstream],
             resources={
-                "ai": AI(decision_model="fixture:decisions-v1"),
+                "ai": AI(),
                 "io_manager": dg.FilesystemIOManager(base_dir=str(tmp_path)),
             },
             selection=list(selection) or None,
@@ -358,3 +374,49 @@ def test_lineage_reuses_owners_by_revision_across_materializations(lineage_examp
     inbox[41, 2] = "Security review"
     with pytest.raises(ValueError, match="Refresh ticket_owners"):
         run(*partial)
+
+
+@pytest.fixture(autouse=True)
+def document_requests(monkeypatch, tmp_path):
+    """Model outputs in guides are illustrative. Run snippets without provider traffic."""
+    for key in [
+        "MISTRAL_API_KEY",
+        "COHERE_API_KEY",
+        "PERPLEXITY_API_KEY",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "CLOUDFLARE_API_TOKEN",
+        "ANTHROPIC_API_KEY",
+    ]:
+        monkeypatch.setenv(key, "offline")
+    (tmp_path / "invoice.pdf").write_bytes(b"%PDF-sample")
+    monkeypatch.setattr(
+        Remote, "invoke", lambda self, request: Specialists(self.revision).invoke(request)
+    )
+
+    def embed(self, request):
+        reply = TicketEmbedder(self.revision).invoke(request)
+        return reply.model_copy(update={"value": reply.value + [0.0] * (3072 - len(reply.value))})
+
+    monkeypatch.setattr(PydanticEmbedder, "invoke", embed)
+
+
+def test_configuration_matches_runtime_defaults():
+    config = (DOCS / "operations/configuration.mdx").read_text()
+    install = (DOCS / "start/install.mdx").read_text()
+    for identifier in (OPENAI, ANTHROPIC, EMBEDDING):
+        assert f"`{identifier}`" in config
+    for key, name in (
+        ("OPENAI_API_KEY", "GPT-6.1 Terra"),
+        ("ANTHROPIC_API_KEY", "Claude Sonnet 5.5"),
+    ):
+        assert key in config and key in install and name in install
+
+
+def test_no_bundled_models_in_examples():
+    for page in [
+        *PAGES,
+        ROOT / "README.md",
+        *(ROOT / "example").glob("*.py"),
+        *(ROOT / "example/src").rglob("*.py"),
+    ]:
+        assert "fixture:" not in page.read_text(), page

@@ -3,7 +3,10 @@
 import socket
 
 import pytest
+from model_doubles import example_reply, fixtures
 from pydantic_ai import models
+
+from dagster_ai import AI, providers
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +27,7 @@ def isolated_instance(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def offline_models(monkeypatch):
+def offline_models(monkeypatch, isolated_keys):
     monkeypatch.setenv("PYDANTIC_AI_NO_BANNER", "1")
 
     # Keep a second guard even for tests that exercise a provider's HTTP serialization.
@@ -38,3 +41,23 @@ def offline_models(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", local_only)
     with models.override_allow_model_requests(False):
         yield
+
+
+@pytest.fixture(autouse=True)
+def isolated_keys(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+@pytest.fixture
+def test_bindings(monkeypatch):
+    """Only legacy unit tests install named local doubles."""
+    bindings = AI._adapters
+    doubles = fixtures()
+    monkeypatch.setattr(AI, "_adapters", lambda ai: doubles | bindings(ai))
+
+
+@pytest.fixture
+def example_provider(monkeypatch, isolated_keys):
+    monkeypatch.setenv("OPENAI_API_KEY", "offline")
+    monkeypatch.setattr(providers, "invoke", example_reply)

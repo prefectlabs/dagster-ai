@@ -26,6 +26,9 @@ from dagster_ai import (
 )
 from dagster_ai.types import Rubric
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 MODEL = "fixture:decisions-v1"
 WRITER = "fixture:text-v1"
 

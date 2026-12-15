@@ -37,7 +37,7 @@ The operation returns a cleaned copy. Your application still controls the origin
 
 Start with `AI()` and add [private terms](#private-terms) you want to mask. For names or patterns specific to your organization, register a [local detector](/recipes/private-notes#use-your-own-detector) and pass its ID as `detector=`.
 
-To remove whole lines, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). For example, `fixture:discounts-v1` recognizes sample pricing notes. The detector and the decision model see the text after the initial rules. A positive or unresolved decision masks the whole line. Remote models cannot perform this step.
+To remove whole lines, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). The detector and the decision model see the text after the initial rules. A positive or unresolved decision masks the whole line. Remote models cannot perform this step.
 
 ## Redaction at ingestion
 
@@ -99,7 +99,6 @@ Here the first call stops before the model sees the email address. The second ca
 from dagster_ai import AI, SensitiveDataError
 
 ai = AI(
-    decision_model="fixture:decisions-v1",
     require_redaction=True,
 )
 ticket = "Billing help for pat@example.com"

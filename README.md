@@ -6,10 +6,12 @@ A standard library of small AI operations for data pipelines.
 
 Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
 
+[Install Dagster AI](docs/start/install.mdx) to run this example.
+
 ```python
 from dagster_ai import AI
 
-ai = AI(models=["fixture:decisions-v1", "fixture:text-v1"])
+ai = AI()
 
 sentiment = ai.classify("Excellent service!", ["positive", "negative"])
 # "positive"
@@ -18,7 +20,7 @@ emails = ai.extract("To: sam@example.com", instructions="Email addresses")
 # ["sam@example.com"]
 ```
 
-[`classify`](docs/functions/classify.mdx) picks one of your choices. [`extract`](docs/modeling/fields.mdx) finds every match for your instructions. Both examples use [local test models](docs/start/install.mdx) and run without an API key.
+[`classify`](docs/functions/classify.mdx) picks one of your choices. [`extract`](docs/modeling/fields.mdx) finds every match for your instructions.
 
 ## Atomic, composable AI operations
 
@@ -68,7 +70,7 @@ The [Label and Embed Components](docs/recipes/component-search.mdx) apply the sa
 
 ## Run the full pipeline locally
 
-From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). It runs without an API key using synthetic tickets and local rules, including a small set of synonyms for search.
+From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). Set `OPENAI_API_KEY` for the embedding model. The pipeline redacts the synthetic tickets locally before sending them to OpenAI.
 
 ```bash
 uv sync --locked --all-packages --no-editable
@@ -116,13 +118,13 @@ The [operation guide](docs/functions/overview.mdx) compares return types and mod
 
 ## Configure models
 
-The [AI resource](docs/dagster/assets.mdx#resources) accepts [Pydantic AI model IDs](docs/providers/generation.mdx) and [provider integrations](docs/providers/specialists.mdx). Set `models` in priority order and override individual operations with `operation_models`. Each existing role also has an optional default.
+The [AI resource](docs/dagster/assets.mdx#resources) accepts [Pydantic AI model IDs](docs/providers/generation.mdx) and [provider integrations](docs/providers/specialists.mdx). Set `models` in priority order and override individual operations with `operation_models`. You can also choose a model for each role.
 
 - `llm` writes summaries and extracts open-ended fields.
 - `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
 - `embedding_model` creates vectors for documents and queries.
 
-A model override can apply to one call or [one field](docs/modeling/routing.mdx). Booleans, classifications, labels, and scores always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
+A model override can apply to one call or [one field](docs/modeling/routing.mdx). [Cross-provider fallback](docs/providers/decisions.mdx#fallback-models) is opt-in. Configuring any model on `AI` replaces that client’s [default models](docs/operations/configuration.mdx#default-models). Use `allowed_models` to restrict which IDs the client can use. Set `allow_external=False` to block provider requests.
 
 ## Documentation and development
 
@@ -148,7 +150,7 @@ Keep the preview running while you read. Open the URL Mintlify prints, usually [
 <details>
 <summary>Run the tests and build the package</summary>
 
-The [offline tests](docs/dagster/testing.mdx) run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process. They require no provider credentials. Use `AI(llm="test", embedding_model="test")` for Pydantic AI’s local test models.
+The [offline tests](docs/dagster/testing.mdx) run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process. They require no provider credentials.
 
 ```bash
 uv sync --locked --all-packages

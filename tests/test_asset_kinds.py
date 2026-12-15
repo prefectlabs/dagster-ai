@@ -1,7 +1,10 @@
 import dagster as dg
+import pytest
 
 from dagster_ai import AI
 from dagster_ai.assets import with_ai_kinds
+
+pytestmark = pytest.mark.usefixtures("test_bindings")
 
 
 def kinds(defs):

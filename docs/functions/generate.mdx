@@ -10,12 +10,12 @@ Use `ai.generate` to **create a specific number of new examples**. A pipeline de
 
 <Cities generate />
 
-Choose the number of examples with `n` and describe what they should contain. The default type is `str`. This local fixture replays two support questions.
+Choose the number of examples with `n` and describe what they should contain. The default type is `str`. The model writes new questions each time you run this example with an empty cache.
 
 ```python Generate sample support tickets {5}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:examples-v1")
+ai = AI()
 
 tickets = ai.generate(n=2, instructions="Support questions")
 
@@ -36,9 +36,9 @@ Pass reference material as `context` when it should guide what the model invents
 
 ## Configuration and compatible models
 
-Choose a [language model](/providers/generation) such as `openai:gpt-4o-mini` for `llm`. It writes the open-ended part of each example. If you include a Boolean, category or score in your schema, also set `decision_model` to an ID such as `typesafe:jev-latest`.
+Both [default models](/providers/generation) can write the open-ended fields and answer the decision questions. To use different providers, set `llm` for writing and `decision_model` for Booleans, categories and scores.
 
-Configure both IDs in the [provider allowlist](/providers/specialists) when using both providers. On a single call `model=` selects the writer and `decision_model=` selects the model that judges the generated examples.
+When using two providers, [configure both models](/operations/configuration#selecting-models) on the client. On a single call `model=` selects the writer and `decision_model=` selects the model that judges the generated examples.
 
 ## Typed examples
 
@@ -46,7 +46,7 @@ Pass a record type as the first argument to generate structured data. Each recor
 
 Here the LLM writes each question and the decision model chooses one of the allowed teams. The output is a list of `Ticket` objects.
 
-```python Generate typed ticket records {16}
+```python Generate typed ticket records {13}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -57,10 +57,7 @@ class Ticket(BaseModel):
         description="Owning team"
     )
 
-ai = AI(
-    llm="fixture:examples-v1",
-    decision_model="fixture:decisions-v1",
-)
+ai = AI()
 
 tickets = ai.generate(Ticket, n=2)
 

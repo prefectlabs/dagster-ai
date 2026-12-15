@@ -10,13 +10,15 @@ An invoice arrives as a scanned PDF. Before you can search it or pull out the to
 
 <Parse />
 
-Pass the PDF bytes directly. This example uses a [local replay](/start/install) of a one-page invoice. With a real file, use `Path("invoice.pdf").read_bytes()` from Python’s `pathlib`.
+Pass the PDF bytes directly. Configure [Mistral OCR](/providers/specialists#mistral) and save an invoice you can share with the provider as `invoice.pdf`.
 
-```python Extract text from a PDF {6}
+```python Extract text from a PDF {8}
+from pathlib import Path
 from dagster_ai import AI
 
-ai = AI(models=["fixture:specialists-v1"])
-pdf = b"%PDF-synthetic"
+models = ["mistral:mistral-ocr-4-1"]
+ai = AI(models=models)
+pdf = Path("invoice.pdf").read_bytes()
 
 document = ai.parse(pdf)
 
@@ -45,8 +47,6 @@ from dagster_ai import AI
 ocr = "mistral:mistral-ocr-4-1"
 ai = AI(
     models=[ocr],
-    allow_external=True,
-    allowed_models=[ocr],
 )
 ```
 
@@ -59,11 +59,13 @@ To quote the exact wording in a PDF, parse it once and pass the resulting `Sourc
 For example, one step can locate payment terms on an invoice while others [read the total](/functions/cast) or [extract each line item](/modeling/fields).
 
 ```python Cite the parsed text {7}
+from pathlib import Path
 from dagster_ai import AI
 
-ai = AI(models=["fixture:specialists-v1"])
+models = ["mistral:mistral-ocr-4-1", "perplexity:pplx-decider-v1.3"]
+ai = AI(models=models)
 
-document = ai.parse(b"%PDF-synthetic")
+document = ai.parse(Path("invoice.pdf").read_bytes())
 
 terms = ai.locate(document.source, "Net 30")
 

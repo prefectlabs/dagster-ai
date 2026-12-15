@@ -6,6 +6,9 @@ from dagster.components.resolved.form_schema import split_form_schema
 
 from .registry import COMPONENTS
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 DEFS = Path(__file__).parents[2] / "example/src/customer_intelligence/ai_defs"
 
 

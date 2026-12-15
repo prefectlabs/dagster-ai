@@ -4,17 +4,17 @@ icon: "microchip"
 description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-A model can handle several operations. For example, TypeSafe Jev can pick a team, flag a message for review and apply several labels. When those are the only tasks in your pipeline, **one decision model is enough**.
+The [default models](/operations/configuration#default-models) handle both text and decisions. For specialized tasks, choose a model by the result you need.
 
 ## Find a compatible model
 
-Choose a model by what it can return. Here are starting points for common tasks. The [provider setup guide](/providers/specialists) lists the credentials and packages for each one.
+The [provider setup guide](/providers/specialists) lists the credentials and packages for each model.
 
 | What you need | A compatible choice |
 | --- | --- |
-| Select from known answers, including yes or no | TypeSafe Jev or Cloudflare Clef |
-| Write text, read records or make examples | A language model such as OpenAI GPT-4o mini |
-| Compare documents by meaning | OpenAI `text-embedding-3-small` |
+| Select from known answers, including yes or no | GPT-6.1 Terra, Claude Sonnet 5.5 or a native decision model |
+| Write text, read records or make examples | GPT-6.1 Terra or Claude Sonnet 5.5 |
+| Compare documents by meaning | OpenAI `text-embedding-3-large` |
 | Reorder a shortlist for a query | Cohere Rerank |
 | Read a PDF | Mistral OCR |
 | Find the positions of words in a source | Perplexity Decider |
@@ -25,12 +25,13 @@ Choose a model by what it can return. Here are starting points for common tasks.
 
 ## Selection order
 
-For a single operation, pass `model=`. For several, give the client an ordered list. These local models let you see which one ran without sending any data.
+For a single operation, pass `model=`. For several, give the client an ordered list. With `OPENAI_API_KEY` set, inspect which model handled each operation.
 
-```python Route tasks to different models {6,7}
+```python Route tasks to different models {7,8}
 from dagster_ai import AI
 
-ai = AI(models=["fixture:tickets-v1", "fixture:decisions-v1"])
+models = ["openai:text-embedding-3-large", "openai:gpt-6.1-terra"]
+ai = AI(models=models)
 ticket = "Where is my billing history?"
 
 team = ai.classify(ticket, ["billing", "other"], details=True)
@@ -41,8 +42,8 @@ print(vector.model)
 ```
 
 ```text Output
-billing fixture:decisions-v1
-fixture:tickets-v1
+billing openai:gpt-6.1-terra
+openai:text-embedding-3-large
 ```
 
 The first model can produce a vector. It cannot choose a team, so `classify` uses the second. If two models can do the same work, the earlier one wins. A missing dependency raises a setup error. A failed request follows the [retry policy](/operations/failures). Installing a new SDK alone never changes which model sees your data.
@@ -61,7 +62,7 @@ A [field override](/modeling/routing) takes priority over a call override, follo
 
 ## Decision models
 
-Use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
+Language models that support structured output can answer decision questions. The model estimates probabilities and confidence itself. For a native decision API, use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
 
 | Provider | Example decision model ID |
 | --- | --- |
@@ -72,63 +73,62 @@ Use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/
 
 For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom). Check that the model supports your operation and reports the [confidence signals](/providers/decisions) you plan to use.
 
-Dagster AI checks compatibility during planning and verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. An LLM never substitutes for a decision model.
+Dagster AI uses Pydantic AI’s model profiles to check compatibility during planning. At execution, a Pydantic AI `DecisionModel` answers through its native API. Other compatible models return structured answers.
 
 ## Configure the resource
 
-To enable remote inference, set `allow_external=True` and list the exact IDs in `allowed_models`. Once you set the list it also applies to local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it. Creating the client makes no model requests.
+Configure models once on `AI`. To restrict a deployment to specific IDs, use [`allowed_models`](/operations/configuration#data-access-and-storage). The restriction includes local models, field overrides and fallbacks.
 
 ```python Configure shared generation and decision models {8,9,10}
 from dagster_ai import AI
 
-writer = "openai:gpt-4o-mini"
+writer = "openai:gpt-6.1-terra"
 decisions = "typesafe:jev-latest"
-vectors = "openai:text-embedding-3-small"
+vectors = "openai:text-embedding-3-large"
 
 ai = AI(
     llm=writer,
     decision_model=decisions,
     embedding_model=vectors,
-    allow_external=True,
-    allowed_models=[writer, decisions, vectors],
 )
 ```
 
 To run those models, install the matching `pydantic-ai-slim` extras and set `OPENAI_API_KEY` and `TYPESAFE_API_KEY` in the Dagster worker environment.
 
 ```bash inline
-uv add 'pydantic-ai-slim[openai,typesafe]>=2.81,<3'
+uv add 'pydantic-ai-slim[typesafe]>=2.81,<3'
 ```
 
-Install only the SDKs for the providers you use. [Plan a request](/modeling/routing#inspecting-inputs) to check model selection before sending data.
+The OpenAI and Anthropic SDKs come with Dagster AI. [Plan a request](/modeling/routing#inspecting-inputs) to check model selection before sending data.
 
-For [offline tests](/dagster/testing), use `"test"` for the LLM or embedding model and a decision fixture for fixed choices.
+See [testing and evaluation](/dagster/testing) for ways to check model routing without making requests.
 
 ## Per-call overrides
 
-Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract`.
+With both API keys available, pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract`.
 
 ```python Override a model for one call {8}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+models = ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]
+ai = AI(models=models)
 choices = ["billing", "other"]
-specialist = "fixture:local-routing-v3"
+specialist = "anthropic:claude-sonnet-5-5"
 
 answer = ai.classify(
     "Billing help", choices, model=specialist
 )
 print(answer)
-print(ai.decision_model)
+print(ai.models[0])
 ```
 
 ```text Output
 billing
-fixture:decisions-v1
+openai:gpt-6.1-terra
 ```
 
 [Per-field settings](/modeling/routing) take precedence over role defaults. For [structured results](https://pydantic.dev/docs/ai/core-concepts/output/), the generation schema contains only the fields the LLM needs to fill. A decision model evaluates the remaining fields. For example, a record with a description and a Boolean requires the LLM to supply the description and the decision model to answer a yes-or-no question.
 
 ## Embeddings
 
-[`embed`](/modeling/embeddings) passes your model ID to Pydantic AI’s `Embedder`. Use the default `"document"` when building a table and `input_type="query"` when searching it. Pin revisions when possible. If a model alias changes, update the [cache](/operations/cache#cache-invalidation) and rebuild affected vector columns.
+[`embed`](/modeling/embeddings) passes your model ID to Pydantic AI’s `Embedder`. For a deployment name outside Pydantic AI’s embedding catalog, set `embedding_model` on the client. Use the default `"document"` when building a table and `input_type="query"` when searching it. Pin revisions when possible. If a model alias changes, update the [cache](/operations/cache#cache-invalidation) and rebuild affected vector columns.

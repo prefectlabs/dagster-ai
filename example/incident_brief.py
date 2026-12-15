@@ -33,7 +33,7 @@ def incident_brief(incident_update, ai: AI) -> Brief:
 
 
 assets = [incident_update, incident_brief]
-resources = {"ai": AI(llm="fixture:text-v1", decision_model="fixture:decisions-v1")}
+resources = {"ai": AI()}
 defs = dg.Definitions(assets=assets, resources=resources)
 
 

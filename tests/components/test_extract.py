@@ -5,6 +5,8 @@ from customer_intelligence.models import Commitment
 
 from dagster_ai import AI, ConfigurationError, ExtractComponent, Source
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_unpartitioned_extraction_and_evidence(run_component, monkeypatch):
     registry = SimpleNamespace(SCHEMAS={"Commitment": Commitment})
@@ -16,7 +18,7 @@ def test_unpartitioned_extraction_and_evidence(run_component, monkeypatch):
     ]
     results, meta = run_component(
         ExtractComponent(**ExtractComponent.example),
-        AI(decision_model="fixture:decisions-v1"),
+        AI(llm="fixture:tasks-v1", decision_model="fixture:decisions-v1"),
         inputs,
     )
     assert [r.owner for r in results] == ["Alex", "Sam"]

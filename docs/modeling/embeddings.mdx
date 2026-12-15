@@ -10,12 +10,12 @@ Use `ai.embed` to turn text into a **vector**, a list of numbers that represents
 
 <Embed />
 
-Keep a vector alongside each document. This local example checks for billing, pricing, security and history, in that order. Trained models learn associations from data and typically use many more dimensions.
+Keep a vector alongside each document. Set `OPENAI_API_KEY` to use the default embedding model. Claude users need to [configure an embedding model](#model-compatibility) separately.
 
 ```python Embed support tickets {9}
 from dagster_ai import AI
 
-ai = AI(embedding_model="fixture:tickets-v1")
+ai = AI()
 tickets = [
     "Where can I see my billing history?",
     "Does pricing include a security review?",
@@ -24,12 +24,12 @@ tickets = [
 vectors = ai.embed.map(tickets)
 
 for vector in vectors:
-    print(vector.values)
+    print(vector.model, vector.dimensions)
 ```
 
 ```text Output
-[1.0, 0.0, 0.0, 1.0]
-[0.0, 1.0, 1.0, 0.0]
+openai:text-embedding-3-large 3072
+openai:text-embedding-3-large 3072
 ```
 
 ## How it works
@@ -40,7 +40,7 @@ Pass one string to get a `Vector`. Use [`ai.embed.map`](/modeling/collections) f
 
 ## Configuration and compatible models
 
-Set `embedding_model="openai:text-embedding-3-small"` after [configuring OpenAI](/providers/specialists#openai), or use another [compatible embedding model](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
+Use `openai:text-embedding-3-large`, the [OpenAI default](/providers/specialists#openai), or use another [compatible embedding model](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
 
 The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
@@ -48,21 +48,21 @@ The [Embed Component](/dagster/component-settings#embed) can store both the valu
 
 Set `input_type="query"` for a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
-`query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search). The local fixture maps “past invoices” and “billing history” to the same vector.
+`query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search).
 
 ```python Compare documents with a query vector {6,8}
 from dagster_ai import AI
 
-ai = AI(embedding_model="fixture:tickets-v1")
+ai = AI()
 
 docs = ai.embed.map(["billing history", "security review"])
 query = ai.embed("past invoices", input_type="query")
 
-print([query.similarity(doc) for doc in docs])
+print(query.similarity(docs[0]) > query.similarity(docs[1]))
 ```
 
 ```text Output
-[2.0, 0.0]
+True
 ```
 
 ## Model compatibility
@@ -74,12 +74,10 @@ Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev
 ```python Configure an embedding model {5}
 from dagster_ai import AI
 
-model = "openai:text-embedding-3-small"
+model = "openai:text-embedding-3-large"
 ai = AI(
     embedding_model=model,
-    allow_external=True,
-    allowed_models=[model],
 )
 ```
 
-When you change models, rebuild the stored vectors. Pin a revision where possible. If the model behind an alias changes, invalidate the cache and rebuild the table before serving more queries.
+When you change models, rebuild the stored vectors. The [OpenAI default](https://developers.openai.com/api/docs/guides/embeddings) returns 3,072 coordinates. If your table has a fixed-width vector column, update its width before writing new embeddings. Pin a revision where possible. If the model behind an alias changes, invalidate the cache and rebuild the table before serving more queries.

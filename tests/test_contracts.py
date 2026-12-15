@@ -27,6 +27,9 @@ from dagster_ai import (
     label,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 MODEL = "fixture:decisions-v1"
 TOPICS = ["security", "pricing", "deadline"]
 PROMISE = "Priya: I’ll send the security packet."

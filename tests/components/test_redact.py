@@ -3,6 +3,8 @@ from pydantic import ValidationError
 
 from dagster_ai import AI, ConfigurationError, RedactComponent
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def redact(**options):
     return RedactComponent(**(RedactComponent.example | options))

@@ -2,6 +2,8 @@ import pytest
 
 from dagster_ai import AI, ConfigurationError, LabelComponent
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_tags_all_or_none_without_generation(run_component):
     tickets = [{"question": "Security and pricing"}, {"question": "hello"}, {"question": None}]

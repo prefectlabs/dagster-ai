@@ -19,14 +19,15 @@ Use [`classify.map`](/functions/classify) to compute the new states. Include an 
 
 In the [customer demo](/start/demo), `track` revisits only tasks someone accepted. It shows the classifier the owner, the task and later messages from that account. The choices are `open`, `completed`, `withdrawn` and `uncertain`. A separate Python function, `select`, filters open tasks by deadline.
 
-```python Update commitment status from later emails {11,16}
+```python Update commitment status from later emails {12,17}
 from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
 from customer_intelligence.sources import calls, messages
 from dagster_ai import AI
 
-ai = AI(account="acme", llm="fixture:tasks-v1",
-        decision_model="fixture:decisions-v1")
+ai = AI(account="acme", field_inputs={
+    "TrackedCommitment.status": ["owner", "task", "context"],
+})
 source = calls("acme", {"call": "original"})
 items = ai.extract(source, Commitment)
 updates = messages("acme", {"message": "sent"})

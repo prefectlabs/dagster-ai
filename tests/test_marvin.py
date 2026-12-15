@@ -1,4 +1,8 @@
+import pytest
+
 from dagster_ai import AI
+
+pytestmark = pytest.mark.usefixtures("test_bindings")
 
 
 def test_marvin_has_a_hundred_lines_per_client_without_starting_inference(tmp_path):

@@ -11,6 +11,8 @@ from pydantic_ai.models.function import FunctionModel
 
 from dagster_ai import AI, ConfigurationError, InvalidResponse
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 @pytest.fixture
 def completions(monkeypatch):
