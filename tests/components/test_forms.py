@@ -52,12 +52,12 @@ def test_settings_guide_matches_the_runnable_catalog():
     )
 
 
-def test_welcome_yaml_labels_and_embeds_the_same_tickets(run_component):
+def test_search_recipe_labels_and_embeds_the_same_tickets(run_component):
     import re
 
     from dagster_ai import AI, EmbedComponent, LabelComponent
 
-    guide = Path(__file__).parents[2] / "docs/welcome.mdx"
+    guide = Path(__file__).parents[2] / "docs/recipes/component-search.mdx"
     blocks = re.findall(r"```yaml[^\n]*\n(.*?)```", guide.read_text(), re.S)
     examples = [yaml.safe_load(block) for block in blocks]
     tickets = [

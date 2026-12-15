@@ -1,43 +1,66 @@
 # Dagster AI
 
-Dagster AI is a library of **composable AI operations for data pipelines**. It’s the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which expressed a wide range of AI tasks through a small vocabulary of typed Python functions.
+A standard library of small AI operations for data pipelines.
 
-A pipeline can extract records from documents, summarize conversations, or add embeddings to a table for semantic search. Each [operation](docs/functions/overview.mdx) pairs a task with a result type. Dagster AI calls the configured model and validates the result, so the next step can use it directly.
+![After redacting the email address, Dagster AI classifies the message as Billing, extracts order number 4821 and summarizes the issue as a duplicate charge.](docs/images/overview.svg)
+
+Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
+
+```python
+from dagster_ai import AI
+
+ai = AI(models=["fixture:decisions-v1", "fixture:text-v1"])
+
+sentiment = ai.classify("Excellent service!", ["positive", "negative"])
+# "positive"
+
+emails = ai.extract("To: sam@example.com", instructions="Email addresses")
+# ["sam@example.com"]
+```
+
+[`classify`](docs/functions/classify.mdx) picks one of your choices. [`extract`](docs/modeling/fields.mdx) finds every match for your instructions. Both examples use [local test models](docs/start/install.mdx) and run without an API key.
+
+## Atomic, composable AI operations
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](docs/images/operations.svg)
 
-Dagster AI extends that vocabulary to **datasets that change over time**. Whether an operation runs in a [Python asset](docs/dagster/assets.mdx) or a [Dagster Component](docs/dagster/catalog.mdx), Dagster AI records which models ran and how much work they did. You can [reuse predictions](docs/operations/cache.mdx) by caching responses locally or saving results in your warehouse.
+Operations are **atomic** because each does one job. They’re **composable** because every operation returns a typed Python value. You can pass that value to another operation, use it in a calculation or store it in a table.
 
-## Dagster assets
+Here are a few of the [available operations](#choose-an-ai-operation).
 
-When two operations use the same input, you can give each one its own asset. That lets you change the model or settings for one operation and reuse the other’s results.
+- [`classify`](docs/functions/classify.mdx) picks one of the choices you supply.
+- [`cast`](docs/functions/cast.mdx) converts an input to a value of the Python type you specify.
+- [`extract`](docs/modeling/fields.mdx) finds every matching value or record in a document.
+- [`embed`](docs/modeling/embeddings.mdx) turns text into a vector for similarity search.
 
-For example, two assets read the same `tickets` dataset. [`label`](docs/functions/label.mdx) returns a list of matching topics for each ticket. [`embed`](docs/modeling/embeddings.mdx) returns a vector that represents the meaning of each ticket.
+## Built-in batch support
 
-When the topic list changes, Dagster can recompute the labels without calling the embedding model again.
+Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a batch of messages, `ai.extract.map(messages, instructions="Email addresses")` returns one list of addresses per message, in order. A message with no addresses keeps its place with an empty list.
 
-### Python assets
+## Native Dagster support
 
-You can call any Dagster AI operation inside an existing `@dg.asset`. To share model settings across assets, register `AI` once as a [Dagster resource](docs/dagster/assets.mdx#resources).
+Use any AI operation inside a [Dagster asset](docs/dagster/assets.mdx#use-ai-in-an-asset) and get [LLM observability](docs/dagster/metadata.mdx) as part of your pipeline. Each materialization shows which models ran, how long the operations took and how many tokens the models reported.
 
-Here `tickets` supplies the messages. The shared `ai` resource supplies a decision model for `label` and an embedding model for `embed`.
+You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). For example, `AI.asset.extract(message, instructions="Email addresses", name="emails")` defines an asset that reads from `message`. Dagster runs the extraction when you materialize `emails`.
 
-Every operation has a [`.map` method](docs/modeling/collections.mdx) for processing inputs independently. For example, `ai.label(tickets, topics)` labels the collection as a whole. Use `ai.label.map(tickets, topics)` for one list of topics per ticket. If you used implicit batching in an earlier version, add `.map` to keep the per-row behavior.
+![Dagster Lineage shows message flowing into emails, marked AI, and then domains. All three assets materialized.](docs/images/email-lineage.png)
+
+### Build a pipeline in Python
+
+For a collection of tickets, `.map()` applies an operation to each ticket independently. Here [`label`](docs/functions/label.mdx) picks every matching topic and [`embed`](docs/modeling/embeddings.mdx) creates a vector for search. Both assets read the same cleaned messages.
 
 ```python
 import dagster as dg
 from dagster_ai import AI
 
+tickets = dg.AssetKey("tickets")
+topics = ["billing", "pricing", "security"]
 
-@dg.asset
-def ticket_topics(tickets, ai: AI):
-    return ai.label.map(tickets, ["billing", "pricing", "security"])
-
-
-@dg.asset
-def ticket_embeddings(tickets, ai: AI):
-    return ai.embed.map(tickets)
+ticket_topics = AI.asset.label.map(tickets, topics, name="ticket_topics")
+ticket_embeddings = AI.asset.embed.map(tickets, name="ticket_embeddings")
 ```
+
+When the topic list changes, you can refresh `ticket_topics` without calling the embedding model again. You can also [reuse individual predictions](docs/operations/cache.mdx) by caching responses locally or saving results in your warehouse.
 
 ### Dagster Components
 
@@ -93,7 +116,7 @@ The [operation guide](docs/functions/overview.mdx) compares return types and mod
 
 ## Configure models
 
-The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) accepts [Pydantic AI model IDs](docs/providers/generation.mdx) and [provider integrations](docs/providers/specialists.mdx). Set `models` in priority order and override individual operations with `operation_models`. Each existing role also has an optional default.
+The [AI resource](docs/dagster/assets.mdx#resources) accepts [Pydantic AI model IDs](docs/providers/generation.mdx) and [provider integrations](docs/providers/specialists.mdx). Set `models` in priority order and override individual operations with `operation_models`. Each existing role also has an optional default.
 
 - `llm` writes summaries and extracts open-ended fields.
 - `decision_model` handles Booleans, categories, labels, and scores. It supports [decision models](docs/providers/generation.mdx#decision-models) and [custom classifiers](docs/providers/custom.mdx).
@@ -102,6 +125,8 @@ The [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) ac
 A model override can apply to one call or [one field](docs/modeling/routing.mdx). Booleans, classifications, labels, and scores always use a decision model, including nested fields and fallbacks. External requests require [explicit configuration](docs/operations/configuration.mdx).
 
 ## Documentation and development
+
+Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.
 
 Start with the [two-asset quickstart](docs/start/extraction.mdx), [privacy guide](docs/operations/privacy.mdx), or [troubleshooting guide](docs/reference/troubleshooting.mdx).
 

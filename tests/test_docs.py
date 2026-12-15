@@ -103,17 +103,43 @@ def test_quickstart_matches_file():
     assert ast.dump(ast.parse(code)) == ast.dump(ast.parse(script))
 
 
-@pytest.mark.parametrize(
-    "page", [DOCS / "welcome.mdx", ROOT / "README.md"], ids=["welcome", "readme"]
-)
-def test_ticket_example_with_an_existing_asset(page):
-    """Run the published example exactly as a reader adding assets to a project would."""
-    namespace = {}
-    code = next(
-        match["code"]
-        for match in EXAMPLES.finditer(page.read_text())
-        if "def ticket_topics(" in match["code"]
+def test_welcome_pipeline_matches_python_operations():
+    page = DOCS / "welcome.mdx"
+    operations, pipeline = EXAMPLES.finditer(page.read_text())
+    readme = (ROOT / "README.md").read_text()
+    assert EXAMPLES.search(readme)["code"] == operations["code"]
+    eager, dagster = {}, {}
+    exec(compile(operations["code"], str(page), "exec"), eager)
+    exec(compile(pipeline["code"], str(page), "exec"), dagster)
+    run = dagster["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
+    assert eager["sentiment"] == "positive"
+    assert eager["emails"] == ["sam@example.com"]
+    assert run.output_for_node("emails") == eager["emails"]
+    assert run.output_for_node("domains") == ["example.com"]
+    assert (
+        run.asset_materializations_for_node("emails")[0].metadata["ai/operations"].value
+        == "extract"
     )
+
+
+@pytest.mark.parametrize("filename", ["ticket.py", "shortcut.py"])
+def test_asset_guide_standalone_examples(filename):
+    page = DOCS / "dagster/assets.mdx"
+    code = next(m["code"] for m in EXAMPLES.finditer(page.read_text()) if filename in m["meta"])
+    namespace = {}
+    exec(compile(code, filename, "exec"), namespace)
+    run = namespace["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
+    assert run.output_for_node("ticket_owner") == "billing"
+    assert namespace["ticket_owner"].dependency_keys == {dg.AssetKey("ticket")}
+    kinds = next(iter(namespace["ticket_owner"].specs)).kinds
+    assert kinds == ({"AI"} if filename == "shortcut.py" else set())
+
+
+def test_readme_with_an_existing_asset():
+    """Run the published example exactly as a reader adding assets to a project would."""
+    page = ROOT / "README.md"
+    namespace = {}
+    code = EXAMPLES.search(page.read_text().split("### Build a pipeline in Python")[1])["code"]
     exec(compile(code, str(page), "exec"), namespace)
 
     @dg.asset
@@ -138,8 +164,14 @@ def test_ticket_example_with_an_existing_asset(page):
 def test_readme_paths_resolve():
     readme = (ROOT / "README.md").read_text()
     for url in re.findall(r"\]\(([^)]+)\)", readme):
-        if not url.startswith("http"):
-            assert (ROOT / url.split("#")[0]).is_file(), url
+        if url.startswith("http"):
+            continue
+        path, _, anchor = url.partition("#")
+        target = ROOT / (path or "README.md")
+        assert target.is_file(), url
+        if anchor:
+            headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
+            assert anchor in {h.lower().replace(" ", "-") for h in headings}, url
 
 
 def test_all_python_examples_collected():
@@ -269,3 +301,21 @@ def test_generated_ticket_demo_matches_guide(capsys):
     dg.Definitions.validate_loadable(demo["defs"])
     guide = (DOCS / "functions/generate.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide
+
+
+def test_lineage_example_materializes_all_four_assets():
+    page = DOCS / "dagster/assets.mdx"
+    code = next(
+        match["code"]
+        for match in EXAMPLES.finditer(page.read_text())
+        if "def ticket_triage(" in match["code"]
+    )
+    namespace = {}
+    exec(compile(code, str(page), "exec"), namespace)
+    job = namespace["defs"].resolve_implicit_global_asset_job_def()
+    result = job.execute_in_process()
+    rows = result.output_for_node("ticket_triage")
+    assert [(row["topics"], row["owner"]) for row in rows] == [
+        (["billing"], "billing"),
+        (["pricing", "security"], "security"),
+    ]
