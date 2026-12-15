@@ -1,3 +1,50 @@
+/* Almond v2. Keep the page readable with a static wash when WebGL is unavailable. */
+[data-layout-item="layout"] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-layout-item="layout"]:not(:has(> .ai-aurora))::before,
+.ai-aurora {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: clamp(9rem, 26vw, 22rem);
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+  image-rendering: pixelated;
+  opacity: var(--aurora-opacity, .32);
+}
+
+[data-layout-item="layout"]:not(:has(> .ai-aurora))::before {
+  content: "";
+  background:
+    radial-gradient(ellipse 34% 62% at 70% -6%, #ffb686, transparent),
+    radial-gradient(ellipse 46% 70% at 31% -8%, #8288ff, transparent),
+    radial-gradient(ellipse 48% 75% at 95% -10%, #83d9ff, transparent);
+}
+
+html.dark { --aurora-opacity: .21; }
+
+[data-layout-item="logo"]:not(:has(img))::before {
+  content: "";
+  width: 1.65rem;
+  height: 1.4rem;
+  margin-right: .42rem;
+  background: url("/logo/mark.svg") center / contain no-repeat;
+}
+
+[data-layout-item="eyebrow"] {
+  color: light-dark(#5748be, #bcb9ff);
+  font-weight: 550;
+}
+
+[data-layout-item="page-title"] { color: light-dark(#21223a, #f9f9ff); }
+[data-layout-item="sidebar-item"][aria-current="page"] {
+  background: linear-gradient(102deg, rgb(106 100 249 / 12%), rgb(101 174 244 / 7%));
+}
+
 /* Style inline identifiers separately from the Mintlify syntax themes. */
 :is(p, table, .prose, li, h1, h2, h3, h4, h5, h6) code:not(pre code) {
   color: #f72585 !important;
@@ -23,6 +70,7 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   --rose: #e84b8b;
   --teal: #008577;
   --dot: #d1d5e6;
+  --dot-step: 14px;
   position: relative;
   isolation: isolate;
   margin: 1.8rem auto;
@@ -43,13 +91,39 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   height: auto;
 }
 
-.ai-figure:not(.ai-confidence)::before {
-  content: "";
+/* The wipe sits on the same grid as the dots beneath each diagram. */
+figure:has(> .ai-wipe) {
+  position: relative;
+  isolation: isolate;
+}
+
+.ai-figure:not(.ai-confidence)::before,
+.ai-wipe {
   position: absolute;
   z-index: -1;
-  inset: -0.75rem 0;
-  background: radial-gradient(circle, var(--dot) 0.9px, transparent 1px) center / 14px 14px;
+  inset: 0;
+  pointer-events: none;
   mask-image: radial-gradient(ellipse, black 36%, transparent 76%);
+}
+
+.ai-wipe {
+  width: 100%;
+  height: 100%;
+}
+
+.ai-figure:not(.ai-confidence)::before,
+.ai-figure > .ai-wipe {
+  inset: -0.75rem 0;
+  height: calc(100% + 1.5rem);
+}
+
+.ai-figure:not(.ai-confidence)::before {
+  content: "";
+  background: radial-gradient(circle, var(--dot) 0.9px, transparent 1px) center / var(--dot-step) var(--dot-step);
+}
+
+@media print, (prefers-reduced-motion: reduce) {
+  .ai-wipe { display: none; }
 }
 
 html.dark .ai-figure {
