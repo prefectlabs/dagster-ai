@@ -11,6 +11,9 @@ import dagster_ai as dai
 from dagster_ai import AI, BudgetExceeded, ConfigurationError, DecisionAdapter, DecisionInput, Reply
 from dagster_ai.operations import K, operation
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 MODEL = "fixture:decisions-v1"
 WRITER = "fixture:text-v1"
 SETTINGS = dict(decision_model=MODEL, llm=WRITER, embedding_model="fixture:tickets-v1")

@@ -6,16 +6,26 @@ description: "Set model defaults, access rules and execution limits on the AI re
 
 For one call, import an [operation](/functions/overview) from `dagster_ai` and pass settings as keyword arguments. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
 
-Model settings select which provider handles each kind of work. Execution settings apply across the client’s operations. Here the client can make ten requests in total, with at most two running at once.
+## Default models
+
+`AI()` selects its defaults on first use and keeps them for the life of the client. OpenAI takes precedence when both keys are available on the worker. Standalone operations create a fresh client for each call.
+
+| Text and decisions | Embeddings | Worker credential |
+| --- | --- | --- |
+| `openai:gpt-6.1-terra` | `openai:text-embedding-3-large` | `OPENAI_API_KEY` |
+| `anthropic:claude-sonnet-5-5` | [Configure separately](/modeling/embeddings#model-compatibility) | `ANTHROPIC_API_KEY` |
+
+Configuring **any model** on `AI` replaces all of that client’s defaults, including embeddings. Pass `AI(models=[])` to disable them without choosing a model. If a model fails, the client only tries another provider when you [configure a fallback](/providers/decisions#fallback-models).
+
+Execution settings preserve these defaults. This client can make ten requests in total, with at most two running at once.
 
 ```python Set client-wide options {4,5}
 from dagster_ai import AI
 
 ai = AI(
-    decision_model="fixture:decisions-v1",
     max_requests=10,
     concurrency=2,
-    timeout=5.0,
+    timeout=30.0,
 )
 
 labels = ["security", "pricing"]
@@ -28,14 +38,18 @@ print(ai.label("Security review", labels))
 
 ## Selecting models
 
-List models in priority order. Each operation uses the **first compatible model**. An embedder can appear first and still leave a classification to the next model in the list.
+For explicit routing, list models in priority order. Each operation uses the **first compatible model** unless you override it. Here both keys are set. Claude classifies tickets, Terra labels them and OpenAI creates the vectors.
 
-```python Choose models by capability {4,5,10}
+```python Choose models by capability {8,9}
 from dagster_ai import AI
 
+vectors = "openai:text-embedding-3-large"
+terra = "openai:gpt-6.1-terra"
+sonnet = "anthropic:claude-sonnet-5-5"
+
 ai = AI(
-    models=["fixture:tickets-v1", "fixture:decisions-v1"],
-    operation_models={"classify": "fixture:local-routing-v3"},
+    models=[vectors, terra],
+    operation_models={"classify": sonnet},
 )
 
 print(ai.embed("billing").model)
@@ -44,8 +58,8 @@ print(ai.label("billing", ["billing", "security"]))
 ```
 
 ```text Output
-fixture:tickets-v1
-fixture:local-routing-v3
+openai:text-embedding-3-large
+anthropic:claude-sonnet-5-5
 ['billing']
 ```
 
@@ -61,15 +75,15 @@ A record can need several steps. An override for `extract` selects the model tha
 
 Model selection happens before dispatch. An incompatible explicit choice, denied model or missing dependency raises an error. Installing a provider never changes the priority order. After a model is selected, a request failure follows the [retry and fallback policy](/operations/failures). The rest of the list is never used as a retry queue.
 
-Use [supported model IDs](/providers/specialists) or [registered adapters](/providers/custom) in the list. For an unlisted Pydantic AI ID, supply a role default or an explicit override. External calls still require an exact match in `allowed_models` and `allow_external=True`.
+Configuring a model on `AI` authorizes the client to use it. A call can select a different hosted model only if the client already includes it in its configuration or in `allowed_models`. See [provider setup](/providers/specialists) and [custom adapters](/providers/custom).
 
 ## Model settings
 
-Set only the [models](/providers/generation) you use. There’s no implicit LLM.
+Model lists, role or field assignments, operation overrides, fallbacks and access policies each replace the [client defaults](#default-models). Limits, cache settings and `field_inputs` preserve them.
 
 | Parameter | Default | Behavior |
 | --- | --- | --- |
-| `models` | `[]` | Ordered candidates for unbound work |
+| `models` | `None` | Ordered candidates for unbound work. An empty list disables the defaults |
 | `operation_models` | `{}` | Default model IDs by operation name |
 | `decision_model` | Unset | Boolean, classification, labeling and scoring model |
 | `llm` | Unset | Language model for open-ended work. `generator` is the original spelling |
@@ -90,8 +104,8 @@ A call can narrow the fields a model sees or raise the threshold for a direct de
 | Parameter | Default | Behavior |
 | --- | --- | --- |
 | `require_redaction` | `False` | [Block recognized sensitive data](/functions/redact#protect-model-calls) before model dispatch and before caching a response |
-| `allowed_models` | `[]` | Empty permits local models only. A nonempty list restricts every model, including fixtures |
-| `allow_external` | `False` | External inference also requires an exact match in `allowed_models` |
+| `allowed_models` | `None` | Restrict all calls to these IDs, including local adapters, overrides and fallbacks. An empty list blocks every model |
+| `allow_external` | `None` | `False` blocks hosted requests. `True` permits configured hosted models and disables the built-in defaults |
 | `tenant` | `"local"` | Organization that owns the data |
 | `account` | `""` | Optional account restriction |
 | `authority` | `"private"` | Access scope for reuse |

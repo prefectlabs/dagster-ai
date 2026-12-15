@@ -23,12 +23,12 @@ The difference between `cast` and `extract` is how many results you expect. Ask 
 
 Operations are **atomic**. Each call describes one task and returns its result. You supply the input and the constraints, such as the allowed teams. Dagster AI selects a [compatible model](/providers/generation) and checks that the answer is one of those teams.
 
-This example uses a [local model](/start/install) that recognizes a few keywords. You can run it without an API key.
+These examples use the [default models](/start/install#default-models). The answers can vary by model.
 
 ```python Route a support ticket {7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 ticket = "Can I change my billing address?"
 teams = ["billing", "support", "other"]
 
@@ -50,7 +50,7 @@ Operations are **composable** because they return ordinary Python values. [Redac
 ```python Redact and classify a ticket {6,7,8}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 ticket = "Please email pricing to pat@example.com about billing."
 
 clean = ai.redact(ticket)

@@ -10,12 +10,12 @@ Use `ai.decide` when the answer is **yes or no**. For example, a follow-up pipel
 
 <Decide />
 
-Use [`.map()`](/modeling/collections) to ask the same question about three replies independently. The [local fixture](/start/install) recognizes these replies. Set `nullable=True` to keep the uncertain reply in its original position for review.
+Use [`.map()`](/modeling/collections) to ask the same question about three replies independently. Set `nullable=True` to keep the uncertain reply in its original position for review.
 
 ```python Decide whether each reply agrees {7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 replies = ["I can’t do it.", "I’m unsure.", "I’ll send it."]
 question = "Did the speaker agree to send it?"
 
@@ -36,7 +36,7 @@ There are two possible answers. `None` means neither answer cleared the threshol
 
 ## Configuration and compatible models
 
-Set `decision_model="typesafe:jev-latest"` or choose a [compatible decision model](/providers/generation#decision-models) such as Cloudflare Clef. These models can answer a yes-or-no question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
+Both [default models](/start/install#default-models) estimate the probability of yes. For a native decision API, configure `decision_model="typesafe:jev-latest"` or choose a [compatible decision model](/providers/generation#decision-models) such as Cloudflare Clef. These models can answer a yes-or-no question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
 
 After [configuring provider access](/providers/specialists), use `model=` on the call to override the client's default. To change how much evidence you require, adjust `threshold` on the decision.
 
@@ -47,7 +47,7 @@ A mapping, Pydantic model or dataclass instance gives the model one record with 
 ```python Decide from a record {7,8}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI(field_inputs={"decide": ["speaker", "evidence"]})
 reply = {"speaker": "Nia", "evidence": "I’ll send the quote."}
 question = "Did the speaker commit to sending the quote?"
 
@@ -79,7 +79,7 @@ Pass `details=True` to get a [`Decision`](/providers/decisions) with the model�
 ```python Inspect confidence and abstention {8}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 
 answer = ai.decide(
     "I’m unsure.",
@@ -100,10 +100,13 @@ print(answer.p_yes, answer.value, answer.resolved)
 
 Use `ai.decide.map` with a list of `DecisionInput` objects when each question needs its own evidence or model. For example, a reviewer can check a commitment using only the reply, then check the proposed deadline using the reply and the date. Give both questions the same opaque row identity so they count as one input against `max_rows`.
 
-```python Ask different questions in one batch {17}
+```python Ask different questions in one batch {20}
 from dagster_ai import AI, DecisionInput
 
-ai = AI(decision_model="fixture:decisions-v1", max_rows=1, max_requests=2)
+ai = AI(max_rows=1, max_requests=2, field_inputs={
+    "Reply.committed": ["evidence"],
+    "Reply.deadline": ["evidence", "deadline"],
+})
 reply = "I’ll send the quote by Friday."
 items = [
     DecisionInput(

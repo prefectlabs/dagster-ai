@@ -10,7 +10,7 @@ This pipeline [redacts](/functions/redact) contact details locally before asking
 
 ## Run the example
 
-Run these commands from the repository root with [Python and uv](/start/install). The example uses two synthetic tickets and a local model, so you can run it without an API key.
+Run these commands from the repository root with [Python and uv](/start/install). The script redacts two synthetic tickets locally, then sends the cleaned text to the selected provider.
 
 ```bash Run the extraction example
 uv sync --locked --all-packages --no-editable
@@ -58,7 +58,6 @@ if __name__ == "__main__":
     result = dg.materialize_to_memory(
         [tickets, ticket_topics],
         resources={"ai": AI(
-            decision_model="fixture:decisions-v1",
             require_redaction=True,
         )},
     )
@@ -77,13 +76,17 @@ Does pricing include a security review? [PHONE]
 {'billing': 1, 'pricing': 1, 'security': 1}
 ```
 
-The sample model matches topic names in the text. Add `"history"` to the topic list and rerun the script. The report gains a fourth category, with one mention. The `require_redaction` setting blocks a request if a recognized sensitive value reaches the model.
+Add `"history"` to the topic list and rerun the script. The report gains a fourth category, with one mention. The `require_redaction` setting blocks a request if a recognized sensitive value reaches the model.
 
 ## Inspect model usage
 
-The model checks three topics for each of two tickets. That’s **six decisions in two calls**. The local model uses zero tokens. Dagster AI attaches these counts to the asset automatically.
+The model checks three topics for each of two tickets. That’s **six decisions in two calls**. Token usage depends on the provider. Dagster AI attaches these counts to the asset automatically.
 
-![The ticket_topics event shows two model calls, six decisions and zero generations](/images/ticket_topics.png)
+| Event field | Value on the first run |
+| --- | --- |
+| `ai/model_calls` | 2 |
+| `ai/decisions` | 6 |
+| `ai/tokens` | Total reported by the provider |
 
 The quickstart uses `materialize_to_memory`, so the results disappear when the script exits. To inspect this event in the UI, [run the persistent version](/recipes/semantic-search#inspect-the-run).
 

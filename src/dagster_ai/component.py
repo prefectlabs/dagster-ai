@@ -87,7 +87,6 @@ class ExtractComponent(AIAsset):
         asset_key="promises",
         upstream_asset_key="call_notes",
         output_type="Commitment",
-        model_id="fixture:tasks-v1",
     )
     upstream_asset_key: Annotated[str, control("Upstream asset")]
     output_type: Annotated[str, control("Record schema")]

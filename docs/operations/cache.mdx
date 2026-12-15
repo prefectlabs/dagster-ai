@@ -25,7 +25,7 @@ Setting `DAGSTER_HOME` or configuring an [I/O manager](https://dagster.io/docs/g
 
 ## Local reruns
 
-Save this example as `topics.py` and run it twice from the same directory. The script prints the absolute path of the cache and the counts from the [Dagster event](/dagster/metadata). The local model needs no API key.
+Save this example as `topics.py` and run it twice from the same directory. The script prints the absolute path of the cache and the counts from the [Dagster event](/dagster/metadata).
 
 `materialize_to_memory` discards the asset output when the script exits. The SQLite file survives, so the second run can rebuild the output without calling the model.
 
@@ -44,7 +44,7 @@ ticket_topics = AI.asset.label.map(
 )
 
 path = Path(".state/topics.sqlite").resolve()
-ai = AI(decision_model="fixture:decisions-v1", cache_path=str(path))
+ai = AI(cache_path=str(path))
 run = dg.materialize_to_memory([tickets, ticket_topics], resources={"ai": ai})
 event = run.asset_materializations_for_node("ticket_topics")[0]
 print(path)

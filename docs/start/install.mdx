@@ -14,7 +14,13 @@ From the repository root, install both packages into the same virtual environmen
 uv sync --locked --all-packages --no-editable
 ```
 
-You can now [run the quickstart](/start/extraction). Models with a `fixture:` prefix are small local implementations tailored to the sample inputs. They work without credentials.
+## Default models
+
+`AI()` defaults to [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) with `OPENAI_API_KEY` or [Claude Sonnet 5.5](https://platform.claude.com/docs/en/models/overview) with `ANTHROPIC_API_KEY`. OpenAI takes precedence when both keys are available. Both SDKs are included.
+
+[Configuring your own models](/operations/configuration#default-models) replaces these defaults for that client. Pass `AI(models=[])` to disable them.
+
+[Run the quickstart](/start/extraction). Hosted requests may incur charges.
 
 ## Add the library to an existing project
 
@@ -28,10 +34,6 @@ The package name is `dagster-ai`. Import the resource with `from dagster_ai impo
 
 You can use Dagster AI with open source Dagster. The similarly named [Dagster+ AI](https://dagster.io/docs/guides/labs/dagster-ai) helps diagnose pipeline failures.
 
-## Connect a model
-
-When you're ready to try your own data, [choose a model](/providers/generation) and follow the [provider setup guide](/providers/specialists). The base package leaves provider SDKs optional. You must explicitly [enable external requests](/operations/configuration).
-
 ## Update an earlier checkout
 
-Run the sync command again. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component-settings#extract). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.
+Run the sync command again. [Rebuild stored vectors](/modeling/embeddings#model-compatibility) when switching embedding models, even if the input text is unchanged. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component-settings#extract). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.

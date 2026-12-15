@@ -7,7 +7,7 @@ dependencies = [
     "dagster==1.13.33",
     "httpx2>=2.18,<3",
     "pydantic>=2.11,<3",
-    "pydantic-ai-slim>=2.81,<3",
+    "pydantic-ai-slim[anthropic,openai]>=2.81,<3",
     "typing-extensions>=4.15",
 ]
 classifiers = ["Private :: Do Not Upload"]
@@ -24,7 +24,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
-    "pydantic-ai-slim[anthropic,google,openai,typesafe]>=2.81,<3",
+    "pydantic-ai-slim[google,typesafe]>=2.81,<3",
     "pytest>=8",
     "ruff",
     "mypy",

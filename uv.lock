@@ -465,7 +465,7 @@ dependencies = [
     { name = "dagster" },
     { name = "httpx2" },
     { name = "pydantic" },
-    { name = "pydantic-ai-slim" },
+    { name = "pydantic-ai-slim", extra = ["anthropic", "openai"] },
     { name = "typing-extensions" },
 ]
 
@@ -482,7 +482,7 @@ dev = [
     { name = "dagster-webserver" },
     { name = "mypy" },
     { name = "pandas" },
-    { name = "pydantic-ai-slim", extra = ["anthropic", "google", "openai", "typesafe"] },
+    { name = "pydantic-ai-slim", extra = ["google", "typesafe"] },
     { name = "pytest" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -493,7 +493,7 @@ requires-dist = [
     { name = "dagster", specifier = "==1.13.33" },
     { name = "httpx2", specifier = ">=2.18,<3" },
     { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "pydantic-ai-slim", specifier = ">=2.81,<3" },
+    { name = "pydantic-ai-slim", extras = ["anthropic", "openai"], specifier = ">=2.81,<3" },
     { name = "pydantic-ai-slim", extras = ["typesafe"], marker = "extra == 'typesafe'", specifier = ">=2.81,<3" },
     { name = "typesafe-sdk", marker = "extra == 'typesafe'", specifier = ">=0.7.6,<1" },
     { name = "typing-extensions", specifier = ">=4.15" },
@@ -507,7 +507,7 @@ dev = [
     { name = "dagster-webserver", specifier = "==1.13.33" },
     { name = "mypy" },
     { name = "pandas", specifier = ">=2" },
-    { name = "pydantic-ai-slim", extras = ["anthropic", "google", "openai", "typesafe"], specifier = ">=2.81,<3" },
+    { name = "pydantic-ai-slim", extras = ["google", "typesafe"], specifier = ">=2.81,<3" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml" },
     { name = "ruff" },
@@ -950,8 +950,8 @@ name = "httpcore2"
 version = "2.18.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11" },
-    { name = "truststore" },
+    { name = "h11", marker = "sys_platform != 'emscripten'" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/5b/0a/1876043c01e3b70e99f7191e7ee27d7814ce78c53bbd45192fe49b4b1f1d/httpcore2-2.18.1.tar.gz", hash = "sha256:102fedc5041ea203b7776445c5a3a41566d8225b030a4bb33cd9c7486645cd5e", size = 72736, upload-time = "2026-12-07T12:51:55.224Z" }
 wheels = [

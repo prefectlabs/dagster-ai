@@ -3,6 +3,8 @@ from pydantic import ValidationError
 
 from dagster_ai import AI, DecideComponent, Unresolved
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_three_outcomes_and_null_input(run_component):
     rows, meta = run_component(

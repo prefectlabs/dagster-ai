@@ -20,6 +20,9 @@ from dagster_ai import (
     redact,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 QUESTION = "Does this line disclose a negotiated discount?"
 POLICY = "fixture:discounts-v1"
 DETECTOR = "fixture:pii-v1"

@@ -45,13 +45,13 @@ def seed():
     control = ReminderTools(["juniper"]).read("juniper")
     record("warm", run("acme", "build"), 0)
     print("CRM", crm())
-    change("acme", model="faulty-v1")
+    change("acme", criterion="Was the task mentioned, even as a suggestion?")
     faulty = record("fault", run("acme", "recover", expect_failure=True), 3)
     assert faulty["checks"] == {"acceptance_reference": False} and set(faulty["assets"]) == {
         "follow_ups"
     }
     assert not tools.read("acme")["fresh"]
-    change("acme", model="corrected-v2")
+    change("acme", criterion="Did the owner explicitly commit? Exclude suggestions by others.")
     fixed = record("recovered", run("acme", "recover"), 3)
     assert (
         fixed["assets"]["follow_ups"]["generation_calls"]
@@ -76,7 +76,6 @@ def seed():
     record("repeat", run("acme", "policy"), 0)
     record("component", run("acme", "recover", component=True), 0)
     record("retrieval", run("acme", "index"), 3)
-    assert "Liv" in search()
     print("Migration search", search())
     change("acme", policy="friday")
     record("ready", run("acme", "policy"), 0)

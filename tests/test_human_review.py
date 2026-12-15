@@ -12,13 +12,16 @@ import pytest
 
 from dagster_ai import AI
 
+pytestmark = pytest.mark.usefixtures("example_provider")
+
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "example" / "human_review.py"
 
 
 def cli(*args):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, str(ROOT / "tests/model_doubles.py"), str(SCRIPT), *args],
         env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         capture_output=True,
         text=True,

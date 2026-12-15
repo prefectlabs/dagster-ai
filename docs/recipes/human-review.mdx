@@ -21,12 +21,12 @@ Store each prediction with the record ID and the revision the model saw. The pub
 
 ## Example · Route support tickets
 
-The local test model recognizes “billing” in both tickets. The word “unsure” makes it split its vote on the second, so only one answer clears the cutoff.
+Suppose the second ticket falls below the confidence cutoff because it mentions both billing and a technical issue. Your model may route both tickets automatically. Use the ID and revision your run actually withholds.
 
 ```python Route support tickets with abstention {10,11}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 tickets = [
     "Where is my billing history?",
     "Unsure who handles this. My billing page will not load.",

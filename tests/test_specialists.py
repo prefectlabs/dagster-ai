@@ -31,6 +31,9 @@ from dagster_ai import (
     track,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 FIXTURE = "fixture:specialists-v1"
 CLAIRIC = "cloudflare:@cf/cloudflare/clairic"
 DECIDER = "perplexity:pplx-decider-v1.3"

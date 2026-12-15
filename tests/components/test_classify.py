@@ -2,6 +2,8 @@ import pytest
 
 from dagster_ai import AI, ClassifyComponent, ConfigurationError, Unresolved
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def classify(**options):
     return ClassifyComponent(**(ClassifyComponent.example | options))

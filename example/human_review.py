@@ -111,7 +111,7 @@ def assigned_tickets(context: dg.AssetExecutionContext) -> list[dict]:
 
 
 assets = [ticket_triage, assigned_tickets]
-resources = {"ai": AI(decision_model="fixture:decisions-v1")}
+resources = {"ai": AI()}
 defs = dg.Definitions(assets=assets, resources=resources)
 
 

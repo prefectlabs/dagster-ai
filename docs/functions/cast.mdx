@@ -10,12 +10,12 @@ Use `ai.cast` to turn each input into **one value of a Python type**. For exampl
 
 <Cast />
 
-Pass the type you want back. The [local fixture](/start/install) recognizes the phrase below. With a language model, you can add `instructions` to specify a unit or a formatting rule.
+Pass the type you want back. Add `instructions` to specify a unit or a formatting rule.
 
 ```python Parse a dollar amount {5}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 
 amount = ai.cast("three hundred dollars", float)
 
@@ -34,7 +34,7 @@ For the total of an invoice, cast the document to a number. For every line item,
 
 ## Configuration and compatible models
 
-Use `llm="openai:gpt-4o-mini"` for open-ended values, or [Clairic](/providers/specialists#cloudflare) for a number, text or a flat record of those fields. Put `"cloudflare:@cf/cloudflare/clairic"` first in [`models`](/operations/configuration#selecting-models) if you want it to handle compatible records and leave nested ones to a language model.
+Use [either default model](/start/install#default-models) for open-ended values, or [Clairic](/providers/specialists#cloudflare) for a number, text or a flat record of those fields. Put `"cloudflare:@cf/cloudflare/clairic"` first in [`models`](/operations/configuration#selecting-models) if you want it to handle compatible records and leave nested ones to a language model.
 
 A Boolean, enum or fixed set of choices goes to a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. When a record contains both kinds of fields, you can [assign models by field](/modeling/routing#scalar-fields).
 
@@ -45,7 +45,7 @@ A list can itself be the target type. Casting one string to `list[int]` produces
 ```python Cast a collection of lists {6}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 responses = ["one, two", "four, three"]
 
 print(ai.cast.map(responses, list[int]))
@@ -68,7 +68,7 @@ class Location:
     city: str
     state: str
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 
 print(ai.cast("NYC", Location))
 ```
@@ -82,7 +82,7 @@ The default target is `str`. For a string result, supply `instructions` describi
 ```python Normalize a city name {5}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 
 city = ai.cast("NYC", instructions="Full city and state.")
 print(city)
@@ -101,7 +101,7 @@ For `bool`, the default question is whether the input is affirmative. Pass your 
 ```python Cast responses to decisions {5}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 
 print(ai.cast.map(["yes", "no", "unsure"], bool | None))
 ```

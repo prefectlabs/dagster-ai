@@ -23,6 +23,6 @@ Keep one flat Python vocabulary. Group the [operation guides](../../docs/functio
 
 ## Model selection
 
-For each step, prefer a field override, then a call override, an operation default, a role default and finally the first compatible entry in `models`. The list order resolves ties. Never use installed dependencies, permission grants, credential availability or responses as selection signals.
+For each step, prefer a field override, then a call override, an operation default, a role default and finally the first compatible entry in `models`. The list order resolves ties. With no routing or access settings, select the default provider by API key. A configured model list always takes precedence over the environment.
 
-The [offline example](routing.py) exercises the public client. See [adapter notes](adapters.md), [configuration](../../docs/operations/configuration.mdx) and the [batching guide](../../docs/modeling/collections.mdx).
+The [two-provider example](routing.py) exercises the public client. See [adapter notes](adapters.md), [configuration](../../docs/operations/configuration.mdx) and the [batching guide](../../docs/modeling/collections.mdx).

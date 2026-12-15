@@ -1,11 +1,15 @@
 from inspect import signature
 
 import dagster as dg
+import pytest
+from model_doubles import Decisions
 
 from dagster_ai import AI, Source, classify
 from dagster_ai.asset_factories import AssetFactories
-from dagster_ai.fixtures import Decisions
 from dagster_ai.operations import Operation
+
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 MODEL = "fixture:decisions-v1"
 

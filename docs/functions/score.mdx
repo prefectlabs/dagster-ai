@@ -10,12 +10,12 @@ Use `ai.score` to **rate each input on an ordered scale**. You define what each 
 
 <Score />
 
-Describe at least two levels, from lowest to highest. Here a local fixture recognizes an outage and assigns it the highest rating on a three-level scale.
+Describe at least two levels, from lowest to highest. Here an outage belongs at the top of a three-level scale.
 
 ```python Score incident severity against a rubric {7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 levels = ["No disruption", "Slower service", "Full outage"]
 tickets = ["How do I update my profile?", "Outage in all regions"]
 
@@ -36,7 +36,7 @@ A model that reports an expected score can return a value between levels. Equal 
 
 ## Configuration and compatible models
 
-Choose a [decision model](/providers/generation#decision-models) that can rate ordered levels, such as [TypeSafe Jev](/providers/jev#how-jev-answers). With [provider access configured](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"`. You can also register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
+The [default models](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also choose a [decision model](/providers/generation#decision-models) that can rate ordered levels, such as [TypeSafe Jev](/providers/jev#how-jev-answers). With [provider access configured](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"`. You can also register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
 
 Give the same level descriptions to every model you compare. Moving “Full outage” to a different position would change the meaning of stored scores.
 
@@ -49,7 +49,7 @@ Pass `details=True` to inspect the score and confidence separately. The result a
 ```python Read a score and its confidence {6,7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 levels = ["No disruption", "Slower service", "Full outage"]
 
 rating = ai.score(
@@ -67,7 +67,7 @@ print(rating.value, rating.confidence)
 
 When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [cast](/functions/cast) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
 
-The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields requires no LLM calls.
+The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields skips the open-ended generation step.
 
 ```python Score a field during extraction {9} wrap
 from typing import Annotated
@@ -81,7 +81,7 @@ class Triage(BaseModel):
         Rubric("No disruption", "Slower service", "Full outage"),
     ] = Field(description="How severe is the disruption?")
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 row = ai.cast("Service outage in all regions", Triage)
 
 print(row.severity, ai.stats.generations)

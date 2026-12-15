@@ -1,6 +1,4 @@
-"""Choose a model without trying requests or consulting installed SDKs."""
-
-from typing import get_args
+"""Select compatible models from a client’s configuration without making requests."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .backends import native
@@ -22,6 +20,11 @@ SPECIALISTS = {
 OPERATIONS = DECISIONS | WRITING | (SPECIALISTS - {"box", "fields"}) | {"redact", "embed"}
 
 
+OPENAI = "openai:gpt-6.1-terra"
+ANTHROPIC = "anthropic:claude-sonnet-5-5"
+EMBEDDING = "openai:text-embedding-3-large"
+
+
 def supports(adapter: Adapter, capability: str) -> bool:
     if capability not in adapter.capabilities:
         return False
@@ -37,7 +40,7 @@ def supports(adapter: Adapter, capability: str) -> bool:
 
 
 def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
-    """Positive evidence only for automatic selection. Unlisted IDs can still be pinned."""
+    """Ask the registered adapter, specialist backend or Pydantic AI."""
     if name in adapters:
         adapter = adapters[name]
         return {op for op in adapter.capabilities if supports(adapter, op)}
@@ -45,34 +48,12 @@ def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
     specialist = native(name)
     if specialist is not None:
         return set(specialist.capabilities)
-    return pydantic_capabilities(name)
+    from .providers import pydantic_capabilities
 
-
-def pydantic_capabilities(name: str) -> set[str]:
-    """Recognize provider model IDs independently of the SDKs installed on this worker."""
-    from pydantic_ai.embeddings import KnownEmbeddingModelName
-    from pydantic_ai.models import KnownModelName
-
-    provider, _, identifier = name.partition(":")
-    if not identifier:
-        raise ConfigurationError(f"unknown model {name!r} in models")
-    known = name in get_args(KnownModelName.__value__)
-    if provider in {"typesafe", "system-one"} or (known and provider.endswith("-decisions")):
-        if name == "typesafe:jev-1.14.0":
-            return DECISIONS | {"box"}
-        return DECISIONS
-    if name in get_args(KnownEmbeddingModelName.__value__) or provider == "sentence-transformers":
-        return {"embed"}
-    # Pydantic AI's model catalogs rotate. Retain support for the documented example IDs.
-    if known or name in {
-        "openai:gpt-4o-mini",
-        "openai-chat:gpt-4o-mini",
-        "openai-responses:gpt-4o-mini",
-        "anthropic:claude-sonnet-4-5",
-        "google:gemini-2.5-flash",
-    }:
-        return {"generate"}
-    return set()
+    features = set(pydantic_capabilities(name))
+    if native(name, "box") is not None:
+        features.add("box")
+    return features
 
 
 def choose(ai, operation, model=None, *, capability=None, field=None, schema=None):
@@ -90,7 +71,17 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
         raise ConfigurationError(f"{operation}: expected a nonempty model ID")
     pinned = model or override or role
     label = field or operation
-    candidates = [pinned] if pinned else ai.models
+    candidates = [pinned] if pinned else ai.models or ()
+    defaults = ai._default_models() if not pinned and operation != "redact" else None
+    if defaults is not None:
+        candidates = defaults
+        if capability == "embed" and EMBEDDING not in candidates:
+            raise ConfigurationError("embed: set OPENAI_API_KEY or configure an embedding model.")
+        if not candidates and capability in DECISIONS | {"generate"}:
+            raise ConfigurationError(
+                f"{label}: set OPENAI_API_KEY or ANTHROPIC_API_KEY on the worker "
+                "or configure a model explicitly."
+            )
     bindings = ai._adapters()
     reason = ""
     for name in candidates:

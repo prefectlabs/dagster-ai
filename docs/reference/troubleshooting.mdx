@@ -12,9 +12,9 @@ A [protected call](/functions/redact#protect-model-calls) matched a sensitive pa
 
 ## The client rejects a model
 
-Check the [model ID](/providers/generation), provider extra and worker credentials. Remote calls need `allow_external=True` and an exact entry in `allowed_models`. A nonempty list must include any local models you use too.
+Check the [model ID](/providers/generation), provider extra and worker credentials. The [default models](/start/install#default-models) use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Check that the model is configured on the client. If you use `allowed_models`, include every ID you need, including local models.
 
-Booleans, classifications, labels and scores all need decision models. Check nested fields and fallbacks. Use `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction to see the selected models and inputs.
+For decisions, choose a language model that supports structured output or a native decision model. Check nested fields and fallbacks. Use `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction to see the selected models and inputs.
 
 ## The client rejects a field
 

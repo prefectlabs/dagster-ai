@@ -14,6 +14,9 @@ from dagster_ai import (
     metadata_for,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 MODEL = "fixture:decisions-v1"
 
 

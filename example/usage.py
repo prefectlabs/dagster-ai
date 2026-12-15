@@ -1,16 +1,15 @@
-"""A local token-accounting probe. Pydantic AI TestModel emits synthetic usage."""
+"""Compare reported token usage on a request and a cache hit."""
 
 import os
 
 import dagster as dg
-from pydantic_ai import models
 
 from dagster_ai import AI
 
 
 @dg.asset
 def ticket_summaries(ai: AI):
-    """Measure an initial summary and immediate cache hit with offline test data."""
+    """Measure an initial summary and immediate cache hit with a sample ticket."""
     ticket = "Does pricing include a security review?"
     summary = ai.summarize(ticket)
     cached = ai.summarize(ticket)
@@ -19,10 +18,8 @@ def ticket_summaries(ai: AI):
 
 
 def probe():
-    # Pydantic AI's built-in test model estimates tokens and emits placeholder output.
-    ai = AI(llm="test")
+    ai = AI()
     with (
-        models.override_allow_model_requests(False),
         dg.DagsterInstance.get()
         if os.getenv("DAGSTER_HOME")
         else dg.DagsterInstance.ephemeral() as instance,

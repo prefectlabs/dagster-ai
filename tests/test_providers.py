@@ -14,6 +14,9 @@ from dagster_ai import (
     TransientError,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 JEV = "typesafe:jev-latest"
 WRITER = "openai-chat:gpt-4o-mini"
 EMBED = "openai:text-embedding-3-small"
@@ -112,8 +115,10 @@ def test_provider_denial_no_retry(transport):
     assert len(requests) == 1
 
 
-@pytest.mark.parametrize("options", [{}, {"allow_external": True}, {"allowed_models": [JEV]}])
-def test_explicit_egress_required(transport, options):
+@pytest.mark.parametrize(
+    "options", [{"allow_external": False}, {"allowed_models": []}, {"allowed_models": [WRITER]}]
+)
+def test_access_policy_overrides_configured_role(transport, options):
     with pytest.raises(ConfigurationError):
         AI(decision_model=JEV, **options).decide("x", question="?")
     assert not transport[1]
@@ -191,17 +196,10 @@ def test_embeddings(transport):
         ai.embed("x", input_type="unknown")
 
 
-@pytest.mark.parametrize(
-    "model", [WRITER, "anthropic:claude-sonnet-4-5", "google:gemini-2.5-flash", "test"]
-)
-def test_decisions_never_use_general_models(transport, model):
+@pytest.mark.parametrize("model", [EMBED, "test"])
+def test_decisions_reject_incompatible_models(transport, model):
     _, requests, _ = transport
-    ai = AI(
-        generator=WRITER,
-        decision_model=model,
-        allow_external=True,
-        allowed_models=[model, JEV, WRITER],
-    )
+    ai = AI(generator=WRITER, decision_model=model, models=[JEV])
     with pytest.raises(ConfigurationError):
         ai.extract("call", Commitment)
     with pytest.raises(ConfigurationError):
@@ -211,6 +209,22 @@ def test_decisions_never_use_general_models(transport, model):
     with pytest.raises(ConfigurationError):
         ai.classify("x", choices=["a", "b"])
     assert requests == [] and ai.stats.calls == 0
+
+
+def test_text_only_profile_skips_decisions(monkeypatch):
+    infer = models.infer_model_profile
+    name = "openai:plain-text"
+    monkeypatch.setattr(
+        models,
+        "infer_model_profile",
+        lambda id: (
+            {"supports_tools": False, "supports_json_schema_output": False}
+            if id == name
+            else infer(id)
+        ),
+    )
+    plan = AI(models=[name, JEV]).plan(Commitment)
+    assert [s["model"] for s in plan] == [name, JEV]
 
 
 def test_transient_error(transport):
@@ -259,11 +273,9 @@ def test_decision_field_and_fallback_rejected_before_any_call(transport):
 
     for option in ("fallbacks", "field_models"):
         client = AI(
-            allow_external=True,
-            allowed_models=[WRITER, JEV],
             decision_model=JEV,
             generator=WRITER,
-            **{option: {"Batch.tasks.accepted": WRITER}},
+            **{option: {"Batch.tasks.accepted": EMBED}},
         )
         with pytest.raises(ConfigurationError, match="tasks.accepted"):
             client.extract("sample", Batch)
@@ -298,9 +310,9 @@ def test_pydantic_ai_offline_test_model():
 def test_provider_name_planning_without_credentials(model, monkeypatch):
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "TYPESAFE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
-    ai = AI(generator=model, decision_model=JEV, allow_external=True, allowed_models=[model, JEV])
+    ai = AI(models=[model])
     plan = ai.plan(Commitment)
-    assert [s["model"] for s in plan] == [model, JEV]
+    assert [s["model"] for s in plan] == [model, model]
     assert ai.stats.calls == 0
 
 

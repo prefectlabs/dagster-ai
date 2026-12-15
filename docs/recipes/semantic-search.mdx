@@ -34,7 +34,7 @@ The final asset joins the text, topics and vectors and writes the table. Another
 
 ### Build the table
 
-Run these commands from the repository root. The first selects a dedicated Dagster instance in `example/.state-tickets/home`. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
+Set `OPENAI_API_KEY` and run these commands from the repository root. The first selects a dedicated Dagster instance in `example/.state-tickets/home`. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
 
 ```bash Build the search table
 source example/tickets.sh
@@ -45,9 +45,7 @@ uv run --no-editable example/ticket_search.py
 2 tickets indexed
 ```
 
-Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding` array and a `space` identifying the model revision and access scope. The Dagster preview shows the three columns you’ll use for search.
-
-![Dagster shows two redacted tickets alongside their topic lists and four-dimensional embeddings](/images/tickettable.png)
+Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding` array and a `space` identifying the model revision and access scope. The Dagster preview shows the ticket, its topics and the first three coordinates. DuckDB stores the full vector.
 
 ### Search the stored rows
 
@@ -62,16 +60,16 @@ uv run --no-editable example/ticket_search.py \
 Where can I see my billing history? [EMAIL]
 ```
 
-Try `"audit cost"` to find the pricing and security ticket. The local example knows a small set of synonyms. A phrase it doesn’t recognize returns `No match`.
+Try `"audit cost"` to find the pricing and security ticket. The closest match depends on the embedding model.
 
 ### How the query works
 
-The script checks that every row shares the query’s [vector space](/modeling/embeddings#model-compatibility). For *past invoices* the local model returns `[1, 0, 0, 1]`. Here’s the equivalent SQL to rank the rows by cosine similarity.
+The script checks that every row shares the query’s [vector space](/modeling/embeddings#model-compatibility). Bind `query.values` to the SQL parameter. The default model uses 3,072 dimensions. Match the array width to `query.dimensions` when switching models.
 
 ```sql Rank tickets by cosine similarity
 SELECT ticket,
        array_cosine_similarity(
-           embedding, [1, 0, 0, 1]::FLOAT[4]
+           embedding, ?::FLOAT[3072]
        ) AS score
 FROM ticket_index
 WHERE score > 0
@@ -101,4 +99,4 @@ Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=ev
 | Edited text or a new redaction policy | Refresh both branches for the affected rows and replace the old entries. |
 | A new embedding space | Rebuild the vectors and switch the query model with the table. |
 
-The small example replaces the entire table. For incremental writes, match rows by ID, reject stale revisions and delete entries whose sources disappeared. Switch the local fixture in `client()` to your [embedding model](/modeling/embeddings#model-compatibility) and remove the example’s row preview before processing private data.
+The small example replaces the entire table. For incremental writes, match rows by ID, reject stale revisions and delete entries whose sources disappeared. Remove the example’s row preview before processing private data.

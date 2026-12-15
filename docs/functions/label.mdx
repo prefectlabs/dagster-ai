@@ -10,12 +10,12 @@ Labeling attaches **every applicable tag** to an input. A message about pricing 
 
 <Choices multiple />
 
-Give `ai.label` the set of labels that matter to your report. This [local example](/start/install) checks which topic names appear in each message.
+Give `ai.label` the set of labels that matter to your report.
 
 ```python Assign topics to support messages {7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 messages = ["Pricing and security", "Hello"]
 topics = ["billing", "pricing", "security"]
 
@@ -36,7 +36,7 @@ Labels can be distinct strings, a string `Literal` type or a string-valued enum.
 
 ## Configuration and compatible models
 
-Use a [decision model](/providers/generation#decision-models) that can evaluate several Boolean questions. For example, [TypeSafe Jev](/providers/jev#how-jev-answers) answers all the questions for one input in one request. Set `decision_model="typesafe:jev-latest"` after [configuring access](/providers/specialists#typesafe), or use `operation_models={"label": "typesafe:jev-latest"}` to change just this operation.
+Each [default model](/start/install#default-models) estimates one probability per label. You can also use a [decision model](/providers/generation#decision-models) that can evaluate several Boolean questions. For example, [TypeSafe Jev](/providers/jev#how-jev-answers) answers all the questions for one input in one request. Set `decision_model="typesafe:jev-latest"` after [configuring access](/providers/specialists#typesafe), or use `operation_models={"label": "typesafe:jev-latest"}` to change just this operation.
 
 A [custom adapter](/providers/custom#decision-results) must supply an answer for every label. A classifier that only names one winner would lose the other matches.
 

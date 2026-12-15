@@ -29,7 +29,7 @@ Before a batch stage starts, Dagster AI checks the known cache misses against th
 ```python Reject a batch before sending requests {7}
 from dagster_ai import AI, BudgetExceeded
 
-ai = AI(decision_model="fixture:decisions-v1", max_requests=1)
+ai = AI(max_requests=1)
 
 try:
     ai.label.map(["security", "pricing"], labels=["security"])

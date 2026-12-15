@@ -151,14 +151,14 @@ class Runtime:
         ):
             raise BudgetExceeded("unknown price or cost limit")
 
-    def estimate(self, adapter, name, req):
+    def estimate(self, adapter, req):
         adapter.check()
         size = len(json.dumps(asdict(req), ensure_ascii=False).encode())
         if size > self.client.max_bytes:
             raise BudgetExceeded("payload limit")
         if self.client.max_cost is not None and adapter.estimated_cost is None:
             raise BudgetExceeded("unknown price or cost limit")
-        tokens = 0 if name.startswith("fixture:") else adapter.reservation(req, size)
+        tokens = adapter.reservation(req, size)
         return _Budget(1, tokens, Decimal(str(adapter.estimated_cost or 0)))
 
     def _attempt(self, route: _Route, step, trace, reservation):
@@ -284,7 +284,7 @@ class Runtime:
                     routes.append(fallback)
             for route in routes:
                 if route.cached is None:
-                    route.budget = self.estimate(route.adapter, route.name, route.request)
+                    route.budget = self.estimate(route.adapter, route.request)
                     budget.add(route.budget, self.client.retries + 1)
             unique[key] = job, routes
         return keys, unique, budget

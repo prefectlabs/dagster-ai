@@ -3,8 +3,8 @@
 import math
 import re
 
-from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .types import Reply, digest
+from dagster_ai.adapters import Adapter, DecisionAdapter, Embedder, Generator
+from dagster_ai.types import Reply, digest
 
 
 class OfflineModels(Generator, Embedder):
@@ -13,8 +13,10 @@ class OfflineModels(Generator, Embedder):
     capabilities = Generator.capabilities | Embedder.capabilities
 
     def invoke(self, request):
-        from .providers import invoke
+        from dagster_ai.providers import invoke
 
+        if request.operation == "embed":
+            return Reply(key=request.key, value=[1.0] * 8, tokens=1)
         return invoke("test", request)
 
 
@@ -210,7 +212,7 @@ class TicketEmbedder(Embedder):
             {"billing", "invoice", "invoices"},
             {"pricing", "price", "cost"},
             {"security", "audit"},
-            {"past", "history"},
+            {"past", "history", "migration"},
         )
         values = [float(bool(words & group)) for group in concepts]
         return Reply(key=request.key, value=values, tokens=0)
@@ -224,7 +226,7 @@ class Specialists(Adapter):
     def invoke(self, request):
         q = request.question
         state = request.state
-        mask = {"width": 2, "height": 1, "runs": [[0, 1]]}
+        mask = {"width": 1280, "height": 720, "runs": [[0, 48620]]}
         value: object
         if request.operation == "locate":
             value = [
@@ -278,3 +280,44 @@ def fixtures():
         )
         for name in names
     }
+
+
+def example_reply(name, request):
+    """Stub the provider boundary for runnable guides and sample pipelines."""
+    if request.operation == "embed":
+        return TicketEmbedder(name).invoke(request)
+    if request.operation == "generate":
+        if "evidence" in str(request.schema) and "owner" in str(request.schema):
+            return Tasks(name).invoke(request)
+        if request.schema.get("properties", {}).get("records", {}).get("minItems", 0) > 1:
+            return Examples(name).invoke(request)
+        return Text(name).invoke(request)
+    revision = "decisions-v1" if name.startswith("openai:") else name
+    if "even as a suggestion" in request.question:
+        revision = "faulty-v1"
+    reply = Decisions(revision).invoke(request)
+    if request.operation == "classify" and reply.confidence == 0.0:
+        return reply.model_copy(update={"confidence": 0.6, "probabilities": None})
+    return reply
+
+
+if __name__ == "__main__":
+    import os
+    import runpy
+    import sys
+    from pathlib import Path
+
+    from pydantic_ai import models
+
+    from dagster_ai import providers
+
+    providers.invoke = example_reply
+    os.environ["OPENAI_API_KEY"] = "offline"
+    sys.argv.pop(0)
+    with models.override_allow_model_requests(False):
+        if sys.argv[0] == "-m":
+            sys.argv.pop(0)
+            runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)
+        else:
+            sys.path.insert(0, str(Path(sys.argv[0]).parent))
+            runpy.run_path(sys.argv[0], run_name="__main__")

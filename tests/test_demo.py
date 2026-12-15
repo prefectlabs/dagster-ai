@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import dagster as dg
 import pytest
@@ -13,6 +14,11 @@ from customer_intelligence.sources import calls, messages
 
 from dagster_ai import Unresolved
 
+pytestmark = pytest.mark.usefixtures("example_provider")
+
+
+ROOT = Path(__file__).parents[1]
+
 
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
@@ -23,7 +29,13 @@ def isolated(tmp_path, monkeypatch):
 
 def command(action):
     return subprocess.run(
-        [sys.executable, "-m", "customer_intelligence.demo", action],
+        [
+            sys.executable,
+            str(ROOT / "tests/model_doubles.py"),
+            "-m",
+            "customer_intelligence.demo",
+            action,
+        ],
         env=os.environ,
         check=True,
         capture_output=True,

@@ -6,12 +6,12 @@ from dagster_ai import AI, Citation
 
 
 class Commitment(BaseModel):
-    """A task from one speaker turn. Preserve owner, original deadline and exact evidence."""
+    """Include proposals and promises. Preserve owner, original deadline and exact speaker turn."""
 
     owner: str | None
-    task: str
-    due: str | None
-    evidence: Citation
+    task: str = Field(description="Include proposals and promises, even without acceptance.")
+    due: str | None = Field(description="Original deadline wording, if present.")
+    evidence: Citation = Field(description="Complete speaker turn including the speaker name.")
     accepted: bool | None = Field(description="Did the owner explicitly agree to this task?")
 
 
@@ -42,24 +42,21 @@ candidate = Candidate(
 
 
 def crm():
-    ai = AI(decision_model="fixture:decisions-v1")
+    ai = AI(field_inputs={"decide": ["owner", "task", "evidence"]})
     review = Reviewed(
         **candidate.model_dump(),
         accepted=ai.decide(
             candidate.model_dump(include={"owner", "task", "evidence"}),
             question="Did this owner agree to this task?",
             nullable=True,
-            model="fixture:jev-acceptance-v1",
         ),
         team=ai.classify(
             candidate.task,
             choices=["security", "billing", "other"],
-            model="fixture:local-routing-v3",
         ),
         topics=ai.label(
             candidate.task,
             labels=["security", "pricing", "deadline"],
-            model="fixture:jev-topics-v2",
         ),
     )
     assert review.accepted and review.team == "security" and review.topics == ["security"]

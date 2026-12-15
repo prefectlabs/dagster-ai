@@ -1,4 +1,4 @@
-"""Run the local two-pass redaction example on a synthetic support note."""
+"""Apply local redaction rules to a support note before storing it."""
 
 import json
 import os
@@ -19,15 +19,14 @@ def support_notes(ai: AI) -> str:
     )
     return ai.redact(
         note,
-        detector="fixture:pii-v1",
-        question="Does this line disclose a negotiated discount?",
+        terms=["Pat Lee", "We negotiated a 20% discount."],
     )
 
 
 def run():
     root = Path(os.environ.get("TICKET_HOME", Path(__file__).parent / ".state-tickets"))
     ai = AI(
-        decision_model="fixture:discounts-v1",
+        allow_external=False,
         require_redaction=True,
         cache_path=str(root / "redaction.sqlite"),
     )

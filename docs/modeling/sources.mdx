@@ -29,7 +29,7 @@ transcript = Source(
     version="1",
     text="Sam: Maybe Alex could send the report by Friday?",
 )
-ai = AI(llm="fixture:tasks-v1")
+ai = AI()
 task = ai.extract(transcript, Task)[0]
 
 print(task.owner, task.due)
@@ -60,7 +60,7 @@ For example, the two receipts below produce just one amount. Use `ai.manifest(fl
 ```python Read sources from an extraction manifest {8,9}
 from dagster_ai import AI, Source
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 receipts = [
     Source(id="a", version="1", text="Paid $50."),
     Source(id="b", version="1", text="Payment pending."),

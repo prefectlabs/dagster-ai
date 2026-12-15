@@ -21,6 +21,9 @@ from dagster_ai import (
     generate,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 WRITER = "fixture:examples-v1"
 DECISIONS = "fixture:decisions-v1"
 TASK = "Short customer support questions."

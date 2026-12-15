@@ -4,6 +4,8 @@ import pytest
 
 from dagster_ai import AI, ConfigurationError, Source, chunk, pack, retrieve
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_retrieval_with_budget_and_evidence():
     ai = AI(embedding_model="fixture:tickets-v1")

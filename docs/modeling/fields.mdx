@@ -10,12 +10,12 @@ Use `ai.extract` to find **every matching record** in a document. Give it the ty
 
 <Cities />
 
-Use `instructions` to distinguish values of the same type. In this receipt the order number and the amounts are all numbers. The local example looks for monetary values and skips the order number.
+Use `instructions` to distinguish values of the same type. In this receipt the order number and the amounts are all numbers. The example asks for monetary values and skips the order number.
 
 ```python Extract amounts from a receipt {6}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 receipt = "Order 14 cost $300 with a $20 refund."
 
 amounts = ai.extract(
@@ -37,7 +37,7 @@ For one value representing the entire document, use [cast](/functions/cast). For
 
 ## Configuration and compatible models
 
-Set `llm="openai:gpt-4o-mini"` or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
+Use [either default model](/start/install#default-models) or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
 
 If your type also includes Boolean answers, choices or ratings, configure a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
 
@@ -60,7 +60,7 @@ class Task(BaseModel):
 notes = """Alex: I’ll prepare the report by Monday.
 Sam: I’ll review the draft."""
 
-tasks = extract(notes, Task, llm="fixture:tasks-v1")
+tasks = extract(notes, Task)
 
 for task in tasks:
     print(task.owner, task.due, task.evidence.quote, sep=" | ")
@@ -109,8 +109,7 @@ class Task(BaseModel):
 notes = """Alex: I’ll prepare the report by Monday.
 Sam: Maybe Jordan could review the draft?"""
 
-ai = AI(llm="fixture:tasks-v1",
-        decision_model="fixture:decisions-v1")
+ai = AI()
 
 for task in ai.extract(notes, Task):
     print(task.owner, task.accepted)

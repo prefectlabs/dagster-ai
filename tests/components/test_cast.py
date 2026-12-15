@@ -5,6 +5,8 @@ from pydantic import BaseModel
 
 from dagster_ai import AI, CastComponent, ConfigurationError
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def cast(result_type, **options):
     return CastComponent(**(CastComponent.example | dict(result_type=result_type, **options)))

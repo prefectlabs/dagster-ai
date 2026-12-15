@@ -28,7 +28,7 @@ On a call with Acme, the team promises a security packet and a pricing sheet by 
 
 ## First run
 
-Run these commands from the repository root. The demo uses synthetic conversations, local models and real Dagster runs. The `seed` command includes a deliberate failure and recovery. Skip it if you already have history you want to keep.
+Run these commands from the repository root. The demo uses synthetic conversations and makes billable requests. Set `OPENAI_API_KEY` for both decisions and embeddings. The `seed` command includes a deliberate failure and recovery. Skip it if you already have history you want to keep.
 
 ```bash Run the demo
 cd example
@@ -64,7 +64,7 @@ Put a [blocking check](/dagster/testing#prediction-quality) on the prediction th
 
 The call includes a suggestion. “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal so you can inspect it, but it should never become a reminder.
 
-One model revision marks it as accepted. The check compares each prediction with the expected answer for this call. Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history** to see which revision failed.
+The demo deliberately changes the acceptance question to ask whether a task was even mentioned. That broader criterion can mark a suggestion as accepted. The check compares each prediction with the expected answer for this call. Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history** to see which revision failed.
 
 ![One failed acceptance check between two successful runs](/images/check.png)
 
@@ -72,7 +72,7 @@ Select **Show Markdown** in the failed evaluation’s metadata to compare the pr
 
 ![The check flags the proposal as a false positive and confirms the two actual promises](/images/evidence.png)
 
-The failed check stops the status and queue steps. The corrected model repeats three acceptance decisions and reuses the original extraction. The failed version remains available for diagnosis, while the [agent](/recipes/agent#approved-versions) sees only approved reminders.
+The failed check stops the status and queue steps. The corrected question repeats three acceptance decisions and reuses the original extraction. The failed version remains available for diagnosis, while the [agent](/recipes/agent#approved-versions) sees only approved reminders.
 
 ## Refresh a single partition
 
@@ -88,8 +88,8 @@ The demo saves model responses in [a local SQLite file](/operations/cache#cache-
 | --- | ---: | ---: | ---: | ---: |
 | First Acme run | 1 | 3 | 2 | 0 |
 | Same inputs | 0 | 0 | 0 | 0 |
-| Faulty model | 0 | 3 | 0 | 0 |
-| Corrected model | 0 | 3 | 0 | 0 |
+| Broader question | 0 | 3 | 0 | 0 |
+| Corrected question | 0 | 3 | 0 | 0 |
 | New message | 0 | 0 | 2 | 0 |
 | Overdue-only policy | 0 | 0 | 0 | 0 |
 | Index build | 0 | 0 | 0 | 3 |

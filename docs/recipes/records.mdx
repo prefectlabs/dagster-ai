@@ -35,7 +35,7 @@ class Triage(Ticket):
     team: Team
     topics: list[Topic]
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 tickets = [
     Ticket(id=1, subject="Security review pricing"),
     Ticket(id=2, subject="Billing history"),

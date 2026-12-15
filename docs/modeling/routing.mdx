@@ -24,7 +24,7 @@ Call `ai.plan(Output)` for extraction or `ai.plan(Output, casting=True)` for a c
 
 Here the LLM extracts tasks from a transcript. The team decision has its own classifier. The acceptance decision uses the default model. The plan shows which inputs each one will receive.
 
-```python Inspect the inputs to each field operation {21,23,28}
+```python Inspect the inputs to each field operation {20,22,27}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Citation
@@ -41,10 +41,9 @@ class Reviewed(BaseModel):
         description="Did the owner agree to the task?"
     )
 
-classifier = "fixture:local-routing-v3"
+classifier = "anthropic:claude-sonnet-5-5"
 ai = AI(
-    llm="fixture:tasks-v1",
-    decision_model="fixture:decisions-v1",
+    models=["openai:gpt-6.1-terra"],
     field_models={"Reviewed.team": classifier},
     field_inputs={
         "Reviewed.team": ["task"],

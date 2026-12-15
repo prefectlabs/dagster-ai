@@ -6,6 +6,8 @@ from pydantic import ValidationError
 
 from dagster_ai import AI, BudgetExceeded, ConfigurationError, EmbedComponent
 
+pytestmark = pytest.mark.usefixtures("test_bindings", "example_provider")
+
 
 def embed(**options):
     return EmbedComponent(**(EmbedComponent.example | {"space_column": ""} | options))
@@ -115,7 +117,7 @@ def test_search_matches_component_override_and_validates_space(
     from customer_intelligence import catalog
 
     ai = catalog.client()
-    assert ai.embedding_model == "fixture:tickets-v1"
+    assert ai.embed("billing").model == "openai:text-embedding-3-large"
     model = "fixture:hash-v1"
     rows, meta = run_component(
         embed(model_id=model, space_column="space"), ai, [{"id": 1, "question": "billing"}]

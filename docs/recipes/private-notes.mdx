@@ -21,68 +21,36 @@ The two models both see the text after the initial rules. Each can still see det
 
 ## Example · Prepare a support note for search
 
-A reader needs the invoice request and deadline. The default rules mask the email address, a detector masks the customer’s name and a policy question removes the whole line about a negotiated discount.
+A reader needs the invoice request and deadline. The email rule handles the address. When you already know the customer name and the confidential sentence, pass both as private terms. This step runs locally without credentials.
 
-```python Redact a note before indexing {10,11}
+```python Redact a note before indexing {9}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:discounts-v1")
+ai = AI(allow_external=False)
 note = (
     "Pat Lee needs an invoice. pat@example.com\n"
     "We negotiated a 20% discount.\n"
     "Send it by Friday."
 )
-clean = ai.redact(
-    note, detector="fixture:pii-v1",
-    question="Does this line disclose a negotiated discount?",
-)
-
+clean = ai.redact(note, terms=["Pat Lee", "We negotiated a 20% discount."])
 print(clean)
 ```
 
 ```text Output
-[PERSON] needs an invoice. [EMAIL]
+[PRIVATE] needs an invoice. [EMAIL]
 [PRIVATE]
 Send it by Friday.
 ```
 
-The rewrite preserves every character outside the matches, including line breaks. A negative policy decision can’t restore a masked name or email. The local examples recognize the sample name, one invented address and discount language. Test your own data separately.
+Use `example/private_notes.py` to materialize the cleaned note. A literal term only covers that wording. For variable phrasing, register a local decision adapter and pass a question such as “Does this line disclose a negotiated discount?” to `redact`.
 
 ## Handle uncertainty
 
-For a line that says only “Discount?” the example model abstains. Dagster AI masks it and counts the unresolved decision so you can see how often the policy hides potentially useful information.
-
-```python Withhold text when a decision is uncertain {6}
-from dagster_ai import AI
-
-ai = AI(decision_model="fixture:discounts-v1")
-question = "Does this line disclose a negotiated discount?"
-
-print(ai.redact("Discount?\nSend it by Friday.", question=question))
-print(ai.stats.unresolved)
-```
-
-```text Output
-[PRIVATE]
-Send it by Friday.
-1
-```
-
-At the default [threshold](/providers/decisions) of `0.90`, a line stays visible only when the probability of yes is at most `0.10`. Raising the threshold hides more borderline cases. A model error stops the operation.
-
-If your note is one long paragraph, a positive decision removes that entire paragraph. Use a span detector when you need the surrounding words.
+A positive or unresolved answer masks the whole line. At the default [threshold](/providers/decisions) of `0.90`, a line stays visible only when the probability of yes is at most `0.10`. A model error stops the operation.
 
 ## Cache redaction decisions
 
-From the repository root, run the asset twice. It redacts the note as it reads it and returns only the cleaned copy.
-
-```bash Run the redaction demo twice
-source example/tickets.sh
-uv run --no-editable example/private_notes.py
-uv run --no-editable example/private_notes.py
-```
-
-The example sets [`cache_path`](/operations/cache#cache-location) to `example/.state-tickets/redaction.sqlite`. With an empty cache, the first run makes one detection call and three line decisions. The second reads four cached answers and reapplies the replacements. Neither run uses an LLM.
+With a local detector and a line model, set [`cache_path`](/operations/cache#cache-location) to reuse decisions across runs. One detector call and three line decisions can produce four cache hits on the next run. Literal terms alone require no model calls.
 
 ![Dagster shows three replacements, four cache hits and zero new model calls for support_notes](/images/support_notes.png)
 

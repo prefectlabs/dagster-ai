@@ -2,6 +2,8 @@ import pytest
 
 from dagster_ai import AI, ConfigurationError, ScoreComponent
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
 
 def test_score_and_confidence_are_separate(run_component):
     rows, meta = run_component(

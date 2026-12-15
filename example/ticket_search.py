@@ -17,8 +17,6 @@ DATABASE = ROOT / "tickets.duckdb"
 def client():
     return AI(
         require_redaction=True,
-        decision_model="fixture:decisions-v1",
-        embedding_model="fixture:tickets-v1",
         cache_path=str(ROOT / "embeddings.sqlite"),
     )
 
@@ -55,9 +53,9 @@ def ticket_index(context, tickets, ticket_topics, ticket_embeddings):
             db.executemany("INSERT INTO ticket_index VALUES (?, ?, ?, ?)", rows)
         db.commit()
     # Only the synthetic example displays row contents in the Dagster UI.
-    preview = "| Ticket | Topics | Embedding |\n| --- | --- | --- |\n"
+    preview = "| Ticket | Topics | First three coordinates |\n| --- | --- | --- |\n"
     for text, topics, values, _ in rows:
-        preview += f"| {text} | {', '.join(topics)} | {values} |\n"
+        preview += f"| {text} | {', '.join(topics)} | {values[:3]} … |\n"
     context.add_output_metadata(
         {
             "Table preview": dg.MetadataValue.md(preview),

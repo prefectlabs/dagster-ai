@@ -24,6 +24,9 @@ from dagster_ai import ConfigurationError, LabelComponent
 
 from .registry import COMPONENTS
 
+pytestmark = pytest.mark.usefixtures("example_provider")
+
+
 LOCATION = "customer_intelligence"
 
 

@@ -20,9 +20,6 @@ def home():
 
 def client():
     return AI(
-        llm="fixture:text-v1",
-        decision_model="fixture:decisions-v1",
-        embedding_model="fixture:tickets-v1",
         cache_path=str(home() / "predictions.db"),
     )
 

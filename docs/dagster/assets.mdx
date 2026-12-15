@@ -33,14 +33,14 @@ def ticket_owner(ticket: str, ai: AI) -> str:
 defs = dg.Definitions(
     assets=[ticket, ticket_owner],
     resources={
-        "ai": AI(decision_model="fixture:decisions-v1"),
+        "ai": AI(),
     },
 )
 ```
 
 ![Dagster Lineage shows ticket feeding ticket_owner, with both assets materialized.](/images/ticket-python-lineage.png)
 
-Dagster loads the text from `ticket` and supplies the configured `ai` resource. The [local model](/start/install) picks `"billing"`.
+Dagster loads the text from `ticket` and supplies the configured `ai` resource. The model might pick `"billing"`.
 
 <Accordion title="Run ticket.py">
 Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model.
@@ -69,7 +69,7 @@ ticket_owner = AI.asset.classify(
 defs = dg.Definitions(
     assets=[ticket, ticket_owner],
     resources={
-        "ai": AI(decision_model="fixture:decisions-v1"),
+        "ai": AI(),
     },
 )
 ```
@@ -166,7 +166,7 @@ def ticket_triage(
 defs = dg.Definitions(
     assets=[tickets, ticket_topics, ticket_owners, ticket_triage],
     resources={
-        "ai": AI(decision_model="fixture:decisions-v1"),
+        "ai": AI(),
     },
 )
 ```

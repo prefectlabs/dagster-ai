@@ -10,12 +10,12 @@ Use `ai.prompt` to **ask a custom question or give an open-ended instruction**. 
 
 <Prompt />
 
-Keep the instruction separate from the data it refers to. In this example the audience can change without editing the incident report. The local fixture uses its first sentence as the subject.
+Keep the instruction separate from the data it refers to. In this example the audience can change without editing the incident report.
 
 ```python Draft an update for support {7}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 audience = "support team"
 update = "Invoice exports are delayed. Billing is on it."
 
@@ -39,7 +39,7 @@ The default answer is a string. Set `result_type` to request a validated value, 
 
 ## Configuration and compatible models
 
-For open-ended text set `llm="openai:gpt-4o-mini"` or choose another [language model](/providers/generation). A Boolean or a fixed choice uses a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. A record can use both.
+The [default models](/providers/generation) support both free text and structured decisions. A Boolean or a fixed choice uses a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. A record can use both.
 
 [Configure access](/providers/specialists) for the IDs you use. On a single call you can choose the writer with `model=` and the model for decision fields with `decision_model=`.
 
@@ -49,7 +49,7 @@ Pass a Pydantic model or dataclass as `result_type` to get one validated record.
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python Generate a typed incident brief {18}
+```python Generate a typed incident brief {15}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -60,10 +60,7 @@ class Brief(BaseModel):
         description="Who owns the incident?"
     )
 
-ai = AI(
-    llm="fixture:text-v1",
-    decision_model="fixture:decisions-v1",
-)
+ai = AI()
 
 brief = ai.prompt(
     "Prepare an incident brief.",
@@ -84,7 +81,7 @@ In a Dagster asset, [usage by model](/dagster/metadata#usage-by-model) shows the
 
 ## Result types
 
-The result type determines which model runs. A prompt that asks only for a decision can run without an LLM.
+The result type determines which model runs. A prompt that asks only for a decision skips open-ended generation.
 
 | `result_type` | What comes back | Model |
 | --- | --- | --- |
@@ -101,7 +98,7 @@ An optional Boolean preserves uncertainty as `None`. The client can answer this 
 ```python Ask a Boolean question {7}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 
 answer = ai.prompt(
     "Did the customer agree to the change?",

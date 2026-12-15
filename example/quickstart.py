@@ -27,7 +27,7 @@ ticket_topics = AI.asset.label.map(
 if __name__ == "__main__":
     result = dg.materialize_to_memory(
         [tickets, ticket_topics],
-        resources={"ai": AI(decision_model="fixture:decisions-v1", require_redaction=True)},
+        resources={"ai": AI(require_redaction=True)},
     )
     for ticket in result.output_for_node("tickets"):
         print(ticket)

@@ -29,7 +29,7 @@ Set the cutoff on the [client](/operations/configuration) or on the call. A call
 ```python Route low-confidence answers to review {5,8,9}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+ai = AI()
 
 answer = ai.classify(
     "Unsure about a billing issue",
@@ -44,10 +44,10 @@ print(answer.confidence, answer.probabilities)
 
 ```text Output
 Send to review
-0.0 {'billing': 0.5, 'support': 0.5}
+0.6 None
 ```
 
-The local model assigns each option a probability of `0.5` and reports `0.0` confidence in the choice. `min_confidence` applies to that separate confidence value.
+In this example the model reports `0.6` confidence, below the cutoff. The default language models estimate their own confidence and omit per-choice probabilities for classification. Treat these estimates as uncalibrated until you evaluate them on reviewed data.
 
 ## Decision signals
 
@@ -68,18 +68,19 @@ Your pipeline decides what happens next. The [human review recipe](/recipes/huma
 
 ## Fallback models
 
-Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
+Configure both models on the client. Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
 
-```python Fallback after an uncertain choice {5,9,10}
+```python Fallback after an uncertain choice {6,10,11}
 from dagster_ai import AI
 
-ai = AI(decision_model="fixture:decisions-v1")
+models = ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]
+ai = AI(models=models)
 
 answer = ai.classify(
     "Unsure about a billing issue",
     ["billing", "support"],
     min_confidence=0.8,
-    fallback="fixture:local-routing-v3",
+    fallback="anthropic:claude-sonnet-5-5",
     retry_uncertain=True,
     details=True,
 )
@@ -88,7 +89,7 @@ print(answer.value, answer.model, ai.stats.calls)
 ```
 
 ```text Output
-billing fixture:local-routing-v3 2
+billing anthropic:claude-sonnet-5-5 2
 ```
 
 The [private trace](/operations/provenance) keeps both attempts. To apply this policy to individual fields, set `fallbacks` and `retry_uncertain` on the resource.

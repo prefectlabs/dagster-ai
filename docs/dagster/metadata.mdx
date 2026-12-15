@@ -6,11 +6,11 @@ description: "See which models ran, how long they took and how many tokens they 
 
 Open an asset’s **Events** tab in Dagster and select a materialization to see the work that produced that output. An **operation** is a Python call such as `ai.label`. It can make several **model calls**, answer multiple **decisions** in one call, or reuse a cached response without contacting the model. Dagster AI records each count separately.
 
-For example, requesting the same summary twice on one client can produce one model call and one [cache hit](/operations/cache). In this event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
+For example, requesting the same summary twice on one client can produce one model call and one [cache hit](/operations/cache). In this simulated event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
 ![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
 
-Pydantic AI’s test model simulates these token counts and returns placeholder text. Its price is unknown. The local rules in the [quickstart](/start/extraction#inspect-model-usage) report zero tokens and zero cost.
+Run `example/usage.py` to inspect actual reported usage.
 
 ## Event metadata
 
@@ -30,7 +30,7 @@ topics = AI.asset.label(
 
 run = dg.materialize_to_memory(
     [ticket, topics],
-    resources={"ai": AI(decision_model="fixture:decisions-v1")},
+    resources={"ai": AI()},
 )
 event = run.asset_materializations_for_node("topics")[0]
 
@@ -69,7 +69,7 @@ If an operation fails, the log includes counts and timing. An unhandled failure 
 
 Expand **ai/model_usage** to compare requests, cache hits, tokens and cost by model ID. If only one model has a known price, its estimate still appears here even when the total is unknown.
 
-For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. Run the [local example](/start/install) to see both counts on one output.
+For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. Run the [example](/start/install) to see both counts on one output.
 
 ```bash inline
 uv run --no-editable example/incident_brief.py

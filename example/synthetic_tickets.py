@@ -21,7 +21,7 @@ assigned_teams = AI.asset.classify.map(
 
 
 assets = [sample_tickets, assigned_teams]
-resources = {"ai": AI(llm="fixture:examples-v1", decision_model="fixture:decisions-v1")}
+resources = {"ai": AI()}
 defs = dg.Definitions(assets=assets, resources=resources)
 
 

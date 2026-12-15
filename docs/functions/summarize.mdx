@@ -10,12 +10,12 @@ Use `ai.summarize` to write **one shorter version of each document**. A support 
 
 <Summarize />
 
-Use `instructions` to describe the audience, length and details to preserve. The local example keeps the first sentence of each ticket.
+Use `instructions` to describe the audience, length and details to preserve.
 
 ```python Summarize each support ticket {9}
 from dagster_ai import AI
 
-ai = AI(llm="fixture:text-v1")
+ai = AI()
 tickets = [
     "I need a copy of my invoice. Can you help?",
     "My export is empty. I tried it twice.",
@@ -40,6 +40,6 @@ If a reviewer needs to verify specific facts, [extract](/modeling/fields) can ke
 
 ## Configuration and compatible models
 
-Use a [language model](/providers/generation) that can write text. Setting `llm="openai:gpt-4o-mini"` applies to open-ended work across your client. Use `operation_models={"summarize": "openai:gpt-4o-mini"}` when you want a separate default just for summaries.
+Use a [language model](/providers/generation) that can write text. Setting `llm="openai:gpt-6.1-terra"` applies to open-ended work across your client. Use `operation_models={"summarize": "openai:gpt-6.1-terra"}` when you want a separate default just for summaries.
 
 [Configure provider access](/providers/specialists#openai) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.

@@ -21,6 +21,9 @@ from dagster_ai import (
     prompt,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 WRITER = "fixture:text-v1"
 DECISIONS = "fixture:decisions-v1"
 TICKET = "Invoice exports are delayed. Check the billing dashboard."
@@ -191,7 +194,7 @@ def test_structured_cardinality_and_row_budget(recording):
         ({"llm": WRITER}, list[bool]),
         ({"llm": WRITER}, dict[str, bool]),
         ({"llm": WRITER}, list),
-        ({"llm": "openai:gpt-4o-mini"}, str),
+        ({"llm": "openai:gpt-4o-mini", "allow_external": False}, str),
     ],
 )
 def test_invalid_routes_and_unsupported_shapes_fail_before_dispatch(options, target):

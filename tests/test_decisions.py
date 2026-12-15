@@ -15,6 +15,9 @@ from dagster_ai import (
     decide,
 )
 
+pytestmark = pytest.mark.usefixtures("test_bindings")
+
+
 QUESTION = "Is it a meal?"
 MODEL = "fixture:decisions-v1"
 
