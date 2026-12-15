@@ -97,7 +97,9 @@ def test_documentation_navigation():
                 assert entry["icon"]
                 yield from flatten(entry["pages"])
 
-    pages = list(flatten(config["navigation"]["groups"]))
+    sections = config["navigation"]["groups"]
+    assert all("icon" not in section for section in sections)
+    pages = [page for section in sections for page in flatten(section["pages"])]
     expected = [
         path.relative_to(DOCS).with_suffix("").as_posix()
         for path in PAGES
@@ -158,20 +160,35 @@ def test_quickstart_matches_file():
 def test_welcome_pipeline_matches_python_operations():
     page = DOCS / "welcome.mdx"
     operations, pipeline = EXAMPLES.finditer(page.read_text())
-    readme = (ROOT / "README.md").read_text()
-    assert EXAMPLES.search(readme)["code"] == operations["code"]
     eager, dagster = {}, {}
     exec(compile(operations["code"], str(page), "exec"), eager)
     exec(compile(pipeline["code"], str(page), "exec"), dagster)
     run = dagster["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
-    assert eager["sentiment"] == "positive"
-    assert eager["emails"] == ["sam@example.com"]
-    assert run.output_for_node("emails") == eager["emails"]
-    assert run.output_for_node("domains") == ["example.com"]
-    assert (
-        run.asset_materializations_for_node("emails")[0].metadata["ai/operations"].value
-        == "extract"
-    )
+    assert "sam@example.com" not in eager["clean"]
+    assert eager["orders"] == [4821]
+    assert eager["team"] == "Billing"
+    assert eager["summary"] == "Duplicate charge"
+    for name, operation in (
+        ("clean", "redact"),
+        ("team", "classify"),
+        ("orders", "extract"),
+        ("summary", "summarize"),
+    ):
+        assert run.output_for_node(name) == eager[name]
+        assert dagster[name].dependency_keys == {
+            dg.AssetKey("email" if name == "clean" else "clean")
+        }
+        event = run.asset_materializations_for_node(name)[0]
+        assert event.metadata["ai/operations"].value == operation
+
+
+def test_readme_python_operations():
+    page = ROOT / "README.md"
+    example = EXAMPLES.search(page.read_text())
+    namespace = {}
+    exec(compile(example["code"], str(page), "exec"), namespace)
+    assert namespace["sentiment"] == "positive"
+    assert namespace["emails"] == ["sam@example.com"]
 
 
 @pytest.mark.parametrize("filename", ["ticket.py", "shortcut.py"])
@@ -343,9 +360,21 @@ def test_operation_card():
 def test_illustrations_repeat_without_user_input():
     css = (DOCS / "style.css").read_text()
     animations = re.findall(r"animation:\s*(ai-[\w-]+)\s+([^;]+);", css)
-    assert {name for name, _ in animations} >= {"ai-draw", "ai-reveal", "ai-flow"}
+    assert {name for name, _ in animations} >= {"ai-draw", "ai-reveal"}
     for name, settings in animations:
         assert "infinite" in settings and "var(--cycle)" in settings, name
+
+
+@pytest.mark.parametrize("diagram", ["overview", "operations"])
+def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
+    svg = (DOCS / "images" / f"{diagram}.svg").read_text()
+    animations = re.findall(r"animation:\s*([^;]+);", svg)
+    assert "none" in animations  # The #still target disables motion.
+    loops = [animation for animation in animations if animation != "none"]
+    assert loops and all("infinite" in loop for loop in loops)
+    assert "prefers-reduced-motion: no-preference" in svg
+    assert f"{diagram}.svg?motion=off#still" in (DOCS / "style.css").read_text()
+    assert ET.fromstring(svg).get("id") == "still"
 
 
 def test_first_operations_link_to_their_guides():
@@ -360,7 +389,7 @@ def test_first_operations_link_to_their_guides():
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
     assert [name for name, _ in intro] == ["classify", "decide", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
-    pipelines = {group["group"]: group["pages"] for group in groups["Building pipelines"]}
+    pipelines = {group["group"]: group["pages"] for group in groups["Pipelines"]}
     assert "dagster/testing" in pipelines["Development"]
     assert "dagster/component-settings" in pipelines["Dagster"]
 

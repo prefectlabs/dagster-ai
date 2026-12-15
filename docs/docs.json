@@ -13,7 +13,6 @@
     "groups": [
       {
         "group": "Get started",
-        "icon": "rocket",
         "pages": [
           "welcome",
           "start/install",
@@ -22,7 +21,6 @@
       },
       {
         "group": "AI operations",
-        "icon": "shapes",
         "pages": [
           "functions/basics",
           "modeling/collections",
@@ -41,7 +39,6 @@
       },
       {
         "group": "Operation guides",
-        "icon": "book",
         "pages": [
           "functions/overview",
           {
@@ -90,8 +87,7 @@
         ]
       },
       {
-        "group": "Building pipelines",
-        "icon": "diagram-project",
+        "group": "Pipelines",
         "pages": [
           {
             "group": "Dagster",
@@ -126,7 +122,6 @@
       },
       {
         "group": "Recipes",
-        "icon": "book-open",
         "pages": [
           "recipes",
           {

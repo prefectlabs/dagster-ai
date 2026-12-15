@@ -65,7 +65,10 @@ class Text(Generator):
                 ]
                 rows.append({field: convert(raw), "dc_evidence": quote})
         elif request.question.startswith("Transform") and "Summarize the text" in request.question:
-            rows = [{"value": text.split(". ")[0].rstrip(".") + "."}]
+            title = text.split(". ")[0].rstrip(".") + "."
+            if "short issue title" in request.question and "charged twice" in text:
+                title = "Duplicate charge"
+            rows = [{"value": title}]
         elif "subject" in properties:
             rows = [{"subject": text.partition(". ")[0].rstrip(".")}]
         elif properties.get("value", {}).get("type") == "array":
@@ -131,6 +134,8 @@ class Decisions(DecisionAdapter):
                 k: 0.98 if k.lower() in text or (k == "deadline" and "friday" in text) else 0.02
                 for k in request.options
             }
+        elif "Billing" in request.options and "charged twice" in text:
+            value = "Billing"
         elif "completed" in request.options:
             matches = set()
             for message in state.get("context", []):
