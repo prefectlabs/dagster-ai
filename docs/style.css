@@ -1,23 +1,31 @@
-/* A single wash along the top edge of the Almond panel. */
+/* Almond v2. Keep the page readable with a static wash when WebGL is unavailable. */
 [data-layout-item="layout"] {
   position: relative;
   isolation: isolate;
 }
 
-[data-layout-item="layout"]::before {
-  content: "";
+[data-layout-item="layout"]:not(:has(> .ai-aurora))::before,
+.ai-aurora {
   position: absolute;
   inset: 0 0 auto;
-  height: clamp(4rem, 11vw, 9rem);
-  border-radius: inherit;
+  width: 100%;
+  height: clamp(9rem, 26vw, 22rem);
   pointer-events: none;
+  border-radius: inherit;
   z-index: -1;
-  background: linear-gradient(105deg, #7dd3fc, #9992ff 35%, #ffbb9a 69%, #90d5ff);
-  mask-image: linear-gradient(black, rgb(0 0 0 / 35%) 50%, transparent);
-  opacity: .32;
+  image-rendering: pixelated;
+  opacity: var(--aurora-opacity, .32);
 }
 
-html.dark [data-layout-item="layout"]::before { opacity: .21; }
+[data-layout-item="layout"]:not(:has(> .ai-aurora))::before {
+  content: "";
+  background:
+    radial-gradient(ellipse 34% 62% at 70% -6%, #ffb686, transparent),
+    radial-gradient(ellipse 46% 70% at 31% -8%, #8288ff, transparent),
+    radial-gradient(ellipse 48% 75% at 95% -10%, #83d9ff, transparent);
+}
+
+html.dark { --aurora-opacity: .21; }
 
 [data-layout-item="logo"]:not(:has(img))::before {
   content: "";
@@ -83,6 +91,7 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
 .ai-figure,
 figure:has(img[src*="overview.svg"], img[src*="operations.svg"]) {
   --dot-step: 14px;
+  --cycle: 5s;
   position: relative;
   isolation: isolate;
 }
@@ -99,9 +108,13 @@ figure:has(img[src*="overview.svg"], img[src*="operations.svg"])::before {
   mask-image: radial-gradient(ellipse, black 36%, transparent 76%);
 }
 
-/* Only the lead diagram gets one pass. Its arrows keep their own rhythm. */
+/* Match the longer sequence inside the Welcome pipeline illustration. */
+figure:has(img[src*="overview.svg"]) { --cycle: 9s; }
+
+/* Sweep once per cycle, leaving the plain grid while the answers hold. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  article > header + .ai-figure:has(> svg)::after {
+  .ai-figure:not(.ai-confidence)::after,
+  figure:has(img[src*="overview.svg"], img[src*="operations.svg"])::after {
     content: "";
     position: absolute;
     inset: -0.75rem 0;
@@ -114,12 +127,13 @@ figure:has(img[src*="overview.svg"], img[src*="operations.svg"])::before {
       linear-gradient(98deg, transparent 44%, black 50%, transparent 56%) 120% 0 / 200% 100% no-repeat,
       radial-gradient(ellipse closest-side, black 30%, transparent) center;
     mask-composite: intersect;
-    animation: dot-sweep 2.9s linear .2s;
+    animation: ai-dot-sweep var(--cycle) linear infinite;
   }
 }
 
-@keyframes dot-sweep {
-  to { mask-position: center, -20% 0, center; }
+@keyframes ai-dot-sweep {
+  0%, 4% { mask-position: center, 120% 0, center; }
+  62%, 100% { mask-position: center, -20% 0, center; }
 }
 
 html.dark .ai-figure {
@@ -173,10 +187,6 @@ html.dark .ai-figure {
 
 /* Use one clock for the paths and their results so staggered steps
    never drift apart. Hold the answer, fade it, and repeat. */
-.ai-figure, img[src*="operations.svg"] {
-  --cycle: 5s;
-}
-
 .ai-figure .draw {
   stroke-dasharray: 1;
   animation: ai-draw var(--cycle) ease-in-out var(--delay, 0s) infinite backwards;
