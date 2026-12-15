@@ -2,9 +2,9 @@ import json
 import math
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 from uuid import uuid4
 
@@ -124,6 +124,43 @@ class _Route:
     request: Request
     cached: dict | None
     budget: _Budget | None = None
+    batch: "_Batch | None" = None
+    fields: tuple[str, ...] = ()
+
+
+@dataclass
+class _Batch:
+    """Share one provider attempt per retry. Each member keeps its own cache key."""
+
+    route: _Route
+    keys: list[str]
+    attempts: dict[int, Future] = field(default_factory=dict)
+
+    def answer(self, runtime, step, key, retry, trace, reservation):
+        # Whichever worker reaches this attempt first owns it. The others
+        # never wait for a queued job on their own worker pool.
+        with runtime.lock:
+            first = retry not in self.attempts
+            future = self.attempts.setdefault(retry, Future())
+        if first:
+            try:
+                response = runtime._attempt(self.route, step, trace, reservation)
+                if not isinstance(response.value, list) or len(response.value) != len(self.keys):
+                    raise InvalidResponse("expected one result per batch member")
+                answers = {
+                    k: Reply(
+                        key=k,
+                        value=value,
+                        revision=response.revision,
+                        finish=response.finish,
+                    )
+                    for k, value in zip(self.keys, response.value, strict=True)
+                }
+            except BaseException as exc:
+                future.set_exception(exc)
+                raise
+            future.set_result(answers)
+        return future.result()[key]
 
 
 class Runtime:
@@ -169,20 +206,20 @@ class Runtime:
         with self.lock:
             # Only capacity left over after dispatch is refundable.
             reservation.add(route.budget, -1)
+            fields = route.fields or (step.field,) * (
+                len(step.options) if step.operation == "label" else 1
+            )
             trace.update(
                 dispatched=True,
                 estimated_cost=estimate,
-                decisions=(
-                    len(step.options)
-                    if step.operation == "label"
-                    else int(step.operation in {"decide", "classify", "score"})
-                ),
+                decisions=len(fields)
+                if step.operation in {"label", "decide", "classify", "score"}
+                else 0,
             )
             stats = self.stats
             stats.requests[name] = stats.requests.get(name, 0) + 1
-            stats.judgments[step.field] = stats.judgments.get(step.field, 0) + (
-                len(step.options) if step.operation == "label" else 1
-            )
+            for field_name in fields:
+                stats.judgments[field_name] = stats.judgments.get(field_name, 0) + 1
             stats.estimated_cost = (
                 None
                 if estimate is None or stats.estimated_cost is None
@@ -265,7 +302,8 @@ class Runtime:
         """Pin the authorized routes and cache snapshots used to price the stage."""
         unique = {}
         keys = []
-        budget = _Budget()
+        groups: dict[tuple[str, str, str], list[_Route]] = {}
+        dispatches = []
         for job in jobs:
             primary = self._prepare(job, job.step.model)
             key = primary.request.key
@@ -282,11 +320,37 @@ class Runtime:
                     )
                 ):
                     routes.append(fallback)
-            for route in routes:
-                if route.cached is None:
-                    route.budget = self.estimate(route.adapter, route.request)
-                    budget.add(route.budget, self.client.retries + 1)
             unique[key] = job, routes
+            batch_key = None
+            if primary.cached is None and not job.step.fallback:
+                batch_key = primary.adapter.batch_key(primary.request, job.identity)
+            if batch_key is not None:
+                group = (primary.name, job.step.operation, batch_key)
+                groups.setdefault(group, []).append(primary)
+            else:
+                dispatches.extend(route for route in routes if route.cached is None)
+
+        for members in groups.values():
+            first = members[0]
+            if len(members) == 1:
+                dispatches.append(first)
+                continue
+            member_keys = [m.request.key for m in members]
+            request = first.adapter.combine([m.request for m in members])
+            shared = replace(
+                first,
+                request=replace(request, key=digest(member_keys)),
+                fields=tuple(unique[k][0].step.field for k in member_keys),
+            )
+            batch = _Batch(shared, member_keys)
+            for member in members:
+                member.batch = batch
+            dispatches.append(shared)
+
+        budget = _Budget()
+        for route in dispatches:
+            route.budget = self.estimate(route.adapter, route.request)
+            budget.add(route.budget, self.client.retries + 1)
         return keys, unique, budget
 
     def run(
@@ -376,6 +440,8 @@ class Runtime:
                         reply = Reply.model_validate(cached)
                         with self.lock:
                             self.stats.hits += 1
+                    elif route.batch is not None:
+                        reply = route.batch.answer(self, step, key, retry, trace, reservation)
                     else:
                         reply = self._attempt(route, step, trace, reservation)
                     if isinstance(step, RedactionStep):

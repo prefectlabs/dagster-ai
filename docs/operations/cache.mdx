@@ -29,7 +29,7 @@ Save this example as `topics.py` and run it twice from the same directory. The s
 
 `materialize_to_memory` discards the asset output when the script exits. The SQLite file survives, so the second run can rebuild the output without calling the model.
 
-```python Reuse a local request cache {14,15}
+```python inline {14,15}
 from pathlib import Path
 import dagster as dg
 from dagster_ai import AI
@@ -71,7 +71,7 @@ If you need to refresh individual tickets **within** that partition, keep a pred
 
 This query selects tickets that still need labels under policy `v3`. With 99 current predictions it returns one row. Your asset sends only that row to `ai.label` and writes the result back under the same keys.
 
-```sql Select tickets without a saved prediction
+```sql inline
 SELECT t.account, t.id, t.revision, t.question
 FROM tickets AS t
 WHERE NOT EXISTS (

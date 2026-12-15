@@ -10,30 +10,34 @@ For example, a ticket router might try two models before returning one answer. T
 
 ## Client trace
 
-Read `ai.trace` to see the attempts made by the current `AI` client. This example configures two models. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
+Read `ai.trace` to see the attempts made by the current `AI` client. This example reads the model IDs from `CLASSIFIER_MODEL` and `FALLBACK_MODEL`. Configure credentials for both providers. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/providers/decisions#fallback-models) to classify the ticket.
 
-```python Read the trace of a classification {9,10,14}
+```python inline {12,13,17}
+from os import environ
 from dagster_ai import AI
 
-models = ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]
-ai = AI(models=models)
+primary = environ["CLASSIFIER_MODEL"]
+backup = environ["FALLBACK_MODEL"]
+models = [primary, backup]
+ai = AI(models=models, allow_external=True, allowed_models=models)
 team = ai.classify(
     "Unsure about a billing issue",
     ["billing", "support"],
     min_confidence=0.8,
-    fallback="anthropic:claude-sonnet-5-5",
+    fallback=backup,
     retry_uncertain=True,
 )
 
 print(team)
 for attempt in ai.trace:
-    print(attempt["model"], attempt["confidence"], attempt["hit"])
+    role = "primary" if attempt["model"] == primary else "fallback"
+    print(role, attempt["confidence"], attempt["hit"])
 ```
 
 ```text Output
 billing
-openai:gpt-6.1-terra 0.6 False
-anthropic:claude-sonnet-5-5 1.0 False
+primary 0.6 False
+fallback 1.0 False
 ```
 
 Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [decision signals](/providers/decisions#decision-signals) for how to read them.
@@ -46,7 +50,7 @@ If a container exits and its disk disappears, the totals and references remain i
 
 Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
 
-```python Read provenance from a materialization {14,19,20}
+```python inline {14,19,20}
 from tempfile import TemporaryDirectory
 import dagster as dg
 from dagster_ai import AI
@@ -67,11 +71,11 @@ with TemporaryDirectory() as folder:
     reader = AI(cache_path=path)
     for reference in event.metadata["ai/provenance"].value:
         for attempt in reader.provenance(reference):
-            print(attempt["operation"], attempt["model"], attempt["hit"])
+            print(attempt["operation"], attempt["hit"])
 ```
 
 ```text Output
-label openai:gpt-6.1-terra False
+label False
 ```
 
 A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. To see the words behind an extracted record, follow its [citation](/modeling/sources) to the original document.

@@ -11,13 +11,13 @@ The [five basics](/functions/basics) cover many everyday tasks. To find another 
 | Family | What do you need? |
 | --- | --- |
 | [Decisions](#decisions) | An answer from a set you define |
-| [Transformations](#transformations) | A different representation of existing data |
+| [Transformations](#transformations) | Existing data in a different form or order |
 | [Prompts and generation](#prompts-and-generation) | A custom response or new examples |
-| [Search](#search) | Related documents or the best match for a query |
-| [Predictions](#predictions) | An uncertain quantity or the next values in a series |
-| [Documents and media](#documents-and-media) | Text from a PDF, a location in a source or objects in images and video |
+| [Specialized operations](#specialized-operations) | A result that needs a dedicated model, such as PDF pages or a prediction interval |
 
-The tables below show the result for **one input**. `T` is the type you supply. For multiple inputs, [Mapping](/modeling/collections) shows when to pass a list directly and when to use `.map()`.
+Import common operations with `from dagster_ai import classify, extract, rank`. The full set lives in `dagster_ai.ops`. On a configured client, call `ai.classify(...)` or `ai.estimate(...)`. Use the same names on [`AI.asset`](/dagster/assets#the-asset-shortcut) to save the results in a pipeline.
+
+The card below each guide’s first example shows the operation’s signature and compatible models. Select the model to see setup instructions and alternatives. In a signature, `T` stands for a Python type, such as `int` or `Invoice`. For one result per input, see [Mapping](/modeling/collections).
 
 ## Decisions
 
@@ -34,14 +34,17 @@ When your pipeline already knows which answers it accepts, choose the operation 
 
 ## Transformations
 
-The number of output rows often settles the choice. `cast` gives you one value per input, even when that value is a whole record. `extract` gives you one row per match. For existing rows, [map an operation over a column](/recipes/dataframes) and assign the results.
+The number of output rows often settles the choice. `cast` gives you one value per input, even when that value is a whole record. `extract` gives you one row per match. `rank` changes the order of the items you already have. For existing rows, [map an operation over a column](/recipes/dataframes) and assign the results.
 
 | Operation | Example | Returns |
 | --- | --- | --- |
 | [`cast`](/functions/cast) | Read an invoice total as a number | `T` |
 | [`extract`](/modeling/fields) | Find all the line items | `list[T]` |
 | [`summarize`](/functions/summarize) | Condense each vendor note | `str` |
+| [`rank`](/functions/rank) | Put the most urgent requests first | `list[T]` |
 | [`redact`](/functions/redact) | Mask contact details in a copy | `str` or `Source` |
+
+Use [sources and citations](/modeling/sources) to trace an extracted value back to the exact words in a document.
 
 ## Prompts and generation
 
@@ -52,38 +55,23 @@ A prompt gives you one answer to your instruction. When you need a collection of
 | [`prompt`](/functions/prompt) | Draft one update from several reports | `str` or `T` |
 | [`generate`](/functions/generate) | Create ten sample support tickets | `list[T]` |
 
-## Search
+## Specialized operations
 
-You can compute a vector once for each document and search those vectors many times. If you already have search results, you can ask a model to compare the original query with the text of each candidate.
+These operations need a dedicated model. With `OPENAI_API_KEY` set, `AI()` selects a [default embedding model](/operations/configuration#default-models) for `embed`. Configure the other models explicitly. If no compatible model is available, Dagster AI raises `ConfigurationError` before sending a request.
 
-| Operation | Example | Returns |
+| Operation | What you get | Built-in model support |
 | --- | --- | --- |
-| [`embed`](/modeling/embeddings) | Represent a question as numbers for similarity search | `Vector` |
-| [`rerank`](/functions/rerank) | Move the most relevant passages to the front | `list[T]` |
+| [`embed`](/modeling/embeddings) | A `Vector` for similarity search | [Embedding models](/providers/generation#embeddings) |
+| [`parse`](/functions/parse) | A PDF as a `Document` with pages and text | [Mistral OCR](/providers/specialists#mistral) |
+| [`locate`](/functions/locate) | Exact text positions as `list[Citation]` or one image `Box` | [Perplexity Decider](/providers/specialists#perplexity) for text, [TypeSafe Jev 1.14.0](/providers/specialists#typesafe) for images |
+| [`estimate`](/functions/estimate) | An `Estimate` with a median and prediction interval | [Cloudflare Clairic](/providers/specialists#cloudflare) |
+| [`forecast`](/functions/forecast) | One number for each future period as `list[float]` | [SeasonalNaive or TimesFM](/providers/specialists#local-models) |
+| [`segment`](/functions/segment) | One pixel mask per object as `list[Mask]` | [SAM 3](/providers/specialists#local-models) |
+| [`track`](/functions/track) | Object identities and masks across video frames as `list[Track]` | [SAM 3](/providers/specialists#local-models) |
 
-The [document search recipe](/functions/retrieval) uses three local Python helpers to split text, find matches and fit them into a prompt.
+Import any of these operations from `dagster_ai.ops`. You can also [register your own implementation](/providers/custom#specialized-operations) that returns the same type.
 
-## Predictions
-
-For one predicted price, use `cast` with a numeric target and instructions. Use `estimate` when you also need a range. Use `forecast` when the order and spacing of past observations matter.
-
-| Operation | Example | Returns |
-| --- | --- | --- |
-| [`estimate`](/functions/estimate) | Predict days to payment with a median and interval | `Estimate` |
-| [`forecast`](/functions/forecast) | Predict orders for each of the next seven days | `list[float]` |
-
-## Documents and media
-
-Use `parse` to read the pages of a PDF, then pass its text to `locate` to highlight the exact words. For images, choose a rectangle for a crop or a pixel mask for an outline.
-
-| Operation | Example | Returns |
-| --- | --- | --- |
-| [`parse`](/functions/parse) | Read a PDF into pages and a versioned text source | `Document` |
-| [`locate`](/functions/locate) | Find a clause in text or a label in a photo | `list[Citation]` or `Box` |
-| [`segment`](/functions/segment) | Mark the pixels of each parcel | `list[Mask]` |
-| [`track`](/functions/track) | Follow each parcel across video frames | `list[Track]` |
-
-Use [sources and citations](/modeling/sources) to trace a match back to the exact words in a particular version of a document.
+For search, use `embed` to find candidates by similarity and `rank` to order the shortlist. The [document search recipe](/functions/retrieval) shows both steps.
 
 *At his request, we’ve left `ai.marvin()` off this list.*
 

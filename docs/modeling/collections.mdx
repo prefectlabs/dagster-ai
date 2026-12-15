@@ -13,7 +13,7 @@ A support team can assign **one owner to a conversation** or **one owner to each
 
 With `ai.classify(messages, teams)`, the model sees both messages together. With `ai.classify.map(messages, teams)`, it sees each message separately. Both calls use the same set of teams.
 
-```python Classify one message and label a batch {10,11}
+```python inline {10,11}
 from dagster_ai import AI
 
 ai = AI(field_inputs={"classify": ["items"]})
@@ -45,7 +45,7 @@ The second message says “it.” The whole thread tells the model what “it”
 
 You can pass that list straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
 
-```python Label each input independently {6,7}
+```python inline {6,7}
 from dagster_ai import AI
 
 ai = AI()
@@ -73,7 +73,7 @@ If you used implicit batching in an earlier version, add `.map` to keep getting 
 
 When results will be saved or joined later, pass a dictionary to `.map()`. It processes each value independently and returns a dictionary with the same keys in insertion order. An empty dictionary gives `{}`. The keys stay in Python and never enter model requests or cache keys.
 
-```python Route tickets by ID
+```python inline
 from dagster_ai import AI
 
 ai = AI()
@@ -103,7 +103,7 @@ An input can itself be a collection. To forecast demand at one warehouse, pass i
 | Operation | One task | Independent tasks |
 | --- | --- | --- |
 | [Summarize](/functions/summarize) | One digest of all reports | One summary per report |
-| [Rerank](/functions/rerank) | One ranking of a shortlist | One ranking per shortlist |
+| [Rank](/functions/rank) | One ordering of all candidates | One ranking per shortlist |
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow an object across frames | Track it separately in each video |
 
@@ -117,7 +117,7 @@ Use `extract.map` when you want to group matches by document. You get a list for
 
 For example, calculating a total per receipt requires knowing which charges belong together. These receipts are [versioned sources](/modeling/sources#source-versions). Each has a unique ID so you can also trace each amount to its quote.
 
-```python Compare combined and grouped extraction {11,12}
+```python inline {11,12}
 from dagster_ai import AI, Source
 
 ai = AI()
@@ -157,7 +157,7 @@ The table shows list inputs. For a dictionary with keys of type `K`, replace onl
 | `classify`, `cast` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
 | `score` | `float` | `list[float]` |
-| `label`, `extract`, `generate`, `rerank` | `list[T]` | `list[list[T]]` |
+| `label`, `extract`, `generate`, `rank` | `list[T]` | `list[list[T]]` |
 | `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
 | `embed` | `Vector` | `list[Vector]` |
 | `estimate` | `Estimate` | `list[Estimate]` |
@@ -169,5 +169,15 @@ The table shows list inputs. For a dictionary with keys of type `K`, replace onl
 | `track` | `list[Track]` | `list[list[Track]]` |
 
 ## Concurrency and retries
+
+**Mapping defines which inputs are independent.** The provider determines how many requests they take. You get one result per input, in order, even when several inputs share a request.
+
+| When you map | What runs |
+| --- | --- |
+| [Forecast](/functions/forecast) with TimesFM | One batch for all uncached histories with the same horizon. Each history produces its own forecast. |
+| [Decide](/functions/decide#different-questions) with TypeSafe Jev | Several questions can share a request when the row identity, revision, evidence and model match. Different rows use separate requests. |
+| [Classify](/functions/classify) or [label](/functions/label) with Jev | One request per distinct uncached input. A label request asks about all the labels together. |
+
+Other adapters run each uncached input separately unless they [support batching](/providers/custom#batching-requests). The client caches each answer separately, so mapping over a slightly different collection can reuse earlier work.
 
 One Python call can make several model requests. Before starting a stage, the client checks the [remaining budget](/operations/costs) for all the requests it needs. It can reuse identical responses and run independent requests concurrently. A [failed batch](/operations/failures) raises by default. Validated answers can still be reused on retry.

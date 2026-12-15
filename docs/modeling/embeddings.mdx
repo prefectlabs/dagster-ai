@@ -1,46 +1,39 @@
 ---
 title: "Embed"
-description: "Add a vector column so you can search a table by meaning."
 icon: "vector-square"
 ---
 
 import { Embed } from "/snippets/text.mdx"
-
-Use `ai.embed` to turn text into a **vector**, a list of numbers that represents its meaning. A search for “past invoices” can then find “billing history” even though the two phrases have no words in common.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Embed />
 
-Keep a vector alongside each document. Set `OPENAI_API_KEY` to use the default embedding model. Claude users need to [configure an embedding model](#model-compatibility) separately.
+Use `ai.embed` to turn text into a vector you can compare with other vectors. This lets a search for “past invoices” find “billing history” even when the phrases share no words.
 
-```python Embed support tickets {9}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
-tickets = [
-    "Where can I see my billing history?",
-    "Does pricing include a security review?",
-]
+ticket = "Where can I see my billing history?"
 
-vectors = ai.embed.map(tickets)
-
-for vector in vectors:
-    print(vector.model, vector.dimensions)
+vector = ai.embed(ticket)
+print(vector.dimensions)  # 3072
 ```
 
-```text Output
-openai:text-embedding-3-large 3072
-openai:text-embedding-3-large 3072
-```
+<OperationCard
+  signature="ai.embed(inputs: str | Source | Chunk) → Vector"
+  model="Embedding model"
+/>
 
 ## How it works
 
 An embedding model places related passages near each other in the same coordinate system. The default `input_type="document"` prepares text for storage. Embed the question with `input_type="query"` and compare that vector with the saved document vectors. The [document search recipe](/functions/retrieval) shows the lookup.
 
-Pass one string to get a `Vector`. Use [`ai.embed.map`](/modeling/collections) for one vector per ticket. Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or a chunk, the vector also identifies the source version and character range.
+Pass one string to get a `Vector`. Its size depends on the model. Use [`ai.embed.map(tickets)`](/modeling/collections) for one vector per ticket. Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or a chunk, the vector also identifies the source version and character range.
 
 ## Configuration and compatible models
 
-Use `openai:text-embedding-3-large`, the [OpenAI default](/providers/specialists#openai), or use another [compatible embedding model](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
+With `OPENAI_API_KEY` set, `AI()` selects `openai:text-embedding-3-large`, the [OpenAI default](/providers/specialists#openai). Otherwise, [configure an embedding model](#model-compatibility) before you start. See [compatible embedding models](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
 
 The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
@@ -50,7 +43,7 @@ Set `input_type="query"` for a search phrase. Some models encode queries differe
 
 `query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search).
 
-```python Compare documents with a query vector {6,8}
+```python inline {6,8}
 from dagster_ai import AI
 
 ai = AI()
@@ -71,7 +64,7 @@ Use the same model, revision and [access scope](/operations/privacy#access-scope
 
 Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 
-```python Configure an embedding model {5}
+```python inline {5}
 from dagster_ai import AI
 
 model = "openai:text-embedding-3-large"

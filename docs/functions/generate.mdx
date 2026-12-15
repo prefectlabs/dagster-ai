@@ -1,36 +1,41 @@
 ---
 title: "Generate"
-description: "Create a batch of synthetic examples that match a Python type."
 icon: "sparkles"
 ---
 
-import { Cities } from "/snippets/records.mdx"
+import { SubjectLines } from "/snippets/text.mdx"
+import { OperationCard } from "/snippets/operation.mdx"
 
-Use `ai.generate` to **create a specific number of new examples**. A pipeline developer can exercise a ticket classifier before real tickets are available.
+<SubjectLines />
 
-<Cities generate />
+Use `ai.generate` to create a list of examples from an instruction. Set `n` to choose how many you want. By default, each item is a string.
 
-Choose the number of examples with `n` and describe what they should contain. The default type is `str`. The model writes new questions each time you run this example with an empty cache.
-
-```python Generate sample support tickets {5}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
+email = "Exports are delayed. We expect a fix by noon."
+instruction = "Write an email subject line."
 
-tickets = ai.generate(n=2, instructions="Support questions")
+subjects = ai.generate(n=3, instructions=instruction, context=email)
 
-for ticket in tickets:
-    print(ticket)
+print(subjects)
 ```
 
 ```text Output
-Can I change my billing address?
-Where can I find your security report?
+['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
 ```
+
+<OperationCard
+  signature="ai.generate(target: type[T] = str, n: int = 1, instructions: str = '') → list[T]"
+  model="General-purpose LLM"
+/>
 
 ## How it works
 
-The client requests the examples together, validates every item against the target type and checks the count. The result is always a list, even with the default `n=1`. A different count raises `InvalidResponse`. Repeating the same request can reuse a [cached result](/operations/cache#cache-invalidation).
+`generate` always returns a list, even when you ask for one example. For one answer without a list, use [prompt](/functions/prompt). Pass a type as the first argument to choose what goes in the list. For example, `ai.generate(int, n=3)` returns three integers.
+
+The client requests the examples together, validates every item against the target type and checks the count. If the model returns a different count, Dagster AI raises `InvalidResponse`. Repeating the same request can reuse a [cached result](/operations/cache#cache-invalidation).
 
 Pass reference material as `context` when it should guide what the model invents. With [`ai.generate.map`](/modeling/collections), each item in `context` gets its own list of `n` examples. To find examples that actually occur in that material, use [extract](/modeling/fields).
 
@@ -46,7 +51,7 @@ Pass a record type as the first argument to generate structured data. Each recor
 
 Here the LLM writes each question and the decision model chooses one of the allowed teams. The output is a list of `Ticket` objects.
 
-```python Generate typed ticket records {13}
+```python inline {13}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -76,7 +81,7 @@ To compare two classifiers, run them on the same inputs. Generate the test data 
 
 Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
 
-```python Define an asset for test tickets {4,7}
+```python inline {4,7}
 from dagster_ai import AI
 
 teams = ["billing", "security", "other"]

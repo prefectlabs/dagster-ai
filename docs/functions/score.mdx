@@ -1,36 +1,33 @@
 ---
 title: "Score"
-description: "Rate each input on an ordered scale and return a numeric score."
 icon: "gauge"
 ---
 
 import { Score } from "/snippets/scales.mdx"
-
-Use `ai.score` to **rate each input on an ordered scale**. You define what each level means. The result is a number you can use to sort tickets or set a cutoff for escalation.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Score />
 
-Describe at least two levels, from lowest to highest. Here an outage belongs at the top of a three-level scale.
+Use `ai.score` to rate an input on a scale you define. List the levels from lowest to highest. The first level scores zero, and a rating can fall between two levels.
 
-```python Score incident severity against a rubric {7}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
 levels = ["No disruption", "Slower service", "Full outage"]
-tickets = ["How do I update my profile?", "Outage in all regions"]
 
-scores = ai.score.map(tickets, levels)
-
-print(scores)
+severity = ai.score("Outage in all regions", levels)
+print(severity)  # 2.0
 ```
 
-```text Output
-[0.0, 2.0]
-```
+<OperationCard
+  signature="ai.score(inputs: str | dict | list, levels: list[str]) → float"
+  model="Decision model or LLM"
+/>
 
 ## How it works
 
-Dagster AI numbers levels starting at zero. With three levels the result is a `float` from `0.0` to `2.0`. [`ai.score.map`](/modeling/collections) returns one score per ticket, in order.
+Dagster AI numbers levels starting at zero. With three levels the result is a `float` from `0.0` to `2.0`. [`ai.score.map(tickets, levels)`](/modeling/collections) returns one score per ticket, in order.
 
 A model that reports an expected score can return a value between levels. Equal probability on levels `1` and `2` gives `1.5`. Use [classify](/functions/classify) when you need the name of one level.
 
@@ -46,7 +43,7 @@ The score tells you where an input falls on your scale. [Confidence](/providers/
 
 Pass `details=True` to inspect the score and confidence separately. The result also includes the probability of each level when the model provides it.
 
-```python Read a score and its confidence {6,7}
+```python inline {6,7}
 from dagster_ai import AI
 
 ai = AI()
@@ -69,7 +66,7 @@ When a score belongs on a record, put the scale in the field definition. Annotat
 
 The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields skips the open-ended generation step.
 
-```python Score a field during extraction {9} wrap
+```python inline {9} wrap
 from typing import Annotated
 from pydantic import BaseModel, Field
 from dagster_ai import AI

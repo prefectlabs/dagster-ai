@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import httpx2 as httpx
 import pytest
@@ -105,6 +106,116 @@ def test_jev_missing_key(transport):
     replies.append(response({"q0": {"type": "noul", "noul": 0.9}}))
     with pytest.raises(InvalidResponse):
         ai.label("x", labels=["a", "b"])
+
+
+def test_jev_rank_uses_scored_decisions(transport):
+    ai, requests, replies = transport
+
+    def respond(body):
+        levels = body["questions"]["q"]["criteria"]
+        score = 4 if body["state"]["text"] == "urgent" else 0
+        return response(
+            {
+                "q": {
+                    "type": "score",
+                    "score": float(score),
+                    "confidence": 1.0,
+                    "probabilities": {str(i): float(i == score) for i in range(len(levels))},
+                    "legend": {str(i): t for i, t in enumerate(levels)},
+                }
+            }
+        )
+
+    replies.extend([respond, respond])
+    results = ai.rank(["ordinary", "urgent"], instructions="Urgent first", model=JEV, details=True)
+    assert results[0].index == 1 and results[0].score == 4
+    assert len(requests) == 2
+
+
+def _checks():
+    return [
+        DecisionInput(
+            identity="private-id",
+            field=field,
+            revision="v1",
+            question=q,
+            evidence={"text": "Invoice attached"},
+        )
+        for field, q in [("invoice", "Is this an invoice?"), ("receipt", "Is this a receipt?")]
+    ]
+
+
+def _jev_client(**kwargs):
+    return AI(
+        decision_model=JEV,
+        allow_external=True,
+        allowed_models=[JEV],
+        field_inputs={"invoice": ["text"], "receipt": ["text"]},
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize("concurrency", [1, 4])
+def test_jev_batches_questions_per_state_and_caches_individually(transport, concurrency):
+    _, requests, replies = transport
+    ai = _jev_client(max_requests=1, concurrency=concurrency)
+    replies.append(
+        response({"q1": {"type": "noul", "noul": 0.03}, "q0": {"type": "noul", "noul": 0.96}})
+    )
+    a, b = _checks()
+    assert ai.decide.map({"a": a, "b": b}) == {"a": True, "b": False}
+    assert ai.decide.map([b, a]) == [False, True]
+    assert ai.stats.calls == 1 and ai.stats.hits == 2 and ai.stats.tokens == 11
+    assert ai.stats.judgments == {"invoice": 1, "receipt": 1}
+    assert sum(event.get("decisions", 0) for event in ai.trace) == 2
+    assert len(requests) == 1
+    body = requests[0][1]["json"]
+    assert body["state"] == a.evidence
+    assert "private-id" not in str(body)
+    assert [q["instructions"] for q in body["questions"].values()] == [a.question, b.question]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"revision": "v2"}, {"identity": "another-id"}, {"evidence": {"text": "Receipt attached"}}],
+)
+def test_jev_never_combines_different_rows_or_projections(transport, change):
+    _, requests, replies = transport
+    ai = _jev_client()
+    a, b = _checks()
+    replies.extend([response({"q": {"type": "noul", "noul": 0.95}}) for _ in range(2)])
+    assert ai.decide.map([a, replace(b, **change)]) == [True, True]
+    assert len(requests) == 2
+
+
+def test_jev_separates_independent_rows(transport):
+    ai, requests, replies = transport
+    replies.extend([response({"q": {"type": "noul", "noul": 0.95}}) for _ in range(2)])
+    assert ai.decide.map(["a", "b"], "Send?") == [True, True]
+    assert sorted(req["json"]["state"]["text"] for _, req in requests) == ["a", "b"]
+
+
+def test_jev_shared_question_retry_is_one_attempt_for_the_group(transport):
+    _, requests, replies = transport
+    ai = _jev_client(max_requests=2, retries=1)
+    replies.extend(
+        [
+            httpx.Response(503),
+            response({"q0": {"type": "noul", "noul": 1.0}, "q1": {"type": "noul", "noul": 0.0}}),
+        ]
+    )
+    assert ai.decide.map(_checks()) == [True, False]
+    assert len(requests) == ai.stats.calls == 2
+
+
+def test_jev_rejects_missing_answers_without_cache_writes(transport):
+    _, requests, replies = transport
+    ai = _jev_client()
+    replies.extend([response({"q0": {"type": "noul", "noul": 0.95}}) for _ in range(2)])
+    for _ in range(2):
+        with pytest.raises(InvalidResponse):
+            ai.decide.map(_checks())
+    assert len(requests) == 2 and not ai.stats.hits
 
 
 def test_provider_denial_no_retry(transport):

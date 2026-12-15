@@ -1,55 +1,52 @@
 ---
 title: "Prompt"
-description: "Give the model an instruction and choose the Python type you want back."
 icon: "play"
 ---
 
-import { Prompt } from "/snippets/text.mdx"
+import { PromptFigure } from "/snippets/text.mdx"
+import { OperationCard } from "/snippets/operation.mdx"
 
-Use `ai.prompt` to **ask a custom question or give an open-ended instruction**. One call returns one answer, even if you give it several pieces of context.
+<PromptFigure />
 
-<Prompt />
+Use `ai.prompt` to ask a question or give the model an instruction. You get one answer as a string by default. Set `result_type` to get a different Python type.
 
-Keep the instruction separate from the data it refers to. In this example the audience can change without editing the incident report.
-
-```python Draft an update for support {7}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
-audience = "support team"
-update = "Invoice exports are delayed. Billing is on it."
+email = "Exports are delayed. We expect a fix by noon."
 
-subject = ai.prompt(
-    f"Write a subject line for the {audience}.",
-    context=update,
-)
-
-print(subject)
+subject = ai.prompt("Write a subject line.", context=email)
+print(subject)  # Exports are delayed
 ```
 
-```text Output
-Invoice exports are delayed
-```
+<OperationCard
+  signature="ai.prompt(prompt: str, result_type: type[T] = str, *, context=None) → T"
+  model="General-purpose LLM"
+/>
 
 ## How it works
 
-The instruction tells the model what to do. The optional `context` supplies text, a [source](/modeling/sources) or another JSON-serializable value. A list in `context` goes into a single request for an answer. For one answer per item, use [`ai.prompt.map(instruction, context=rows)`](/modeling/collections).
+In the example, `context` supplies the email. You can reuse the same instruction with a different email by changing only `context`.
 
-The default answer is a string. Set `result_type` to request a validated value, such as an integer, a category or a record.
+You can pass text, a [source](/modeling/sources) or any JSON-serializable value as context. If you pass a list of emails, the model reads them together and gives you one answer for the whole list.
+
+- For **one subject line per email**, use [`ai.prompt.map`](/modeling/collections).
+- For **three subject lines for one email**, use [`ai.generate(n=3, …)`](/functions/generate).
 
 ## Configuration and compatible models
 
-The [default models](/providers/generation) support both free text and structured decisions. A Boolean or a fixed choice uses a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. A record can use both.
+A general-purpose LLM writes text. A [decision model](/providers/generation#decision-models) handles Booleans and fixed choices. The [default LLMs](/operations/configuration#default-models) can do both. See [result types](#result-types) for how Dagster AI chooses a model.
 
-[Configure access](/providers/specialists) for the IDs you use. On a single call you can choose the writer with `model=` and the model for decision fields with `decision_model=`.
+[Configure access](/providers/specialists) for the models you use. To override the defaults for one call, pass `model=` for generation and `decision_model=` for choices.
 
 ## Typed results
 
-Pass a Pydantic model or dataclass as `result_type` to get one validated record. For a variable number of records, use a list of that type. For a fixed number of synthetic examples, use [generate](/functions/generate). For results with supporting quotes, use [extract](/modeling/fields).
+Pass a Pydantic model or dataclass as `result_type` to get one validated record. For a variable number of records, use a list of that type. For results with supporting quotes, use [extract](/modeling/fields).
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python Generate a typed incident brief {15}
+```python inline {13}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -95,7 +92,7 @@ The result type determines which model runs. A prompt that asks only for a decis
 
 An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
-```python Ask a Boolean question {7}
+```python inline {5}
 from dagster_ai import AI
 
 ai = AI()

@@ -1,9 +1,9 @@
 """Adapters are trusted application code. Remote bindings are opt-in."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar
 
-from .types import Reply, Request
+from .types import Reply, Request, digest
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,14 @@ class Adapter:
     estimated_cost: float | None = None
     capabilities: ClassVar[frozenset[str]] = frozenset()
     external: ClassVar[bool] = False
+
+    def batch_key(self, request: Request, identity: list) -> str | None:
+        """Opt in to sharing a call among compatible cache misses."""
+        return None
+
+    def combine(self, requests: list[Request]) -> Request:
+        """Build a request whose reply contains one value per member, in order."""
+        raise NotImplementedError
 
     def schema_error(self, schema: dict) -> str | None:
         """Explain why a fields adapter cannot produce this schema, without loading a model."""
@@ -53,6 +61,23 @@ class StructuredGenerator(Generator):
 class PydanticDecision(DecisionAdapter):
     capabilities = DecisionAdapter.capabilities | {"score"}
     external = True
+
+    def batch_key(self, request: Request, identity: list) -> str | None:
+        # Jev accepts several Noul questions about one state. Different
+        # projections of the same row may have different field permissions.
+        if (
+            request.operation == "decide"
+            and identity[:1] == ["decision"]
+            and (
+                self.revision.startswith("typesafe:")
+                or (isinstance(self, Jev) and ":" not in self.revision)
+            )
+        ):
+            return digest([identity, request.state])
+        return None
+
+    def combine(self, requests: list[Request]) -> Request:
+        return replace(requests[0], question="", options=tuple(r.question for r in requests))
 
     def invoke(self, request):
         from .providers import invoke

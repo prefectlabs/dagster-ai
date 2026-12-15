@@ -8,9 +8,9 @@ Offline tests tell you whether your code handles the model’s response correctl
 
 ## Output shapes
 
-Use `AI(allow_external=False)` to catch accidental provider calls. You can inspect the planned work for a configured model without sending data. For example, this test verifies that a category stays out of the generation step.
+Use `AI(allow_external=False)` to catch accidental provider calls. With a [default provider key](/start/install#default-models) set, you can inspect the planned work without sending data. For example, this test verifies that a category stays out of the generation step.
 
-```python Inspect the planned generation and classification steps
+```python inline
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -19,8 +19,7 @@ class Ticket(BaseModel):
     subject: str
     team: Literal["billing", "support"] = Field(description="Who owns it?")
 
-model = "openai:gpt-6.1-terra"
-ai = AI(models=[model])
+ai = AI()
 steps = ai.plan(Ticket, casting=True)
 assert [step["operation"] for step in steps] == ["generate", "classify"]
 ```
@@ -33,7 +32,7 @@ For a predictable response, supply a [custom adapter](/providers/custom) in your
 
 Put Pydantic AI’s request guard in a pytest fixture. It also covers code that creates its own client inside the test process.
 
-```python Block provider requests in tests {6}
+```python inline {6}
 import pytest
 from pydantic_ai import models
 

@@ -1,18 +1,16 @@
 ---
 title: "Parse"
-description: "Read a PDF into ordered pages and text you can use in another operation."
 icon: "file-lines"
 ---
 
 import { Parse } from "/snippets/media.mdx"
-
-An invoice arrives as a scanned PDF. Before you can search it or pull out the total, you need the words on the page. `ai.parse` reads the file and gives you **both the individual pages and a single text source**.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Parse />
 
-Pass the PDF bytes directly. Configure [Mistral OCR](/providers/specialists#mistral) and save an invoice you can share with the provider as `invoice.pdf`.
+Use `ai.parse` to turn a PDF into a searchable document. You get the text of each page in order, along with the full text. For this example, choose an `invoice.pdf` you can share with Mistral.
 
-```python Extract text from a PDF {8}
+```python inline {8}
 from pathlib import Path
 from dagster_ai import AI
 
@@ -21,13 +19,13 @@ ai = AI(models=models)
 pdf = Path("invoice.pdf").read_bytes()
 
 document = ai.parse(pdf)
-
-print(document.pages[0].markdown)
+print(document.pages[0].markdown)  # Payment terms: Net 30.
 ```
 
-```text Output
-Payment terms: Net 30.
-```
+<OperationCard
+  signature="ai.parse(pdf: bytes) → Document"
+  model="Mistral OCR"
+/>
 
 ## How it works
 
@@ -41,7 +39,7 @@ Use [`ai.parse.map(pdfs)`](/modeling/collections) to read several files. You get
 
 Use [Mistral OCR](/providers/specialists#mistral) with `MISTRAL_API_KEY` on the worker. Pin `mistral:mistral-ocr-4-1` for repeatable processing or use `mistral:mistral-ocr-latest` to follow the provider's latest version. A language model that accepts text alone needs the parsed text first.
 
-```python Configure an OCR model {5}
+```python inline {5}
 from dagster_ai import AI
 
 ocr = "mistral:mistral-ocr-4-1"
@@ -54,11 +52,11 @@ The adapter sends the file to the provider. The [request limit](/operations/cost
 
 ## Use the text
 
-To quote the exact wording in a PDF, parse it once and pass the resulting `Source` to [`locate`](/functions/locate). Verify each match against the source before you display it. Keep the parsed result if several steps need to read the same document.
+To quote the exact wording in a PDF, parse it once and pass the resulting `Document` to [`locate`](/functions/locate). Verify each match against the source before you display it. Keep the parsed result if several steps need to read the same document.
 
 For example, one step can locate payment terms on an invoice while others [read the total](/functions/cast) or [extract each line item](/modeling/fields).
 
-```python Cite the parsed text {7}
+```python inline {7,9}
 from pathlib import Path
 from dagster_ai import AI
 
@@ -67,11 +65,22 @@ ai = AI(models=models)
 
 document = ai.parse(Path("invoice.pdf").read_bytes())
 
-terms = ai.locate(document.source, "Net 30")
+terms = ai.locate(document, "Net 30")
 
 print(terms[0].quote, terms[0].verify(document.source))
 ```
 
 ```text Output
 Net 30 True
+```
+
+The same two operations can be separate [Dagster assets](/dagster/assets#the-asset-shortcut). Both read the configured `ai` resource at materialization. You can change what you look for and run just the second asset against the saved document.
+
+```python inline {5,6}
+import dagster as dg
+from dagster_ai import AI
+
+pdf = dg.AssetKey("invoice_pdf")
+document = AI.asset.parse(pdf, name="invoice")
+terms = AI.asset.locate(document, "Payment terms", name="terms")
 ```

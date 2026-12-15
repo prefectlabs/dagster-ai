@@ -1,34 +1,32 @@
 ---
 title: "Cast"
-description: "Convert each input into one value of a Python type."
 icon: "right-to-bracket"
 ---
 
 import { Cast } from "/snippets/records.mdx"
-
-Use `ai.cast` to turn each input into **one value of a Python type**. For example, converting amounts written in words to numbers lets you add them to the same column as amounts written in digits.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Cast />
 
-Pass the type you want back. Add `instructions` to specify a unit or a formatting rule.
+Use `ai.cast` to convert an input to one value of a Python type you choose. For example, turn an amount written in words into a number you can add to a total.
 
-```python Parse a dollar amount {5}
+```python inline {5}
 from dagster_ai import AI
 
 ai = AI()
 
 amount = ai.cast("three hundred dollars", float)
-
-print(amount)
+print(amount)  # 300.0
 ```
 
-```text Output
-300.0
-```
+<OperationCard
+  signature="ai.cast(inputs: str | Source | Document, target: type[T]) → T"
+  model="General-purpose LLM"
+/>
 
 ## How it works
 
-A single input produces one value, which can itself be a list or a record. Dagster AI uses the target type to plan the questions the model needs to answer, then validates the result. Use [`ai.cast.map`](/modeling/collections) to get one value per input.
+A single input produces one value, which can itself be a list or a record. Dagster AI uses the target type to plan the questions the model needs to answer, then validates the result. Set `instructions` to specify a unit or formatting rule. Use [`ai.cast.map`](/modeling/collections) to get one value per input.
 
 For the total of an invoice, cast the document to a number. For every line item, [extract](/modeling/fields) a record per match. For a predicted amount with an interval, use [estimate](/functions/estimate).
 
@@ -42,7 +40,7 @@ A Boolean, enum or fixed set of choices goes to a [decision model](/providers/ge
 
 A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Use `ai.cast.map` for a batch of strings. It adds an outer list so each input keeps its own result.
 
-```python Cast a collection of lists {6}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -59,7 +57,7 @@ print(ai.cast.map(responses, list[int]))
 
 Pass a dataclass or Pydantic model to convert each input into a record. Dagster AI validates each field against the type you declared. For instance, you can expand a city abbreviation into separate city and state fields.
 
-```python Cast a structured location {11}
+```python inline {11}
 from dataclasses import dataclass
 from dagster_ai import AI
 
@@ -79,7 +77,7 @@ Location(city='New York', state='New York')
 
 The default target is `str`. For a string result, supply `instructions` describing the transformation. You can use the same input to get a formatted string.
 
-```python Normalize a city name {5}
+```python inline {5}
 from dagster_ai import AI
 
 ai = AI()
@@ -98,7 +96,7 @@ For a type with a fixed set of answers, Dagster AI uses a decision model. A stri
 
 For `bool`, the default question is whether the input is affirmative. Pass your own question as `instructions` or choose `bool | None` to preserve uncertain answers.
 
-```python Cast responses to decisions {5}
+```python inline {5}
 from dagster_ai import AI
 
 ai = AI()

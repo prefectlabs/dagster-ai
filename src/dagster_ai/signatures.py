@@ -4,22 +4,24 @@ Fixed input and result types are inferred by @operation(). Both entry points
 share these types and the same runtime descriptor.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Literal, Protocol, TypeVar, overload
 
 from typing_extensions import TypeForm
 
 from .decisions import Evidence
 from .inputs import DecisionInput
+from .ranking import Ranked
 from .redaction import Text
 from .retrieval import Passage
-from .specialists import Box, Estimate, Image, Mask, Ranked, Track
+from .specialists import Box, Estimate, Image, Mask, Track
+from .specialists import Document as ParsedDocument
 from .types import Citation, Decision, Source
 
 K = TypeVar("K")
 V = TypeVar("V")
 Input = str | Source
-Document = Input | Sequence[Input]
+Document = Input | ParsedDocument | Sequence[Input | ParsedDocument]
 ErrorMode = Literal["raise", "record"]
 Choices = Sequence[V] | type[V]
 RaiseOnly = Literal["raise"]
@@ -535,7 +537,7 @@ class Score(Protocol):
     ) -> list[Decision[float]]: ...
 
 
-Candidate = TypeVar("Candidate", str, Passage)
+Candidate = TypeVar("Candidate")
 
 
 class Locate(Protocol):
@@ -557,40 +559,84 @@ class Locate(Protocol):
     def map(self, inputs: Iterable[Document], description: str, **kw) -> list[list[Citation]]: ...
 
 
-class Rerank(Protocol):
+class Rank(Protocol):
     @overload
     def __call__(
-        self, inputs: Iterable[Candidate], *, query: str, details: Literal[False] = ..., **kw
+        self,
+        inputs: Iterable[Candidate],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[False] = ...,
+        **kw,
     ) -> list[Candidate]: ...
     @overload
     def __call__(
-        self, inputs: Iterable[Candidate], *, query: str, details: Literal[True], **kw
+        self,
+        inputs: Iterable[Candidate],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[True],
+        **kw,
     ) -> list[Ranked[Candidate]]: ...
     @overload
     def map(
         self,
         inputs: Mapping[K, Iterable[Candidate]],
         *,
-        query: str,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
         details: Literal[False] = ...,
         **kw,
     ) -> dict[K, list[Candidate]]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Iterable[Candidate]], *, query: str, details: Literal[True], **kw
+        self,
+        inputs: Mapping[K, Iterable[Candidate]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[True],
+        **kw,
     ) -> dict[K, list[Ranked[Candidate]]]: ...
     @overload
     def map(
         self,
         inputs: Iterable[Iterable[Candidate]],
         *,
-        query: str,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
         details: Literal[False] = ...,
         **kw,
     ) -> list[list[Candidate]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Iterable[Candidate]], *, query: str, details: Literal[True], **kw
+        self,
+        inputs: Iterable[Iterable[Candidate]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[True],
+        **kw,
     ) -> list[list[Ranked[Candidate]]]: ...
 
 

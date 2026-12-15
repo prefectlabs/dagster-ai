@@ -14,7 +14,7 @@ A **source** pairs the text you give an operation with an ID and a version. A **
 
 Add a `Citation` field to keep the quote on each record. The model supplies the words and Dagster AI checks that they appear exactly once in the source. Call `verify` to check a saved citation against a copy of the transcript.
 
-```python Keep evidence on extracted commitments {8,16,19}
+```python inline {8,16,19}
 from pydantic import BaseModel
 from dagster_ai import AI, Citation, Source
 
@@ -57,7 +57,7 @@ What if your result is just a number? `extract` still verifies a quote for each 
 
 For example, the two receipts below produce just one amount. Use `ai.manifest(float)` on the same client to see which receipt it came from and confirm that the other receipt was processed. Each entry has one group of citations per match, in result order.
 
-```python Read sources from an extraction manifest {8,9}
+```python inline {8,9}
 from dagster_ai import AI, Source
 
 ai = AI()
@@ -93,7 +93,7 @@ Use `start` and `end` to highlight the quote. They work like a Python slice, wit
 
 <Citation />
 
-```python Verify an exact quote against its source {4,6}
+```python inline {4,6}
 from dagster_ai import Source
 
 note = Source(id="note", version="2", text="See you on Friday.")

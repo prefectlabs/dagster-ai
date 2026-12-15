@@ -23,7 +23,7 @@ Here `tickets` contains cleaned questions. Both Components keep the original ID 
 
 Save each Component in its own `defs.yaml`. The example definitions live under `example/src/customer_intelligence/ai_defs/`.
 
-```yaml Label
+```yaml Label component
 type: dagster_ai.LabelComponent
 attributes:
   asset_key: ticket_topics
@@ -36,7 +36,7 @@ attributes:
   output_column: topics
 ```
 
-```yaml Embed
+```yaml Embed component
 type: dagster_ai.EmbedComponent
 attributes:
   asset_key: searchable_tickets
@@ -49,7 +49,7 @@ attributes:
 
 The example project includes the YAML, an inbox with two synthetic questions, and an AI resource. Set `OPENAI_API_KEY` for the embedding and labeling steps. Its Dagster instance lives in `example/.state-catalog/home`. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
 
-```bash Run the catalog search
+```bash inline
 uv sync --locked --all-packages --no-editable
 source example/catalog.sh
 uv run --no-editable python -m customer_intelligence.catalog \
@@ -67,7 +67,7 @@ The `[EMAIL]` placeholder comes from Redact. Only the cleaned question reaches t
 
 To inspect a rerun, materialize the embedding asset again and refresh the index.
 
-```bash Search a range of stored revisions
+```bash inline
 uv run --no-editable python -m customer_intelligence.catalog \
   --asset searchable_tickets --asset search_index
 uv run --no-editable dagster dev \
@@ -82,7 +82,7 @@ Edit `label/defs.yaml` under the example’s `ai_defs` directory. A change to th
 
 Add `history` to `labels` and rerun these two assets from the repository root.
 
-```bash Search with different filters
+```bash inline
 source example/catalog.sh
 uv run --no-editable python -m customer_intelligence.catalog \
   --asset ticket_topics --asset search_index
@@ -106,7 +106,7 @@ In a project with the Dagster+ Component editor enabled, choose **Embed**. In th
 
 Open source Dagster reads the same settings from `defs.yaml`. With the [package installed](/start/install), the following command creates the file inside a Dagster project.
 
-```bash Scaffold the embedding component
+```bash inline
 dg scaffold defs dagster_ai.EmbedComponent \
   searchable_tickets
 ```
@@ -119,7 +119,7 @@ Saving the configuration defines the asset. Select **Materialize** to compute th
 
 A Component can also run in memory. This test builds the Embed asset from its Python class and checks the original ID alongside the new vector.
 
-```python Test the embedding schema {8,17}
+```python inline {8,17}
 import dagster as dg
 from dagster_ai import AI, EmbedComponent
 

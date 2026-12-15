@@ -290,12 +290,14 @@ class _Track(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
-class _Rerank(_Mapped, Protocol):
+class _Rank(_Mapped, Protocol):
     def __call__(
         self,
         inputs: Upstream,
         *,
-        query: str,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable | None = ...,
         name: str,
         k: int | None = ...,
         details: bool = ...,
@@ -324,7 +326,7 @@ class AssetFactories:
     locate: _Locate
     segment: _Segment
     track: _Track
-    rerank: _Rerank
+    rank: _Rank
 
     def __init__(self, client):
         for name, operation in vars(client).items():

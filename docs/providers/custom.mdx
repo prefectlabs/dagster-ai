@@ -12,7 +12,7 @@ Declare the operations your adapter supports in `capabilities`. Implement `invok
 
 Register the adapter by name in `AI.adapters()`. That name becomes a model ID you can use as the client default or for [one field](/modeling/routing). This example uses a keyword rule for classification.
 
-```python Register a custom classifier {6,13}
+```python inline {6,13}
 from dagster_ai import AI, DecisionAdapter, Reply
 
 class TeamRouter(DecisionAdapter):
@@ -66,7 +66,7 @@ Subclass `Adapter` and declare the capabilities you implement. The client checks
 | `fields` | `text` | One record in a list matching the cast schema |
 | `locate` | `text` | A list of matches with `start`, exclusive `end` and exact `text` |
 | `box` | `image` | Normalized `left`, `top`, `right` and `bottom` edges |
-| `rerank` | `documents`, `k` | The top `k` distinct candidates in order, each with `index` and `score` |
+| `rank` | `documents`, `k` | The top `k` distinct candidates in order, each with `index` and an optional numeric `score` |
 | `parse` | `pdf` | Ordered pages with `index`, `markdown` and optional `blocks` |
 | `estimate` | `text`, `bounds` | A record with `p10`, `median` and `p90` |
 | `forecast` | `history`, `horizon` | One finite number per future period |
@@ -76,6 +76,15 @@ Subclass `Adapter` and declare the capabilities you implement. The client checks
 Image, PDF and frame data arrive as base64 strings. Return JSON-compatible values. The client validates replies before caching them.
 
 Keep capability checks inexpensive. A `fields` adapter can implement `schema_error(schema)` and return a reason when the requested schema is unsupported, or `None` when it fits. Use `check()` for required packages or credentials. It runs on cache misses before dispatch, so a missing dependency can raise `ConfigurationError` with the installation command for the selected adapter.
+
+## Batching requests
+
+By default, the client calls `invoke` once per distinct uncached input. If your model accepts several inputs at once, implement two optional methods.
+
+1. Return a string from `batch_key(request, identity)` for inputs that can share a request. Return `None` to keep a request separate. The client already separates different models and operations.
+2. In `combine(requests)`, return one `Request` for the group. Your `invoke` method should return a single `Reply` with one value per request in order and usage for the whole call. A group of one uses the original request.
+
+For example, TimesFM groups histories by horizon. TypeSafe Jev groups questions only when they can use the exact same evidence. Never combine evidence across different access scopes. Each member keeps its own validation and cache entry. Requests with fallback models run individually.
 
 ## Model revisions
 

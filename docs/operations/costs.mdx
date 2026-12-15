@@ -8,7 +8,7 @@ One model request can answer several questions, and a cached answer can save you
 
 `max_requests` limits calls to model adapters across the life of one client. A [label](/functions/label) request can evaluate multiple labels at once. Repeating the same operation on the same client can reuse that response even after the request allowance runs out.
 
-```python Limit requests and inspect usage {8,10}
+```python inline {8,10}
 from dagster_ai import AI
 
 ai = AI(max_requests=1)

@@ -106,11 +106,11 @@ Every operation works in a notebook or Python asset. The [Component catalog](COM
 | Family | Operations |
 | --- | --- |
 | Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx) |
-| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`summarize`](docs/functions/summarize.mdx), [`redact`](docs/functions/redact.mdx) |
+| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`summarize`](docs/functions/summarize.mdx), [`rank`](docs/functions/rank.mdx), [`redact`](docs/functions/redact.mdx) |
 | Prompts and generation | [`prompt`](docs/functions/prompt.mdx), [`generate`](docs/functions/generate.mdx) |
-| Search | [`embed`](docs/modeling/embeddings.mdx), [`rerank`](docs/functions/rerank.mdx) |
-| Predictions | [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx) |
-| Documents and media | [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |
+| Specialized operations | [`embed`](docs/modeling/embeddings.mdx), [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |
+
+Import common operations directly, as in `from dagster_ai import classify, extract, rank`. The full set lives in `dagster_ai.ops`. For example, `from dagster_ai.ops import estimate` gives you the operation that predicts percentiles with Cloudflare Clairic. Each specialized operation needs a compatible model. `AI()` selects an embedding model automatically with `OPENAI_API_KEY`. Configure the other specialized models explicitly. They use the same methods on clients and asset factories (`ai.estimate`, `AI.asset.estimate`), and the same `.map()` semantics.
 
 A change in instructions or model can often use the same operation. Use `cast` for one predicted price and `estimate` when your next step needs a median and the 10th and 90th percentiles. The [document search recipe](docs/functions/retrieval.mdx) shows how to combine `embed` with the local Python helpers `chunk`, `retrieve` and `pack`.
 

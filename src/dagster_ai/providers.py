@@ -119,6 +119,11 @@ async def _decide(model: DecisionModel, request: Request) -> Reply:
                 instructions=request.question, criteria={k: k for k in request.options}
             )
         }
+    elif request.operation == "decide" and request.options:
+        questions = {
+            f"q{i}": NoulQuestion(instructions=question)
+            for i, question in enumerate(request.options)
+        }
     elif request.operation == "decide":
         questions = {"q": NoulQuestion(instructions=request.question)}
     else:
@@ -147,6 +152,14 @@ async def _decide(model: DecisionModel, request: Request) -> Reply:
                 raise InvalidResponse("expected label membership")
             values[option] = answer.noul
         return reply(value=values)
+    if request.operation == "decide" and request.options:
+        results = []
+        for key in questions:
+            answer = answers[key]
+            if not isinstance(answer, NoulAnswer):
+                raise InvalidResponse("expected one yes/no answer per question")
+            results.append(answer.noul)
+        return reply(value=results)
     answer = answers["q"]
     if isinstance(answer, ScoreAnswer):
         return reply(

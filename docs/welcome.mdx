@@ -11,7 +11,7 @@ Some transformations are easier to describe than to write rules for. Dagster AI 
 
 [Install Dagster AI](/start/install) to run this example.
 
-```python Classify and extract from support text {5,8}
+```python inline {5,8}
 from dagster_ai import AI
 
 ai = AI()
@@ -48,7 +48,7 @@ Use any AI operation inside a [Dagster asset](/dagster/assets#use-ai-in-an-asset
 
 You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut). Here, `AI.asset.extract` defines the `emails` asset and connects it to `message`. Dagster runs the extraction when you materialize `emails`.
 
-```python Define an extraction pipeline in Dagster {8,9,10,11,12}
+```python inline {8,9,10,11,12}
 import dagster as dg
 from dagster_ai import AI
 

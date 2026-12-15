@@ -1,0 +1,23 @@
+export const OperationCard = ({ signature, alternate, model }) => (
+  <div className="operation-card">
+    <dl>
+      <dt>Signature</dt>
+      <dd>
+        {[signature, alternate].filter(Boolean).map((line) => {
+          const [call, result] = line.split(" → ");
+          const [method, args] = call.split("(");
+          const parameters = args.split(/(?<!\*), (?=\w+[:=]|\*,)/);
+          return (
+            <samp key={line}>
+              <b>{method}</b>({parameters.map((param, i) => (
+                <span key={param}>{i > 0 && ", "}<span>{param}</span></span>
+              ))} <b>→ {result}</b>
+            </samp>
+          );
+        })}
+      </dd>
+      <dt>Model</dt>
+      <dd><a href="#configuration-and-compatible-models">{model}</a></dd>
+    </dl>
+  </div>
+);

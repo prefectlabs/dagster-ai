@@ -1,18 +1,16 @@
 ---
 title: "Estimate"
-description: "Predict a quantity and show how far the answer might vary."
 icon: "chart-column"
 ---
 
 import { Estimate } from "/snippets/predictions.mdx"
-
-An invoice says “Net 30.” That tells you when payment is due. **When will the customer actually pay?** If you're planning cash flow, a typical payment time and a range of plausible delays are more useful than one guess.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Estimate />
 
-Give `ai.estimate` the evidence, a question that specifies the units, and the limits of the quantity. Set up [Cloudflare](/providers/specialists#cloudflare) to run this example.
+Use `ai.estimate` to predict a quantity, such as how many days a customer will take to pay an invoice. You get a median and a range of likely values.
 
-```python Estimate when an invoice will be paid {7}
+```python inline {7}
 from dagster_ai import AI
 
 models = ["cloudflare:@cf/cloudflare/clairic"]
@@ -20,13 +18,13 @@ ai = AI(models=models)
 invoice = "Net 30. This customer usually pays close to the due date."
 
 days = ai.estimate(invoice, "Days until payment", bounds=(0, 120))
-
-print(days.p10, days.median, days.p90)
+print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 ```
 
-```text Output
-21.0 30.0 38.0
-```
+<OperationCard
+  signature="ai.estimate(inputs: str, question: str, *, bounds: tuple[float, float]) → Estimate"
+  model="Cloudflare Clairic"
+/>
 
 ## How it works
 
@@ -36,9 +34,9 @@ You supplied `bounds=(0, 120)` to define the allowed range in days. The model su
 
 ## Configuration and compatible models
 
-The built-in integration is [Cloudflare Clairic](/providers/specialists#cloudflare). Its numerical estimation request returns the percentiles directly. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic only for `estimate`.
+The only built-in integration is [Cloudflare Clairic](/providers/specialists#cloudflare). Its numerical estimation request returns the percentiles directly. Without Clairic or a compatible adapter, `estimate` raises `ConfigurationError`. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic only for `estimate`.
 
-```python Configure Clairic for estimates {5}
+```python inline {5}
 from dagster_ai import AI
 
 clairic = "cloudflare:@cf/cloudflare/clairic"
@@ -48,6 +46,23 @@ ai = AI(
 ```
 
 You can also put Clairic in [`models`](/operations/configuration#selecting-models) or register an [adapter](/providers/custom#specialized-operations) that supplies all three percentiles. If all you need is a single predicted value, [cast](/functions/cast) can ask a language model for a number.
+
+For a standalone call, import `estimate` from `dagster_ai.ops`. Pass the same model and access settings you would use on a client.
+
+```python inline {5}
+from dagster_ai.ops import estimate
+
+clairic = "cloudflare:@cf/cloudflare/clairic"
+
+days = estimate(
+    "Net 30. This customer usually pays close to the due date.",
+    "Days until payment",
+    bounds=(0, 120),
+    model=clairic,
+    allow_external=True,
+    allowed_models=[clairic],
+)
+```
 
 ## Check the interval
 

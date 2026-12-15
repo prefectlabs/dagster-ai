@@ -1,18 +1,16 @@
 ---
 title: "Segment"
-description: "Mark the pixels of each matching object in an image."
 icon: "draw-polygon"
 ---
 
 import { Segment } from "/snippets/media.mdx"
-
-A rectangular crop of a parcel includes some of the conveyor belt behind it. If you want to remove the background or measure how much of the image the parcel occupies, you need its outline. `ai.segment` returns **one pixel mask per matching object**.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Segment />
 
-Wrap the encoded image bytes in `Image` and describe the objects you want. Pass the [configured SAM 3 client](#configuration-and-compatible-models) and a photo path to this function. It prints the width, height and number of foreground pixels for each parcel.
+Use `ai.segment` to find the pixels that belong to each matching object in a photo. You get one mask per object, so you can separate each parcel from the conveyor belt behind it.
 
-```python Segment a frame {7}
+```python inline {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -29,7 +27,14 @@ def parcel_masks(ai: AI, path: Path):
 1280 720 48620
 ```
 
+<OperationCard
+  signature="ai.segment(image: Image, description: str) → list[Mask]"
+  model="SAM 3"
+/>
+
 ## How it works
+
+Call `parcel_masks` with a configured client and a photo path to print the width, height and number of foreground pixels for each parcel.
 
 Each `Mask` has the dimensions of the image and a compact list of foreground pixels. Number the pixels from zero, reading left to right and then down the rows. Each pair in `runs` includes the first position and stops just before the second. For example, `[0, 1]` marks only the left pixel.
 
@@ -43,7 +48,7 @@ Use the [local SAM 3 integration](/providers/specialists#local-models). The same
 
 Register the loaded pair once per client. The function below takes your existing objects and returns a client ready for `ai.segment(photo, "parcel")`. The name `warehouse` belongs to your project.
 
-```python Configure a segmentation model {6,8}
+```python inline {6,8}
 from dagster_ai import AI, Sam3
 
 def vision_client(model, processor):

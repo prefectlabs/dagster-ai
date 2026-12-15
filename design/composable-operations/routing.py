@@ -1,8 +1,9 @@
-"""Run against the installed package to see ordered selection and overrides with OpenAI and Anthropic credentials."""
+"""Verify routing with two classifiers and an OpenAI embedding model."""
+
+from os import environ
 
 from dagster_ai import AI
 
-first, second = "openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"
 labels = ["billing", "other"]
 
 
@@ -11,6 +12,7 @@ def selected(ai: AI, **kwargs) -> str:
 
 
 if __name__ == "__main__":
+    first, second = environ["CLASSIFIER_MODEL"], environ["FALLBACK_MODEL"]
     ai = AI(models=["openai:text-embedding-3-large", first, second])
     assert ai.embed("billing").model == "openai:text-embedding-3-large"
     assert selected(ai) == first

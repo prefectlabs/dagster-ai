@@ -11,16 +11,17 @@ from typing import ClassVar, Literal, TypeVar, get_args, get_origin
 import dagster as dg
 from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_validator
 
-from . import signatures, specialists
+from . import ranking, signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
+from .backends import NATIVE_CAPABILITIES, guidance
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
 from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
-from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, SPECIALISTS, choose, supports
+from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, choose, supports
 from .runtime import Runtime
 from .specialists import Document, Estimate, Image, Mask, Track
 from .telemetry import record_redactions
@@ -264,17 +265,14 @@ class AI(dg.ConfigurableResource):
             from .backends import native
 
             adapter = native(name, operation)
-            if adapter is None and operation not in SPECIALISTS:
+            if adapter is None and operation not in NATIVE_CAPABILITIES:
                 from .providers import resolve
 
                 adapter = resolve(name, role, field)
         if adapter is None or not supports(adapter, operation):
-            required = {"locate": "locate exact text spans", "box": "locate an image box"}.get(
-                operation, operation
-            )
+            hint = guidance(operation) or "Choose a compatible model=."
             raise ConfigurationError(
-                f"{field}: missing {required} capability on {name or 'unconfigured model'}. "
-                "Choose a compatible model=."
+                f"{field}: missing {operation} capability on {name or 'unconfigured model'}. {hint}"
             )
         if not adapter.revision or (
             adapter.estimated_cost is not None
@@ -357,8 +355,9 @@ class AI(dg.ConfigurableResource):
         return entries
 
     def _sources(self, inputs, *, strict=False):
-        one = isinstance(inputs, (Source, str))
+        one = isinstance(inputs, (Source, str, Document))
         rows = [inputs] if one else bounded(collection(inputs), self.max_rows)
+        rows = [s.source if isinstance(s, Document) else s for s in rows]
         if strict and not one and any(not isinstance(s, Source) for s in rows):
             raise ConfigurationError("collections require versioned sources")
         sources = [
@@ -816,7 +815,9 @@ class AI(dg.ConfigurableResource):
 
     @operation(signatures.Locate)
     def locate(self, inputs, description, *, model=None):
-        """Locate exact text spans in a document or a bounding box in an image."""
+        """Locate text spans with Perplexity Decider 1.3 or an image box with TypeSafe Jev
+        1.14.0. Configure a model for the input type.
+        """
         if all(isinstance(item, Image) for item in inputs):
             return self.runtime.run(
                 specialists.box(self, image, description, model) for image in inputs
@@ -832,16 +833,26 @@ class AI(dg.ConfigurableResource):
             [citation for spans in islice(groups, size) for citation in spans] for size in sizes
         ]
 
-    @operation(signatures.Rerank, many=True)
-    def rerank(self, inputs, *, query, k=None, details=False, model=None):
-        """Sort each candidate set by relevance to the query."""
-        return specialists.rerank(self, inputs, query, k, details, model)
+    @operation(signatures.Rank, many=True)
+    def rank(
+        self, inputs, *, instructions=None, query=None, key=None, k=None, details=False, model=None
+    ):
+        """Order the original items by instructions or relevance to a query.
+
+        A language model orders the list, a scoring model such as Jev rates
+        each item, and Cohere Rerank compares documents to the query. Use key
+        to select the text each model sees. details=True includes the original
+        index and the score when the model supplies one.
+        """
+        return ranking.rank(self, inputs, instructions, query, key, k, details, model)
 
     @operation(signatures.EstimateQuantity)
     def estimate(
         self, inputs: list[signatures.Document], question: str, *, bounds, model=None
     ) -> list[Estimate]:
-        """Predict the 10th, 50th and 90th percentiles of a bounded quantity."""
+        """Predict p10, median and p90 within bounds. Requires Cloudflare Clairic
+        (cloudflare:@cf/cloudflare/clairic) or a registered quantile adapter.
+        """
         sources = self._sources([self._document(item) for item in inputs])
         return self.runtime.run(
             specialists.estimate(self, source, question, bounds, model) for source in sources
@@ -851,21 +862,27 @@ class AI(dg.ConfigurableResource):
     def forecast(
         self, history: list[Iterable[float]], *, horizon: int, model: str | None = None
     ) -> list[list[float]]:
-        """Predict the next horizon values of an evenly spaced series."""
+        """Predict one value per period. Register SeasonalNaive or a loaded TimesFM engine in
+        AI.adapters().
+        """
         return self.runtime.run(
             specialists.forecast(self, series, horizon, model) for series in history
         )
 
     @operation()
     def parse(self, pdf: list[bytes], *, model: str | None = None) -> list[Document]:
-        """Read a PDF into ordered pages and a versioned text source."""
+        """Read PDF bytes into ordered pages and a versioned source. Requires Mistral OCR
+        (mistral:mistral-ocr-4-1) or a PDF adapter.
+        """
         return self.runtime.run(specialists.parse(self, data, model) for data in pdf)
 
     @operation(signatures.Segment, many=True)
     def segment(
         self, image: list[Image], description: str, *, model: str | None = None
     ) -> list[list[Mask]]:
-        """Find the foreground pixels of each matching object."""
+        """Return pixel masks. Requires a registered Sam3 model and processor or a segmentation
+        adapter.
+        """
         return self.runtime.run(
             specialists.vision(self, item, description, model, track=False) for item in image
         )
@@ -874,7 +891,9 @@ class AI(dg.ConfigurableResource):
     def track(
         self, frames: list[Iterable[Image]], description: str, *, model: str | None = None
     ) -> list[list[Track]]:
-        """Follow matching objects through a sequence of frames."""
+        """Follow objects across frames. Requires a registered Sam3 model and processor or a
+        tracking adapter.
+        """
         return self.runtime.run(
             specialists.vision(self, video, description, model, track=True) for video in frames
         )
@@ -1009,6 +1028,8 @@ class AI(dg.ConfigurableResource):
         return self._structured(plan, inputs, many=True)
 
     def _document(self, value):
+        if isinstance(value, Document):
+            return value.source
         if isinstance(value, (str, Source)):
             return value
         if not isinstance(value, (list, tuple)):

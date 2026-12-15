@@ -2,12 +2,12 @@
 
 import base64
 import io
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Lock
 from typing import Any
 
 from ..adapters import Adapter
-from ..types import ConfigurationError, InvalidResponse, Reply
+from ..types import ConfigurationError, InvalidResponse, Reply, Request
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -44,15 +44,32 @@ class TimesFM(Adapter):
         except ImportError:
             raise ConfigurationError("TimesFM requires numpy on the worker") from None
 
+    def batch_key(self, request: Request, identity: list) -> str:
+        return str(request.state["horizon"])
+
+    def combine(self, requests: list[Request]) -> Request:
+        return replace(
+            requests[0],
+            state={
+                "histories": [r.state["history"] for r in requests],
+                "horizon": requests[0].state["horizon"],
+            },
+        )
+
     def invoke(self, request):
         import numpy as np
 
-        series = np.asarray(request.state["history"], dtype=np.float32)
+        batch = "histories" in request.state
+        histories = request.state["histories"] if batch else [request.state["history"]]
+        series = [np.asarray(history, dtype=np.float32) for history in histories]
         with self._lock:
-            (out,) = self.engine.predict_batch(
-                [series], horizon=request.state["horizon"], return_quantiles=False
+            predictions = self.engine.predict_batch(
+                series, horizon=request.state["horizon"], return_quantiles=False
             )
-            return Reply(key=request.key, value=out.forecast.tolist(), tokens=0)
+            values = [out.forecast.tolist() for out in predictions]
+        if len(values) != len(series):
+            raise InvalidResponse("expected one forecast per history")
+        return Reply(key=request.key, value=values if batch else values[0], tokens=0)
 
 
 @dataclass(frozen=True, kw_only=True)

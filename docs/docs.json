@@ -61,7 +61,9 @@
               "functions/cast",
               "modeling/fields",
               "functions/summarize",
-              "functions/redact"
+              "functions/rank",
+              "functions/redact",
+              "modeling/sources"
             ],
             "icon": "shuffle"
           },
@@ -74,31 +76,17 @@
             "icon": "wand-magic-sparkles"
           },
           {
-            "group": "Search",
+            "group": "Specialized operations",
             "pages": [
               "modeling/embeddings",
-              "functions/rerank"
-            ],
-            "icon": "magnifying-glass"
-          },
-          {
-            "group": "Predictions",
-            "pages": [
-              "functions/estimate",
-              "functions/forecast"
-            ],
-            "icon": "chart-line"
-          },
-          {
-            "group": "Documents and media",
-            "pages": [
               "functions/parse",
               "functions/locate",
+              "functions/estimate",
+              "functions/forecast",
               "functions/segment",
-              "functions/track",
-              "modeling/sources"
+              "functions/track"
             ],
-            "icon": "photo-film"
+            "icon": "puzzle-piece"
           }
         ]
       },
@@ -191,6 +179,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/functions/rerank",
+      "destination": "/functions/rank"
+    },
     {
       "source": "/reference/client",
       "destination": "/functions/overview"
