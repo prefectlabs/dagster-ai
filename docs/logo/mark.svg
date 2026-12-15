@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 83">
+  <defs>
+    <linearGradient id="face" x1=".33" y1=".05" x2=".61" y2="1">
+      <stop stop-color="#2084ab"/><stop offset=".25" stop-color="#47b6e3"/><stop offset=".42" stop-color="#8adeff"/>
+      <stop offset=".60" stop-color="#facd96"/><stop offset=".74" stop-color="#feb255"/><stop offset="1" stop-color="#ff4bbd"/>
+    </linearGradient>
+    <path id="tile" d="M11 22 43 5Q52 0 61 5L93 22Q103 28 93 34L61 51Q52 56 43 51L11 34Q1 28 11 22Z"/>
+    <path id="star" d="M0 -17C2 -6 5 -2 17 0C5 2 2 6 0 17C-2 6 -5 2 -17 0C-5 -2 -2 -6 0 -17Z"/>
+  </defs>
+  <g stroke-width="3" stroke="#9586ed">
+    <use href="#tile" y="24" fill="#ebe8ff"/>
+    <use href="#tile" y="13" fill="#fff"/>
+    <use href="#tile" y="4" fill="#5146bc" stroke="#5146bc"/>
+    <use href="#tile" fill="url(#face)" stroke="url(#face)"/>
+  </g>
+  <g fill="white"><use href="#star" x="50" y="28"/><use href="#star" transform="translate(66 18) scale(.4)"/></g>
+</svg>

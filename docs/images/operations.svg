@@ -5,7 +5,6 @@
     svg {
       --ink: #313750;
       --paper: #fff;
-      --dots: #c8cce3;
       --shadow: #e5e4fc;
       --pink: #ec4f8e;
       color: var(--ink);
@@ -15,7 +14,7 @@
     .label { color: #ae2664; --tint: #ffe9f3; }
     .embed { color: #03756a; --tint: #d6f7ef; }
     @media (prefers-color-scheme: dark) {
-      svg { --ink: #f1f2ff; --paper: #27283b; --dots: #525877; --shadow: #444271; --pink: #ff87b9; }
+      svg { --ink: #f1f2ff; --paper: #27283b; --shadow: #444271; --pink: #ff87b9; }
       .classify { color: #b6afff; --tint: #393560; }
       .label { color: #ff9dc9; --tint: #50263e; }
       .embed { color: #75e3d1; --tint: #14403f; }
@@ -26,18 +25,8 @@
     .tag { fill: var(--tint); stroke: currentColor; stroke-width: 1.5; }
   </style>
   <defs>
-    <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
-      <circle cx="6" cy="6" r=".9" fill="var(--dots)"/>
-    </pattern>
-    <radialGradient id="fade">
-      <stop offset="0" stop-color="white"/>
-      <stop offset=".72" stop-color="white" stop-opacity=".76"/>
-      <stop offset="1" stop-color="white" stop-opacity="0"/>
-    </radialGradient>
-    <mask id="edge"><rect width="560" height="202" fill="url(#fade)"/></mask>
     <path id="message" d="M0 16 Q0 0 16 0 H146 Q162 0 162 16 V38 Q162 54 146 54 H47 L26 70 V54 H16 Q0 54 0 38 Z"/>
   </defs>
-  <rect width="560" height="202" fill="url(#dots)" mask="url(#edge)"/>
   <g class="classify">
     <path class="wire" d="M177 101 C214 101 186 36 221 36 H226 M320 36 H351 m-6 -6 6 6 -6 6"/>
     <text class="op" x="273" y="42">classify</text>

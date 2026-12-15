@@ -9,7 +9,6 @@
       --outline: #bbc1d7;
       --rule: #e3e6f1;
       --shadow: #e7e8f6;
-      --dots: #d4d8eb;
       --berry: #b42364;
       --blush: #fff0f6;
       --violet: #533dcc;
@@ -30,7 +29,6 @@
         --outline: #565f7a;
         --rule: #434862;
         --shadow: #131523;
-        --dots: #444866;
         --berry: #ff9ac3;
         --blush: #48293e;
         --violet: #b9aeff;
@@ -106,14 +104,6 @@
       <stop offset=".5" stop-color="white"/>
       <stop offset="1" stop-color="white" stop-opacity="0"/>
     </linearGradient>
-    <pattern id="points" width="13" height="13" patternUnits="userSpaceOnUse">
-      <circle cx="6" cy="6" r=".86" fill="var(--dots)"/>
-    </pattern>
-    <radialGradient id="fade">
-      <stop offset=".45" stop-color="white"/>
-      <stop offset="1" stop-color="white" stop-opacity="0"/>
-    </radialGradient>
-    <mask id="edge"><rect x="-70" y="-45" width="892" height="322" fill="url(#fade)"/></mask>
     <rect id="email" x="10" y="41" width="196" height="150" rx="14"/>
     <path id="ticket" d="M560 15H728Q742 15 742 29V46A7 7 0 0 0 742 60V203Q742 217 728 217H560Q546 217 546 203V60A7 7 0 0 0 546 46V29Q546 15 560 15Z"/>
     <path id="layer" d="M316 101 348 84Q357 79 366 84L398 101Q408 107 398 113L366 130Q357 135 348 130L316 113Q306 107 316 101Z"/>
@@ -125,7 +115,6 @@
     <path id="order" pathLength="1" d="M406 128H546"/>
     <path id="summary" pathLength="1" d="M406 128C434 128 411 183 449 183H546"/>
   </defs>
-  <rect width="752" height="232" fill="url(#points)" mask="url(#edge)"/>
 
   <!-- Redact the address before sharing the message with the other operations. -->
   <g class="redact">
