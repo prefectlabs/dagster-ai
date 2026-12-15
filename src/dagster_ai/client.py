@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_
 from . import ranking, signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
-from .backends import NATIVE_CAPABILITIES, guidance
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
+from .models import NATIVE_CAPABILITIES, guidance
 from .operations import Operation, bounded, collection, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
@@ -262,7 +262,7 @@ class AI(dg.ConfigurableResource):
         role = {"generate": Generator, "embed": Embedder}.get(operation, DecisionAdapter)
         self._check_access(name, field, external=adapter is None or adapter.external)
         if adapter is None and name:
-            from .backends import native
+            from .models import native
 
             adapter = native(name, operation)
             if adapter is None and operation not in NATIVE_CAPABILITIES:

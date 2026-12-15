@@ -14,7 +14,7 @@ from model_doubles import Specialists, TicketEmbedder
 
 from dagster_ai import AI
 from dagster_ai.adapters import PydanticEmbedder
-from dagster_ai.backends.remote import Remote
+from dagster_ai.models.remote import Remote
 from dagster_ai.routing import ANTHROPIC, EMBEDDING, OPENAI
 
 pytestmark = pytest.mark.usefixtures("test_bindings", "example_provider")

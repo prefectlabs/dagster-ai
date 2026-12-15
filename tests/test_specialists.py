@@ -24,7 +24,7 @@ from dagster_ai import (
     pack,
     rank,
 )
-from dagster_ai.backends.local import SeasonalNaive, TimesFM
+from dagster_ai.models.local import SeasonalNaive, TimesFM
 from dagster_ai.ops import estimate, forecast, locate, parse, segment, track
 
 pytestmark = pytest.mark.usefixtures("test_bindings")

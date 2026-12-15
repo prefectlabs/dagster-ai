@@ -1,8 +1,8 @@
 """Select compatible models from a client’s configuration without making requests."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .backends import NATIVE_CAPABILITIES, guidance, native
-from .backends.extraction import Extractor
+from .models import NATIVE_CAPABILITIES, guidance, native
+from .models.extraction import Extractor
 from .types import ConfigurationError
 
 DECISIONS = {"decide", "classify", "label", "score"}
@@ -33,7 +33,7 @@ def supports(adapter: Adapter, capability: str) -> bool:
 
 
 def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
-    """Ask the registered adapter, specialist backend or Pydantic AI."""
+    """Ask the registered adapter, specialized model or Pydantic AI."""
     if name in adapters:
         adapter = adapters[name]
         return {op for op in adapter.capabilities if supports(adapter, op)}

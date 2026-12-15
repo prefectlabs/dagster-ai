@@ -139,7 +139,7 @@ Install `dagster-ai[gliner2]`. From a repository checkout, run `uv sync --extra 
 ```python inline {3,13,20}
 from pydantic import BaseModel
 from dagster_ai import AI, Citation
-from dagster_ai.backends.gliner2 import GLiNER2Relations
+from dagster_ai.models.gliner2 import GLiNER2Relations
 
 class Purchase(BaseModel):
     buyer: str
@@ -170,7 +170,7 @@ Install `dagster-ai[calon]`. From a repository checkout, run `uv sync --extra ca
 ```python inline {3,12,18}
 from pydantic import BaseModel, Field
 from dagster_ai import AI
-from dagster_ai.backends.calon import CalOnEvents
+from dagster_ai.models.calon import CalOnEvents
 
 class Hiring(BaseModel):
     employer: str

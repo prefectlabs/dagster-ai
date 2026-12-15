@@ -50,7 +50,7 @@ Register the loaded pair once per client. The function below takes your existing
 
 ```python inline {7,9}
 from dagster_ai import AI
-from dagster_ai.backends.local import Sam3
+from dagster_ai.models.local import Sam3
 
 def vision_client(model, processor):
     class WarehouseAI(AI):

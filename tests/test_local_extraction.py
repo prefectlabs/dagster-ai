@@ -15,8 +15,8 @@ from dagster_ai import (
     Source,
     Unresolved,
 )
-from dagster_ai.backends.calon import CalOnEvents
-from dagster_ai.backends.gliner2 import GLiNER2Relations
+from dagster_ai.models.calon import CalOnEvents
+from dagster_ai.models.gliner2 import GLiNER2Relations
 
 
 class Purchase(BaseModel):
@@ -179,7 +179,7 @@ def test_missing_engine_method():
         client(object()).extract("A acquired B", Purchase)
 
 
-def test_base_import_skips_optional_backends():
+def test_base_import_skips_optional_models():
     # A fresh interpreter avoids imports performed during pytest collection.
     subprocess.run(
         [
@@ -192,10 +192,10 @@ import dagster_ai
 for name in ("GLiNER2Relations", "CalOnEvents", "Sam3", "TimesFM", "SeasonalNaive", "Jev"):
     assert not hasattr(dagster_ai, name), name
 for module in ("gliner2", "calon", "local"):
-    assert f"dagster_ai.backends.{module}" not in sys.modules
-from dagster_ai.backends.gliner2 import GLiNER2Relations
-assert "dagster_ai.backends.calon" not in sys.modules
-from dagster_ai.backends.calon import CalOnEvents
+    assert f"dagster_ai.models.{module}" not in sys.modules
+from dagster_ai.models.gliner2 import GLiNER2Relations
+assert "dagster_ai.models.calon" not in sys.modules
+from dagster_ai.models.calon import CalOnEvents
 assert not {"gliner2", "calon", "torch", "transformers"}.intersection(sys.modules)
 """,
         ],
