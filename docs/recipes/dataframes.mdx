@@ -1,30 +1,37 @@
 ---
-title: "Enrich a pandas DataFrame with AI"
-sidebarTitle: "Pandas DataFrames"
+title: "Enrich a pandas DataFrame"
+sidebarTitle: "Enrich a DataFrame"
 icon: "table"
-description: "Add predictions as columns, choose what each model sees, and use one prediction to compute another."
+description: "Add predictions as columns while preserving the original rows and index."
 ---
 
-Some of the most useful columns in a dataset are buried in free text. You might want to group feedback by topic, filter messages that need a reply, or compare a submitted category with what the description actually says.
+Adding an AI prediction to a DataFrame takes two steps. [Map an operation](/modeling/collections) over the values you want it to read, then give the resulting list to `df.assign()`. You get a new DataFrame with one prediction per row.
 
-You already have the rows. To add a column, choose the [AI operation](/functions/overview) that produces the value you need and [map it](/modeling/collections) over the inputs for those rows. `.map()` returns a list in input order. `df.assign()` adds that list as a new column by position, so each prediction stays with its row even when the index is out of order.
+## Choose the input and output columns
 
-Dagster AI leaves pandas optional. **Install pandas to run this recipe** in your [Dagster AI project](/start/install).
+Start with the column you want to add. Its shape tells you which [operation](/functions/overview) to use.
 
-```bash
-uv add pandas
-```
+| New value per row | Operation | Input |
+| --- | --- | --- |
+| One category | [`classify.map`](/functions/classify) | A text column and a shared set of choices |
+| A list of tags | [`label.map`](/functions/label) | A text column and the allowed labels |
+| A yes or no answer | [`decide.map`](/functions/decide) | One or more fields per row and a question |
 
-## Add a prediction
+For one input column, pass the Series directly. For several, select the columns and call `.to_dict("records")` to make one dictionary per row. This also lets you leave out identifiers, private fields and any existing answers you want to compare against.
 
-When you want to check an existing column, keep the original and put the prediction beside it. You can then find disagreements with an ordinary pandas comparison. Give the model only the inputs it should use to form its own answer.
+**Keep the rows in the same order between prediction and assignment.** The list from `.map()` follows input order. Pandas assigns a list by position, even when the index is unsorted. If you filter out missing inputs first, assign to that subset and join the results back by a unique row ID.
 
-For example, to check how employees filed their expenses, [classify](/functions/classify) the item descriptions without showing the classifier the submitted categories. The examples use a local fixture and run without an API key.
+## Example · Check submitted expense categories
 
-```python {13,14}
+Install pandas with `uv add pandas` in your [Dagster AI project](/start/install). The example runs locally without an API key.
+
+Here we want to find disagreements between the submitted category and a prediction based solely on the item description. Keep both columns so you can compare them in pandas.
+
+```python {14,15}
 import pandas as pd
 from dagster_ai import AI
 
+ai = AI(decision_model="fixture:decisions-v1")
 df = pd.DataFrame(
     {
         "item": ["Client dining", "Office supplies", "Train travel"],
@@ -32,11 +39,10 @@ df = pd.DataFrame(
     },
     index=[41, 7, 11],
 )
-ai = AI(decision_model="fixture:decisions-v1", max_rows=3, max_requests=3)
+choices = ["dining", "office", "travel", "other"]
 
-reviewed = df.assign(
-    category=ai.classify.map(df["item"], choices=["dining", "office", "travel", "other"])
-)
+predictions = ai.classify.map(df["item"], choices)
+reviewed = df.assign(category=predictions)
 
 print(reviewed["category"].to_dict())
 print(reviewed.index[reviewed["category"] != reviewed["submitted"]].tolist())
@@ -47,20 +53,19 @@ print(reviewed.index[reviewed["category"] != reviewed["submitted"]].tolist())
 [7]
 ```
 
-`assign` returns a new DataFrame. In row 7, the submitted category is `dining` and the prediction is `office`. You can send just that row for [review](/recipes/human-review) and keep both values for comparison.
+Only row 7 needs [review](/recipes/human-review). The employee submitted `dining` for “Office supplies” and the classifier chose `office`. The original DataFrame still has just its two input columns.
 
 ## Dependent columns
 
-When a second prediction needs the first, pass a function as a later keyword argument to `assign`. Pandas evaluates the assignments in order, so the function can read the column you just created.
+If one prediction depends on another, pass a function to `assign` for the second column. Pandas calls it once with the entire intermediate DataFrame, including any columns you just added.
 
-Here the second decision asks whether the memo explains a business purpose for the predicted category.
+For example, we can check whether a memo explains a business purpose **for the predicted category**. Each decision needs just two values from the row.
 
-Pandas calls the lambda **once with the entire intermediate frame**. Selecting `category` and `memo` before `to_dict("records")` gives [`decide.map`](/functions/decide) one small dictionary per row. Each decision sees only that row's two values.
-
-```python {22,23,24}
+```python {18,19,20}
 import pandas as pd
 from dagster_ai import AI
 
+ai = AI(decision_model="fixture:decisions-v1")
 df = pd.DataFrame(
     {
         "item": ["Client dining", "Office supplies", "Train travel"],
@@ -72,22 +77,15 @@ df = pd.DataFrame(
     },
     index=[41, 7, 11],
 )
-original = df.copy()
-ai = AI(
-    decision_model="fixture:decisions-v1", max_rows=3, max_requests=6,
-    field_inputs={"decide": ["category", "memo"]},
-)
-
+choices = ["dining", "office", "travel", "other"]
 reviewed = df.assign(
-    category=ai.classify.map(df["item"], choices=["dining", "office", "travel", "other"]),
+    category=ai.classify.map(df["item"], choices),
     justified=lambda frame: ai.decide.map(
         frame[["category", "memo"]].to_dict("records"),
         question="Does the memo explain a business purpose for this category?",
     ),
 )
 
-pd.testing.assert_frame_equal(df, original)
-pd.testing.assert_frame_equal(reviewed[df.columns], original)
 print(reviewed["category"].to_dict())
 print(reviewed["justified"].to_dict())
 ```
@@ -103,6 +101,6 @@ The fixture matches category names and answers yes to memos containing `I'll`. I
 
 For warehouse data, filter to a partition, select the columns you need and read a bounded batch into pandas. Keep a stable row ID so you can write results back by key. Both `to_dict("records")` and [`.map()`](/modeling/collections) build lists in memory.
 
-Here `max_rows=3` limits each map. The two maps share the client's [request budget](/operations/costs) of six calls. The client checks each map separately, so the first can finish before the second exceeds the remaining budget. Allow for retries and fallbacks when you size the batch.
+Set `max_rows` on the client to bound each map. All the maps share the same [request budget](/operations/costs). For example, two predictions for each of three rows can take six requests before retries or fallbacks.
 
-Selecting columns chooses what you send. The client’s `field_inputs` setting enforces that choice by rejecting unexpected keys. For an external decision model, approve the record fields and configure [provider access](/operations/privacy#provider-access).
+To enforce which keys a decision receives, configure `field_inputs` on the client. For an external decision model, approve the record fields and configure [provider access](/operations/privacy#provider-access).

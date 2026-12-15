@@ -77,6 +77,20 @@ Generated labels are predictions. To [evaluate a model](/dagster/testing#predict
 
 To compare two classifiers, run them on the same inputs. Generate the test data in one asset and classify it in another. With a persistent I/O manager, you can rerun the classifier against the saved examples whenever you change the model or choices.
 
+Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
+
+```python {4,7}
+from dagster_ai import AI
+
+teams = ["billing", "security", "other"]
+sample_tickets = AI.asset.generate(
+    n=2, instructions="Support questions", name="sample_tickets"
+)
+assigned_teams = AI.asset.classify.map(
+    sample_tickets, teams, name="assigned_teams"
+)
+```
+
 Run this example from the [repository root](/start/install). It materializes both assets in memory and prints their [model usage](/dagster/metadata). One LLM request creates both questions. The classifier makes one decision per question.
 
 ```bash

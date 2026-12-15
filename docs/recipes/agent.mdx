@@ -1,21 +1,31 @@
 ---
 title: "Give an agent access to approved results"
-sidebarTitle: "Agent access"
+sidebarTitle: "Give an agent access"
 icon: "robot"
-description: "Check freshness and approval before returning data to an agent, and let it request a refresh when inputs change."
+description: "Return data to an agent only when its inputs are current and its producing run passed the required checks."
 ---
 
-A successful run can still produce an outdated answer if new inputs have arrived. In the [customer demo](/start/demo), `ReminderTools` checks the run and the input versions before an assistant can read the reminder queue. The host application chooses the accounts the caller can access.
+An agent asking for the latest result needs to know two things. Did this version pass the required checks? Have any of its inputs changed since then? A successful run from yesterday can still give the wrong answer today.
 
-| Operation | Result |
+## Define what the agent can read
+
+Save each materialization with a run ID and a fingerprint of the inputs, model revisions and policies that affect it. Keep a separate reference to the version that passed your [quality checks](/dagster/testing#prediction-quality). On every read, compare that version with the current inputs and confirm that its run succeeded.
+
+Let the host application determine which records the caller may access. Enforce that scope on each operation. A small interface can handle both reads and refreshes.
+
+| Operation | What the agent gets |
 | --- | --- |
-| `read(account)` | Current approved rows, input version and run ID, or a reason the data is unavailable |
-| `refresh(account)` | A run handle for the reminder queue |
-| `poll(account, handle)` | The state of that refresh |
+| `read` | Approved rows, input version and run ID, or a reason the data is unavailable |
+| `refresh` | A handle for a run that updates the permitted dataset |
+| `poll` | The state of that handle |
 
-## Read the queue
+After a refresh succeeds, read again. Inputs may have changed while the run was in progress.
 
-After the [first run](/start/demo#first-run), call `read` for Acme. The reader checks the current inputs and confirms the producing run succeeded. A fresh response includes evidence coordinates for every task. A stale or unapproved response omits `result`.
+## Example · Read an approved reminder queue
+
+The [customer demo](/start/demo) exposes these operations through `ReminderTools`. The host gives the assistant access to one account. A fresh response includes the source coordinates for each task. A stale or unapproved response omits `result`.
+
+After the [first run](/start/demo#first-run), you can read the queue for Acme.
 
 ```python {4}
 from customer_intelligence.agent import ReminderTools
@@ -33,7 +43,7 @@ The latest approved version has one open task. The assistant can cite the origin
 
 ## Approved versions
 
-A model can produce a valid row that fails a [quality check](/start/demo#the-incorrect-reminder). The demo’s `LocalIO` manager saves each version in `example/.state/demo.duckdb` with its account, run ID and input fingerprint. The final check updates `approved` only after validating the queue and its upstream acceptance check.
+A model can produce a valid row that fails a [quality check](/start/demo#block-incorrect-predictions). The demo’s `LocalIO` manager saves each version in `example/.state/demo.duckdb` with its account, run ID and input fingerprint. The final check updates `approved` only after validating the queue and its upstream acceptance check.
 
 The reader verifies that the approved version is current and that its run succeeded. To inspect all staged versions, including ones the agent cannot read, query the demo database while the writer is idle.
 

@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 752 232" width="1504" height="464" role="img" aria-labelledby="title desc" stroke-linecap="round" stroke-linejoin="round">
+  <title id="title">Turn an email into a support ticket</title>
+  <desc id="desc">Redact masks the sender’s address. Three operations read the cleaned email. Classify selects Billing, Extract finds order number 4821, and Summarize describes the issue as a duplicate charge.</desc>
+  <style>
+    svg {
+      --paper: #fff;
+      --ink: #242b47;
+      --muted: #606a82;
+      --outline: #bbc1d7;
+      --rule: #e3e6f1;
+      --shadow: #e7e8f6;
+      --dots: #d4d8eb;
+      --berry: #b42364;
+      --blush: #fff0f6;
+      --violet: #533dcc;
+      --blue: #146ba6;
+      --sky: #e4f2ff;
+      --teal: #007364;
+      --mint: #e2f8f3;
+      --lavender: #eeeaff;
+      --edge: #a99ff1;
+      font: 400 16px "Helvetica Neue", Helvetica, Arial, sans-serif;
+      fill: var(--ink);
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --paper: #23273a;
+        --ink: #f4f4fe;
+        --muted: #b5bbd0;
+        --outline: #565f7a;
+        --rule: #434862;
+        --shadow: #131523;
+        --dots: #444866;
+        --berry: #ff9ac3;
+        --blush: #48293e;
+        --violet: #b9aeff;
+        --blue: #8adeff;
+        --sky: #143857;
+        --teal: #70e1cd;
+        --mint: #143f40;
+        --lavender: #383260;
+        --edge: #9586ed;
+      }
+    }
+    .redact { color: var(--berry); }
+    .classify { color: var(--violet); }
+    .extract { color: var(--blue); }
+    .summarize { color: var(--teal); }
+    .panel { fill: var(--paper); stroke: var(--outline); stroke-width: 1.2; }
+    .rule { fill: none; stroke: var(--rule); }
+    .port { fill: currentColor; }
+    .name { fill: currentColor; font: 400 14px Menlo, Consolas, monospace; text-anchor: middle; }
+    .field { font-size: 13px; fill: var(--muted); }
+    .value { font-size: 16.5px; font-weight: 500; fill: currentColor; }
+    .wire, .pulse { fill: none; stroke: currentColor; }
+    .wire { stroke-width: 1.7; stroke-opacity: .4; }
+    .pulse { stroke-width: 3.6; stroke-dasharray: .13 1.2; }
+    .pulse, .address, .cover, .shine { opacity: 0; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .address { animation: address 9s linear infinite; }
+      .cover { animation: cover 9s linear infinite; }
+      .masked { animation: mask-address 9s linear infinite; }
+      .pulse { animation: travel 9s ease-in-out var(--start) infinite backwards; }
+      .shine { animation: shine 9s ease-in-out infinite; }
+      .match { animation: match 9s linear infinite; }
+      .team { animation: team 9s linear infinite; }
+      .number { animation: number 9s linear infinite; }
+      .summary { animation: summary 9s linear infinite; }
+      .done { animation: done 9s linear infinite; }
+    }
+    svg:target * { animation: none; }
+    @keyframes address { 0%, 3%, 27%, 100% { opacity: 0; } 7%, 24% { opacity: 1; } }
+    @keyframes cover { 0%, 21%, 31%, 100% { opacity: 0; } 25%, 27% { opacity: 1; } }
+    @keyframes mask-address { 0%, 3%, 30%, 100% { opacity: 1; } 7%, 27% { opacity: 0; } }
+    @keyframes travel {
+      0% { stroke-dashoffset: .13; opacity: 0; }
+      1%, 10% { opacity: 1; }
+      11%, 100% { stroke-dashoffset: -1; opacity: 0; }
+    }
+    @keyframes shine {
+      0%, 11% { opacity: 0; transform: translateX(-70px); }
+      15%, 19% { opacity: .65; }
+      23%, 100% { opacity: 0; transform: translateX(70px); }
+    }
+    @keyframes match { 0%, 54%, 100% { opacity: 1; } 5%, 40% { opacity: 0; } }
+    @keyframes team { 0%, 3%, 45%, 100% { opacity: 1; } 7%, 41% { opacity: 0; } }
+    @keyframes number { 0%, 3%, 56%, 100% { opacity: 1; } 7%, 52% { opacity: 0; } }
+    @keyframes summary { 0%, 3%, 67%, 100% { opacity: 1; } 7%, 63% { opacity: 0; } }
+    @keyframes done { 0%, 3%, 71%, 100% { opacity: 1; } 7%, 67% { opacity: 0; } }
+  </style>
+  <defs>
+    <!-- The layer edge runs 32 across and 17 up. Its normal sets the gradient direction. -->
+    <linearGradient id="horizon" gradientUnits="userSpaceOnUse"
+        x1="332.5" y1="107" x2="381.5" y2="107" gradientTransform="rotate(62.02 357 107)">
+      <stop stop-color="#2084AB"/>
+      <stop offset="22%" stop-color="#47B6E3"/>
+      <stop offset="42%" stop-color="#8ADEFF"/>
+      <stop offset="61%" stop-color="#FACD96"/>
+      <stop offset="72%" stop-color="#FEB255"/>
+      <stop offset="83%" stop-color="#FE9655"/>
+      <stop offset="100%" stop-color="#FF4BBD"/>
+    </linearGradient>
+    <linearGradient id="glint">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".5" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="points" width="13" height="13" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r=".86" fill="var(--dots)"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".45" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><rect x="-70" y="-45" width="892" height="322" fill="url(#fade)"/></mask>
+    <rect id="email" x="10" y="41" width="196" height="150" rx="14"/>
+    <path id="ticket" d="M560 15H728Q742 15 742 29V46A7 7 0 0 0 742 60V203Q742 217 728 217H560Q546 217 546 203V60A7 7 0 0 0 546 46V29Q546 15 560 15Z"/>
+    <path id="layer" d="M316 101 348 84Q357 79 366 84L398 101Q408 107 398 113L366 130Q357 135 348 130L316 113Q306 107 316 101Z"/>
+    <clipPath id="face"><use href="#layer"/></clipPath>
+    <path id="spark" d="M0 -15C2 -5 5 -2 15 0C5 2 2 5 0 15C-2 5 -5 2 -15 0C-5 -2 -2 -5 0 -15Z"/>
+    <path id="input" pathLength="1" d="M206 128H249"/>
+    <path id="clean" pathLength="1" d="M316 128H406"/>
+    <path id="team" pathLength="1" d="M406 128C434 128 411 73 449 73H546"/>
+    <path id="order" pathLength="1" d="M406 128H546"/>
+    <path id="summary" pathLength="1" d="M406 128C434 128 411 183 449 183H546"/>
+  </defs>
+  <rect width="752" height="232" fill="url(#points)" mask="url(#edge)"/>
+
+  <!-- Redact the address before sharing the message with the other operations. -->
+  <g class="redact">
+    <g color="var(--violet)">
+      <use href="#input" class="wire"/>
+      <use href="#input" class="pulse" style="--start:.55s"/>
+    </g>
+    <use href="#clean" class="wire"/>
+    <use href="#clean" class="pulse" style="--start:1.81s"/>
+    <text class="name" x="366" y="118">redact</text>
+    <circle class="port" cx="406" cy="128" r="3.5"/>
+    <use href="#email" y="3" fill="var(--shadow)"/>
+    <use href="#email" class="panel"/>
+    <circle fill="var(--violet)" cx="206" cy="128" r="3.5"/>
+    <g transform="translate(0 11)">
+      <path d="M26 48h18v13H26ZM26 48l9 7 9-7" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+      <text x="54" y="60" font-weight="500">Email</text>
+      <path class="rule" d="M25 74H191"/>
+      <text x="25" y="96">I was charged twice</text>
+      <rect class="match" x="87" y="101" width="53" height="21" rx="4" fill="var(--sky)"/>
+      <text x="25" y="117">for order <tspan x="90" fill="var(--blue)" font-weight="500">#4821</tspan>.</text>
+      <text x="25" y="138">Please contact me at</text>
+      <text class="address" x="25" y="159" fill="currentColor">sam@example.com</text>
+      <rect class="cover" x="23" y="143" width="146" height="20" rx="4" fill="currentColor"/>
+      <g class="masked">
+        <rect x="23" y="143" width="78" height="21" rx="5" fill="var(--blush)"/>
+        <text class="name" x="62" y="158">[EMAIL]</text>
+      </g>
+    </g>
+  </g>
+  <g class="classify">
+    <use href="#team" class="wire"/>
+    <use href="#team" class="pulse" style="--start:2.8s"/>
+    <text class="name" x="489" y="64">classify</text>
+  </g>
+  <g class="extract">
+    <use href="#order" class="wire"/>
+    <use href="#order" class="pulse" style="--start:3.8s"/>
+    <text class="name" x="489" y="118">extract</text>
+  </g>
+  <g class="summarize">
+    <use href="#summary" class="wire"/>
+    <use href="#summary" class="pulse" style="--start:4.8s"/>
+    <text class="name" x="489" y="173">summarize</text>
+  </g>
+
+  <!-- Keep the shimmer on the top layer of the Dagster AI stack. -->
+  <g transform="translate(-74 12)">
+    <g stroke-width="1.5">
+      <use href="#layer" y="20" fill="var(--lavender)" stroke="var(--edge)"/>
+      <use href="#layer" y="12" fill="var(--paper)" stroke="var(--edge)"/>
+      <use href="#layer" y="4" fill="#5146bc" stroke="#5146bc"/>
+      <use href="#layer" fill="url(#horizon)" stroke="url(#horizon)"/>
+    </g>
+    <g clip-path="url(#face)">
+      <g transform="rotate(62.02 357 107)">
+        <rect class="shine" x="342" y="59" width="30" height="96" fill="url(#glint)"/>
+      </g>
+    </g>
+    <g fill="white">
+      <use href="#spark" transform="translate(355 107) scale(1.1 .98)"/>
+      <use href="#spark" transform="translate(369 98) scale(.39)"/>
+    </g>
+    <text x="357" y="182" text-anchor="middle" font-weight="500" font-size="17">Dagster AI</text>
+  </g>
+
+  <use href="#ticket" y="3" fill="var(--shadow)"/>
+  <use href="#ticket" class="panel"/>
+  <path d="M559 53H729" fill="none" stroke="var(--outline)" stroke-dasharray="3 4"/>
+  <path transform="translate(571 35)" d="M-9 -6H9V-2C5 -2 5 2 9 2V6H-9V2C-5 2 -5 -2 -9 -2Z M1 -6V-4M1 -1V1M1 4V6" fill="none" stroke="var(--violet)" stroke-width="1.5"/>
+  <text x="588" y="40" font-weight="500">Support ticket</text>
+  <path class="rule" d="M562 106H726M562 161H726"/>
+  <g class="classify">
+    <circle class="port" cx="546" cy="73" r="3.5"/>
+    <text class="field" x="564" y="74">Team</text>
+    <text class="value team" x="564" y="95">Billing</text>
+  </g>
+  <g class="extract">
+    <circle class="port" cx="546" cy="128" r="3.5"/>
+    <text class="field" x="564" y="129">Order number</text>
+    <text class="value number" x="564" y="150">#4821</text>
+  </g>
+  <g class="summarize">
+    <circle class="port" cx="546" cy="183" r="3.5"/>
+    <text class="field" x="564" y="184">Summary</text>
+    <text class="value summary" x="564" y="205">Duplicate charge</text>
+  </g>
+  <g class="done">
+    <circle cx="718" cy="34" r="10" fill="var(--mint)"/>
+    <path d="M713 34l3.5 3.5 6 -7" fill="none" stroke="var(--teal)" stroke-width="1.9"/>
+  </g>
+</svg>

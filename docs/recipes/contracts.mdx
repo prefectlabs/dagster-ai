@@ -1,15 +1,23 @@
 ---
-title: "Trace a change to a specific source version"
-sidebarTitle: "Tracing revisions"
+title: "Trace a change to its source"
+sidebarTitle: "Trace changes to a source"
 icon: "file-contract"
-description: "Keep a verifiable link from a revised value to the exact passage that supports it."
+description: "Store the exact passage behind a revised value and check whether it still applies."
 ---
 
-When a value changes, a reviewer needs to know which source justified the change. Store a [citation](/modeling/sources) alongside the new value. It identifies the document, the version you read, and the exact text that supported the update.
+A value and its last modified date tell you what changed and when. To explain **why** it changed, save the passage that justified the update. A [citation](/modeling/sources) links that passage to one version of a source.
 
-If a revision names the record it replaces, use that identifier to find the right source. Here two amendments change different clauses of a contract. Only the amendment for clause C5 can supply its new payment terms.
+## Save the evidence with the value
 
-```python {10,14}
+1. Give each document a stable `Source.id` and a `version` that changes with the contents. Match the update to the record it revises using a shared identifier.
+2. Call `source.cite(quote)` with the exact wording. If the wording occurs more than once, use `source.cite_at(start, end)` with the offsets of the occurrence you checked.
+3. Store the citation alongside the new value. Before reusing it, call `citation.verify(current_source)`. A failed check tells you to revisit the update.
+
+## Example · Verify revised payment terms
+
+Two contract amendments revise different clauses. Only the amendment naming clause C5 can supply its new terms. If the lookup finds several candidates or none, hold the change for review.
+
+```python {15,18,19}
 from dagster_ai import Source
 
 amendments = [
@@ -21,19 +29,23 @@ matches = [
     a for a in amendments
     if a.text.startswith(f"Supersedes {clause}.")
 ]
-if len(matches) == 1:
-    source = matches[0]
-    term = source.cite(source.text.split(". ", 1)[1])
+if len(matches) != 1:
+    raise ValueError("Review the matching amendments")
+source = matches[0]
+term = source.cite(source.text.split(". ", 1)[1])
 
-    print(term.source_id, term.version, term.quote)
+print(term.source_id, term.version, term.quote)
+current = Source(id="a2", version="4", text="Supersedes C5. Net 45.")
+print(term.verify(source), term.verify(current))
 ```
 
 ```text Output
 a2 3 Net 30.
+True False
 ```
 
-The result points to “Net 30” in version 3 of amendment `a2`. If someone corrects the amendment, the old citation fails verification against the new version. A downstream asset can flag the obligation for review.
+The original quote still verifies against version 3. Version 4 needs a new decision and its own citation. Keeping both versions lets a reviewer reconstruct the change.
 
-## When a clause ID is missing
+## When there’s no shared identifier
 
-Narrow the candidate amendments by contract and effective date. A [decision model](/providers/generation#decision-models) can then choose among the remaining IDs and an explicit “none” option. Send unresolved choices for review and check each selected passage against its source before publishing.
+Narrow the candidates by account, date or document type. A [classifier](/functions/classify) can choose among the remaining IDs and an explicit “none” option. Send unresolved choices for [review](/recipes/human-review). Even a verified quote needs a separate check that it supports the proposed value.

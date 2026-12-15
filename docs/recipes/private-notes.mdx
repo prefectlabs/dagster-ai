@@ -1,32 +1,27 @@
 ---
 title: "Mask private details before indexing"
-sidebarTitle: "Redacting text"
+sidebarTitle: "Redact text for search"
 icon: "eraser"
-description: "Mask sensitive spans or entire lines before storing text in a search index."
+description: "Remove sensitive information locally before you embed, store or display text."
 ---
 
-A search index gives people a new way to find information that may have had a much smaller audience in the source system. Redact text before indexing it, then use the same cleaned copy for embeddings and search results.
-
-How much context should you keep? In this support note, a reader needs the invoice request and deadline. You can mask the customer’s name and email individually and remove the entire line about pricing.
-
-```text Original
-Pat Lee needs an invoice. pat@example.com
-We negotiated a 20% discount.
-Send it by Friday.
-```
-
-```text Ready for indexing
-[PERSON] needs an invoice. [EMAIL]
-[PRIVATE]
-Send it by Friday.
-```
+A search result can reveal private information in its snippet even if the search model never saw it. Make one cleaned copy as you read the source, then use it for embeddings, indexing and display. Keep the original in the system that already controls access to it.
 
 ## Choose what to remove
 
-[`redact`](/functions/redact) masks known patterns and private terms first. That takes care of the email. You can add either or both of these local models for the rest.
+Start with the smallest piece of text you can safely remove. [`redact`](/functions/redact) applies its built-in rules and your private terms first. For anything still visible, you can add either local model or combine both.
 
-- A **span detector** finds where the name starts and ends. Python masks just the name and keeps the invoice request.
-- A **decision model** checks your pricing policy against each nonblank line. Python hides the whole line if the answer is yes or uncertain.
+| What you need to hide | What to use | What stays visible |
+| --- | --- | --- |
+| A known pattern or an internal name | Built-in rules or `terms` | The text around each match |
+| A name or identifier whose position varies | A span detector | The text outside the detected spans |
+| A statement that violates a policy | A yes-or-no question for each nonblank line | Lines the model confidently allows |
+
+The two models both see the text after the initial rules. Each can still see details the other detects. Review the local adapters and their logs before processing sensitive inputs.
+
+## Example · Prepare a support note for search
+
+A reader needs the invoice request and deadline. The default rules mask the email address, a detector masks the customer’s name and a policy question removes the whole line about a negotiated discount.
 
 ```python {10,11}
 from dagster_ai import AI
@@ -77,7 +72,7 @@ At the default [threshold](/providers/decisions) of `0.90`, a line stays visible
 
 If your note is one long paragraph, a positive decision removes that entire paragraph. Use a span detector when you need the surrounding words.
 
-## Run the asset
+## Cache redaction decisions
 
 From the repository root, run the asset twice. It redacts the note as it reads it and returns only the cleaned copy.
 
@@ -149,8 +144,6 @@ The adapter reads character offsets from `opf.OPF` and rejects warnings about ch
 
 For a separate pricing policy, register a [local decision adapter](/providers/custom) that supports `decide`. Pass its name as `model` alongside `question`.
 
-## Check what the models can see
-
-Both models see the same text after the initial rules. Each can still see sensitive text the other detects. Redaction accepts only local adapters. Review their code and logging before giving them real notes.
+## Test the policy
 
 Check representative samples for both missed private details and lost useful facts. The [request guard](/functions/redact#protect-model-calls) only checks patterns and configured terms. It won’t rerun either model.

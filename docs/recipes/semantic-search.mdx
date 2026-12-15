@@ -1,17 +1,38 @@
 ---
-title: "Build a search index with Python assets"
-sidebarTitle: "Indexing with Python"
+title: "Build a reusable search index in Python"
+sidebarTitle: "Index text with Python"
 icon: "python"
-description: "Store text, topics and embeddings in DuckDB for semantic search."
+description: "Save embeddings in DuckDB so each new search needs just one query embedding."
 ---
 
-If people search the same collection repeatedly, compute the document embeddings once and store them with the text. Each new search only needs an embedding for the query. Comparing vectors can find a match even when the query and the document share no words.
+When people search the same collection repeatedly, most of the work stays the same. Build an index when the documents change. A search then needs just one new embedding for the query, even if the collection contains thousands of documents.
 
-Here a search for *past invoices* matches “Where can I see my billing history?” Python assets build the index from the [quickstart](/start/extraction) tickets and save it in DuckDB so another process can query it. The [Components version](/recipes/component-search) defines the same operations in YAML.
+## Separate indexing from search
+
+1. Decide what a search result should contain. Use a whole record for short text or [individual passages](/recipes/retrieval) for long documents. [Redact](/recipes/private-notes) sensitive details before saving or embedding the text.
+2. Use [`AI.asset.embed.map`](/dagster/assets#working-with-a-collection) to compute a vector per item. Store the text, vector and [vector space](/modeling/embeddings#model-compatibility) together. Keep a stable ID and revision if you’ll update individual rows.
+3. At query time, call `ai.embed(phrase, input_type="query")`. Check that the query and the stored vectors share a space, filter to the rows the caller can read and rank them by cosine similarity.
+
+If you also want filters, compute labels in a separate branch. You can change the labels without rebuilding the vectors. The [Components recipe](/recipes/component-search) shows how to set up both branches in YAML.
+
+## Example · Index support tickets in DuckDB
+
+The [quickstart](/start/extraction) already produces clean text and topics. Add an embedding asset that reads the same text. This definition refers to the existing asset by key.
+
+```python {4,5,6}
+import dagster as dg
+from dagster_ai import AI
+
+ticket_embeddings = AI.asset.embed.map(
+    dg.AssetKey("tickets"), name="ticket_embeddings"
+)
+```
+
+The final asset joins the text, topics and vectors and writes the table. Another process can search it.
 
 ![The ticket pipeline labels and embeds cleaned messages in parallel, then writes both results to DuckDB](/images/ticketgraph.png)
 
-## Build the table
+### Build the table
 
 Run these commands from the repository root. The first selects a dedicated Dagster instance in `example/.state-tickets/home`. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
 
@@ -28,7 +49,7 @@ Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding`
 
 ![Dagster shows two redacted tickets alongside their topic lists and four-dimensional embeddings](/images/tickettable.png)
 
-## Search the stored rows
+### Search the stored rows
 
 Build the table before running a search. Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it and opens the table read-only. DuckDB can reuse every stored ticket vector.
 
@@ -43,7 +64,7 @@ Where can I see my billing history? [EMAIL]
 
 Try `"audit cost"` to find the pricing and security ticket. The local example knows a small set of synonyms. A phrase it doesn’t recognize returns `No match`.
 
-## How the query works
+### How the query works
 
 The script checks that every row shares the query’s [vector space](/modeling/embeddings#model-compatibility). For *past invoices* the local model returns `[1, 0, 0, 1]`. Here’s the equivalent SQL to rank the rows by cosine similarity.
 
@@ -71,14 +92,13 @@ uv run --no-editable dagster dev \
 
 Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) for the table preview. Materialize `ticket_embeddings` again and check [its event](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) for **two cache hits and zero embedding calls**. Dagster loads the saved tickets from the filesystem. The example’s `AI` resource sets [`cache_path`](/operations/cache#cache-location) to `example/.state-tickets/embeddings.sqlite`, so it can read both model responses from the earlier run.
 
-To change the topic list, materialize `ticket_topics` and `ticket_index` together. If you change the source tickets, refresh all four assets.
+## Refresh only the affected data
 
-To inspect token counts and cache hits on a summary, run the [usage example](/dagster/metadata) in the same environment. It requests the same summary twice with an offline test model. Open [ticket_summaries → Events](http://127.0.0.1:3138/assets/ticket_summaries?view=events) to compare model calls with cache hits.
+| Change | What to refresh |
+| --- | --- |
+| A new query | Embed the query and read the existing table. |
+| Different labels | Recompute the label asset and rewrite the table using saved vectors. |
+| Edited text or a new redaction policy | Refresh both branches for the affected rows and replace the old entries. |
+| A new embedding space | Rebuild the vectors and switch the query model with the table. |
 
-```bash
-uv run --no-editable example/usage.py
-```
-
-## Use your own tickets
-
-Replace the fixture in `client()` with an approved [embedding model](/modeling/embeddings#model-compatibility) and rebuild the table. Remove the example row preview before processing private tickets.
+The small example replaces the entire table. For incremental writes, match rows by ID, reject stale revisions and delete entries whose sources disappeared. Switch the local fixture in `client()` to your [embedding model](/modeling/embeddings#model-compatibility) and remove the example’s row preview before processing private data.

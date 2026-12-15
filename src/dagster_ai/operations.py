@@ -71,6 +71,7 @@ class Operation:
     def __init__(self, fn, over, many, batch):
         implementation = signature(fn)
         over = over or list(implementation.parameters)[1]
+        self.over = over
         self.single = _signature(implementation, over, mapped=False)
         self.mapped = _signature(implementation, over, mapped=True)
 

@@ -69,6 +69,10 @@ Only the data changes between calls. The labels, instructions and model settings
 If you used implicit batching in an earlier version, add `.map` to keep getting one result per row. For example, change `ai.label(tickets, topics)` to `ai.label.map(tickets, topics)`.
 </Note>
 
+## Mapping in Dagster
+
+The [asset shortcut](/dagster/assets#the-asset-shortcut) makes the same distinction. When `messages` is an upstream asset, `AI.asset.classify(messages, teams, name="owner")` assigns the whole conversation to one team. `AI.asset.classify.map(messages, teams, name="owners")` produces a list of teams in message order. Either way, Dagster materializes a single downstream asset.
+
 ## One collection, one task
 
 An input can itself be a collection. To forecast demand at one warehouse, pass its full history of daily orders to `ai.forecast(history, horizon=7)`. For five warehouses, use `ai.forecast.map(histories, horizon=7)` with a list of five histories.
@@ -86,9 +90,9 @@ For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply 
 
 ## Grouped extraction
 
-Suppose three receipts contain two charges, no charges and one charge. `extract` finds the three amounts. `extract.map` keeps a list for each receipt, including an empty list for the second receipt. You need those groups to calculate the totals.
+Use `extract.map` when you want to group matches by document. You get a list for each input, including an empty list for any document with no matches. Use `extract` on the collection when you want one combined list.
 
-Here the receipts are [versioned sources](/modeling/sources#source-versions). Give each one a unique ID to preserve the coordinates of every quote.
+For example, calculating a total per receipt requires knowing which charges belong together. These receipts are [versioned sources](/modeling/sources#source-versions). Each has a unique ID so you can also trace each amount to its quote.
 
 ```python {11,12}
 from dagster_ai import AI, Source

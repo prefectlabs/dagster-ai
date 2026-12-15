@@ -40,7 +40,7 @@ The [example code location](example/src/customer_intelligence/catalog.py) loads 
 
 ## Project configuration
 
-Install Dagster AI in the code location. Register the [AI resource](docs/dagster/assets.mdx#register-the-resource-in-a-project) and use a Component tree to load definitions. Run `dg list components` in that environment. For example, to add a vector column to an existing `tickets` asset, scaffold an Embed definition.
+Install Dagster AI in the code location. Register the [AI resource](docs/dagster/assets.mdx#resources) and use a Component tree to load definitions. Run `dg list components` in that environment. For example, to add a vector column to an existing `tickets` asset, scaffold an Embed definition.
 
 ```bash
 dg scaffold defs dagster_ai.EmbedComponent searchable_tickets

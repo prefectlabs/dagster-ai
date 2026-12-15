@@ -4,17 +4,20 @@ import dagster as dg
 
 from dagster_ai import AI
 
-
-@dg.asset(kinds={"AI", "generate"})
-def sample_tickets(ai: AI) -> list[str]:
-    """Create a reusable set of synthetic support questions."""
-    return ai.generate(n=2, instructions="Support questions")
-
-
-@dg.asset(kinds={"AI", "classify"})
-def assigned_teams(sample_tickets: list[str], ai: AI) -> list[str]:
-    """Route each question to one team."""
-    return ai.classify.map(sample_tickets, ["billing", "security", "other"])
+sample_tickets = AI.asset.generate(
+    n=2,
+    instructions="Support questions",
+    name="sample_tickets",
+    kinds={"generate"},
+    description="Create a reusable set of synthetic support questions.",
+)
+assigned_teams = AI.asset.classify.map(
+    sample_tickets,
+    ["billing", "security", "other"],
+    name="assigned_teams",
+    kinds={"classify"},
+    description="Route each question to one team.",
+)
 
 
 assets = [sample_tickets, assigned_teams]

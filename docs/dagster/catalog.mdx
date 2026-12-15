@@ -55,7 +55,7 @@ Column Components preserve row order and skip null inputs. Use a [Python asset](
 
 ## Configure the models
 
-The project registers an [AI resource](/dagster/assets#register-the-resource-in-a-project) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project configures all three roles with local fixtures.
+The project registers an [AI resource](/dagster/assets#resources) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project configures all three roles with local fixtures.
 
 ```python
 import dagster as dg

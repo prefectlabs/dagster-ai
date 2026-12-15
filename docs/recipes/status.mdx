@@ -1,17 +1,23 @@
 ---
 title: "Update records with new evidence"
-sidebarTitle: "Updating records"
+sidebarTitle: "Update a record"
 icon: "file-pen"
-description: "Recompute a field when new evidence arrives and keep citations for both the original record and the update."
+description: "Recompute a changing field while keeping the original facts and the evidence for each revision."
 ---
 
-A record can change after you extract it. If you store the original facts and the current status in separate assets, you can [classify](/functions/classify) the status again when new information arrives. You only need to repeat extraction when the original source changes.
+Separate what you learned from the original source from what you know today. A new message might change a status, a later report might revise an estimate, or a correction might supersede a value. If you save the original extraction as an [asset](/dagster/assets), each update can reuse it.
 
-In the [customer demo](/start/demo), the team promised a security packet and a pricing sheet. A later email confirms that the pricing sheet was sent. Only the security packet still needs a reminder.
+## Decide which fields to refresh
 
-## Update accepted tasks
+Keep the original record and its [citation](/modeling/sources). Pass both the saved records and the new evidence to a downstream asset. Match evidence by account or record ID and reject versions that predate the original observation.
 
-The demo’s `track` function builds one [DecisionInput](/functions/decide#different-questions) per accepted task. The classifier sees the owner, task and text of later messages from the same account. Source IDs and versions stay local in the [cache key](/operations/cache#cache-invalidation). `ai.classify.map` chooses `open`, `completed`, `withdrawn` or `uncertain`. The function pairs the answers with the accepted tasks in order and builds a validated `TrackedCommitment` for every original row. Then `select` filters by deadline.
+For a field with a fixed set of states, build a [`DecisionInput`](/functions/decide#different-questions) for each eligible record. Put the stable record key in `identity` and include the versions of both inputs in `revision`. These values identify the [cached decision](/operations/cache#cache-invalidation). Only put the facts the model should read in `evidence`.
+
+Use [`classify.map`](/functions/classify) to compute the new states. Include an explicit unresolved state for conflicting evidence. Pair answers with the eligible records in order, then carry the remaining records forward unchanged.
+
+## Example · Update commitments from later emails
+
+In the [customer demo](/start/demo), `track` revisits only tasks someone accepted. It shows the classifier the owner, the task and later messages from that account. The choices are `open`, `completed`, `withdrawn` and `uncertain`. A separate Python function, `select`, filters open tasks by deadline.
 
 ```python {11,16}
 from customer_intelligence.models import Commitment
@@ -43,8 +49,8 @@ The three rows show why both filters matter. Priya still owes the security packe
 
 ## Check the evidence
 
-For a completion or withdrawal, the demo looks for one later message from the owner about the same subject. It attaches a [citation](/modeling/sources) to that message. Missing or ambiguous evidence blocks the update. Conflicting messages set the status to `uncertain` and keep the task out of the queue.
+Before publishing a change, require a passage that supports it. Keep the new citation alongside the original so a reviewer can reconstruct both decisions. A citation verifies where the text came from. Your update rule determines whether that text justifies the change.
 
-The demo keeps that evidence rule in `support` in `customer_intelligence.pipeline`. It calls `message.cite(message.text)` on the matching source. The resulting `update` identifies the exact message version, while `evidence` still points to the original promise. The extraction check verifies the original promise. The reminder check verifies the supporting message for each completion or withdrawal.
+In `customer_intelligence.pipeline`, `support` requires exactly one message from the owner about the same subject for a completion or withdrawal. It calls `message.cite(message.text)` on that source. The `update` field points to the confirmation and `evidence` still points to the promise. Missing or ambiguous support blocks the update.
 
-For a larger inbox, narrow the messages by account, time and owner first. If several still look plausible, [classify](/functions/classify) can choose a message ID or an explicit “none” option.
+For a larger collection, narrow the candidates by key and time before calling a model. If several remain plausible, let the classifier choose a source ID or an explicit “none” option and send unresolved cases for [review](/recipes/human-review).

@@ -166,7 +166,8 @@ img[src*="operations.svg"] {
   animation: ai-flow var(--cycle) ease-in-out infinite;
 }
 
-html.dark img[src*="operations.svg"] { color-scheme: dark; }
+img[src*="overview.svg"] { color-scheme: light; }
+html.dark img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme: dark; }
 
 @keyframes ai-flow {
   0%, 3% { mask-position: 0 0, 60% 0; --answer-opacity: 1; }
@@ -176,6 +177,8 @@ html.dark img[src*="operations.svg"] { color-scheme: dark; }
 
 /* Keep the entire answer legible throughout the reduced-motion cycle. */
 @media (prefers-reduced-motion: reduce) {
+  /* Give the still frame its own URL so browsers don't reuse the animated image. */
+  img[src*="overview.svg"] { content: url("/images/overview.svg?motion=off#still"); }
   .ai-figure .draw, .ai-figure .reveal, img[src*="operations.svg"] {
     animation-name: ai-emphasis;
     mask-image: none;

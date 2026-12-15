@@ -1,47 +1,21 @@
 ---
-title: "Use different models for two fields"
-sidebarTitle: "Models by field"
+title: "Choose a model for each field"
+sidebarTitle: "Choose models by field"
 icon: "code-branch"
-description: "Use TypeSafe’s Jev for all decisions or just the fields you choose."
+description: "Combine specialized models in one structured result and inspect which fields each model will see."
 ---
 
-A support ticket needs both a category and an urgency flag. If you already have a classifier for categories, you can keep it and ask [Jev](https://pydantic.dev/docs/ai/models/typesafe/) to decide whether a reply is urgent. This recipe shows how to inspect that division of work before sending a ticket.
-
-## Configuration
-
-Install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Enable external calls and include the model ID in `allowed_models`. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
-
-```python {5}
-from dagster_ai import AI
-
-model = "typesafe:jev-latest"
-ai = AI(
-    decision_model=model,
-    allow_external=True,
-    allowed_models=[model],
-)
-```
-
-Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty) so you can evaluate changes against the same model.
-
-## How Jev answers
-
-Jev calls a yes-or-no question a *Noul*. A request can contain several of these, which is how one call can test every label.
-
-| Python operation | Jev request | Result |
-| --- | --- | --- |
-| `decide` | One Noul question | Probability of yes, converted to a Boolean or `None` with `nullable=True` |
-| `classify` with categories | One Choice question | Exactly one option |
-| `label` | One Noul question per label in a single request | Every applicable label |
-| [`score`](/functions/score) | One Score question with ordered levels | Expected score |
-
-Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/providers/decisions) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.
+Two fields in the same record can need different models. You might have a classifier trained on your categories and want a general decision model for everything else. Set a default on the client and override just the fields that need special treatment.
 
 ## Per-field selection
 
-Use `field_models` to send individual decisions to another model. Each model must appear in `allowed_models`, including a local classifier. The [plan](/modeling/routing#inspecting-inputs) shows which questions go to Jev before you send any data.
+Use `decision_model` for the default and `field_models` for exceptions. Each key has the form `ModelName.field_name`, using the name of your output type. Choose the inputs separately with `field_inputs`. When you use an allowlist, include every model you intend to run, including local ones.
 
-Here Jev evaluates the Boolean field. The local classifier gets the category decision. This [cast](/functions/cast) has only decision fields, so both models use the source text directly.
+Call [`ai.plan`](/modeling/routing#inspecting-inputs) with the output type to check the routing before processing any records. For a [cast](/functions/cast), add `casting=True`. You can inspect the plan without making a model request.
+
+## Example · Keep an existing category classifier
+
+Here [Jev](https://pydantic.dev/docs/ai/models/typesafe/) handles the urgency question. A local classifier handles the category. Both decisions can use the input text directly, so the plan needs no generation step.
 
 ```python {16,17,26}
 from typing import Literal
@@ -77,3 +51,35 @@ for step in ai.plan(Classified, casting=True):
 urgent typesafe:jev-latest
 category fixture:local-routing-v3
 ```
+
+The override affects only `Classified.category`. Remove it to use the default for both decisions.
+
+## Configuration
+
+To run decisions with Jev, install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. Enable external calls and include the model ID in `allowed_models`. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
+
+```python {5}
+from dagster_ai import AI
+
+model = "typesafe:jev-latest"
+ai = AI(
+    decision_model=model,
+    allow_external=True,
+    allowed_models=[model],
+)
+```
+
+Pin a revision when choosing a [confidence cutoff](/providers/decisions#uncertainty) so you can evaluate changes against the same model.
+
+## How Jev answers
+
+Jev calls a yes-or-no question a *Noul*. A request can contain several of these, which is how one call can test every label.
+
+| Python operation | Jev request | Result |
+| --- | --- | --- |
+| `decide` | One Noul question | Probability of yes, converted to a Boolean or `None` with `nullable=True` |
+| `classify` with categories | One Choice question | Exactly one option |
+| `label` | One Noul question per label in a single request | Every applicable label |
+| [`score`](/functions/score) | One Score question with ordered levels | Expected score |
+
+Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/providers/decisions) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.

@@ -1,17 +1,23 @@
 ---
 title: "Extract records by partition"
-sidebarTitle: "Extracting by partition"
+sidebarTitle: "Extract by partition"
 icon: "layer-group"
-description: "Scope extraction to one partition so changes to its documents only require reprocessing that partition."
+description: "Set up extraction so you can correct or backfill one group of documents at a time."
 ---
 
-When documents change independently, you can use Dagster partitions to control how much work a correction triggers. Choose a partition key that matches the group of documents you want to reprocess together.
+When documents change independently, choose a partition key that matches the work you want to repeat. A correction should require reprocessing only the documents in the affected partition.
 
-For example, [account partitions](/dagster/catalog#account-partitions) let a team reprocess one customer’s calls without rereading the others. The [Extract Component](/dagster/component-settings#extract) reads each transcript in that partition and returns one record per commitment.
+## Choose a partition key
 
-## Define the asset
+Use the same partitions on the upstream documents and the extracted records. That lets Dagster load just one group of sources, write the result under the same key and retry that group independently.
 
-The [customer demo](/start/demo) includes this YAML version of `follow_ups`. It shares the Python version’s key, inputs, partitions and checks, so load only one version in each code location.
+The [Extract Component](/dagster/component-settings#extract) uses the partition key as the [account](/dagster/catalog#account-partitions) for model calls. Each upstream partition should return a list of [`Source` objects](/modeling/sources) belonging to that account. Choose the output type that describes one record. A single document can produce several records or none.
+
+For partitions that mean something else, such as dates, you can use the [Python shortcut](/dagster/assets#the-asset-shortcut) with `partitions_def`. Dagster selects the inputs, and the shortcut uses the configured `ai` resource. If you need custom account selection, use a regular `@dg.asset` and call `ai.for_partition(account)` inside it.
+
+## Example · Extract commitments by account
+
+The [customer demo](/start/demo) groups call transcripts by account. Correcting one transcript means you can rematerialize `follow_ups` for just that customer. The YAML definition shares the Python version’s key, inputs, partitions and checks, so load only one version in each code location.
 
 ```yaml
 type: dagster_ai.ExtractComponent
@@ -39,7 +45,7 @@ uv run dg scaffold defs \
 
 The scaffold starts with the [unpartitioned catalog example](/dagster/component-settings#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
 
-## Try the example
+## Verify a single partition
 
 The demo already includes the generated file. After [initializing the store](/start/demo#first-run), run the alternative definition from the repository root.
 
@@ -49,4 +55,4 @@ source env.sh
 uv run python -m customer_intelligence.demo component
 ```
 
-To inspect it in the UI, stop the primary server and run `uv run dagster dev -m customer_intelligence.component_location -p 3137` in the same shell. Look in the asset’s metadata for the Component origin and YAML file.
+To inspect it in the UI, stop the primary server and run `uv run dagster dev -m customer_intelligence.component_location -p 3137` in the same shell. Select one account in the asset’s partition view and inspect the materialization for that key. The asset’s metadata also identifies the Component and YAML file.

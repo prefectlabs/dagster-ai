@@ -1,50 +1,51 @@
 ---
-title: "Browse by task"
+title: "Recipes"
 sidebarTitle: "All recipes"
-description: "Choose a task to see which AI operations to combine and how to use the results in your pipeline."
+description: "Find a task, learn how to approach it, and try it with local data."
 icon: "list"
 mode: center
 ---
 
 ## Data enrichment
 
-| Recipe | Operations |
+| Goal | How it works |
 | --- | --- |
-| [Enrich a pandas DataFrame with AI](/recipes/dataframes) | `classify.map` → `decide.map` |
-| [Add AI predictions to Pydantic models](/recipes/records) | `classify.map` and `label.map` |
-| [Update records when new evidence arrives](/recipes/status) | `classify.map` and `Source.cite` |
+| [Enrich a pandas DataFrame](/recipes/dataframes) | Map an operation over selected columns and assign the results in row order. |
+| [Add fields to Pydantic records](/recipes/records) | Keep the original fields and validate predictions against an extended schema. |
+| [Update records with new evidence](/recipes/status) | Recompute the field that changed and keep a citation for each update. |
 
 ## Decisions
 
-| Recipe | Operations |
+| Goal | How it works |
 | --- | --- |
-| [Send uncertain predictions to a human reviewer](/recipes/human-review) | `classify` with a confidence cutoff |
-| [Use different models for two fields](/providers/jev) | `decide` with Jev, `classify` locally |
-| [Generate test inputs for a classifier](/functions/generate#reusable-test-inputs) | `generate` → `classify` |
+| [Send uncertain predictions for review](/recipes/human-review) | Publish the clear cases now and pick up human decisions on the next run. |
+| [Choose a model for each field](/providers/jev) | Override the default for specific fields and inspect the plan before making a request. |
+| [Generate a reusable test set](/functions/generate#reusable-test-inputs) | Generate a test set once and reuse it across model revisions. |
 
 ## Documents
 
-| Recipe | Operations |
+| Goal | How it works |
 | --- | --- |
-| [Group extracted values by source document](/modeling/collections#grouped-extraction) | `extract.map` |
-| [Find the exact wording in a PDF](/functions/parse#use-the-text) | `parse` → `locate` |
-| [Trace a change to a specific source version](/recipes/contracts) | `Source.cite` |
-| [Mask private details before indexing text](/recipes/private-notes) | `redact` with a local model |
+| [Keep extracted values grouped by document](/modeling/collections#grouped-extraction) | Get a list for every source, including those with no matches. |
+| [Find the exact wording in a PDF](/functions/parse#use-the-text) | Parse the document and locate the passage to quote. |
+| [Trace a change to its source](/recipes/contracts) | Save a quote with its location and verify it against the source version. |
+| [Remove private details before indexing](/recipes/private-notes) | Mask sensitive text locally and use the same copy for search and display. |
 
 ## Search
 
-| Recipe | Operations |
+| Goal | How it works |
 | --- | --- |
-| [Find passages and fit them into a prompt](/functions/retrieval) | `chunk` → `embed` → `retrieve` → `pack` |
-| [Rerank search results for a query](/functions/rerank#when-to-rerank) | `retrieve` → `rerank` |
-| [Search within long documents](/recipes/retrieval) | `chunk` → `embed` → `retrieve` |
-| [Build a DuckDB index in Python](/recipes/semantic-search) or [YAML](/recipes/component-search) | `redact` → `label` and `embed` |
+| [Search within long documents](/recipes/retrieval) | Index passages and return their positions in the original document. |
+| [Rerank search results](/functions/rerank#when-to-rerank) | Give a second model the query and a short list of candidates. |
+| [Fit passages into a prompt](/functions/retrieval) | Pack complete quotes and citations into a byte budget. |
+| [Build a reusable search index in Python](/recipes/semantic-search) | Store document vectors in DuckDB and embed only the query at search time. |
+| [Build a filterable search index in YAML](/recipes/component-search) | Define separate Dagster Components for labels and vectors so you can refresh either. |
 
 ## Dagster
 
-| Recipe | Operations and Dagster features |
+| Goal | How it works |
 | --- | --- |
-| [Extract records one partition at a time](/dagster/component) | `extract` with account partitions |
-| [Catch a bad prediction before publishing](/start/demo#the-incorrect-reminder) | `decide` with a blocking asset check |
-| [Recompute only what changed](/start/demo) | `extract` and `classify.map` in separate assets |
-| [Give an agent access to approved results](/recipes/agent) | Asset checks and run history |
+| [Extract records by partition](/dagster/component) | Choose which documents to reprocess together. |
+| [Recompute only what changed](/start/demo) | Save intermediate results and rerun the assets affected by a change. |
+| [Catch bad predictions before publishing](/start/demo#block-incorrect-predictions) | Use a blocking asset check to stop downstream steps. |
+| [Give an agent access to approved results](/recipes/agent) | Check the input versions, approval and run status before returning data. |

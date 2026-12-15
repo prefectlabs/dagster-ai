@@ -3,101 +3,79 @@ title: "Dagster AI"
 icon: "house"
 sidebarTitle: "Welcome"
 mode: center
-description: "AI for data pipelines"
+description: "A standard library of small AI operations for data pipelines."
 ---
 
-Dagster AI is a library of **composable AI operations for data pipelines**. Each operation does one job, like classifying a ticket or extracting line items from a receipt. You write the steps in Python, and Dagster AI calls the models and validates their answers. You can build the whole pipeline without an agent.
+![After redacting the email address, Dagster AI classifies the message as Billing, extracts order number 4821 and summarizes the issue as a duplicate charge.](/images/overview.svg)
+
+Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
+
+```python {5,8}
+from dagster_ai import AI
+
+ai = AI(models=["fixture:decisions-v1", "fixture:text-v1"])
+
+sentiment = ai.classify("Excellent service!", ["positive", "negative"])
+# "positive"
+
+emails = ai.extract("To: sam@example.com", instructions="Email addresses")
+# ["sam@example.com"]
+```
+
+[`classify`](/functions/classify) picks one of your choices. [`extract`](/modeling/fields) finds every match for your instructions. Both examples use [local test models](/start/install) and run without an API key.
+
+## Atomic, composable AI operations
 
 ![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](/images/operations.svg)
 
-## Dagster assets
+Operations are **atomic** because each does one job. They’re **composable** because every operation returns a typed Python value. You can pass that value to another operation, use it in a calculation or store it in a table.
 
-Suppose you already have a `tickets` asset. You want a topic report and a searchable index. Each takes one line of AI code in a downstream asset.
+Here are a few of the [available operations](/functions/overview).
 
-```python {6,10} wrap
+- [`classify`](/functions/classify) picks one of the choices you supply.
+- [`cast`](/functions/cast) converts an input to a value of the Python type you specify.
+- [`extract`](/modeling/fields) finds every matching value or record in a document.
+- [`embed`](/modeling/embeddings) turns text into a vector for similarity search.
+
+## Built-in batch support
+
+Every operation has a [`.map()` method](/modeling/collections). For a batch of messages, `ai.extract.map(messages, instructions="Email addresses")` returns one list of addresses per message, in order. A message with no addresses keeps its place with an empty list.
+
+## Native Dagster support
+
+Use any AI operation inside a [Dagster asset](/dagster/assets#use-ai-in-an-asset) and get [LLM observability](/dagster/metadata) as part of your pipeline. Each materialization shows which models ran, how long the operations took and how many tokens the models reported.
+
+You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut). Here, `AI.asset.extract` defines the `emails` asset and connects it to `message`. Dagster runs the extraction when you materialize `emails`.
+
+```python {8,9,10,11,12}
 import dagster as dg
 from dagster_ai import AI
 
 @dg.asset
-def ticket_topics(tickets, ai: AI):
-    return ai.label.map(tickets, ["billing", "pricing", "security"])
+def message() -> str:
+    return "To: sam@example.com"
+
+emails = AI.asset.extract(
+    message,
+    instructions="Email addresses",
+    name="emails",
+)
 
 @dg.asset
-def ticket_embeddings(tickets, ai: AI):
-    return ai.embed.map(tickets)
+def domains(emails: list[str]) -> list[str]:
+    return sorted({email.split("@")[-1] for email in emails})
+
+defs = dg.Definitions(
+    assets=[message, emails, domains],
+    resources={"ai": AI(llm="fixture:text-v1")},
+)
 ```
 
-[`label`](/functions/label) picks every topic that applies. [`embed`](/modeling/embeddings) returns a vector for search. Both use [`.map()`](/modeling/collections) to process each ticket independently. If you change the topics, you can rebuild `ticket_topics` and keep the existing embeddings.
+![Dagster Lineage shows message flowing into emails, marked AI, and then domains. All three assets materialized.](/images/email-lineage.png)
 
-The [`AI` resource](/dagster/assets#resources) supplies the models. Dagster records [model usage](/dagster/metadata) on each asset. The [quickstart](/start/extraction) runs the labeling pipeline locally without an API key.
+You can reuse the saved addresses in other assets or rerun `domains` without asking the model to read the message again.
 
-## From tickets to topics
-
-What if the tickets contain email addresses? Use [redact](/functions/redact) once to mask contact details before either model sees them. The cleaned messages are ordinary strings, so you can pass them directly to [label](/functions/label) and [embed](/modeling/embeddings).
-
-The local models below recognize a few sample topics and give each message a four-number vector. You can [run this example](/start/install) without an API key.
-
-```python {10,11,12}
-from dagster_ai import AI
-
-ai = AI(models=["fixture:decisions-v1", "fixture:tickets-v1"])
-tickets = [
-    "Where is my billing history? pat@example.com",
-    "Does pricing include a security review?",
-    "Thanks!",
-]
-
-clean = ai.redact.map(tickets)
-topics = ai.label.map(clean, ["billing", "pricing", "security"])
-vectors = ai.embed.map(clean)
-
-for text, labels, vector in zip(clean, topics, vectors, strict=True):
-    print(text, labels, len(vector.values))
-```
-
-```text Output
-Where is my billing history? [EMAIL] ['billing'] 4
-Does pricing include a security review? ['pricing', 'security'] 4
-Thanks! [] 4
-```
-
-The final ticket has no matching topics. Its empty list keeps the topics and vectors aligned so you can join them by position. See [The basics](/functions/basics) for more ways to combine operations.
-
-<Accordion title="Define the same assets with Dagster Components" icon="cubes">
-The same operations can run on a table. Both Components read its `question` column. Label adds a `topics` column. Embed adds an `embedding` column and a `space` column that identifies which vectors can be compared.
-
-Each definition goes in its own `defs.yaml` file. The Dagster+ Component editor exposes the [same settings](/dagster/component-settings).
-
-```yaml Label
-type: dagster_ai.LabelComponent
-attributes:
-  asset_key: ticket_topics
-  upstream_asset_key: tickets
-  input_column: question
-  labels:
-    - billing
-    - pricing
-    - security
-  output_column: topics
-```
-
-```yaml Embed
-type: dagster_ai.EmbedComponent
-attributes:
-  asset_key: ticket_embeddings
-  upstream_asset_key: tickets
-  input_column: question
-  space_column: space
-```
-
-The [DuckDB recipe with Components](/recipes/component-search) runs the full pipeline locally without an API key.
-</Accordion>
-
-## Model configuration and usage
-
-[Configure models](/operations/configuration) once for the pipeline. A single operation or [field](/modeling/routing) can use a different model. External calls require [explicit permission](/operations/privacy#provider-access).
-
-Dagster automatically records [model usage](/dagster/metadata) on each asset. The **Events** tab shows which models ran, how long they took, and how many results came from the cache. A [private trace](/operations/provenance) shows individual requests, retries and cache hits. For the original words behind an extracted record, keep a [citation](/modeling/sources) on the record.
+[Run the quickstart](/start/extraction), [configure a model](/operations/configuration) or define assets in YAML with [Dagster Components](/dagster/catalog).
 
 ## Recipes
 
@@ -107,14 +85,14 @@ Dagster automatically records [model usage](/dagster/metadata) on each asset. Th
   <Card title="Review uncertain decisions" icon="inbox" href="/recipes/human-review">
     Set aside low-confidence predictions for a reviewer and pick up their decisions on the next run.
   </Card>
-  <Card title="Update extracted records" icon="list-check" href="/start/demo">
+  <Card title="Update extracted records" icon="list-check" href="/recipes/status">
     Recompute a field when new evidence arrives and reuse the original extraction.
   </Card>
   <Card title="Build a search index" icon="magnifying-glass" href="/recipes/semantic-search">
-    A DuckDB table stores redacted messages, topics, and embeddings for semantic search.
+    Make text searchable by meaning and reuse the index across queries.
   </Card>
   <Card title="Generate test data" icon="flask" href="/functions/generate#reusable-test-inputs">
-    A test pipeline generates examples that match a Python type so development can begin before production data is available.
+    Generate inputs once and compare classifiers on the same examples.
   </Card>
 </CardGroup>
 
