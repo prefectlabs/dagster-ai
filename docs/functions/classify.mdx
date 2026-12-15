@@ -54,6 +54,10 @@ ai = AI(
 
 To change only classification, set `operation_models={"classify": model}` on the client. To change a single call, use `ai.classify(ticket, teams, model=model)`. The [selection rules](/operations/configuration#selecting-models) also let a field on a record use its own classifier.
 
+## Classifying an upstream asset
+
+If `ticket` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.classify(ticket, teams, name="ticket_owner")` defines a downstream asset that picks the owner at materialization time. For a list of tickets, use `AI.asset.classify.map(tickets, teams, name="ticket_owners")` to assign each one independently.
+
 ## Boolean classification
 
 `ai.classify(text, bool, question="Does this need a reply?")` delegates to [`ai.decide(text, "Does this need a reply?")`](/functions/decide). Both use the same probability threshold. With `nullable=True`, `None` means the answer was unresolved. If “unknown” is a category the model should actively choose, include it among your string choices.

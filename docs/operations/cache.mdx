@@ -29,19 +29,23 @@ Save this example as `topics.py` and run it twice from the same directory. The s
 
 `materialize_to_memory` discards the asset output when the script exits. The SQLite file survives, so the second run can rebuild the output without calling the model.
 
-```python {10,11}
+```python {14,15}
 from pathlib import Path
 import dagster as dg
 from dagster_ai import AI
 
 @dg.asset
-def ticket_topics(ai: AI):
-    tickets = ["Where is my billing history?", "Show me pricing."]
-    return ai.label.map(tickets, ["billing", "pricing", "security"])
+def tickets():
+    return ["Where is my billing history?", "Show me pricing."]
+
+topics = ["billing", "pricing", "security"]
+ticket_topics = AI.asset.label.map(
+    tickets, topics, name="ticket_topics"
+)
 
 path = Path(".state/topics.sqlite").resolve()
 ai = AI(decision_model="fixture:decisions-v1", cache_path=str(path))
-run = dg.materialize_to_memory([ticket_topics], resources={"ai": ai})
+run = dg.materialize_to_memory([tickets, ticket_topics], resources={"ai": ai})
 event = run.asset_materializations_for_node("ticket_topics")[0]
 print(path)
 print("Model calls", event.metadata["ai/model_calls"].value)

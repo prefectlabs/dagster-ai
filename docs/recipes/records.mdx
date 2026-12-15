@@ -1,21 +1,25 @@
 ---
-title: "Add AI predictions to Pydantic models"
-sidebarTitle: "Pydantic models"
+title: "Add fields to Pydantic records"
+sidebarTitle: "Add fields to records"
 icon: "tags"
-description: "Compute new fields from selected inputs and validate each result together with its original record."
+description: "Extend a schema with predictions and validate the combined record without regenerating its existing fields."
 ---
 
-When a pipeline already produces validated records, you can add predictions without asking a model to reproduce the data you trust. Keep IDs, timestamps, and [source citations](/modeling/sources) on the original records. Send each operation only the fields it needs.
+When you already have validated records, let Python carry the IDs, timestamps and [citations](/modeling/sources) into the result. The model only needs to supply the missing fields.
 
-Define the output as a Pydantic model that extends the input. Its fields describe what a valid result looks like. For each new field, choose an operation and the inputs it should read. You can change how you compute a field without changing the output schema.
+## Extend the input model
 
-## Compute the fields
+1. Subclass the input model and declare the new fields. Define a `Literal` type for a fixed set of choices. Use a list of that type when several can apply.
+2. For each new field, select the input values it needs. [Map the operation](/modeling/collections) over those values in record order. Independent fields can use different inputs.
+3. Pair the records with the predictions using `zip(..., strict=True)`. Construct each output from `record.model_dump()` and the new values. Pydantic validates the combined record, and `strict=True` catches a missing answer.
 
-Consider two fields you might add to a support ticket. One team owns the reply, but several topics can apply. Use [classify](/functions/classify) for the team and [label](/functions/label) for the topics. Both operations can work from the subject alone.
+If you store predictions separately or reorder the records, join them by ID and revision before validating the result.
 
-Each [mapped operation](/modeling/collections) returns answers in input order. Pair them with the tickets using `zip(..., strict=True)` so a length mismatch raises an error. Constructing a `Triage` from each ticket and its answers validates the combined record.
+## Example · Add an owner and topics to a ticket
 
-```python {23,26,28}
+Each ticket has one owner and zero or more topics. [`classify`](/functions/classify) chooses the owner and [`label`](/functions/label) returns all applicable topics. Both operations can use the subject alone.
+
+```python {23,24,26}
 from typing import Literal
 from pydantic import BaseModel
 from dagster_ai import AI
@@ -38,9 +42,7 @@ tickets = [
 ]
 subjects = [ticket.subject for ticket in tickets]
 
-teams = ai.classify.map(
-    subjects, choices=Team, model="fixture:local-routing-v3"
-)
+teams = ai.classify.map(subjects, choices=Team)
 tags = ai.label.map(subjects, labels=Topic)
 rows = [
     Triage(**ticket.model_dump(), team=team, topics=topics)
@@ -49,17 +51,14 @@ rows = [
 
 for row in rows:
     print(row.id, row.team, row.topics)
-
-print("Generations:", ai.stats.generations)
 ```
 
 ```text Output
 1 security ['pricing', 'security']
 2 billing []
-Generations: 0
 ```
 
-The first ticket has one owner and two topics. The second has an empty list of topics. Both keep their original IDs, and neither operation needed an LLM to generate the record.
+The first ticket has one owner and two topics. The second has an empty list of topics. Both keep their original IDs. The `Triage` constructor would reject an owner outside the set of teams.
 
 ## Recompute one field
 

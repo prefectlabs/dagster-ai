@@ -56,7 +56,9 @@ The adapter controls how relevance is calculated. A [custom adapter](/providers/
 
 If the first search already finds the right passages in the right order, use them directly. For a fixed rule such as “newest first,” sort by date in Python or SQL. A second model call helps when a passage can be broadly related to the question while missing the specific answer.
 
-In this [document search](/functions/retrieval), `retrieve` uses a vector to find candidates. `rerank` uses the original query text to select one. `pack` keeps the selected text and its source coordinates together.
+Retrieve more candidates than you intend to display, then give the original query and the candidates to `rerank`. Choose `k` based on how many results you want to keep. Try the extra step on questions with known answers to check whether the order improves.
+
+Here a [document search](/functions/retrieval) looks for up to ten candidates and `rerank` selects one. `pack` keeps the selected text and its source coordinates together.
 
 ```python {11}
 import json

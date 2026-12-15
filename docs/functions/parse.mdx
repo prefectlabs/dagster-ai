@@ -54,7 +54,9 @@ The adapter sends the file to the provider. The [request limit](/operations/cost
 
 ## Use the text
 
-Keep the parsed result if several steps need to read the invoice. [Locate](/functions/locate) can find the payment terms, [cast](/functions/cast) can read the total, and [extract](/modeling/fields) can return each line item.
+To quote the exact wording in a PDF, parse it once and pass the resulting `Source` to [`locate`](/functions/locate). Verify each match against the source before you display it. Keep the parsed result if several steps need to read the same document.
+
+For example, one step can locate payment terms on an invoice while others [read the total](/functions/cast) or [extract each line item](/modeling/fields).
 
 ```python {7}
 from dagster_ai import AI

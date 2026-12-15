@@ -1,17 +1,27 @@
 ---
-title: "Review uncertain predictions"
-sidebarTitle: "Human review"
+title: "Send uncertain predictions for human review"
+sidebarTitle: "Review uncertain results"
 icon: "user-check"
-description: "Keep a pipeline moving while a reviewer resolves low-confidence predictions between runs."
+description: "Publish the answers you trust and pick up human decisions on a later run."
 ---
 
-A handful of uncertain predictions can hold up an entire batch. Save the answers you trust and give a reviewer just the cases that fall below your confidence cutoff.
+Put human review **between runs**. One asset saves the predictions and a second publishes the resolved records. A reviewer can take hours to answer without tying up a worker or delaying the rest of the batch.
 
-Put **human review between two Dagster runs**. In a ticket routing pipeline, the first asset saves the model’s predictions, leaving uncertain assignments blank. A second asset routes every ticket with an assigned team. A reviewer can resolve a ticket hours later, and the next routing run picks up the decision. No worker waits for a reply, and routing never calls a model.
+## Decide what goes to review
 
-## Set aside uncertain tickets
+Set a [confidence cutoff](/functions/classify#uncertain-choices) using examples your team has already reviewed. With `nullable=True`, `classify` returns `None` when it can’t choose confidently. Keep that distinct from a valid choice like “other” and from a [failed request](/operations/failures).
 
-Use [`ai.classify()`](/functions/classify#uncertain-choices) with a confidence cutoff and `nullable=True`. The local decision model recognizes “billing” in both tickets, but it splits its vote when it sees “unsure.” The second answer falls below the cutoff, so you get `None`.
+Store each prediction with the record ID and the revision the model saw. The publishing asset can then decide what to do without calling a model.
+
+| For the current revision | What to publish |
+| --- | --- |
+| A reviewer supplied an answer | The reviewed value, with the reviewer and time |
+| The model made a confident choice | The prediction |
+| The model returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
+
+## Example · Route support tickets
+
+The local test model recognizes “billing” in both tickets. The word “unsure” makes it split its vote on the second, so only one answer clears the cutoff.
 
 ```python {10,11}
 from dagster_ai import AI
@@ -53,7 +63,7 @@ The `ticket_triage` asset saves both predictions. The command prints only the ti
 ]
 ```
 
-## Route the clear cases
+### Publish the clear cases
 
 Try routing the tickets while the question is still open. Only ticket 41 goes to billing. Dagster records one assignment and one withheld ticket on `assigned_tickets`.
 
@@ -63,7 +73,7 @@ uv run --no-editable example/human_review.py route
 
 ![The first Dagster event shows one assigned ticket and one withheld for review.](/images/review-before.png)
 
-## Record a review
+### Record a review
 
 A page failing to load needs technical support. Record that choice for the exact revision you read. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
 
@@ -72,7 +82,7 @@ uv run --no-editable example/human_review.py review 42 \
   --revision 1 --team support --reviewer Morgan
 ```
 
-## Pick up the decision
+### Pick up the decision
 
 Run only the downstream asset again. It reads the saved assignments from `$DAGSTER_HOME/review.sqlite`. You’ll see both tickets, with Morgan listed as the reviewer for ticket 42. Ticket 41 keeps its original prediction.
 
@@ -93,8 +103,8 @@ To start over, stop the server and run `source example/review.sh` again. Each se
 
 ## Handle edits
 
-What if the customer edits the ticket while you’re reading it? The example increments the revision whenever the subject changes. The review command checks the ticket ID, revision and pending status in a single database statement. An outdated answer or a second review of the same revision fails. Run `triage` again to see the current queue.
+Include every input that can change the answer in the revision, including the policy you apply. At review time, check the record ID, revision and pending status in one database statement. This prevents a second reviewer or an edit during review from silently overwriting a newer decision. Use the signed-in reviewer’s identity in a shared queue.
 
-Routing also checks the revision, so an edit takes the old assignment out of the next result immediately. Triage only classifies revisions it hasn’t seen before. The original prediction and the human decision stay in separate tables.
+Apply the same revision check when publishing. A changed record should leave the published results until it has a current answer. Keep predictions and reviews separately so you can later measure overrides and adjust the cutoff.
 
-For a shared review queue, take the reviewer’s identity from your sign-in system. This local example trusts the name you supply. Use stable ticket IDs and include every input that can change the answer in your revision, including the routing policy if it changes.
+In the example, editing the subject increments the ticket revision. An outdated review fails, and running `triage` again classifies only revisions the system hasn’t seen. The local command trusts the reviewer name you supply.

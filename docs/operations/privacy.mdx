@@ -14,7 +14,7 @@ For decision fields, `field_inputs` controls which values each model can read. A
 
 The extraction LLM receives the full source. For [decisions on existing records](/recipes/dataframes), select the fields each operation needs before you call it.
 
-Set `require_redaction=True` to reject known patterns and configured private terms in requests and replies. Optional [redaction models](/recipes/private-notes) run locally on text with those patterns and terms already masked. The request guard checks the rules independently and won’t rerun either model.
+Use [`ai.redact()`](/functions/redact) to mask sensitive text before it reaches another operation. Set `require_redaction=True` if you also want the client to reject requests and responses that match built-in patterns or configured private terms. Input that passes those checks can proceed directly. See [Protect model calls](/functions/redact#protect-model-calls) for an example of a blocked request.
 
 ## Provider access
 

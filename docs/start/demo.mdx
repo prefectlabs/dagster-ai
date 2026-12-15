@@ -1,13 +1,28 @@
 ---
 title: "Recompute only what changed"
-sidebarTitle: "Incremental updates"
+sidebarTitle: "Recompute changed data"
 icon: "arrows-rotate"
-description: "Separate extraction from later decisions so a change in one input only reruns the assets that depend on it."
+description: "Reuse saved predictions when a new input, model or business rule changes just part of a pipeline."
 ---
 
-Split a pipeline into [Dagster assets](/dagster/assets) when different events change different results. In this example, [extraction](/dagster/component) depends on the call transcript. [Task status](/recipes/status) also depends on later emails. A new email can close a task while the original extraction stays valid.
+A new input rarely invalidates every prediction in a pipeline. To decide where to put [asset boundaries](/dagster/assets), ask what could change tomorrow and which results you would still trust.
 
-On a call with Acme, the account team promises a security packet and a pricing sheet by Friday. A later email confirms delivery of the pricing sheet. An assistant reading the queue should now find just one reminder.
+## Choose what to save
+
+Keep expensive results that have a longer lifetime than the decisions based on them. Give each result its own inputs and use a persistent I/O manager so a later run can load it. If changes affect only one customer or time period, [partition](/dagster/component) the assets accordingly.
+
+| What changed? | What to run | What you can reuse |
+| --- | --- | --- |
+| New evidence about an existing record | The current status and its consumers | The original extraction |
+| A selection rule | The downstream filter | All the predictions |
+| A model revision | The predictions it produces, their checks and affected downstream steps | Independent predictions |
+| A source correction | Assets that read that source and their descendants | Outputs for unaffected partitions |
+
+Select the affected assets and partitions when you launch the run. Dagster can load the other inputs from storage. Within a step that does run, a [request cache](/operations/cache) can also save individual model calls.
+
+## Example · Keep a reminder queue current
+
+On a call with Acme, the team promises a security packet and a pricing sheet by Friday. A later email confirms delivery of the pricing sheet. The queue should now contain just one reminder. We already know what the team promised, so we can update the queue without reading the transcript again.
 
 ![The remaining security packet reminder with a Friday deadline and the original promise](/images/queue.png)
 
@@ -24,7 +39,7 @@ uv run python -m customer_intelligence.demo seed
 uv run dg dev --host 127.0.0.1 --port 3137
 ```
 
-Keep the same shell for the UI and the demo commands. The demo uses `example/.state/home` as its Dagster instance. A complete `seed` run continues through the [deliberate failure](#the-incorrect-reminder) and recovery.
+Keep the same shell for the UI and the demo commands. The demo uses `example/.state/home` as its Dagster instance. A complete `seed` run continues through the [deliberate failure](#block-incorrect-predictions) and recovery.
 
 Open [reminder_queue → Events](http://127.0.0.1:3137/assets/reminder_queue?view=events) and pick the latest Acme event to see the row above.
 
@@ -43,11 +58,13 @@ Open the [lineage view](http://127.0.0.1:3137/asset-groups) to follow the two in
 | `reminder_queue` | Accepted, open tasks due by the cutoff |
 | `turn_vectors` | One embedding per speaker turn for [retrieval](/recipes/retrieval) |
 
-## The incorrect reminder
+## Block incorrect predictions
 
-The call also includes a suggestion. “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal so you can inspect it, but it should never become a reminder.
+Put a [blocking check](/dagster/testing#prediction-quality) on the prediction that downstream assets depend on. Choose reviewed inputs that reveal mistakes important to your pipeline and compare predictions with the expected answers. Run the check and the publishing steps together so a failure stops publication.
 
-One model revision marks it as accepted. A [blocking check](/dagster/testing#prediction-quality) compares each prediction with the expected answer for the synthetic call. Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history** to see which revision failed.
+The call includes a suggestion. “Maybe Liv could put together a migration plan?” Liv never agrees. The extraction asset keeps the proposal so you can inspect it, but it should never become a reminder.
+
+One model revision marks it as accepted. The check compares each prediction with the expected answer for this call. Open [follow_ups → Checks](http://127.0.0.1:3137/assets/follow_ups?view=checks) and select **Execution history** to see which revision failed.
 
 ![One failed acceptance check between two successful runs](/images/check.png)
 
@@ -57,7 +74,7 @@ Select **Show Markdown** in the failed evaluation’s metadata to compare the pr
 
 The failed check stops the status and queue steps. The corrected model repeats three acceptance decisions and reuses the original extraction. The failed version remains available for diagnosis, while the [agent](/recipes/agent#approved-versions) sees only approved reminders.
 
-## A new email
+## Refresh a single partition
 
 When the delivery confirmation arrives, the [assistant](/recipes/agent) detects a stale queue and requests a refresh for Acme. Dagster reloads the commitments, runs `account_messages`, `commitment_status` and `reminder_queue`, then checks the new queue.
 

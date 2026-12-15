@@ -45,19 +45,23 @@ If a container exits and its disk disappears, the totals and references remain i
 
 Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
 
-```python {10,15,16}
+```python {14,19,20}
 from tempfile import TemporaryDirectory
 import dagster as dg
 from dagster_ai import AI
 
 @dg.asset
-def topics(ai: AI):
-    return ai.label("Billing question", ["billing", "support"])
+def ticket():
+    return "Billing question"
+
+topics = AI.asset.label(
+    ticket, ["billing", "support"], name="topics"
+)
 
 with TemporaryDirectory() as folder:
     path = f"{folder}/predictions.db"
     worker = AI(cache_path=path, decision_model="fixture:decisions-v1")
-    run = dg.materialize_to_memory([topics], resources={"ai": worker})
+    run = dg.materialize_to_memory([ticket, topics], resources={"ai": worker})
     event = run.asset_materializations_for_node("topics")[0]
     reader = AI(cache_path=path)
     for reference in event.metadata["ai/provenance"].value:

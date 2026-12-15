@@ -91,7 +91,9 @@ Send the [PRIVATE] report to [PRIVATE].
 
 ## Protect model calls
 
-Set `require_redaction=True` on the shared `AI` resource to catch sensitive data that slips through. The client rejects the first call below, leaving the input untouched. Only the second call reaches the model.
+Use `ai.redact()` to mask sensitive text. If you want the client to **block model calls when it detects a sensitive value**, set `require_redaction=True`. The check uses built-in patterns and the terms you configure. Input that passes the check can go straight to the model. If the check finds a match, it raises `SensitiveDataError` and leaves the input untouched.
+
+Here the first call stops before the model sees the email address. The second call succeeds after `redact` replaces it with `[EMAIL]`.
 
 ```python {5}
 from dagster_ai import AI, SensitiveDataError

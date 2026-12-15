@@ -1,17 +1,49 @@
 ---
-title: "Build a search index with Components"
-sidebarTitle: "Indexing with YAML"
+title: "Build a filterable search index with Components"
+sidebarTitle: "Index text with YAML"
 icon: "cubes"
-description: "Define redaction, labeling, and embedding in YAML and join their outputs in a searchable DuckDB table."
+description: "Define labels and embeddings in YAML so you can change the filters without rebuilding the vectors."
 ---
 
-Semantic search ranks results by meaning. Topic labels let you restrict those results to a category. When you store both on each row, you can change the categories people filter by without recomputing the embeddings.
+A search index can answer two different questions. Which rows match a filter? Which of those rows are closest in meaning to the query? Store labels for the first question and embeddings for the second.
 
-Three [Components](/dagster/catalog) prepare a collection of support tickets for search. **Redact** removes contact details before the text reaches either model. **Label** and **Embed** read the cleaned questions in parallel. A Python asset joins their results by ticket ID and writes the search table to DuckDB.
+## Set up two independent assets
+
+Start with a list of dictionaries. Each row needs a stable ID and the text you want to search. If it contains sensitive information, use [Redact](/dagster/component-settings#redact) before either branch reads it.
+
+Configure [Label](/dagster/component-settings#label) and [Embed](/dagster/component-settings#embed) with the **same upstream asset and text column**. Give each its own output asset key. Your project supplies the [models](/dagster/catalog#configure-the-models) and storage. You can also [define these assets in Python](/recipes/semantic-search) with `AI.asset`.
+
+Join the two results by ID in a downstream asset. Check that each ID appears once on each side and that both sides used the same text. Store the vector space with each embedding so you can check it against the query model later.
+
+## Example · Search support tickets by topic and meaning
+
+Here `tickets` contains cleaned questions. Both Components keep the original ID and question. Label adds `topics` and Embed adds `embedding` and `space`. A Python asset writes the combined rows to DuckDB.
 
 ![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
 
-The [Python version](/recipes/semantic-search) defines the same transformations as functions.
+Save each Component in its own `defs.yaml`. The example definitions live under `example/src/customer_intelligence/ai_defs/`.
+
+```yaml Label
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+    - billing
+    - pricing
+    - security
+  output_column: topics
+```
+
+```yaml Embed
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
 
 ## Run the example locally
 
@@ -44,9 +76,11 @@ uv run --no-editable dagster dev \
 
 Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). The example configures a [local cache](/operations/cache#cache-location) at `example/.state-catalog/home/predictions.db`. Both questions are already there, so the second run reports two cache hits and zero model calls. If you override the embedding model, pass the same model ID with `--query-model` when you use `--search`.
 
-## Change the topics
+## Change the filters
 
-Add `history` to `labels` in `example/src/customer_intelligence/ai_defs/label/defs.yaml`. In a terminal at the repository root, rerun these two assets.
+Edit `label/defs.yaml` under the example’s `ai_defs` directory. A change to the list of possible topics affects the labels and the table that stores them.
+
+Add `history` to `labels` and rerun these two assets from the repository root.
 
 ```bash
 source example/catalog.sh
@@ -77,20 +111,11 @@ dg scaffold defs dagster_ai.EmbedComponent \
   searchable_tickets
 ```
 
-The scaffold uses the default name for the embedding column.
-
-```yaml
-type: dagster_ai.EmbedComponent
-attributes:
-  asset_key: searchable_tickets
-  upstream_asset_key: tickets
-  input_column: question
-  space_column: space
-```
+The scaffold uses the default column name `embedding`. Set `space_column` to `space` as in the Embed definition above.
 
 Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](/dagster/catalog#configure-the-models) and storage for the resulting rows.
 
-## Try a Component in Python
+## Test the output schema in Python
 
 A Component can also run in memory. This test builds the Embed asset from its Python class and checks the original ID alongside the new vector.
 
