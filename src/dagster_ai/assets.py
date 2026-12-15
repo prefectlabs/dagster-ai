@@ -10,7 +10,7 @@ def with_ai_kinds(defs: dg.Definitions) -> dg.Definitions:
 
     Return a new set of definitions. Preserve existing kinds, including all
     three when the spec is already at Dagster's limit. For a resource created
-    inside the function, use @AI.asset.
+    inside the function, set kinds={"AI"} on @dg.asset.
     """
     ai_keys = {
         name for name, resource in (defs.resources or {}).items() if isinstance(resource, AI)

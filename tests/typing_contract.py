@@ -19,17 +19,25 @@ def verify_inferred_operation() -> None:
     assert_type(Client().lengths.map(iter(["abc"])), list[int])
 
 
-def verify_asset_decorator() -> None:
-    @AI.asset
+def verify_asset_factories() -> None:
+    @dg.asset
     def cleaned(ai: AI) -> str:
         return ai.redact("pat@example.com")
 
-    @AI.asset(group_name="support", kinds={"label"})
-    def topics(cleaned: str, ai: AI) -> list[str]:
-        return ai.label(cleaned, ["billing", "security"])
-
-    assert_type(cleaned, dg.AssetsDefinition)
+    topics = AI.asset.label(cleaned, ["billing", "security"], name="topics", group_name="support")
+    owners = AI.asset.classify.map(topics, ["support", "sales"], name="owners", model="test")
     assert_type(topics, dg.AssetsDefinition)
+    assert_type(owners, dg.AssetsDefinition)
+    assert_type(AI.asset.prompt.map("Explain", context=owners, name="notes"), dg.AssetsDefinition)
+    assert_type(AI.asset.forecast("sales", horizon=3, name="prediction"), dg.AssetsDefinition)
+    amounts = AI.asset.extract.map(
+        "receipts", float, instructions="Monetary amounts", name="amounts", group_name="billing"
+    )
+    assert_type(amounts, dg.AssetsDefinition)
+    assert_type(
+        AI.asset.cast(cleaned, bool, name="urgent", threshold=0.9, model="test"),
+        dg.AssetsDefinition,
+    )
 
 
 def verify(ai: AI, source: Source) -> None:

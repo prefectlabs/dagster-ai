@@ -16,16 +16,20 @@ Pydantic AI’s test model simulates these token counts and returns placeholder 
 
 You can check the same numbers in a test. Here a single call checks two possible labels, so the event records one request and two decisions.
 
-```python {12,14}
+```python {16,18,19}
 import dagster as dg
 from dagster_ai import AI
 
 @dg.asset
-def topics(ai: AI):
-    return ai.label("Billing and pricing", ["billing", "pricing"])
+def ticket():
+    return "Billing and pricing"
+
+topics = AI.asset.label(
+    ticket, ["billing", "pricing"], name="topics"
+)
 
 run = dg.materialize_to_memory(
-    [topics],
+    [ticket, topics],
     resources={"ai": AI(decision_model="fixture:decisions-v1")},
 )
 event = run.asset_materializations_for_node("topics")[0]

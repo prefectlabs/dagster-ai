@@ -23,13 +23,15 @@ def client():
     )
 
 
-@AI.asset(kinds={"embed"})
-def ticket_embeddings(tickets, ai: AI):
-    """Create a vector for each ticket."""
-    return ai.embed.map(tickets)
+ticket_embeddings = AI.asset.embed.map(
+    tickets,
+    name="ticket_embeddings",
+    kinds={"embed"},
+    description="Create a vector for each ticket.",
+)
 
 
-@AI.asset(kinds={"duckdb", "search"})
+@dg.asset(kinds={"AI", "duckdb", "search"})
 def ticket_index(context, tickets, ticket_topics, ticket_embeddings):
     """Search tickets by meaning."""
     vectors = ticket_embeddings

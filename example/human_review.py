@@ -53,7 +53,7 @@ def ledger():
         yield db
 
 
-@AI.asset(kinds={"sqlite"})
+@dg.asset(kinds={"AI", "sqlite"})
 def ticket_triage(ai: AI) -> dg.MaterializeResult:
     """Classify new ticket revisions and leave uncertain tickets for review."""
     with ledger() as db:

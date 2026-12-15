@@ -26,11 +26,11 @@ After the Dagster logs, youâ€™ll see the cleaned messages and the counts. Hereâ€
 
 ## How the pipeline works
 
-The first operation, [`redact`](/functions/redact), runs locally while reading the messages. Only the cleaned text becomes the `tickets` asset. Both operations use [`.map()`](/modeling/collections), so each ticket is processed independently. The second operation, [`label`](/functions/label), returns one list of topics per message. A message with two topics contributes to both counts.
+The `tickets` asset calls [`redact`](/functions/redact) while reading the inbox so Dagster saves only the cleaned messages. The second asset uses the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut) to [label](/functions/label) those messages. Adding [`.map()`](/modeling/collections) gives us a separate list of topics for each ticket.
 
-The shared [`AI` resource](/dagster/assets#resources) supplies the decision model and enforces `require_redaction`. The operations work inside ordinary [Python assets](/dagster/assets).
+Both assets use the same [`AI` resource](/dagster/assets#resources), which supplies the decision model and enforces `require_redaction`.
 
-```python {14,19} wrap
+```python {14,16} wrap
 from collections import Counter
 
 import dagster as dg
@@ -46,10 +46,13 @@ def tickets(ai: AI):
     ]
     return ai.redact.map(inbox)
 
-@dg.asset(kinds={"label", "AI"})
-def ticket_topics(tickets, ai: AI):
-    """Label tickets by topic."""
-    return ai.label.map(tickets, ["billing", "pricing", "security"])
+ticket_topics = AI.asset.label.map(
+    tickets,
+    ["billing", "pricing", "security"],
+    name="ticket_topics",
+    kinds={"label"},
+    description="Label tickets by topic.",
+)
 
 if __name__ == "__main__":
     result = dg.materialize_to_memory(

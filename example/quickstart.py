@@ -15,10 +15,13 @@ def tickets(ai: AI):
     return ai.redact.map(inbox)
 
 
-@dg.asset(kinds={"label", "AI"})
-def ticket_topics(tickets, ai: AI):
-    """Label tickets by topic."""
-    return ai.label.map(tickets, ["billing", "pricing", "security"])
+ticket_topics = AI.asset.label.map(
+    tickets,
+    ["billing", "pricing", "security"],
+    name="ticket_topics",
+    kinds={"label"},
+    description="Label tickets by topic.",
+)
 
 
 if __name__ == "__main__":
