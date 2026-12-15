@@ -21,7 +21,7 @@ backup = environ["FALLBACK_MODEL"]
 models = [primary, backup]
 ai = AI(models=models, allow_external=True, allowed_models=models)
 team = ai.classify(
-    "Unsure about a billing issue",
+    "I upgraded yesterday but my account still says Free.",
     ["billing", "support"],
     min_confidence=0.8,
     fallback=backup,
@@ -35,9 +35,9 @@ for attempt in ai.trace:
 ```
 
 ```text Output
-billing
+support
 primary 0.6 False
-fallback 1.0 False
+fallback 0.95 False
 ```
 
 Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [Decisions](/functions/overview#decisions) for how to read them.

@@ -55,12 +55,12 @@ export const Decide = () => (
 
 export const Confidence = () => {
   const [cutoff, setCutoff] = useState(0.8);
-  const tickets = [
-    {team: "billing", confidence: 0.60},
-    {team: "support", confidence: 0.80},
-    {team: "billing", confidence: 0.95},
+  const predictions = [
+    {choice: "neutral", confidence: 0.60},
+    {choice: "negative", confidence: 0.80},
+    {choice: "positive", confidence: 0.95},
   ];
-  const accepted = tickets.filter(ticket => ticket.confidence >= cutoff).length;
+  const accepted = predictions.filter(prediction => prediction.confidence >= cutoff).length;
   return (
     <div className="ai-figure ai-confidence">
       <label>
@@ -75,16 +75,16 @@ export const Confidence = () => {
         <span>Confidence</span>
         <span>Result</span>
       </div>
-      {tickets.map(({team, confidence}) => (
+      {predictions.map(({choice, confidence}) => (
         <div key={confidence} className="ai-prediction">
-          <span>{team}</span>
+          <span>{choice}</span>
           <div className="ai-track" aria-hidden="true">
             <span style={{width: `${confidence*100}%`, background: confidence < cutoff ? "var(--rose)" : "var(--accent)"}} />
             <i style={{left: `${cutoff*100}%`}} />
           </div>
           <span>{confidence.toFixed(2)}</span>
           <samp style={{color: confidence < cutoff ? "var(--berry)" : "var(--accent)"}}>
-            {confidence < cutoff ? "None" : JSON.stringify(team)}
+            {confidence < cutoff ? "None" : JSON.stringify(choice)}
           </samp>
         </div>
       ))}

@@ -308,6 +308,21 @@ def example_reply(name, request):
         if request.schema.get("properties", {}).get("records", {}).get("minItems", 0) > 1:
             return Examples(name).invoke(request)
         return Text(name).invoke(request)
+    if request.operation == "classify":
+        # Keep illustrative predictions in the test provider so examples can use natural inputs.
+        predictions = {
+            "Works, but setup took hours.": ("neutral", 0.6),
+            "It keeps crashing.": ("negative", 0.8),
+            "Fast and easy!": ("positive", 0.95),
+            "I was charged twice.": ("billing", 0.95),
+            "I upgraded yesterday but my account still says Free.": (
+                ("billing", 0.6) if name.startswith("openai:") else ("support", 0.95)
+            ),
+        }
+        prediction = predictions.get(request.state.get("text"))
+        if prediction and prediction[0] in request.options:
+            choice, confidence = prediction
+            return Reply(key=request.key, value=choice, confidence=confidence, tokens=0)
     revision = "decisions-v1" if name.startswith("openai:") else name
     if "even as a suggestion" in request.question:
         revision = "faulty-v1"

@@ -9,16 +9,16 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Choices />
 
-Use `ai.classify` to choose exactly one option from a list. For example, a ticket can mention several issues, but only one team owns the reply.
+Use `ai.classify` to choose **exactly one** of the options you supply. It returns the selected value with its original Python type.
 
 ```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
-teams = ["billing", "security", "other"]
+sentiments = ["positive", "neutral", "negative"]
 
-team = ai.classify("I need help with billing.", teams)
-print(team)  # billing
+sentiment = ai.classify("Fast and easy!", sentiments)
+print(sentiment)  # positive
 ```
 
 <OperationCard
@@ -28,122 +28,96 @@ print(team)  # billing
 
 ## How it works
 
-Dagster AI gives the decision model your text, a question and the allowed choices. The model picks one option and Dagster AI returns the corresponding Python value. For a conversation, `ai.classify(messages, teams)` picks one team to handle the whole thread. [`ai.classify.map(messages, teams)`](/modeling/collections) picks a team for each message.
+The model sees your input and the allowed choices. Use `question` to specify what to classify and `instructions` to explain how to choose between overlapping categories.
 
-Include `"other"` if some inputs might fall outside your categories. To keep several matching topics, use [label](/functions/label).
+Passing a list to `ai.classify(reviews, sentiments)` gives you one overall sentiment. Use [`ai.classify.map(reviews, sentiments)`](/modeling/collections) for one sentiment per review. If several choices can apply to a single input, use [`label`](/functions/label).
 
-The question defines **what the categories mean**. A customer who has lost access to their billing account might need the security team to restore access before billing can help. Use `question="Which team should reply first?"` to distinguish those tasks. Use `instructions` to explain the tie-breaker, such as giving account access problems priority over payment issues.
-
-Choices can be distinct nonempty strings, a string `Literal` type or a string-valued enum class. With an enum you get the selected member back.
+You can supply distinct nonempty strings, a string `Literal` type, a string-valued enum class or [Python objects](#classifying-python-objects). With an enum, you get the selected member back.
 
 ## Configuration and compatible models
 
-Both [default LLMs](/start/install#default-models) can classify and report [confidence in their choice](#uncertain-choices). A [specialized decision model](#specialized-models) can also show how close the other choices were.
+Both [default LLMs](/start/install#default-models) can classify and estimate their own confidence. A [specialized decision model](#specialized-models) can also report a probability for each choice.
 
-Set [`decision_model`](/providers/generation#decision-models) for all decisions or `operation_models={"classify": model}` for classification alone. Use `ai.classify(ticket, teams, model=model)` to override a single call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
+Set [`decision_model`](/providers/generation#decision-models) for all decisions or `operation_models={"classify": model}` for classification alone. Use `ai.classify(review, sentiments, model=model)` to override a single call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
 
 ## Uncertain choices
 
-A ticket says “Unsure who handles this. My billing page will not load.” The model picks billing, but the problem could be technical. Should you assign the ticket automatically?
+By default, `classify` accepts any valid choice. Set `min_confidence=0.8` to accept a choice only when the model reports confidence of at least `0.8`.
 
-By default, `classify` accepts any valid choice. With **`min_confidence=0.8`**, the model must report confidence of at least `0.8` for you to get a team back.
+The call raises `Unresolved` if the model abstains or if the confidence you require is missing or too low. Set `nullable=True` to get `None` for those inputs and [review them separately](/recipes/human-review).
 
-If the model abstains or the required confidence is missing or too low, the call raises `Unresolved`. Set `nullable=True` to get `None` for that ticket so you can [send it for review](/recipes/human-review).
-
-Move the slider to change which tickets get an owner. Only the cutoff changes. The model’s predictions stay the same.
+Move the slider to see which results become `None` as you raise the cutoff.
 
 <Confidence />
 
-```python inline {10,11,12}
-from dagster_ai import AI
-
-ai = AI()
-tickets = [
-    "Unsure who handles this. My billing page will not load.",
-    "Can support help me sign in?",
-    "Where can I see my billing history?",
-]
-
-owners = ai.classify.map(
-    tickets, ["billing", "support"],
-    min_confidence=0.8, nullable=True,
-)
-
-print(owners)
-```
-
-```text Output
-[None, 'support', 'billing']
-```
-
-In this example, the second ticket meets the cutoff exactly. The first keeps its place in the list as `None`. That’s different from choosing `"other"`, which counts as an answer when it’s on your list.
-
 ### Inspecting a decision
 
-Pass `details=True` to see why the first ticket needs review. This returns a `Decision` even when the choice is unresolved.
+Pass `details=True` to get a `Decision` for each input, including unresolved ones. Check `answer.resolved` to decide whether to use the value or inspect the reason.
 
-```python inline {5,8,9}
+```python inline {7,8,9}
 from dagster_ai import AI
 
 ai = AI()
+reviews = ["Works, but setup took hours.", "It keeps crashing.", "Fast and easy!"]
+sentiments = ["positive", "neutral", "negative"]
 
-answer = ai.classify(
-    "Unsure who handles this. My billing page will not load.",
-    ["billing", "support"],
-    min_confidence=0.8,
-    details=True,
+answers = ai.classify.map(
+    reviews, sentiments,
+    min_confidence=0.8, details=True,
 )
 
-print(answer.value)
-print(answer.reason, answer.confidence)
+for answer in answers:
+    print(answer.confidence, answer.value if answer.resolved else answer.reason)
 ```
 
 ```text Output
-None
-low confidence 0.6
+0.6 low confidence
+0.8 negative
+0.95 positive
 ```
+
+The model picked `"neutral"` for the first review with confidence `0.6`, so `answer.value` is `None`. Lowering the cutoff to `0.6` would accept `"neutral"`.
 
 ### Choosing a cutoff
 
-The [default LLMs](/operations/configuration#default-models) estimate their own confidence. [TypeSafe Jev](#specialized-models) reports confidence separately from the probability of each choice. For both, **`min_confidence` checks `answer.confidence`**.
+A cutoff of `0.8` doesn’t guarantee 80% accuracy. [Compare cutoffs on reviewed data](/dagster/testing#prediction-quality) to see how many inputs you can classify automatically and how often those classifications are correct.
 
-A cutoff of `0.8` doesn’t guarantee 80% accuracy. [Compare cutoffs on reviewed tickets](/dagster/testing#prediction-quality) to see how many you can assign automatically and how often those assignments are correct. Repeat the comparison when you switch models. You can try different cutoffs on the same [cached predictions](/operations/cache#cache-invalidation).
+You can try different cutoffs on the same [cached predictions](/operations/cache#cache-invalidation). Repeat the comparison when you switch models because models can report different confidence levels for the same choice.
 
 ## Classifying an upstream asset
 
-If `ticket` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.classify(ticket, teams, name="ticket_owner")` defines a downstream asset that picks the owner at materialization time. For a list of tickets, use `AI.asset.classify.map(tickets, teams, name="ticket_owners")` to assign each one independently.
+If `reviews` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.classify.map(reviews, sentiments, name="review_sentiments")` defines a downstream asset with one result per review. Use `AI.asset.classify(reviews, sentiments, name="overall_sentiment")` for one result across all reviews.
 
 ## Boolean classification
 
-`ai.classify(text, bool, question="Does this need a reply?")` delegates to [`ai.decide(text, "Does this need a reply?")`](/functions/decide). Both use the same [probability threshold](/functions/decide#decision-threshold). With `nullable=True`, `None` means the answer was unresolved. If “unknown” is a category the model should actively choose, include it among your string choices.
+Passing `bool` as the choices delegates to [`decide`](/functions/decide). For example, `ai.classify(review, bool, question="Does the review mention a crash?")` returns `True` or `False`. Use [`threshold`](/functions/decide#decision-threshold) for this yes-or-no question. With `nullable=True`, an unresolved answer returns `None`.
 
 ## Classifying Python objects
 
-You can classify a ticket directly into one of your application’s Python objects. Use `key` to control how the model sees each option. Dagster AI calls `key` on each object to get a unique, nonempty string. The model selects a string and `classify` returns the corresponding object.
-
-For example, a category can have both a name and an ID. The model chooses between `"billing"` and `"security"` using just the names. Your code gets the original dictionary, including its ID.
+Use `key` to give each object a unique, nonempty string for the model to choose from. Here the model sees the names of the sentiments. Your code gets the original object back.
 
 ```python inline {10}
 from dagster_ai import AI
 
 ai = AI()
-categories = [
-    {"name": "billing", "id": 1},
-    {"name": "security", "id": 2},
+sentiments = [
+    {"name": "positive", "id": 1},
+    {"name": "neutral", "id": 2},
+    {"name": "negative", "id": 3},
 ]
 
 selected = ai.classify(
-    "Billing help",
-    categories,
-    key=lambda category: category["name"],
+    "Fast and easy!",
+    sentiments,
+    key=lambda sentiment: sentiment["name"],
 )
 
 print(selected)
-print(selected is categories[0])
+print(selected is sentiments[0])
 ```
 
 ```text Output
-{'name': 'billing', 'id': 1}
+{'name': 'positive', 'id': 1}
 True
 ```
 
@@ -151,17 +125,16 @@ Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) can return a probability for every choice in `answer.probabilities`. For example, Jev might give billing a probability of `0.6` and support `0.4`, with `answer.confidence` of `0.2`. Billing wins, but at `min_confidence=0.5` the choice is unresolved.
+[TypeSafe Jev](/providers/jev#how-jev-answers) reports confidence in its choice separately from the probability it assigns to each option. **`min_confidence` checks `answer.confidence`**. Use `answer.probabilities` to see how close the alternatives were.
 
 Install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client uses Jev for classification.
 
-```python inline {3,7}
+```python inline {3,6}
 from dagster_ai import AI
 
 ai = AI(operation_models={"classify": "typesafe:jev-latest"})
-teams = ["billing", "security", "support"]
-ticket = "I’m locked out of my billing account."
+sentiments = ["positive", "neutral", "negative"]
 
-answer = ai.classify(ticket, teams, details=True)
+answer = ai.classify("Fast and easy!", sentiments, details=True)
 print(answer.value, answer.confidence, answer.probabilities)
 ```
