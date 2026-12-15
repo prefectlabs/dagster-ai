@@ -1,31 +1,23 @@
-/* Almond v2. Keep the page readable with a static wash when WebGL is unavailable. */
+/* A single wash along the top edge of the Almond panel. */
 [data-layout-item="layout"] {
   position: relative;
   isolation: isolate;
 }
 
-[data-layout-item="layout"]:not(:has(> .ai-aurora))::before,
-.ai-aurora {
+[data-layout-item="layout"]::before {
+  content: "";
   position: absolute;
   inset: 0 0 auto;
-  width: 100%;
-  height: clamp(9rem, 26vw, 22rem);
-  pointer-events: none;
+  height: clamp(4rem, 11vw, 9rem);
   border-radius: inherit;
+  pointer-events: none;
   z-index: -1;
-  image-rendering: pixelated;
-  opacity: var(--aurora-opacity, .32);
+  background: linear-gradient(105deg, #7dd3fc, #9992ff 35%, #ffbb9a 69%, #90d5ff);
+  mask-image: linear-gradient(black, rgb(0 0 0 / 35%) 50%, transparent);
+  opacity: .32;
 }
 
-[data-layout-item="layout"]:not(:has(> .ai-aurora))::before {
-  content: "";
-  background:
-    radial-gradient(ellipse 34% 62% at 70% -6%, #ffb686, transparent),
-    radial-gradient(ellipse 46% 70% at 31% -8%, #8288ff, transparent),
-    radial-gradient(ellipse 48% 75% at 95% -10%, #83d9ff, transparent);
-}
-
-html.dark { --aurora-opacity: .21; }
+html.dark [data-layout-item="layout"]::before { opacity: .21; }
 
 [data-layout-item="logo"]:not(:has(img))::before {
   content: "";
@@ -69,10 +61,6 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   --tint: #ecebff;
   --rose: #e84b8b;
   --teal: #008577;
-  --dot: #d1d5e6;
-  --dot-step: 14px;
-  position: relative;
-  isolation: isolate;
   margin: 1.8rem auto;
   width: 100%;
   max-width: 32rem;
@@ -91,39 +79,47 @@ html.dark :is(p, table, .prose, li) code:not(pre code) {
   height: auto;
 }
 
-/* The wipe sits on the same grid as the dots beneath each diagram. */
-figure:has(> .ai-wipe) {
+/* Keep one grid at the same scale, independent of each SVG's viewBox. */
+.ai-figure,
+figure:has(img[src*="overview.svg"], img[src*="operations.svg"]) {
+  --dot-step: 14px;
   position: relative;
   isolation: isolate;
 }
 
 .ai-figure:not(.ai-confidence)::before,
-.ai-wipe {
+figure:has(img[src*="overview.svg"], img[src*="operations.svg"])::before {
+  content: "";
   position: absolute;
-  z-index: -1;
-  inset: 0;
+  inset: -0.75rem 0;
   pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(circle, light-dark(#d1d5e6, #484e67) .9px, transparent 1px)
+    center / var(--dot-step) var(--dot-step);
   mask-image: radial-gradient(ellipse, black 36%, transparent 76%);
 }
 
-.ai-wipe {
-  width: 100%;
-  height: 100%;
+/* Only the lead diagram gets one pass. Its arrows keep their own rhythm. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  article > header + .ai-figure:has(> svg)::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem 0;
+    pointer-events: none;
+    z-index: -1;
+    background: linear-gradient(100deg, #2faae8, #8055ed 40%, #ff9545 65%, #7374f8);
+    opacity: .66;
+    mask:
+      radial-gradient(circle, black 1px, transparent 2px) center / var(--dot-step) var(--dot-step),
+      linear-gradient(98deg, transparent 44%, black 50%, transparent 56%) 120% 0 / 200% 100% no-repeat,
+      radial-gradient(ellipse closest-side, black 30%, transparent) center;
+    mask-composite: intersect;
+    animation: dot-sweep 2.9s linear .2s;
+  }
 }
 
-.ai-figure:not(.ai-confidence)::before,
-.ai-figure > .ai-wipe {
-  inset: -0.75rem 0;
-  height: calc(100% + 1.5rem);
-}
-
-.ai-figure:not(.ai-confidence)::before {
-  content: "";
-  background: radial-gradient(circle, var(--dot) 0.9px, transparent 1px) center / var(--dot-step) var(--dot-step);
-}
-
-@media print, (prefers-reduced-motion: reduce) {
-  .ai-wipe { display: none; }
+@keyframes dot-sweep {
+  to { mask-position: center, -20% 0, center; }
 }
 
 html.dark .ai-figure {
@@ -137,7 +133,6 @@ html.dark .ai-figure {
   --tint: #393560;
   --rose: #ff87b9;
   --teal: #75e3d1;
-  --dot: #484e67;
 }
 
 .ai-figure .sheet {
