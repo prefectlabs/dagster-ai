@@ -173,8 +173,8 @@ The table shows list inputs. For a dictionary with keys of type `K`, replace onl
 | When you map | What runs |
 | --- | --- |
 | [Embed](/modeling/embeddings) with OpenAI | Up to 32 uncached texts per request, grouped by account and input type. |
-| [Extract](/modeling/fields#local-extraction) with GLiNER2 | Up to eight documents per call by default. Set `batch_size` on the adapter to change the limit. |
-| [Extract](/modeling/fields#local-extraction) with CalOn | One call per distinct uncached document. |
+| [Extract](/modeling/fields#relationships-with-gliner2) with GLiNER2 | Up to eight documents per call by default. Set `batch_size` on the adapter to change the limit. |
+| [Extract](/modeling/fields#events-with-calon) with CalOn | One call per distinct uncached document. |
 | [Forecast](/functions/forecast) with TimesFM | Uncached histories with the same horizon can share a batch. Each history produces its own forecast. |
 | [Decide](/functions/decide#different-questions) with TypeSafe Jev | Several questions can share a request when the row identity, revision, evidence and model match. Different rows use separate requests. |
 | [Classify](/functions/classify) or [label](/functions/label) with Jev | One request per distinct uncached input. A label request asks about all the labels together. |

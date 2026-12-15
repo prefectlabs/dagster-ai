@@ -128,48 +128,68 @@ The same rules apply inside nested Pydantic models. A required group can contain
 
 ## Local extraction
 
-Use [GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md) when you want both ends of a relationship, such as who acquired whom. Use [CalOn](https://github.com/extraordinarylab/calon) when you want the participants in a particular event in English text of up to 1,024 tokens. Each match becomes one record, even when the same article mentions several deals or hires.
+Install only the extra you need on the worker that runs the model. Both adapters accept a Pydantic record with string fields and an optional `Citation`. Load your engine once and change the adapter revision when you change weights to keep [cached results](/operations/cache) separate.
 
-Load the engines once on your worker using the libraries linked above. Register each engine with the Pydantic type it produces. Change the revision strings when you change the weights.
+### Relationships with GLiNER2
 
-```python inline {17,21}
+[GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md) keeps both ends of a relationship together. For an acquisition, the buyer is the `head` and the company it bought is the `tail`. The citation spans both names.
+
+Install `dagster-ai[gliner2]`. From a repository checkout, run `uv sync --extra gliner2`.
+
+```python inline {3,13,20}
 from pydantic import BaseModel
-from dagster_ai import AI, CalOnEvents, Citation, GLiNER2Relations
+from dagster_ai import AI, Citation
+from dagster_ai.backends.gliner2 import GLiNER2Relations
 
 class Purchase(BaseModel):
     buyer: str
     target: str
     evidence: Citation
 
-class Hiring(BaseModel):
-    employer: str
-    employee: str
-
-def news_client(gliner, calon):
+def find_purchases(engine, articles):
     class NewsAI(AI):
         def adapters(self):
-            return {
-                "deals": GLiNER2Relations(
-                    "v1", engine=gliner, output=Purchase,
-                    relation="acquired", head="buyer", tail="target",
-                ),
-                "hires": CalOnEvents(
-                    "v1", engine=calon, output=Hiring, event="hiring",
-                ),
-            }
+            return {"deals": GLiNER2Relations(
+                "v1", engine=engine, output=Purchase,
+                relation="acquired", head="buyer", tail="target",
+            )}
 
-    return NewsAI(models=["deals", "hires"])
+    ai = NewsAI(models=["deals"])
+
+    return ai.extract.map(articles, Purchase)
 ```
 
-Create the client once with `ai = news_client(gliner, calon)`. The record type selects the model. GLiNER2 processes up to eight articles at a time by default. CalOn reads one article at a time. Both calls return a list of matches per article.
+Pass a loaded [GLiNER2 engine](https://github.com/fastino-ai/GLiNER2) with `batch_extract_relations`. The adapter processes up to eight articles per call by default. Set `batch_size` on the adapter to change the limit.
 
-```python inline {2,3}
-def extract_news(ai, articles):
-    purchases = ai.extract.map(articles, Purchase)
-    hires = ai.extract.map(articles, Hiring)
-    return purchases, hires
+### Events with CalOn
+
+[CalOn](https://github.com/extraordinarylab/calon) identifies an event and the people or organizations involved. Each string field names a role. Give the field a description when the role needs clarification. A missing or repeated role raises `Unresolved`.
+
+Install `dagster-ai[calon]`. From a repository checkout, run `uv sync --extra calon`.
+
+```python inline {3,12,18}
+from pydantic import BaseModel, Field
+from dagster_ai import AI
+from dagster_ai.backends.calon import CalOnEvents
+
+class Hiring(BaseModel):
+    employer: str
+    employee: str = Field(description="The person hired")
+
+def find_hires(engine, articles):
+    class NewsAI(AI):
+        def adapters(self):
+            return {"hires": CalOnEvents(
+                "v1", engine=engine, output=Hiring, event="hiring",
+            )}
+
+    ai = NewsAI(models=["hires"])
+
+    return ai.extract.map(articles, Hiring)
 ```
 
-The local adapters accept string fields and one optional `Citation` field. GLiNER2 maps the two entities to `head` and `tail`. CalOn uses each field name as a role and its field description as guidance. A missing or repeated role raises `Unresolved`. The citation spans the matched entities or the event trigger and participants.
+Pass a loaded CalOn engine with `extract_events`. CalOn reads one English document of up to 1,024 tokens at a time. A citation spans the event trigger and its participants.
 
-For other record types or free-form `instructions`, put a compatible LLM later in [`models`](/operations/configuration#selecting-models). Pinning an incompatible adapter with `model=` raises `ConfigurationError` before inference.
+### Choosing a model by record type
+
+If you register both adapters on one client, set `models=["deals", "hires"]`. An extraction for `Hiring` skips `deals` because it only supports `Purchase`. For other record types or free-form `instructions`, put a compatible LLM later in [`models`](/operations/configuration#selecting-models). Pinning an incompatible adapter with `model=` raises `ConfigurationError` before inference.

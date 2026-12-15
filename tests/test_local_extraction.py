@@ -1,3 +1,6 @@
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -6,14 +9,14 @@ from pydantic import BaseModel, Field
 from dagster_ai import (
     AI,
     BudgetExceeded,
-    CalOnEvents,
     Citation,
     ConfigurationError,
-    GLiNER2Relations,
     InvalidResponse,
     Source,
     Unresolved,
 )
+from dagster_ai.backends.calon import CalOnEvents
+from dagster_ai.backends.gliner2 import GLiNER2Relations
 
 
 class Purchase(BaseModel):
@@ -174,3 +177,28 @@ def test_invalid_batch_limit_before_inference(monkeypatch):
 def test_missing_engine_method():
     with pytest.raises(ConfigurationError, match="batch_extract_relations"):
         client(object()).extract("A acquired B", Purchase)
+
+
+def test_base_import_skips_optional_backends():
+    # A fresh interpreter avoids imports performed during pytest collection.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+import dagster_ai
+
+for name in ("GLiNER2Relations", "CalOnEvents", "Sam3", "TimesFM", "SeasonalNaive", "Jev"):
+    assert not hasattr(dagster_ai, name), name
+for module in ("gliner2", "calon", "local"):
+    assert f"dagster_ai.backends.{module}" not in sys.modules
+from dagster_ai.backends.gliner2 import GLiNER2Relations
+assert "dagster_ai.backends.calon" not in sys.modules
+from dagster_ai.backends.calon import CalOnEvents
+assert not {"gliner2", "calon", "torch", "transformers"}.intersection(sys.modules)
+""",
+        ],
+        cwd=Path(__file__).parents[1] / "src",
+        check=True,
+    )

@@ -48,8 +48,9 @@ Use the [local SAM 3 integration](/providers/specialists#local-models). The same
 
 Register the loaded pair once per client. The function below takes your existing objects and returns a client ready for `ai.segment(photo, "parcel")`. The name `warehouse` belongs to your project.
 
-```python inline {6,8}
-from dagster_ai import AI, Sam3
+```python inline {7,9}
+from dagster_ai import AI
+from dagster_ai.backends.local import Sam3
 
 def vision_client(model, processor):
     class WarehouseAI(AI):
