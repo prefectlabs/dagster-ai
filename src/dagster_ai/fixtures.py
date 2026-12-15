@@ -140,6 +140,10 @@ class Decisions(DecisionAdapter):
                 if re.search(r"i[’']ll\b", text)
                 else ("request" if "?" in text else "other")
             )
+        elif set(request.options) == {"positive", "negative"} and "excellent" in text:
+            value = "positive"
+        elif set(request.options) == {"positive", "negative"} and "terrible" in text:
+            value = "negative"
         else:
             value = next((k for k in request.options if k.lower() in text), "other")
         if request.operation == "classify" and value in request.options:
