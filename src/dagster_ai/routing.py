@@ -7,7 +7,7 @@ from .backends import native
 from .types import ConfigurationError
 
 DECISIONS = {"decide", "classify", "label", "score"}
-WRITING = {"cast", "extract", "enrich", "generate", "prompt", "summarize"}
+WRITING = {"cast", "extract", "generate", "prompt", "summarize"}
 SPECIALISTS = {
     "locate",
     "box",

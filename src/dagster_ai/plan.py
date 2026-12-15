@@ -106,7 +106,6 @@ def target_model(target, instructions, *, casting=False):
 def compile_plan(
     ai,
     output,
-    base=None,
     *,
     field_models=None,
     field_inputs=None,
@@ -118,22 +117,14 @@ def compile_plan(
     generator=None,
     decision_model=None,
 ):
-    extracting = base is None and not casting
+    extracting = not casting
     output, scalar, dataclass_type = target_model(output, instructions, casting=casting)
     prefix = output.__name__ + "."
     qualified = output.__module__ + "." + output.__qualname__ + "."
     if not isinstance(output, type) or not issubclass(output, BaseModel):
         raise ConfigurationError("expected Pydantic output model")
-    inherited = set() if base is None else set(base.model_fields)
     if "context" in output.model_fields:
         raise ConfigurationError("context is reserved for authorized sources")
-    if base is not None and (
-        not issubclass(output, base)
-        or any(
-            output.model_fields[k].annotation != v.annotation for k, v in base.model_fields.items()
-        )
-    ):
-        raise ConfigurationError("enrichment must extend input without replacing fields")
 
     def scoped(mapping, strict=False):
         result = {}
@@ -162,18 +153,16 @@ def compile_plan(
         )
     elif extracting:
         action = "Extract zero or more records."
-    elif casting:
+    else:
         action = (
             "Transform the entire input into exactly one record. Preserve its meaning, "
             "structure and order. Interpret written numbers and units in context. "
             "Use whole numbers for integers. Return string values as plain text unless "
             "a different format is requested."
         )
-    else:
-        action = "Produce exactly one extension record."
     plan.instruction = (action + "\n" + instructions).strip()
     decisions = {}
-    facts = set(inherited)
+    facts: set[str] = set()
 
     def walk(cls, path="", ancestors=()):
         if cls in ancestors:
@@ -183,8 +172,6 @@ def compile_plan(
             key = path + name
             if info.alias or info.validation_alias or info.serialization_alias:
                 raise ConfigurationError(f"{key}: use unaliased field names")
-            if key in inherited:
-                continue
             t, nullable = unwrap(info.annotation)
             many = get_origin(t) is list
             inner = get_args(t)[0] if many else t
@@ -209,8 +196,6 @@ def compile_plan(
                 plan.citations.append(key)
                 if casting:
                     raise ConfigurationError("use extract for records with citations")
-                if not extracting:
-                    continue
                 prop = str
             elif isinstance(inner, type) and issubclass(inner, BaseModel):
                 plan.containers[key] = (many, nullable)
@@ -286,7 +271,7 @@ def compile_plan(
         elif casting:
             verb = "cast"
         else:
-            verb = "enrich" if base is not None else "extract"
+            verb = "extract"
         groups: dict[str | None, dict[str, Any]] = {}
         for key, info in facts_type.model_fields.items():
             groups.setdefault(split.get(key, generator), {})[key] = (info.annotation, info)
@@ -317,7 +302,7 @@ def compile_plan(
                 field=prefix + (next(iter(group_fields)) if split else "facts"),
                 schema=part.schema,
             )
-    include_context = base is not None or (prompting and facts_type is not None)
+    include_context = prompting and facts_type is not None
     pending = {}
     for key, (op, options, nullable, description) in decisions.items():
         model, _ = choose(ai, op, routes.get(key, decision_model), field=prefix + key)

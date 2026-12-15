@@ -101,19 +101,19 @@ Dagster automatically records [model usage](/dagster/metadata) on each asset. Th
 
 ## Recipes
 
-[Browse all recipes](/recipes) by task and see which operations each example combines.
+[Browse all recipes](/recipes) by task. If you already have the data, you can add predictions to a [pandas DataFrame](/recipes/dataframes) or [Pydantic records](/recipes/records).
 
 <CardGroup cols={2}>
   <Card title="Review uncertain decisions" icon="inbox" href="/recipes/human-review">
-    A routing pipeline assigns tickets to a team and holds low-confidence decisions for review. The next run picks up the reviewer’s choices.
+    Set aside low-confidence predictions for a reviewer and pick up their decisions on the next run.
   </Card>
   <Card title="Update extracted records" icon="list-check" href="/start/demo">
-    A sales pipeline extracts commitments from call transcripts and uses later emails to clear completed tasks from a reminder queue.
+    Recompute a field when new evidence arrives and reuse the original extraction.
   </Card>
   <Card title="Build a search index" icon="magnifying-glass" href="/recipes/semantic-search">
     A DuckDB table stores redacted messages, topics, and embeddings for semantic search.
   </Card>
-  <Card title="Generate test data" icon="flask" href="/recipes/tickets#synthetic-inputs">
+  <Card title="Generate test data" icon="flask" href="/functions/generate#reusable-test-inputs">
     A test pipeline generates examples that match a Python type so development can begin before production data is available.
   </Card>
 </CardGroup>

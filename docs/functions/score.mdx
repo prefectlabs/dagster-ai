@@ -65,28 +65,24 @@ print(rating.value, rating.confidence)
 
 ## Scoring a field
 
-When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [enrich](/start/decisions) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
+When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [cast](/functions/cast) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
 
-The field description supplies the question and `Rubric` supplies the levels. Adding only a rating to an existing record requires no LLM calls.
+The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields requires no LLM calls.
 
-```python {12} wrap
+```python {9} wrap
 from typing import Annotated
 from pydantic import BaseModel, Field
 from dagster_ai import AI
 from dagster_ai.types import Rubric
 
-class Ticket(BaseModel):
-    text: str
-
-class Triage(Ticket):
+class Triage(BaseModel):
     severity: Annotated[
         float,
         Rubric("No disruption", "Slower service", "Full outage"),
     ] = Field(description="How severe is the disruption?")
 
 ai = AI(decision_model="fixture:decisions-v1")
-ticket = Ticket(text="Service outage in all regions")
-row = ai.enrich(ticket, Triage)
+row = ai.cast("Service outage in all regions", Triage)
 
 print(row.severity, ai.stats.generations)
 ```

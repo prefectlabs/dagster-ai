@@ -7,7 +7,6 @@ share these types and the same runtime descriptor.
 from collections.abc import Iterable, Sequence
 from typing import Literal, Protocol, TypeVar, overload
 
-from pydantic import BaseModel
 from typing_extensions import TypeForm
 
 from .decisions import Evidence
@@ -18,7 +17,6 @@ from .specialists import Box, Estimate, Image, Mask, Ranked, Track
 from .types import Citation, Decision, Source
 
 V = TypeVar("V")
-T = TypeVar("T", bound=BaseModel)
 Input = str | Source
 Document = Input | Sequence[Input]
 ErrorMode = Literal["raise", "record"]
@@ -34,11 +32,6 @@ Details = TypeVar("Details", covariant=True)
 class Redact(Protocol):
     def __call__(self, inputs: Text, **kw) -> Text: ...
     def map(self, inputs: Iterable[Text], **kw) -> list[Text]: ...
-
-
-class Enrich(Protocol):
-    def __call__(self, records: BaseModel, output: type[T], **kw) -> T: ...
-    def map(self, records: Iterable[BaseModel], output: type[T], **kw) -> list[T]: ...
 
 
 class Cast(Protocol):

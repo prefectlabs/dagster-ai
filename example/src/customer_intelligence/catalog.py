@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+from typing import Literal
 
 import dagster as dg
 import duckdb
@@ -10,6 +11,7 @@ import duckdb
 from dagster_ai import AI
 
 from . import ai_defs
+from .models import Commitment
 
 
 def home():
@@ -132,11 +134,31 @@ def call_notes():
     return [Source(id="call-1", version="1", text="Alex: I’ll send the security report by Friday.")]
 
 
+Team = Literal["billing", "security", "other"]
+
+
+class AssignedCommitment(Commitment):
+    team: Team
+
+
+@dg.asset
+def assigned_promises(promises: list[Commitment], ai: AI) -> list[AssignedCommitment]:
+    teams = ai.classify.map(
+        [promise.task for promise in promises],
+        choices=Team,
+        question="Which team handles the task?",
+    )
+    return [
+        AssignedCommitment(**promise.model_dump(), team=team)
+        for promise, team in zip(promises, teams, strict=True)
+    ]
+
+
 tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
     dg.Definitions(
-        assets=[inbox, call_notes, survey, incidents, replies, search_index],
+        assets=[inbox, call_notes, survey, incidents, replies, assigned_promises, search_index],
         resources={"ai": client(), "inbox_io": Inbox()},
     ),
 )

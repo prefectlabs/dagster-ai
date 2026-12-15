@@ -1,29 +1,34 @@
 ---
 title: "Browse by task"
 sidebarTitle: "All recipes"
-description: "Find a working example by task or by the operations you want to combine."
+description: "Choose a task to see which AI operations to combine and how to use the results in your pipeline."
 icon: "list"
 mode: center
 ---
+
+## Data enrichment
+
+| Recipe | Operations |
+| --- | --- |
+| [Enrich a pandas DataFrame with AI](/recipes/dataframes) | `classify.map` → `decide.map` |
+| [Add AI predictions to Pydantic models](/recipes/records) | `classify.map` and `label.map` |
+| [Update records when new evidence arrives](/recipes/status) | `classify.map` and `Source.cite` |
 
 ## Decisions
 
 | Recipe | Operations |
 | --- | --- |
-| [Assign one owner and tag every relevant topic](/recipes/tickets) | `enrich` with `classify` and `label` |
 | [Send uncertain predictions to a human reviewer](/recipes/human-review) | `classify` with a confidence cutoff |
 | [Use different models for two fields](/providers/jev) | `decide` with Jev, `classify` locally |
-| [Generate test inputs for a classifier](/recipes/tickets#synthetic-inputs) | `generate` → `classify` |
+| [Generate test inputs for a classifier](/functions/generate#reusable-test-inputs) | `generate` → `classify` |
 
-## Documents and records
+## Documents
 
 | Recipe | Operations |
 | --- | --- |
-| [Total charges for each receipt](/modeling/collections#grouped-extraction) | `extract.map` |
-| [Assign a team to each task in a transcript](/start/decisions#enrich-extracted-records) | `extract` → `enrich` |
-| [Update records when new evidence arrives](/recipes/status) | `enrich` with shared context |
+| [Group extracted values by source document](/modeling/collections#grouped-extraction) | `extract.map` |
 | [Find the exact wording in a PDF](/functions/parse#use-the-text) | `parse` → `locate` |
-| [Trace a revised contract term to its source](/recipes/contracts) | `Source.cite` |
+| [Trace a change to a specific source version](/recipes/contracts) | `Source.cite` |
 | [Mask private details before indexing text](/recipes/private-notes) | `redact` with a local model |
 
 ## Search
@@ -32,7 +37,7 @@ mode: center
 | --- | --- |
 | [Find passages and fit them into a prompt](/functions/retrieval) | `chunk` → `embed` → `retrieve` → `pack` |
 | [Rerank search results for a query](/functions/rerank#when-to-rerank) | `retrieve` → `rerank` |
-| [Search a transcript one speaker turn at a time](/recipes/retrieval) | `chunk` → `embed` → `retrieve` |
+| [Search within long documents](/recipes/retrieval) | `chunk` → `embed` → `retrieve` |
 | [Build a DuckDB index in Python](/recipes/semantic-search) or [YAML](/recipes/component-search) | `redact` → `label` and `embed` |
 
 ## Dagster
@@ -41,5 +46,5 @@ mode: center
 | --- | --- |
 | [Extract records one partition at a time](/dagster/component) | `extract` with account partitions |
 | [Catch a bad prediction before publishing](/start/demo#the-incorrect-reminder) | `decide` with a blocking asset check |
-| [Recompute only what changed](/start/demo) | `extract` and `enrich` in separate assets |
+| [Recompute only what changed](/start/demo) | `extract` and `classify.map` in separate assets |
 | [Give an agent access to approved results](/recipes/agent) | Asset checks and run history |

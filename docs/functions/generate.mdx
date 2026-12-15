@@ -71,6 +71,21 @@ print(tickets[0].model_dump())
 {'question': 'Can I change my billing address?', 'team': 'billing'}
 ```
 
-Generated labels are predictions. To [evaluate a model](/dagster/testing#prediction-quality), have someone review the expected answers independently. The [ticket routing recipe](/recipes/tickets#synthetic-inputs) keeps the generated inputs separate so you can reuse them.
+Generated labels are predictions. To [evaluate a model](/dagster/testing#prediction-quality), have someone review the expected answers independently. Use [extract](/modeling/fields) to find records supported by a source document, or [prompt](/functions/prompt) for a list whose length the model can choose.
 
-Use [extract](/modeling/fields) to find records supported by a source document, or [prompt](/functions/prompt) for a list whose length the model can choose.
+## Reusable test inputs
+
+To compare two classifiers, run them on the same inputs. Generate the test data in one asset and classify it in another. With a persistent I/O manager, you can rerun the classifier against the saved examples whenever you change the model or choices.
+
+Run this example from the [repository root](/start/install). It materializes both assets in memory and prints their [model usage](/dagster/metadata). One LLM request creates both questions. The classifier makes one decision per question.
+
+```bash
+uv run --no-editable example/synthetic_tickets.py
+```
+
+```text Output
+billing → Can I change my billing address?
+security → Where can I find your security report?
+generate calls 1
+classify calls 2
+```

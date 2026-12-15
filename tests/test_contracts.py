@@ -1,9 +1,10 @@
 import json
 import time
 from enum import StrEnum
+from typing import Literal
 
 import pytest
-from customer_intelligence.models import CRM, Candidate, Commitment, Reviewed, candidate
+from customer_intelligence.models import Commitment
 from customer_intelligence.sources import CALL
 from pydantic import BaseModel, Field
 
@@ -28,6 +29,18 @@ from dagster_ai import (
 
 MODEL = "fixture:decisions-v1"
 TOPICS = ["security", "pricing", "deadline"]
+PROMISE = "Priya: I’ll send the security packet."
+ROUTES = {
+    "Reviewed.accepted": "fixture:jev-acceptance-v1",
+    "Reviewed.team": "fixture:local-routing-v3",
+    "Reviewed.topics": "fixture:jev-topics-v2",
+}
+
+
+class Reviewed(BaseModel):
+    accepted: bool | None = Field(description="Did the speaker agree?")
+    team: Literal["security", "billing", "other"] = Field(description="Who handles the task?")
+    topics: list[Literal["security", "pricing", "deadline"]] = Field(description="Which topics?")
 
 
 @pytest.mark.parametrize(
@@ -116,7 +129,7 @@ def spies():
 def test_never_generate_decisions(spies, binding):
     client, calls, _ = spies
     with pytest.raises(ConfigurationError):
-        client(generator="spy", **binding).enrich(candidate, Reviewed)
+        client(generator="spy", **binding).cast(PROMISE, Reviewed)
     assert not calls
 
 
@@ -157,17 +170,15 @@ def test_nested_override_denied_before_generation(spies):
 
 
 def test_three_models_and_independent_cache(tmp_path):
-    options = {**CRM, "cache_path": str(tmp_path / "cache")}
+    options = {"field_models": ROUTES, "cache_path": str(tmp_path / "cache")}
     first = AI(**options)
-    x = first.enrich(candidate, Reviewed)
+    x = first.cast(PROMISE, Reviewed)
     assert first.stats.generations == 0 and sorted(first.stats.judgments.values()) == [1, 1, 3]
     assert x.team == "security" and x.topics == ["security"] and x.accepted is True
     second = AI(**options)
-    assert second.enrich(candidate, Reviewed) == x and second.stats.calls == 0
+    assert second.cast(PROMISE, Reviewed) == x and second.stats.calls == 0
     assert (
-        second.enrich(
-            candidate, Reviewed, field_models={"Reviewed.team": "fixture:local-routing-v4"}
-        )
+        second.cast(PROMISE, Reviewed, field_models={"Reviewed.team": "fixture:local-routing-v4"})
         == x
     )
     assert second.stats.requests == {"fixture:local-routing-v4": 1}
@@ -175,11 +186,11 @@ def test_three_models_and_independent_cache(tmp_path):
 
 def test_smallest_projection(spies):
     cls, calls, _ = spies
-    ai = cls(**CRM)
-    ai.enrich(candidate, Reviewed, field_models={"Reviewed.team": "special"})
-    assert calls[0].state == {"task": candidate.task}
+    ai = cls(field_models=ROUTES, field_inputs={"Reviewed.team": ["text"]})
+    ai.cast(PROMISE, Reviewed, field_models={"Reviewed.team": "special"})
+    assert calls[0].state == {"text": PROMISE}
     with pytest.raises(ConfigurationError):
-        ai.enrich(candidate, Reviewed, field_inputs={"Reviewed.team": ["task", "owner"]})
+        ai.cast(PROMISE, Reviewed, field_inputs={"Reviewed.team": ["text", "accepted"]})
 
 
 @pytest.mark.parametrize(
@@ -194,7 +205,7 @@ def test_smallest_projection(spies):
 def test_bad_plans_fail_closed(spies, kwargs):
     cls, calls, _ = spies
     with pytest.raises(ConfigurationError):
-        cls(decision_model="special").enrich(candidate, Reviewed, **kwargs)
+        cls(decision_model="special").cast(PROMISE, Reviewed, **kwargs)
     assert not calls
 
 
@@ -202,11 +213,11 @@ def test_dependencies(spies):
     cls, calls, _ = spies
     ai = cls(
         decision_model="special",
-        field_inputs={"Reviewed.team": ["topics"], "Reviewed.topics": ["task"]},
+        field_inputs={"Reviewed.team": ["topics"], "Reviewed.topics": ["text"]},
     )
-    ai.enrich(candidate, Reviewed)
+    ai.cast(PROMISE, Reviewed)
     assert calls[-1].state == {"topics": TOPICS}
-    assert ai.plan(Reviewed, Candidate)[-1]["stage"] == 2
+    assert ai.plan(Reviewed, casting=True)[-1]["stage"] == 2
 
 
 @pytest.mark.parametrize("value", ["", [], ["security"], ["security", "pricing"], "unknown"])
@@ -237,9 +248,9 @@ def test_incomplete_labels(spies, value, exc):
 def test_abstain_and_threshold_replay(spies, tmp_path):
     cls, calls, _ = spies
     opts = dict(decision_model="special", cache_path=str(tmp_path / "cache"))
-    assert cls(**opts).enrich(candidate, Reviewed).accepted is True
+    assert cls(**opts).cast(PROMISE, Reviewed).accepted is True
     ai = cls(**opts, threshold=0.98)
-    assert ai.enrich(candidate, Reviewed).accepted is None
+    assert ai.cast(PROMISE, Reviewed).accepted is None
     assert ai.stats.unresolved == 1 and not ai.stats.calls
     with pytest.raises(Unresolved):
         ai.decide("unsure", question="yes?")
@@ -249,7 +260,7 @@ def test_abstain_and_threshold_replay(spies, tmp_path):
 def test_technical_failure_distinct(spies):
     cls, _, _ = spies
     with pytest.raises(TransientError):
-        cls(decision_model="slow", timeout=0.005).enrich(candidate, Reviewed)
+        cls(decision_model="slow", timeout=0.005).cast(PROMISE, Reviewed)
 
 
 def test_retry_then_decision_fallback(spies):
@@ -275,7 +286,7 @@ def test_out_of_order(spies):
 def test_disallowed(spies):
     cls, calls, _ = spies
     with pytest.raises(ConfigurationError):
-        cls(allowed_models=[MODEL], decision_model="special").enrich(candidate, Reviewed)
+        cls(allowed_models=[MODEL], decision_model="special").cast(PROMISE, Reviewed)
     assert not calls
 
 
@@ -292,13 +303,13 @@ def test_budgets(spies, limits):
 
 def test_tenant_scope(tmp_path):
     for tenant in ("a", "b"):
-        ai = AI(**CRM, tenant=tenant, cache_path=str(tmp_path / "db"))
-        ai.enrich(candidate, Reviewed)
+        ai = AI(field_models=ROUTES, tenant=tenant, cache_path=str(tmp_path / "db"))
+        ai.cast(PROMISE, Reviewed)
         assert ai.stats.calls == 3
         if tenant == "b":
             ai.purge()
-    retained = AI(**CRM, tenant="a", cache_path=str(tmp_path / "db"))
-    retained.enrich(candidate, Reviewed)
+    retained = AI(field_models=ROUTES, tenant="a", cache_path=str(tmp_path / "db"))
+    retained.cast(PROMISE, Reviewed)
     assert retained.stats.calls == 0
 
 
@@ -374,19 +385,11 @@ def test_change_question_only_replays_decision():
     assert ai.stats.generations == 1 and ai.stats.calls == 7
 
 
-def test_no_work_for_incompatible_input_types():
-    class Conflict(Candidate):
-        owner: int
-
-    with pytest.raises(ConfigurationError):
-        AI(generator="fixture:tasks-v1").enrich(candidate, Conflict)
-
-
 def test_preflight_stage_limits(spies):
     cls, calls, _ = spies
     client = cls(decision_model="special", max_requests=2)
     with pytest.raises(BudgetExceeded):
-        client.enrich(candidate, Reviewed)
+        client.cast(PROMISE, Reviewed)
     with pytest.raises(ConfigurationError):
         client.with_limits(max_requests=3)
     assert client.with_limits(max_requests=1).max_requests == 1
@@ -412,18 +415,18 @@ def test_schema_changes_invalidate_facts():
 
 
 def test_missing_question():
-    class Bad(Candidate):
+    class Bad(BaseModel):
         flag: bool
 
     with pytest.raises(ConfigurationError):
-        AI(decision_model=MODEL).plan(Bad, Candidate)
+        AI(decision_model=MODEL).plan(Bad, casting=True)
 
 
 def test_unknown_label_in_nullable_schema(spies):
-    class Nullable(Candidate):
+    class Nullable(BaseModel):
         topics: list[Area] | None = Field(description="all topics")
 
     cls, _, answers = spies
     answers["label"] = {"pricing": 0.2, "security": 0.99}
     ai = cls(decision_model="special")
-    assert ai.enrich(candidate, Nullable).topics is None and ai.stats.unresolved == 1
+    assert ai.cast(PROMISE, Nullable).topics is None and ai.stats.unresolved == 1

@@ -2,12 +2,12 @@
 title: "Review uncertain predictions"
 sidebarTitle: "Human review"
 icon: "user-check"
-description: "Route clear cases immediately and send uncertain assignments for human review."
+description: "Keep a pipeline moving while a reviewer resolves low-confidence predictions between runs."
 ---
 
-“My billing page will not load.” Should billing take the ticket, or should support investigate a broken page? When the model can’t pick a team confidently, you can set that ticket aside and keep the rest of the queue moving.
+A handful of uncertain predictions can hold up an entire batch. Save the answers you trust and give a reviewer just the cases that fall below your confidence cutoff.
 
-Put **human review between two Dagster runs**. The first asset saves the model’s predictions, leaving uncertain assignments blank. A second asset routes every ticket with an assigned team. A reviewer can resolve a ticket hours later, and the next routing run picks up the decision. No worker waits for a reply, and routing never calls a model.
+Put **human review between two Dagster runs**. In a ticket routing pipeline, the first asset saves the model’s predictions, leaving uncertain assignments blank. A second asset routes every ticket with an assigned team. A reviewer can resolve a ticket hours later, and the next routing run picks up the decision. No worker waits for a reply, and routing never calls a model.
 
 ## Set aside uncertain tickets
 

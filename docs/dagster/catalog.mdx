@@ -8,7 +8,7 @@ import { Components } from "/snippets/assets.mdx"
 
 A **Component** is a reusable definition for a Dagster asset. For example, give the Summarize Component an upstream table, the column to read and a name for the output. Dagster builds an asset that adds a summary to each row.
 
-Dagster AI provides [twelve Components](/dagster/component-settings). They use the project's `AI` resource and record the same [metadata](/dagster/metadata) as an asset you write in Python. You can call every [operation](/functions/overview) directly in a [Dagster asset](/dagster/assets), including operations such as `forecast` and `parse` that currently have no Component.
+Dagster AI provides [eleven Components](/dagster/component-settings). They use the project's `AI` resource and record the same [metadata](/dagster/metadata) as an asset you write in Python. You can call every [operation](/functions/overview) directly in a [Dagster asset](/dagster/assets), including operations such as `forecast` and `parse` that currently have no Component.
 
 In one pipeline, a Python function can load the documents, a Component can summarize them and another function can publish the summaries. Dagster can refresh each asset independently.
 
@@ -32,7 +32,7 @@ For **tables**, each column operation takes a list of dictionaries, one per row.
 
 Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
 
-For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. [Enrich](/dagster/component-settings#enrich) adds fields to existing records. The two can run in sequence, so a change to one of the new fields only requires rerunning Enrich.
+For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. In the example project, the `assigned_promises` Python asset [maps a classifier](/recipes/records) over the extracted tasks and keeps each original citation.
 
 For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 

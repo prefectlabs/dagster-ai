@@ -153,14 +153,11 @@ def test_nullable_does_not_swallow_execution_errors(value, error):
 
 
 def test_nullable_record_boolean_matches_direct_boolean():
-    class Ticket(BaseModel):
-        message: str
-
-    class Review(Ticket):
+    class Review(BaseModel):
         accepted: bool | None = Field(description=QUESTION)
 
     ai = AI(decision_model=MODEL)
-    reviews = ai.enrich.map([Ticket(message=m) for m in MESSAGES], Review)
+    reviews = ai.cast.map(MESSAGES, Review)
     assert [r.accepted for r in reviews] == [False, None, True]
     assert ai.stats.generations == 0
 

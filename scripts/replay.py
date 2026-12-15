@@ -7,7 +7,7 @@ from collections import Counter
 
 from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from dagster_ai import AI, Citation, Source
 
@@ -17,10 +17,6 @@ class Known(BaseModel):
     task: str
     due: str | None
     evidence: Citation
-
-
-class Accepted(Known):
-    accepted: bool | None = Field(description="Did the owner explicitly agree to this task?")
 
 
 def cases():
@@ -72,7 +68,12 @@ def replay(mixed):
         if mixed:
             rows = ai.extract(source, Commitment)
         else:
-            rows = [Commitment.model_validate(ai.enrich(known, Accepted).model_dump())]
+            accepted = ai.decide(
+                known.model_dump(mode="json", include={"owner", "task", "evidence"}),
+                question="Did the owner explicitly agree to this task?",
+                nullable=True,
+            )
+            rows = [Commitment(**known.model_dump(), accepted=accepted)]
         tracked = track(ai, rows, messages)
         times.append((time.perf_counter() - start) * 1000)
         result["candidates"] += 1

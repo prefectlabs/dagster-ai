@@ -1,7 +1,7 @@
 ---
 title: "Component settings"
 icon: "sliders"
-description: "Look up the YAML keys and example definitions for all twelve AI Components."
+description: "Look up the YAML keys and example definitions for all eleven AI Components."
 ---
 
 For a first definition, follow [Define an asset](/dagster/catalog#define-an-asset). Each Component below defines one asset. Choose the operation based on the input you have and the result you want. The settings below use the names you can put in `defs.yaml` or pass to the corresponding Python class.
@@ -22,11 +22,10 @@ Choose a new name for `output_column` and any additional output columns. By defa
 
 For structured results, map names to Pydantic models in `SCHEMAS` in `dagster_ai_registry.py`. Put this module in the top-level package containing your definitions. The Component resolves the name when it loads, so your project controls which types are available in the editor.
 
-[Extract](#extract) can produce a base type that [Enrich](#enrich) extends. Register both types if you use them in sequence.
+This registry lets [Extract](#extract) return a `Commitment` for each task in a transcript.
 
 ```python
-from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from dagster_ai import Citation
 
 class Commitment(BaseModel):
@@ -35,15 +34,7 @@ class Commitment(BaseModel):
     due: str | None
     evidence: Citation
 
-class AssignedCommitment(Commitment):
-    team: Literal["billing", "security", "other"] = Field(
-        description="Which team handles the task?"
-    )
-
-SCHEMAS = {
-    "Commitment": Commitment,
-    "AssignedCommitment": AssignedCommitment,
-}
+SCHEMAS = {"Commitment": Commitment}
 ```
 
 Set `partitions` to a name in the same module’s `PARTITIONS` mapping to [scope model requests by account](/dagster/catalog#account-partitions). Leave it unset for unpartitioned data.
@@ -117,20 +108,6 @@ attributes:
   upstream_asset_key: tickets
   input_column: question
   space_column: space
-```
-
-## Enrich
-
-[Enrich](/start/decisions) adds fields to records that already have a Pydantic type. Define an extended model in your project and register it in `SCHEMAS`. The operation preserves every original field, including citations. A **decision model** handles choices. You only need an **LLM** if you add open-ended fields.
-
-Set `output_type` to the [registered subclass](#record-types-and-partitions) of the upstream record type. The new fields’ descriptions supply the decision questions. Use `instructions` for criteria that apply across fields.
-
-```yaml
-type: dagster_ai.EnrichComponent
-attributes:
-  asset_key: assigned_promises
-  upstream_asset_key: promises
-  output_type: AssignedCommitment
 ```
 
 ## Extract

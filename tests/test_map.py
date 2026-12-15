@@ -20,10 +20,6 @@ class Message(BaseModel):
     text: str
 
 
-class Reviewed(Message):
-    agreed: bool = Field(description="Agreed?")
-
-
 def test_one_declaration_supplies_both_call_shapes():
     class Client(AI):
         @operation()
@@ -52,7 +48,6 @@ def test_mapped_signatures_show_shared_options_and_require_context():
         ("classify", "billing", (["billing", "other"],), {}),
         ("decide", {"evidence": "yes"}, ("Agreed?",), {}),
         ("embed", "billing", (), {}),
-        ("enrich", Message(text="yes"), (Reviewed,), {}),
         ("extract", "$10", (int,), {"instructions": "All numbers"}),
         ("generate", "tickets", (), {"model": "fixture:examples-v1", "instructions": "Questions"}),
         ("label", "billing", (["billing", "security"],), {}),
@@ -209,7 +204,6 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
             n=1, instructions="Questions", context=["one", "two"], model="fixture:examples-v1"
         ),
         lambda ai: ai.extract.map(["one", "two"], int, instructions="All numbers"),
-        lambda ai: ai.enrich.map([Message(text="one"), Message(text="two")], Reviewed),
     ],
 )
 def test_each_stage_preflights_the_whole_map_including_retries(run):

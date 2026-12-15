@@ -106,7 +106,7 @@ For [offline tests](/dagster/testing), use `"test"` for the LLM or embedding mod
 
 ## Per-call overrides
 
-Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract` and `enrich`.
+Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract`.
 
 ```python {8}
 from dagster_ai import AI

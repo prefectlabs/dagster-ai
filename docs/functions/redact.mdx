@@ -141,4 +141,4 @@ print(ai.redact("Project Quartz is ready."))
 
 Redact a whole [source](/modeling/sources) before splitting it. A phone number that spans chunks can slip past a pattern. If the text changes, the copy gets a new version so quotes and offsets point to the masked text. The original stays intact. The copy keeps its ID, account and timestamp, so use opaque identifiers. Sensitive values in identifiers or versions raise `SensitiveDataError`.
 
-Select only the columns you want to store. [Enrichment](/start/decisions) preserves inherited fields, even those a model never sees. The guard covers the model call. Your application controls [storage and logs](/operations/privacy).
+Select only the columns you want to store. For example, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. The guard covers the model call. Your application controls [storage and logs](/operations/privacy).

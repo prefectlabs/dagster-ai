@@ -1,0 +1,68 @@
+---
+title: "Add AI predictions to Pydantic models"
+sidebarTitle: "Pydantic models"
+icon: "tags"
+description: "Compute new fields from selected inputs and validate each result together with its original record."
+---
+
+When a pipeline already produces validated records, you can add predictions without asking a model to reproduce the data you trust. Keep IDs, timestamps, and [source citations](/modeling/sources) on the original records. Send each operation only the fields it needs.
+
+Define the output as a Pydantic model that extends the input. Its fields describe what a valid result looks like. For each new field, choose an operation and the inputs it should read. You can change how you compute a field without changing the output schema.
+
+## Compute the fields
+
+Consider two fields you might add to a support ticket. One team owns the reply, but several topics can apply. Use [classify](/functions/classify) for the team and [label](/functions/label) for the topics. Both operations can work from the subject alone.
+
+Each [mapped operation](/modeling/collections) returns answers in input order. Pair them with the tickets using `zip(..., strict=True)` so a length mismatch raises an error. Constructing a `Triage` from each ticket and its answers validates the combined record.
+
+```python {23,26,28}
+from typing import Literal
+from pydantic import BaseModel
+from dagster_ai import AI
+
+Team = Literal["security", "billing", "other"]
+Topic = Literal["pricing", "security"]
+
+class Ticket(BaseModel):
+    id: int
+    subject: str
+
+class Triage(Ticket):
+    team: Team
+    topics: list[Topic]
+
+ai = AI(decision_model="fixture:decisions-v1")
+tickets = [
+    Ticket(id=1, subject="Security review pricing"),
+    Ticket(id=2, subject="Billing history"),
+]
+subjects = [ticket.subject for ticket in tickets]
+
+teams = ai.classify.map(
+    subjects, choices=Team, model="fixture:local-routing-v3"
+)
+tags = ai.label.map(subjects, labels=Topic)
+rows = [
+    Triage(**ticket.model_dump(), team=team, topics=topics)
+    for ticket, team, topics in zip(tickets, teams, tags, strict=True)
+]
+
+for row in rows:
+    print(row.id, row.team, row.topics)
+
+print("Generations:", ai.stats.generations)
+```
+
+```text Output
+1 security ['pricing', 'security']
+2 billing []
+Generations: 0
+```
+
+The first ticket has one owner and two topics. The second has an empty list of topics. Both keep their original IDs, and neither operation needed an LLM to generate the record.
+
+## Recompute one field
+
+The two operations have separate [cache entries](/operations/cache). If you change the model on `classify.map` and rerun with the same subjects and labels, `label.map` can reuse its answers. If you change the list of topics instead, only the labels need to be recomputed.
+
+When one field depends on another, compute the first and include its result in the inputs for the second. The [DataFrame recipe](/recipes/dataframes#dependent-columns) shows how to make that dependency explicit in pandas.

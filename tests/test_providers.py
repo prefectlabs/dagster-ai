@@ -282,16 +282,13 @@ def test_missing_integration(transport):
 def test_pydantic_ai_offline_test_model():
     from pydantic import BaseModel
 
-    class Row(BaseModel):
-        id: int
-
-    class AnnotatedRow(Row):
+    class Notes(BaseModel):
         notes: str
 
     ai = AI(generator="test")
     with models.override_allow_model_requests(False):
-        annotated = ai.enrich(Row(id=7), AnnotatedRow)
-    assert annotated.id == 7 and annotated.notes
+        annotated = ai.prompt("Write notes", Notes, context={"id": 7})
+    assert annotated.notes
     assert ai.stats.generations == 1
 
 

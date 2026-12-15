@@ -2,16 +2,16 @@
 title: "Build a search index with Components"
 sidebarTitle: "Indexing with YAML"
 icon: "cubes"
-description: "Build a searchable DuckDB table from support tickets using Redact, Label, and Embed."
+description: "Define redaction, labeling, and embedding in YAML and join their outputs in a searchable DuckDB table."
 ---
 
-A search for *past invoices* should find a ticket about *billing history*. An embedding column makes that match possible. A separate topics column lets the support team filter the results.
+Semantic search ranks results by meaning. Topic labels let you restrict those results to a category. When you store both on each row, you can change the categories people filter by without recomputing the embeddings.
 
-Three [Components](/dagster/catalog) prepare the data. **Redact** removes contact details before the text reaches either model. **Label** and **Embed** read the cleaned questions in parallel. A Python asset joins their results by ticket ID and writes the search table to DuckDB.
+Three [Components](/dagster/catalog) prepare a collection of support tickets for search. **Redact** removes contact details before the text reaches either model. **Label** and **Embed** read the cleaned questions in parallel. A Python asset joins their results by ticket ID and writes the search table to DuckDB.
 
 ![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
 
-The [Python version](/recipes/semantic-search) defines the same transformations as functions. Both versions can refresh topics without recomputing vectors.
+The [Python version](/recipes/semantic-search) defines the same transformations as functions.
 
 ## Run the example locally
 

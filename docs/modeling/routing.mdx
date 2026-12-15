@@ -20,21 +20,20 @@ For example, a model can assign a team based on the task description alone. Deci
 
 ## Inspecting inputs
 
-Call `ai.plan(Output)` for extraction, `ai.plan(Output, Input)` for enrichment, or `ai.plan(Output, casting=True)` for a cast. Each step describes an operation, its model and revision, the input fields and the question or generation schema. Planning makes no model requests.
+Call `ai.plan(Output)` for extraction or `ai.plan(Output, casting=True)` for a cast. Each step describes an operation, its model and revision, the input fields and the question or generation schema. Planning makes no model requests.
 
-Here the team decision has its own classifier. The acceptance decision uses the default model. The plan shows which inputs each one will receive.
+Here the LLM extracts tasks from a transcript. The team decision has its own classifier. The acceptance decision uses the default model. The plan shows which inputs each one will receive.
 
 ```python {21,23,28}
 from typing import Literal
 from pydantic import BaseModel, Field
-from dagster_ai import AI
+from dagster_ai import AI, Citation
 
-class Task(BaseModel):
+class Reviewed(BaseModel):
     task: str
     owner: str
-    evidence: str
-
-class Reviewed(Task):
+    due: str | None
+    evidence: Citation
     team: Literal["billing", "other"] = Field(
         description="Who owns the task?"
     )
@@ -44,6 +43,7 @@ class Reviewed(Task):
 
 classifier = "fixture:local-routing-v3"
 ai = AI(
+    llm="fixture:tasks-v1",
     decision_model="fixture:decisions-v1",
     field_models={"Reviewed.team": classifier},
     field_inputs={
@@ -52,8 +52,9 @@ ai = AI(
     },
 )
 
-for step in ai.plan(Reviewed, Task):
-    print(step["field"], step["operation"], step["inputs"])
+for step in ai.plan(Reviewed):
+    if step["stage"] > 0:
+        print(step["field"], step["operation"], step["inputs"])
 ```
 
 ```text Output
@@ -61,7 +62,7 @@ team classify ('task',)
 accepted decide ('task', 'owner', 'evidence')
 ```
 
-During [enrichment](/start/decisions#shared-context), the default inputs also include `context`. Include it explicitly in a restricted field’s input list if that decision needs the extra sources. The LLM that generates open fields receives the full input record. To limit its access, [select the fields](/operations/privacy) before enrichment.
+The first stage reads the full transcript. The projections above limit the inputs for the subsequent decisions. For [typed records you already have](/recipes/records), select the fields before mapping each operation.
 
 ## Dependent decisions
 
@@ -69,7 +70,7 @@ Include another decision field in `field_inputs` when its answer should inform t
 
 ## Overrides
 
-Dagster AI looks for a field-specific model on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract` and `enrich`, `model` is shorthand for `llm`. A call can narrow the client’s permitted field inputs. Asking for additional fields fails before dispatch.
+Dagster AI looks for a field-specific model on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract`, `model` is shorthand for `llm`. A call can narrow the client’s permitted field inputs. Asking for additional fields fails before dispatch.
 
 Use `questions` to override a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
 
@@ -77,7 +78,7 @@ Use `questions` to override a field description. Shared `instructions` accompany
 
 For a single-record [cast](/functions/cast), `field_models` can also assign a top-level text or numeric field to a specialist. For example, `field_models={"Invoice.vendor": "cloudflare:@cf/cloudflare/clairic"}` sends the vendor field to [Clairic](/providers/specialists). Each model receives the full source and only the schema for its own fields. Check the split with `ai.plan(Invoice, casting=True)`.
 
-For repeated records, the model finding the rows needs to keep related fields together. Extract each complete record first, then [enrich](/start/decisions) the identified rows.
+For repeated records, the model finding the rows needs to keep related fields together. Extract each complete record first, then [map a decision](/recipes/status) over the identified rows.
 
 ## Runtime choices
 

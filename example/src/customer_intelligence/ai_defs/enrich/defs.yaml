@@ -1,5 +1,0 @@
-type: dagster_ai.EnrichComponent
-attributes:
-  asset_key: assigned_promises
-  upstream_asset_key: promises
-  output_type: AssignedCommitment

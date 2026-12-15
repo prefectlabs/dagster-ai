@@ -4,7 +4,7 @@
 
 Each Dagster AI operation has a Component. Configure one in a **Dagster+ location with editing enabled**, check in a `defs.yaml` file or instantiate the same class in Python. The project supplies the `AI` resource, access policy and storage. Every Component produces one asset with native lineage and model usage metadata.
 
-[Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse all 12 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
+[Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse all 11 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
 
 ## Example pipeline
 
@@ -30,7 +30,6 @@ The [example code location](example/src/customer_intelligence/catalog.py) loads 
 | [Classify](docs/dagster/component-settings.mdx#classify) | Text column | One category with optional confidence |
 | [Decide](docs/dagster/component-settings.mdx#decide) | Text column | Boolean with optional null and probability of yes |
 | [Embed](docs/dagster/component-settings.mdx#embed) | Text column | Numeric vector and optional model space ID |
-| [Enrich](docs/dagster/component-settings.mdx#enrich) | Typed records | Original fields plus the new fields |
 | [Extract](docs/dagster/component-settings.mdx#extract) | Versioned sources | Zero or more typed records per source |
 | [Generate](docs/dagster/component-settings.mdx#generate) | Description and count | A new synthetic dataset |
 | [Label](docs/dagster/component-settings.mdx#label) | Text column | Zero or more labels per row |
@@ -52,11 +51,11 @@ Inspect the resulting file and adjust the input key and column for your data. Co
 
 ## How to verify the editor integration
 
-The [integration test](tests/components/test_editor.py) writes all twelve definitions through Dagster’s app-managed state storage, reopens them, materializes the catalog and changes the topic list. It checks that only the topic and index assets run after the change. Tests also cover rejected import paths, scaffold parity and form schemas on Dagster 1.13.33.
+The [integration test](tests/components/test_editor.py) writes all eleven definitions through Dagster’s app-managed state storage, reopens them, materializes the catalog and changes the topic list. It checks that only the topic and index assets run after the change. Tests also cover rejected import paths, scaffold parity and form schemas on Dagster 1.13.33.
 
 The local open source UI shows lineage, asset events and usage. A hosted Dagster+ editor still needs a visual check. Use a private test location with only the sample inputs and resources. Load the components from saved editor state or YAML once per key to avoid duplicate definitions.
 
-1. Confirm that all twelve types appear and that the author has edit access.
+1. Confirm that all eleven types appear and that the author has edit access.
 2. Create Embed with input `tickets`, text column `question`, output `searchable_tickets` and vector space column `space`.
 3. Save and reopen the definition. Check the defaults, advanced settings and resource binding.
 4. Materialize it. Confirm two rows, four dimensions and two embedding calls on a fresh cache. A repeat should show two hits and zero model calls.

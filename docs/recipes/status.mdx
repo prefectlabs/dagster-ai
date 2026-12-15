@@ -2,16 +2,16 @@
 title: "Update records with new evidence"
 sidebarTitle: "Updating records"
 icon: "file-pen"
-description: "Use later messages to take completed tasks off a reminder list."
+description: "Recompute a field when new evidence arrives and keep citations for both the original record and the update."
 ---
 
-When the original facts stay the same, keep the extracted rows and use [enrich](/start/decisions#shared-context) to update their status from new messages.
+A record can change after you extract it. If you store the original facts and the current status in separate assets, you can [classify](/functions/classify) the status again when new information arrives. You only need to repeat extraction when the original source changes.
 
 In the [customer demo](/start/demo), the team promised a security packet and a pricing sheet. A later email confirms that the pricing sheet was sent. Only the security packet still needs a reminder.
 
 ## Update accepted tasks
 
-Use `track` from `customer_intelligence.pipeline` to [enrich](/start/decisions) only the tasks someone accepted. It puts the updated tasks back in their original order. Then `select` filters the rows by the reminder deadline.
+The demo’s `track` function builds one [DecisionInput](/functions/decide#different-questions) per accepted task. The classifier sees the owner, task and text of later messages from the same account. Source IDs and versions stay local in the [cache key](/operations/cache#cache-invalidation). `ai.classify.map` chooses `open`, `completed`, `withdrawn` or `uncertain`. The function pairs the answers with the accepted tasks in order and builds a validated `TrackedCommitment` for every original row. Then `select` filters by deadline.
 
 ```python {11,16}
 from customer_intelligence.models import Commitment
@@ -45,6 +45,6 @@ The three rows show why both filters matter. Priya still owes the security packe
 
 For a completion or withdrawal, the demo looks for one later message from the owner about the same subject. It attaches a [citation](/modeling/sources) to that message. Missing or ambiguous evidence blocks the update. Conflicting messages set the status to `uncertain` and keep the task out of the queue.
 
-To apply your own evidence rule, pass a `citation_resolver` function to `ai.enrich`. It receives the citation field path, the updated row and the sources supplied as `context`. Return a `Citation` that verifies against one of those sources, or `None` for an optional field.
+The demo keeps that evidence rule in `support` in `customer_intelligence.pipeline`. It calls `message.cite(message.text)` on the matching source. The resulting `update` identifies the exact message version, while `evidence` still points to the original promise. The extraction check verifies the original promise. The reminder check verifies the supporting message for each completion or withdrawal.
 
 For a larger inbox, narrow the messages by account, time and owner first. If several still look plausible, [classify](/functions/classify) can choose a message ID or an explicit “none” option.

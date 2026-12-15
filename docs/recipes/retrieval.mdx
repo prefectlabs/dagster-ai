@@ -1,15 +1,17 @@
 ---
-title: "Search individual speaker turns"
-sidebarTitle: "Searching transcripts"
+title: "Search within long documents"
+sidebarTitle: "Searching passages"
 icon: "comments"
-description: "Find the original words behind a proposed task."
+description: "Index passages separately so each result takes you to the matching text in the original document."
 ---
 
-A search for *migration* should find the suggestion to prepare a migration plan, even though nobody agreed to it. Keep the transcript searchable independently of the [approved reminder queue](/recipes/agent).
+A document can cover dozens of subjects, and the answer to a query might be a single sentence. Give each passage its own embedding so a search can return the relevant passage and its exact position in the source.
 
-## Search one speaker turn at a time
+## Choose passage boundaries
 
-Use `chunk` to split the call at line breaks. Here each line contains one speaker turn. Embed the turns and the query, then ask [`retrieve`](/functions/retrieval) for the closest passage. It checks the source fingerprint and keeps the character offsets with the match.
+Choose boundaries that keep related words together. In a transcript, a speaker’s name and their statement belong in the same result. Here each line contains one speaker turn, so `chunk` can split the call at line breaks.
+
+A search for “migration” should find the original suggestion even though it never made it into the [approved reminder queue](/recipes/agent). Embed the turns and the query, then ask [`retrieve`](/functions/retrieval) for the closest passage. It checks the source fingerprint and keeps the character offsets with the match.
 
 ```python {8}
 from customer_intelligence.sources import CALL

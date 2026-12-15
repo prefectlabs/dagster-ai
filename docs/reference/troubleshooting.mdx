@@ -14,7 +14,7 @@ A [protected call](/functions/redact#protect-model-calls) matched a sensitive pa
 
 Check the [model ID](/providers/generation), provider extra and worker credentials. Remote calls need `allow_external=True` and an exact entry in `allowed_models`. A nonempty list must include any local models you use too.
 
-Booleans, classifications, labels and scores all need decision models. Check nested fields and fallbacks. Use `ai.plan(Output, Input)` for enrichment or `ai.plan(Output)` for extraction to see the selected models and inputs.
+Booleans, classifications, labels and scores all need decision models. Check nested fields and fallbacks. Use `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction to see the selected models and inputs.
 
 ## The client rejects a field
 
@@ -28,7 +28,7 @@ A new client starts with an empty cache by default. If you set `cache_path`, che
 
 If the file is the same, compare the access scope, prompt version, model revision, source version, permitted inputs and vocabulary.
 
-Changing [shared context](/start/decisions#shared-context) changes the input for every decision that reads it. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
+Changing [supporting messages](/recipes/status) changes the input for every decision that reads it. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
 
 ## Incompatible vectors
 
