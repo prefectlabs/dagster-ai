@@ -14,13 +14,14 @@ The [provider setup guide](/providers/specialists) lists the credentials and pac
 | --- | --- |
 | Select from known answers, including yes or no | A [general-purpose LLM with decision support](#decision-models) or a dedicated decision model |
 | Write text, read records or make examples | A general-purpose LLM |
+| [Find relationships or events](/modeling/fields#specialized-models) | GLiNER2 for pairs of related entities or CalOn for events and their participants |
 | Compare documents by meaning | An [embedding model](/modeling/embeddings) |
-| [Order items](/functions/rank) by an instruction or a query | A general-purpose LLM, a scoring model or a dedicated ranker |
+| [Order items](/functions/rank#specialized-models) by an instruction or a query | A general-purpose LLM, a scoring model or a dedicated ranker |
 | Read a PDF | Mistral OCR |
 | Find the positions of words in a source | Perplexity Decider |
 | Find a rectangle in a photo | TypeSafe Jev 1.14.0 |
 | Identify pixels or follow objects through frames | SAM 3 |
-| Fill invoice fields or predict a range | Cloudflare Clairic |
+| [Fill a flat record](/functions/cast#specialized-models) or [predict a range](/functions/estimate) | Cloudflare Clairic |
 | Predict the next values in a series | A seasonal baseline or TimesFM |
 
 [Specialized operations](/functions/overview#specialized-operations) need a dedicated model. `embed` can use the [default embedding model](/operations/configuration#default-models). Configure the others explicitly. For example, `estimate` requires a model that returns numerical percentiles. Configuring a language model for `cast` lets you ask for a single number, but it leaves `estimate` unavailable.

@@ -33,9 +33,9 @@ There are two possible answers. `None` means neither answer cleared the threshol
 
 ## Configuration and compatible models
 
-Both [default models](/start/install#default-models) estimate the probability of yes. For a native decision API, configure `decision_model="typesafe:jev-latest"` or choose a [compatible decision model](/providers/generation#decision-models) such as Cloudflare Clef. These models can answer a yes-or-no question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
+The [default LLMs](/start/install#default-models) estimate the probability of yes. A [specialized decision model](#specialized-models) can answer the question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
 
-After [configuring provider access](/providers/specialists), use `model=` on the call to override the client's default. To change how much evidence you require, adjust `threshold` on the decision.
+Set `decision_model` on the client or use `model=` to override a single call. Adjust `threshold` to change how much evidence you require for either answer.
 
 ## Record inputs
 
@@ -151,6 +151,10 @@ Keep the row identity stable within its dataset and partition. Change `revision`
 
 Set `field_models`, `fallbacks` and `field_inputs` by field path. A fully qualified path such as `support.Reply.deadline` takes precedence over `Reply.deadline`. Every external route needs approval for all supplied fields, including fallback routes and cache hits. A wider grant never adds evidence. A conflicting `questions` setting raises before dispatch.
 
-[TypeSafe Jev](/providers/specialists#typesafe) accepts multiple questions about a single input. When two uncached questions use the same row identity, revision, evidence and Jev model, Dagster AI sends them together. The example above uses different evidence for the two questions, so each gets its own request. Questions with a fallback also run separately. Cache entries stay independent, so editing one question only reruns that question.
+## Specialized models
 
-The client [reserves capacity](/operations/costs) for the entire batch after grouping requests. The [materialization event](/dagster/metadata) counts model calls and individual decisions separately.
+[Cloudflare Clef](/providers/specialists#cloudflare) and [TypeSafe Jev](/providers/specialists#typesafe) return a probability of yes through a [decision API](/providers/generation#decision-models). For Jev, set `decision_model="typesafe:jev-latest"`.
+
+Jev can answer several questions about the same evidence in one request. With [`ai.decide.map`](#different-questions), the row identity, revision, evidence and Jev model must all match. In the example above, only the second question includes the deadline, so Jev receives two requests. Questions with a fallback always run separately.
+
+The client caches each answer independently, so editing one question only reruns that question. It [reserves capacity](/operations/costs) for the entire batch after grouping requests. The [materialization event](/dagster/metadata) counts model calls and individual decisions separately.

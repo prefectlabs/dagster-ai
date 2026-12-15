@@ -29,23 +29,21 @@ print(amounts)  # [300.0, 20.0]
 
 ## How it works
 
-A general-purpose LLM supplies a quote for each match. Dagster AI checks that the quote occurs at a unique position in the source. Local extraction models supply character offsets, so they can distinguish repeated quotes. In both cases, Dagster AI validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the evidence in each row. When you need exact offsets for repeated phrases, use [locate](/functions/locate).
+Dagster AI checks each match against the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the supporting passage in each row. If you only need the positions of words or phrases, use [locate](/functions/locate).
 
 For one value representing the entire document, use [cast](/functions/cast). For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
 
 ## Configuration and compatible models
 
-Use [either default model](/start/install#default-models) or choose another [language model](/providers/generation) that can produce structured records. A single model finds each row and its evidence together, which keeps the parties in an acquisition or the participants in an event paired correctly.
+Use [either default model](/start/install#default-models) or another [general-purpose LLM](/providers/generation) for free-form instructions, nested records or a mix of field types. For relationships and events, [specialized models](#specialized-models) can identify the participants and their positions in the text.
 
-For relationships and events, you can also [bind a local model](#local-extraction) to a specific record type. The call to `ai.extract` stays the same.
-
-If your type also includes Boolean answers, choices or ratings, configure a [decision model](/providers/generation#decision-models) such as `typesafe:jev-latest`. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
+A [decision model](/providers/generation#decision-models) handles Boolean answers, choices and ratings. Both default LLMs support these fields. Use [`ai.plan`](/modeling/routing#inspecting-inputs) to see which fields go to each model.
 
 ## Structured records
 
-Define a Pydantic model or dataclass for one match. An LLM finds the records and supplies the open-ended fields. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
+Define a Pydantic model or dataclass for one match. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-Dagster AI checks that each match quotes an exact passage in the input. Add a [`Citation`](/modeling/sources) field to keep the quote on the record. If you leave it out, use `ai.extract` on an `AI` client so you can look up the quote in [`ai.manifest`](/modeling/sources#source-manifests).
+A general-purpose LLM supplies an exact quote for each record. Dagster AI checks that the quote occurs only once in the input. If you leave `Citation` out of the record, you can still look up the quote in [`ai.manifest`](/modeling/sources#source-manifests) on the client that ran the extraction.
 
 ```python inline {8,13,16}
 from pydantic import BaseModel
@@ -126,13 +124,15 @@ If you already have records, [map the decisions over selected fields](/recipes/r
 
 The same rules apply inside nested Pydantic models. A required group can contain only decisions. For an optional group or a list of records, include a factual field such as a description so the LLM can establish which records exist. Use [field paths](/modeling/routing) to choose a model for a nested decision.
 
-## Local extraction
+## Specialized models
 
-Install only the extra you need on the worker that runs the model. Both adapters accept a Pydantic record with string fields and an optional `Citation`. Load your engine once and change the adapter revision when you change weights to keep [cached results](/operations/cache) separate.
+Use **GLiNER2** to find pairs of related entities, such as a buyer and the company it acquired. Use **CalOn** to find events and the role each participant played. Both models return character offsets, so Dagster AI can cite two occurrences of the same phrase separately.
+
+Bind the model to a Pydantic record with string fields and an optional `Citation`. Install only the extra you need, load the engine once on the worker and change the adapter revision when you change weights to keep [cached results](/operations/cache) separate.
 
 ### Relationships with GLiNER2
 
-[GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md) keeps both ends of a relationship together. For an acquisition, the buyer is the `head` and the company it bought is the `tail`. The citation spans both names.
+In [GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md), `head` and `tail` give the direction of the relationship. Here, `buyer` acquired `target`. Even if an article covers several deals, each `Purchase` keeps the right pair together and cites the passage spanning both names.
 
 Install `dagster-ai[gliner2]`. From a repository checkout, run `uv sync --extra gliner2`.
 
@@ -163,7 +163,7 @@ Pass a loaded [GLiNER2 engine](https://github.com/fastino-ai/GLiNER2) with `batc
 
 ### Events with CalOn
 
-[CalOn](https://github.com/extraordinarylab/calon) identifies an event and the people or organizations involved. Each string field names a role. Give the field a description when the role needs clarification. A missing or repeated role raises `Unresolved`.
+For a hiring event, [CalOn](https://github.com/extraordinarylab/calon) finds the word that signals the hire and identifies the employer and employee. Each string field names a role. Give the field a description when the role needs clarification. A missing or repeated role raises `Unresolved`.
 
 Install `dagster-ai[calon]`. From a repository checkout, run `uv sync --extra calon`.
 

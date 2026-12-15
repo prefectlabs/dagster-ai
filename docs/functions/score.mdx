@@ -33,7 +33,7 @@ A model that reports an expected score can return a value between levels. Equal 
 
 ## Configuration and compatible models
 
-The [default models](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also choose a [decision model](/providers/generation#decision-models) that can rate ordered levels, such as [TypeSafe Jev](/providers/jev#how-jev-answers). With [provider access configured](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"`. You can also register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
+The [default LLMs](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also configure a [specialized model](#specialized-models) with `decision_model` or register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
 
 Give the same level descriptions to every model you compare. Moving “Full outage” to a different position would change the meaning of stored scores.
 
@@ -87,3 +87,9 @@ print(row.severity, ai.stats.generations)
 ```text Output
 2.0 0
 ```
+
+## Specialized models
+
+[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, inspect `rating.probabilities` to see how the model distributed probability across the levels. A score of `1.0` could mean the model was certain about “Slower service” or split evenly between “No disruption” and “Full outage.”
+
+After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.

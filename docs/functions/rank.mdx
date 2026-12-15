@@ -36,17 +36,9 @@ Use [`ai.rank.map`](/modeling/collections) for several independent collections. 
 
 ## Configuration and compatible models
 
-The [first compatible model](/operations/configuration#selecting-models) determines how Dagster AI produces the order. Choose a method based on what the model needs to see.
+Use a general-purpose LLM with structured output when the best order depends on how the candidates compare with one another. [Specialized models](#specialized-models) can score each item independently or rank passages against a search query.
 
-| Model | How it ranks | What you get with `details=True` |
-| --- | --- | --- |
-| General-purpose LLM with structured output | Reads all candidates together and returns their indices in one request. Useful when comparisons depend on the rest of the list. | The original item and index. `score` is `None`. |
-| [TypeSafe Jev](/providers/specialists#typesafe) or another decision model with scoring | Rates each candidate independently on five levels, from no match to excellent match. Dagster AI sorts those scores and keeps input order for ties. Adding an item can reuse earlier scores. | The original item, index and score from 0 to 4. |
-| [Cohere Rerank](/providers/specialists#cohere) | Sends the query and candidate texts together to Cohere's ranking API. Best suited to a search shortlist. If you supply instructions, they become the query. | The original item, index and Cohere relevance score. |
-
-Each detailed result is a `Ranked` object. A score describes how one model judged the item. Compare the resulting order on examples you know before switching models. Score scales differ across methods.
-
-Use `model=` for one call or `operation_models={"rank": ranker}` for every ranking on a client. When you configure role defaults instead, `rank` uses `llm` first, then `decision_model` if you only configured that role. With an ordered `models` list, put your preferred ranker first.
+Use `model=` for one call or `operation_models={"rank": ranker}` for every ranking on a client. If you set both `llm` and `decision_model`, `rank` prefers `llm`. With an [ordered list of models](/operations/configuration#selecting-models), put your preferred ranker first.
 
 ## Rank Python objects
 
@@ -73,9 +65,23 @@ print(queue[0]["id"])
 
 Strings, [sources](/modeling/sources) and passages work directly. Supply only items the caller can read. With a [Dagster asset](/dagster/assets#the-asset-shortcut), the same operation is available as `AI.asset.rank(tickets, key=..., instructions=..., name="queue")`.
 
-## Rank search results
+## Specialized models
 
-A search engine can find hundreds of candidates cheaply. Use a dedicated ranker to read a smaller shortlist alongside the original query and decide which passages answer it most directly. This example configures Cohere for ranking and OpenAI for embeddings.
+Use a scoring model when the list changes frequently and you want to reuse scores. For a search shortlist, a dedicated ranker can compare all the passages with the query in one request.
+
+With `details=True`, each `Ranked` result contains the original item, its input index and a model-specific `score`.
+
+| Model | How it ranks | Score |
+| --- | --- | --- |
+| General-purpose LLM | Compares all candidates together and returns their indices in one request. | `None` |
+| [TypeSafe Jev](/providers/specialists#typesafe) or another decision model with scoring | Rates each candidate independently on five levels, from no match to excellent match. Ties keep their input order. | 0 to 4 |
+| [Cohere Rerank](/providers/specialists#cohere) | Reads the query and candidate texts together. If you supply `instructions`, they become the query. | Cohere relevance score |
+
+The scales differ. When switching models, compare the order they produce on the same examples.
+
+### Rank search results
+
+This example uses OpenAI embeddings to find candidates and Cohere to rank them against the original question.
 
 ```python inline {12}
 import json

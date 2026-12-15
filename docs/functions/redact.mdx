@@ -34,9 +34,7 @@ The operation returns a cleaned copy. Your application still controls the origin
 
 ## Configuration and compatible models
 
-Start with `AI()` and add [private terms](#private-terms) you want to mask. For names or patterns specific to your organization, register a [local detector](/recipes/private-notes#use-your-own-detector) and pass its ID as `detector=`.
-
-To remove whole lines, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). The detector and the decision model see the text after the initial rules. A positive or unresolved decision masks the whole line. Remote models cannot perform this step.
+The built-in rules run with `AI()` and need no model. Add [private terms](#private-terms) for exact matches. To [recognize sensitive details from context or remove whole lines](/recipes/private-notes#choose-what-to-remove), you can use [specialized models](#specialized-models). These models must run locally.
 
 ## Redaction at ingestion
 
@@ -142,3 +140,9 @@ print(ai.redact("Project Quartz is ready."))
 Redact a whole [source](/modeling/sources) before splitting it. A phone number that spans chunks can slip past a pattern. If the text changes, the copy gets a new version so quotes and offsets point to the masked text. The original stays intact. The copy keeps its ID, account and timestamp, so use opaque identifiers. Sensitive values in identifiers or versions raise `SensitiveDataError`.
 
 Select only the columns you want to store. For example, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. The guard covers the model call. Your application controls [storage and logs](/operations/privacy).
+
+## Specialized models
+
+To mask just the sensitive words, register a [local detector](/recipes/private-notes#use-your-own-detector) and pass its ID as `detector=`. For example, [OpenAI Privacy Filter](/recipes/private-notes#use-a-local-privacy-model) can identify names and addresses while leaving the rest of a note intact.
+
+To mask a whole line, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). A positive or unresolved answer masks the line. Both the detector and the decision model see text that has already passed through the built-in rules.

@@ -40,17 +40,28 @@ To predict demand at several warehouses, give [`ai.forecast.map(histories, horiz
 
 ## Configuration and compatible models
 
-The library includes two ways to run a forecast locally.
-
-| Implementation | When to use it | What to supply |
-| --- | --- | --- |
-| `SeasonalNaive` | Establish a repeatable baseline | A period and at least one complete cycle |
-| [`TimesFM`](/providers/specialists#local-models) | Try a trained time-series model | A loaded TimesFM 3 engine with `predict_batch` and NumPy |
-
-Import `TimesFM` from `dagster_ai.models.local`. Register the trained engine in `adapters()` as `TimesFM("weights-v1", engine=forecaster)` under a name such as `"demand"`. Then use `ai.forecast(orders, horizon=3, model="demand")` to compare it with the baseline on the same history. The revision identifies your weights and settings for [caching](/operations/cache).
-
-With TimesFM, `ai.forecast.map(histories, horizon=3)` groups uncached histories with the same horizon for `predict_batch`. Each warehouse still gets a separate forecast. If you update only one warehouse’s history, only that series needs another prediction.
+Register a forecasting model in [`AI.adapters()`](/providers/custom#register-an-adapter) and include its name in `models`. For a repeatable baseline, `SeasonalNaive` needs a period and at least one complete cycle of observations. For a trained model that can use a longer history, see [TimesFM](#specialized-models).
 
 ## Compare forecasts
 
 Hold back the last few observations and forecast those periods using only the earlier history. Compare the errors against the weekly baseline across several starting dates. If your input is a written description and you need a range for one quantity, use [estimate](/functions/estimate).
+
+## Specialized models
+
+Use [TimesFM](/providers/specialists#local-models) to test whether a trained model improves on the seasonal baseline. Install NumPy and load a TimesFM 3 engine with `predict_batch` on the worker. Give the engine a revision so [cached forecasts](/operations/cache) stay tied to the weights and settings you used.
+
+```python inline {2,7,11}
+from dagster_ai import AI
+from dagster_ai.models.local import TimesFM
+
+def forecast_demand(forecaster, histories):
+    class DemandAI(AI):
+        def adapters(self):
+            return {"demand": TimesFM("weights-v1", engine=forecaster)}
+
+    ai = DemandAI(models=["demand"])
+
+    return ai.forecast.map(histories, horizon=3)
+```
+
+Dagster AI groups uncached histories with the same horizon for `predict_batch`. Each warehouse still gets a separate forecast. If you update only one warehouse’s history, only that series needs another prediction.

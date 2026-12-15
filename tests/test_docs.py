@@ -316,12 +316,16 @@ def test_operation_guide_layout(name, page):
     call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
     assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
     assert str(call + 1) in re.findall(r"\d+", example["meta"])
-    assert re.findall(r"^## (.*)$", guide, re.M)[:2] == [
+    sections = re.findall(r"^## (.*)$", guide, re.M)
+    assert sections[:2] == [
         "How it works",
         "Configuration and compatible models",
     ]
     config = guide.split("## Configuration and compatible models\n")[1].split("\n## ")[0]
     assert "](/" in config and "`" in config
+    if "Specialized models" in sections:
+        assert "](#specialized-models)" in config
+        assert sections[-1] == "Specialized models"
 
 
 def test_operation_card():

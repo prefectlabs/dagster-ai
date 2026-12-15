@@ -17,7 +17,9 @@ The [five basics](/functions/basics) cover many everyday tasks. To find another 
 
 Import common operations with `from dagster_ai import classify, extract, rank`. The full set lives in `dagster_ai.ops`. On a configured client, call `ai.classify(...)` or `ai.estimate(...)`. Use the same names on [`AI.asset`](/dagster/assets#the-asset-shortcut) to save the results in a pipeline.
 
-The card below each guide’s first example shows the operation’s signature and compatible models. Select the model to see setup instructions and alternatives. In a signature, `T` stands for a Python type, such as `int` or `Invoice`. For one result per input, see [Mapping](/modeling/collections).
+Each guide shows the signature and compatible models below the first example. `T` stands for a Python type, such as `int` or `Invoice`. For one result per input, see [Mapping](/modeling/collections).
+
+When model choice changes how an operation works, see **Specialized models** in its guide. For example, [Rank](/functions/rank#specialized-models) can compare a whole list or score each item separately.
 
 ## Decisions
 

@@ -37,26 +37,9 @@ Choices can be distinct nonempty strings, a string `Literal` type or a string-va
 
 ## Configuration and compatible models
 
-If you already use a [general-purpose LLM](/providers/generation#decision-models) for extraction or writing, check whether it also supports classification. With `details=True`, the default LLMs return the winning choice and their own estimate of confidence.
+Both [default LLMs](/start/install#default-models) can classify. With `details=True`, they return the winning choice and their own estimate of confidence. A [specialized decision model](#specialized-models) can also show how close the other choices were.
 
-Use a [dedicated decision model](/providers/generation#decision-models) such as TypeSafe Jev when you need to see **how close the alternatives were**. With `details=True`, Jev can return a probability for each choice. Either way, `ai.classify` checks the choice against your list and returns the original Python object by default.
-
-If you route uncertain results to review, [compare models](/dagster/testing#prediction-quality) on the same labeled inputs. Measure how many correct assignments you can publish at a given review rate. A threshold tuned on one model can behave differently on another. You can also register a [local classifier](/providers/custom).
-
-For example, install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This configuration directs classification to Jev. Creating it sends no data.
-
-```python inline {6}
-from dagster_ai import AI
-
-model = "typesafe:jev-latest"
-ai = AI(
-    allow_external=True,
-    decision_model=model,
-    allowed_models=[model],
-)
-```
-
-To change only classification, set `operation_models={"classify": model}` on the client. To change a single call, use `ai.classify(ticket, teams, model=model)`. The [selection rules](/operations/configuration#selecting-models) also let a field on a record use its own classifier.
+Set [`decision_model`](/providers/generation#decision-models) for all decisions or `operation_models={"classify": model}` for classification alone. Use `ai.classify(ticket, teams, model=model)` to override a single call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
 
 ## Classifying an upstream asset
 
@@ -122,3 +105,22 @@ True
 ```
 
 Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the objects you passed to this call. Changing an ID alone leaves the model’s choices unchanged. [Label](/functions/label) uses the same lookup for every match.
+
+## Specialized models
+
+[TypeSafe Jev](/providers/jev#how-jev-answers) can return a probability for every choice. If billing wins with 51%, `details=True` shows whether security was a close second at 49% or split the remaining probability with support.
+
+Install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client uses Jev for classification.
+
+```python inline {3,7}
+from dagster_ai import AI
+
+ai = AI(operation_models={"classify": "typesafe:jev-latest"})
+teams = ["billing", "security", "support"]
+ticket = "I’m locked out of my billing account."
+
+result = ai.classify(ticket, teams, details=True)
+print(result.value, result.probabilities)
+```
+
+If you send uncertain results to review, [compare models](/dagster/testing#prediction-quality) on the same labeled inputs. Measure how many correct assignments you can publish at a given review rate. A threshold tuned on one model can behave differently on another.

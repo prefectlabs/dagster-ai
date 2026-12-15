@@ -36,7 +36,7 @@ Labels can be distinct strings, a string `Literal` type or a string-valued enum.
 
 ## Configuration and compatible models
 
-Each [default model](/start/install#default-models) estimates one probability per label. You can also use a [decision model](/providers/generation#decision-models) that can evaluate several Boolean questions. For example, [TypeSafe Jev](/providers/jev#how-jev-answers) answers all the questions for one input in one request. Set `decision_model="typesafe:jev-latest"` after [configuring access](/providers/specialists#typesafe), or use `operation_models={"label": "typesafe:jev-latest"}` to change just this operation.
+The [default LLMs](/start/install#default-models) estimate a probability for each label. You can also use a [specialized model](#specialized-models) that evaluates several yes-or-no questions together. Set `decision_model` on the client or use `operation_models={"label": model}` to change only labeling.
 
 A [custom adapter](/providers/custom#decision-results) must supply an answer for every label. A classifier that only names one winner would lose the other matches.
 
@@ -45,3 +45,9 @@ A [custom adapter](/providers/custom#decision-results) must supply an answer for
 The [threshold](/functions/decide#decision-threshold) applies to each label independently. If even one answer is uncertain, the whole set is unresolved. Returning a partial list could make an uncertain label look like a definite exclusion.
 
 By default the call raises `Unresolved` in that case. Use [`details=True`](/providers/decisions) to inspect `resolved` and the per-label probabilities in `p_yes`.
+
+## Specialized models
+
+[TypeSafe Jev](/providers/jev#how-jev-answers) answers every label question for one input in a single request. With [`ai.label.map`](/modeling/collections#concurrency-and-retries), each distinct uncached message gets its own request.
+
+After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.

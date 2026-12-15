@@ -10,6 +10,10 @@ An operation describes what a caller gets. A model ID selects an implementation 
 4. Run through the shared runtime. Validate the provider response before caching it and reconstruct source-aware values on every read. Keep provider-specific IDs and credentials out of user-facing operation signatures.
 5. Exercise both [selection](../../tests/test_ordered_models.py) and [execution](../../tests/test_specialists.py), including an invalid reply, a protected input, a cache hit and a missing dependency. Use a mocked transport to test remote requests.
 
+## Documenting specialized models
+
+Keep required capabilities and the default choice in the operation guide’s **Configuration and compatible models** section. When an alternative model changes the behavior of the same operation, link from there to **Specialized models** at the end of the guide. Explain when to choose it, how to select it and what changes for the caller. For example, [Extract](../../docs/modeling/fields.mdx#specialized-models) covers relationships and events, while [Rank](../../docs/functions/rank.mdx#specialized-models) compares scoring methods. Keep shared credentials and installation steps in [Provider setup](../../docs/providers/specialists.mdx).
+
 ## Provider references
 
 The [specialized model guide](../../docs/providers/specialists.mdx) lists supported IDs, credentials and links to provider documentation. The [Pydantic AI decision protocol](https://pydantic.dev/docs/ai/models/decision/) covers the existing choice, Boolean and scoring work. [Decider](https://docs.perplexity.ai/docs/decisions/decisions) adds source spans, while [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) provides field and quantile responses.
