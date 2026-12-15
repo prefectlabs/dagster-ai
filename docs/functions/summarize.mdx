@@ -1,18 +1,37 @@
 ---
 title: "Summarize"
-description: "Write a shorter version of each document."
 icon: "compress"
 ---
 
 import { Summarize } from "/snippets/text.mdx"
-
-Use `ai.summarize` to write **one shorter version of each document**. A support team can scan a column of summaries and open the original ticket when it needs more detail.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Summarize />
 
-Use `instructions` to describe the audience, length and details to preserve.
+Use `ai.summarize` to condense a document into a shorter piece of text. Set `instructions` to describe the audience, length or details to keep.
 
-```python Summarize each support ticket {9}
+```python inline {6}
+from dagster_ai import AI
+
+ai = AI()
+ticket = "My export is empty. I tried it twice."
+
+summary = ai.summarize(ticket, instructions="Keep the main problem.")
+print(summary)  # My export is empty.
+```
+
+<OperationCard
+  signature="ai.summarize(inputs: str | Source | Document, *, instructions: str = '') → str"
+  model="General-purpose LLM"
+/>
+
+## How it works
+
+`ai.summarize(tickets)` asks a language model for a single summary of the whole inbox. [`ai.summarize.map(tickets)`](/modeling/collections) gives you one summary per ticket, in order.
+
+If a reviewer needs to verify specific facts, [extract](/modeling/fields) can keep a supporting quote for each one.
+
+```python inline {9}
 from dagster_ai import AI
 
 ai = AI()
@@ -32,14 +51,8 @@ print(summaries)
 ['I need a copy of my invoice.', 'My export is empty.']
 ```
 
-## How it works
-
-`ai.summarize(tickets)` asks a language model for a single summary of the whole inbox. [`ai.summarize.map(tickets)`](/modeling/collections) gives you one summary per ticket, in order.
-
-If a reviewer needs to verify specific facts, [extract](/modeling/fields) can keep a supporting quote for each one.
-
 ## Configuration and compatible models
 
-Use a [language model](/providers/generation) that can write text. Setting `llm="openai:gpt-6.1-terra"` applies to open-ended work across your client. Use `operation_models={"summarize": "openai:gpt-6.1-terra"}` when you want a separate default just for summaries.
+Use a [general-purpose LLM](/providers/generation) that can write text. Set `llm` on the client to use the same model for all writing tasks. To choose a different model just for summaries, set `operation_models={"summarize": model_id}`.
 
-[Configure provider access](/providers/specialists#openai) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.
+[Configure provider access](/providers/specialists) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.

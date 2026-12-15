@@ -285,3 +285,74 @@ button.marvin-asset:is(:hover, [aria-expanded="true"]) { border-color: var(--acc
   .ai-figure.marvin-graph { grid-template-columns: 1fr; max-width: 18rem; }
   .marvin-graph > svg { transform: rotate(90deg); margin: 12px auto; }
 }
+
+/* Operation guides */
+article:has(> .operation-card) > header { margin-bottom: 1.2rem; }
+article:has(> .operation-card) > header + .ai-figure { margin: 1.2rem auto 1.4rem; }
+header + .prompt-figure { max-width: 35rem; }
+.prompt-figure .field { font-size: 14px; fill: var(--quiet); font-weight: 600; }
+article:has(> .operation-card) > header + .ai-figure + p { margin-block: 1.25rem; }
+.operation-card {
+  --card-ink: #292940;
+  --card-accent: #4f43be;
+  --card-secondary: #52536d;
+  background: #efeffb;
+  border: 1px solid #dfdef5;
+  border-radius: .75rem;
+  container-type: inline-size;
+  padding: .95rem 1.125rem;
+  margin-block: 1.25rem;
+  color: var(--card-ink);
+  line-height: 1.5;
+}
+html.dark .operation-card {
+  --card-ink: #f0f0fb;
+  --card-accent: #c1beff;
+  --card-secondary: #cccce1;
+  background: #30324b;
+  border-color: #434762;
+}
+.operation-card dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: .65rem 1.125rem;
+  margin: 0;
+  font-size: .875rem;
+}
+.operation-card dt, .operation-card dd { margin: 0; padding: 0; }
+.operation-card dt { font-weight: 600; color: var(--card-secondary); }
+.operation-card dd a { color: var(--card-accent) !important; font-weight: 500; }
+.operation-card samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .825rem;
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 22rem) {
+  .operation-card samp span > span { white-space: nowrap; }
+}
+@container (max-width: 40.5rem) {
+  .operation-card dl { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .operation-card dd + dt { margin-top: .6rem; }
+}
+.operation-card samp + samp { margin-top: .25rem; }
+.operation-card samp b { color: var(--card-accent); font-weight: 600; white-space: nowrap; }
+.prompt-figure .guide { opacity: .25; }
+.prompt-figure .prompt-answer { animation: ai-prompt-answer var(--cycle) ease-in-out infinite; }
+@keyframes ai-prompt-answer {
+  0%, 12%, 100% { fill: var(--ink); }
+  26%, 81% { fill: var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt-figure .prompt-answer { animation-name: ai-emphasis; }
+}
+article:has(> .operation-card) > header + .ai-figure + p + div:has(pre) { margin-block: 1rem; }
+@media (min-width: 64rem) and (max-height: 50rem) {
+  article:has(> .operation-card) { padding-top: .5rem; }
+  article:has(> .operation-card) > header { margin-bottom: .9rem; }
+  article:has(> .operation-card) > header + .ai-figure { max-width: 32rem; margin: .9rem auto 1rem; }
+  article:has(> .operation-card) > header + .ai-figure + p { margin-block: 1rem; }
+  .operation-card { margin-block: 1rem; padding-block: .75rem; }
+}

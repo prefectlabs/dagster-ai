@@ -89,7 +89,7 @@ class Decider(Remote):
 
 
 class Cohere(Remote):
-    capabilities = frozenset({"rerank"})
+    capabilities = frozenset({"rank"})
     key_env = "COHERE_API_KEY"
     endpoint = "https://api.cohere.com/v2/rerank"
 

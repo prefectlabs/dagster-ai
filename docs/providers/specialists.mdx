@@ -8,18 +8,18 @@ Choose [which model should run](/providers/generation) and configure it where th
 
 ## External requests
 
-Pass model IDs to `AI(models=[...])` in priority order. This replaces the [client defaults](/start/install#default-models) and authorizes requests to those models. Use `allowed_models` to restrict access or approve additional IDs for per-call overrides.
+Configuring a hosted model on the client authorizes its use. Set `allowed_models` to restrict access to specific IDs. Use `models` to give the client a priority order. An ID can be allowed for an explicit override without being a candidate for automatic selection.
 
-For example, a PDF pipeline can read pages with Mistral and find clauses with Perplexity. The first ID supports `parse`. When you pass `document.source` to `locate`, the client selects the second ID because it can return character positions.
+For example, a PDF pipeline can read pages with Mistral and find clauses with Perplexity. The first ID supports `parse`. When you pass the resulting `Document` to `locate`, the client selects the second ID because it can return character positions in the parsed text.
 
-```python Configure specialist models {4,5,7}
+```python inline {4,5,7}
 from dagster_ai import AI
 
 models = [
     "mistral:mistral-ocr-4-1",
     "perplexity:pplx-decider-v1.3",
 ]
-ai = AI(models=models)
+ai = AI(models=models, allow_external=True, allowed_models=models)
 ```
 
 Creating the client sends no data. You can [inspect a record plan](/modeling/routing#inspecting-inputs) before running it. If you also use local adapters on a client with an allowlist, include their IDs in the list too.
@@ -37,7 +37,7 @@ Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The base installation in
 
 ## Cohere
 
-Set `COHERE_API_KEY`. For [rerank](/functions/rerank), choose `cohere:rerank-v5.0-fast` or `cohere:rerank-v5.0-pro`. The built-in client sends the query and the shortlisted texts to [Cohere Rerank](https://docs.cohere.com/docs/rerank). It needs no additional SDK.
+Set `COHERE_API_KEY`. For [rank](/functions/rank), choose `cohere:rerank-v5.0-fast` or `cohere:rerank-v5.0-pro`. The built-in client sends the query and the shortlisted texts to [Cohere Rerank](https://docs.cohere.com/docs/rerank). It needs no additional SDK.
 
 ## Mistral
 
@@ -45,18 +45,11 @@ Set `MISTRAL_API_KEY`. For [parse](/functions/parse), use `mistral:mistral-ocr-4
 
 ## OpenAI
 
-Set `OPENAI_API_KEY` for GPT-6.1 Terra and [embeddings](/modeling/embeddings) with `openai:text-embedding-3-large`. The base package includes the OpenAI SDK.
+Set `OPENAI_API_KEY` to use the [default LLM](/operations/configuration#default-models) and [embedding model](/modeling/embeddings). The base package includes the OpenAI SDK.
 
 ## Anthropic
 
-Set `ANTHROPIC_API_KEY` for Claude Sonnet 5.5. For embeddings, [configure a separate model](/operations/configuration#selecting-models). The base package includes the Anthropic SDK. To select Claude when both keys are present, configure it explicitly.
-
-```python Choose Claude explicitly
-from dagster_ai import AI
-
-claude = "anthropic:claude-sonnet-5-5"
-ai = AI(models=[claude])
-```
+Set `ANTHROPIC_API_KEY` to use Anthropic’s [default LLM](/operations/configuration#default-models). The base package includes the Anthropic SDK. If both provider keys are set, [select the Anthropic model explicitly](/operations/configuration#selecting-models). For embeddings, [configure a separate model](/modeling/embeddings#model-compatibility).
 
 ## Perplexity
 

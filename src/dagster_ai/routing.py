@@ -1,23 +1,13 @@
 """Select compatible models from a client’s configuration without making requests."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
-from .backends import native
+from .backends import NATIVE_CAPABILITIES, guidance, native
 from .types import ConfigurationError
 
 DECISIONS = {"decide", "classify", "label", "score"}
 WRITING = {"cast", "extract", "generate", "prompt", "summarize"}
-SPECIALISTS = {
-    "locate",
-    "box",
-    "rerank",
-    "estimate",
-    "forecast",
-    "parse",
-    "segment",
-    "track",
-    "fields",
-}
-OPERATIONS = DECISIONS | WRITING | (SPECIALISTS - {"box", "fields"}) | {"redact", "embed"}
+SPECIALISTS = NATIVE_CAPABILITIES - {"box", "fields", "rank"}
+OPERATIONS = DECISIONS | WRITING | SPECIALISTS | {"redact", "embed", "rank"}
 
 
 OPENAI = "openai:gpt-6.1-terra"
@@ -36,7 +26,7 @@ def supports(adapter: Adapter, capability: str) -> bool:
         return isinstance(adapter, DecisionAdapter) and not isinstance(
             adapter, (Generator, Embedder)
         )
-    return capability in SPECIALISTS
+    return capability in NATIVE_CAPABILITIES
 
 
 def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
@@ -66,6 +56,8 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
         role = ai.decision_model
     elif capability == "embed":
         role = ai.embedding_model
+    elif operation == "rank":
+        role = ai.llm or ai.generator or ai.decision_model
     override = ai.operation_models.get(operation)
     if model is not None and (not isinstance(model, str) or not model.strip()):
         raise ConfigurationError(f"{operation}: expected a nonempty model ID")
@@ -77,7 +69,7 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
         candidates = defaults
         if capability == "embed" and EMBEDDING not in candidates:
             raise ConfigurationError("embed: set OPENAI_API_KEY or configure an embedding model.")
-        if not candidates and capability in DECISIONS | {"generate"}:
+        if not candidates and capability in DECISIONS | {"generate", "rank"}:
             raise ConfigurationError(
                 f"{label}: set OPENAI_API_KEY or ANTHROPIC_API_KEY on the worker "
                 "or configure a model explicitly."
@@ -87,6 +79,14 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
     for name in candidates:
         features = profile(name, bindings)
         work = capability
+        if operation == "rank":
+            # Respect model order. A general model that can also simulate
+            # decisions should see the whole list in one structured request.
+            work = next((op for op in ("rank", "generate", "score") if op in features), "rank")
+            if not features and name == role:
+                # An explicitly assigned role can name a Pydantic AI model
+                # newer than its installed catalog. Verify it through that role.
+                work = "generate" if ai.llm or ai.generator else "score"
         if operation == "cast" and schema and "fields" in features:
             work = "fields"
         if not pinned and work not in features:
@@ -105,13 +105,10 @@ def choose(ai, operation, model=None, *, capability=None, field=None, schema=Non
                 continue
         ai.route(name, work, label)
         return name, work
-    needed = {
-        "locate": "exact text spans",
-        "box": "an image bounding box",
-        "estimate": "prediction quantiles",
-    }.get(capability, capability)
+    hint = guidance(capability)
     raise ConfigurationError(
-        f"{label}: no compatible model for {needed}. "
+        f"{label}: no compatible model. "
+        + (hint + " " if hint else "")
         + (reason + ". " if reason else "")
         + f"Pass model=, set operation_models['{operation}'] or configure models in priority order."
     )

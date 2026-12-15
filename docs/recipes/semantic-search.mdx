@@ -19,7 +19,7 @@ If you also want filters, compute labels in a separate branch. You can change th
 
 The [quickstart](/start/extraction) already produces clean text and topics. Add an embedding asset that reads the same text. This definition refers to the existing asset by key.
 
-```python Define an embedding asset {4,5,6}
+```python inline {4,5,6}
 import dagster as dg
 from dagster_ai import AI
 
@@ -36,7 +36,7 @@ The final asset joins the text, topics and vectors and writes the table. Another
 
 Set `OPENAI_API_KEY` and run these commands from the repository root. The first selects a dedicated Dagster instance in `example/.state-tickets/home`. The second builds all four assets and writes `example/.state-tickets/tickets.duckdb`.
 
-```bash Build the search table
+```bash inline
 source example/tickets.sh
 uv run --no-editable example/ticket_search.py
 ```
@@ -51,7 +51,7 @@ Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding`
 
 Build the table before running a search. Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it and opens the table read-only. DuckDB can reuse every stored ticket vector.
 
-```bash Search for past invoices
+```bash inline
 uv run --no-editable example/ticket_search.py \
   "past invoices"
 ```
@@ -66,7 +66,7 @@ Try `"audit cost"` to find the pricing and security ticket. The closest match de
 
 The script checks that every row shares the query’s [vector space](/modeling/embeddings#model-compatibility). Bind `query.values` to the SQL parameter. The default model uses 3,072 dimensions. Match the array width to `query.dimensions` when switching models.
 
-```sql Rank tickets by cosine similarity
+```sql inline
 SELECT ticket,
        array_cosine_similarity(
            embedding, ?::FLOAT[3072]
@@ -83,7 +83,7 @@ DuckDB scans both rows. For a larger table, measure query latency before adding 
 
 Start Dagster from the same terminal and open [Lineage](http://127.0.0.1:3138/asset-groups).
 
-```bash Inspect the search assets in Dagster
+```bash inline
 uv run --no-editable dagster dev \
   -f example/ticket_search.py -h 127.0.0.1 -p 3138
 ```

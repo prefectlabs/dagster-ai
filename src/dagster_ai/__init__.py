@@ -15,9 +15,24 @@ from .components.redact import RedactComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
 from .inputs import DecisionInput
+from .ops import (
+    cast,
+    classify,
+    decide,
+    embed,
+    extract,
+    generate,
+    label,
+    prompt,
+    rank,
+    redact,
+    score,
+    summarize,
+)
+from .ranking import Ranked
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
 from .retrieval import Passage, pack, retrieve
-from .specialists import Box, Document, Estimate, Image, Mask, Page, Ranked, Track
+from .specialists import Box, Document, Estimate, Image, Mask, Page, Track
 from .telemetry import metadata_for
 from .types import (
     BudgetExceeded,
@@ -40,25 +55,6 @@ from .types import (
 # Compatibility for the original explicit import. New code uses dagster_ai.types.
 from .types import Rubric as Rubric
 
-estimate = AI.estimate
-forecast = AI.forecast
-locate = AI.locate
-parse = AI.parse
-rerank = AI.rerank
-segment = AI.segment
-track = AI.track
-cast = AI.cast
-classify = AI.classify
-decide = AI.decide
-embed = AI.embed
-extract = AI.extract
-generate = AI.generate
-label = AI.label
-prompt = AI.prompt
-redact = AI.redact
-score = AI.score
-summarize = AI.summarize
-
 __all__ = [
     "Sam3",
     "SeasonalNaive",
@@ -72,13 +68,7 @@ __all__ = [
     "Page",
     "Ranked",
     "Track",
-    "estimate",
-    "forecast",
-    "locate",
-    "parse",
-    "rerank",
-    "segment",
-    "track",
+    "rank",
     "AI",
     "prompt",
     "generate",

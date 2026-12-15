@@ -22,9 +22,9 @@ For example, a model can assign a team based on the task description alone. Deci
 
 Call `ai.plan(Output)` for extraction or `ai.plan(Output, casting=True)` for a cast. Each step describes an operation, its model and revision, the input fields and the question or generation schema. Planning makes no model requests.
 
-Here the LLM extracts tasks from a transcript. The team decision has its own classifier. The acceptance decision uses the default model. The plan shows which inputs each one will receive.
+Here the default LLM extracts tasks from a transcript and makes two decisions about each task. Inspect the plan to check which inputs each decision will receive.
 
-```python Inspect the inputs to each field operation {20,22,27}
+```python inline {19,20,25}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI, Citation
@@ -41,10 +41,7 @@ class Reviewed(BaseModel):
         description="Did the owner agree to the task?"
     )
 
-classifier = "anthropic:claude-sonnet-5-5"
 ai = AI(
-    models=["openai:gpt-6.1-terra"],
-    field_models={"Reviewed.team": classifier},
     field_inputs={
         "Reviewed.team": ["task"],
         "Reviewed.accepted": ["task", "owner", "evidence"],

@@ -1,36 +1,36 @@
 ---
 title: "Label"
-description: "Select every applicable label for each input."
 icon: "list-check"
 ---
 
 import { Choices } from "/snippets/choices.mdx"
-
-Labeling attaches **every applicable tag** to an input. A message about pricing and security belongs in both topic reports. A greeting can belong in neither. Use [classify](/functions/classify) to choose one owner. You can [combine both results in a Pydantic model](/recipes/records) by mapping each operation over the same inputs.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Choices multiple />
 
-Give `ai.label` the set of labels that matter to your report.
+Use `ai.label` to keep every label that applies to an input. A question about pricing and security gets both tags. A greeting can return an empty list.
 
-```python Assign topics to support messages {7}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
-messages = ["Pricing and security", "Hello"]
+message = "Can you send pricing and security information?"
 topics = ["billing", "pricing", "security"]
 
-matches = ai.label.map(messages, topics)
-
-print(matches)
+matches = ai.label(message, topics)
+print(matches)  # ['pricing', 'security']
 ```
 
-```text Output
-[['pricing', 'security'], []]
-```
+<OperationCard
+  signature="ai.label(inputs: str | dict | list, labels: list[T]) → list[T]"
+  model="Decision model or LLM"
+/>
 
 ## How it works
 
-The model answers one yes-or-no question per label. Dagster AI collects the positive answers in the order you supplied the labels. An empty list means the model ruled out every label. Use [`ai.label.map`](/modeling/collections) to keep a separate list for each message, including the empty ones. `ai.label(messages, topics)` gives you one list of topics for the conversation.
+The model answers one yes-or-no question per label. Dagster AI collects the positive answers in the order you supplied the labels. An empty list means the model ruled out every label. Use [`ai.label.map(messages, topics)`](/modeling/collections) to keep a separate list for each message, including the empty ones. `ai.label(messages, topics)` gives you one list of topics for the conversation.
+
+To choose exactly one category, use [classify](/functions/classify). You can also [classify and label the same record](/recipes/records).
 
 Labels can be distinct strings, a string `Literal` type or a string-valued enum. For [Python objects](/functions/classify#classifying-python-objects), supply `key` to name each option and get back the original objects that matched.
 

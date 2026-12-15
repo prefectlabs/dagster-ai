@@ -27,7 +27,7 @@ Install pandas with `uv add pandas` in your [Dagster AI project](/start/install)
 
 Here we want to find disagreements between the submitted category and a prediction based solely on the item description. Keep both columns so you can compare them in pandas.
 
-```python Classify submitted expenses {14,15}
+```python inline {14,15}
 import pandas as pd
 from dagster_ai import AI
 
@@ -61,7 +61,7 @@ If one prediction depends on another, pass a function to `assign` for the second
 
 For example, we can check whether a memo explains a business purpose **for the predicted category**. Each decision needs just two values from the row.
 
-```python Check whether the submitted categories match {18,19,20}
+```python inline {18,19,20}
 import pandas as pd
 from dagster_ai import AI
 

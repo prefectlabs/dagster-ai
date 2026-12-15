@@ -25,7 +25,7 @@ Start with sources the caller can read. If you already have ranked `Passage` obj
 
 Someone searches for “past invoices.” The relevant paragraph uses the words “billing history.” Here `chunk` gives each FAQ entry its own vector so we can select just the matching entry.
 
-```python Retrieve an answer from an FAQ {12}
+```python inline {12}
 from dagster_ai import AI, Source, chunk, retrieve
 
 ai = AI()
@@ -50,13 +50,13 @@ faq Billing history is in Settings.
 
 Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
 
-You can [rerank](/functions/rerank) the selected passages with the original query before passing them to `pack`.
+You can [rank](/functions/rank) the selected passages with the original query before passing them to `pack`.
 
 ## Pack the matches
 
 Each JSON entry keeps `text`, `source_id`, `version`, `start` and `end` so you can cite the passage. The `account` and `score` stay local. Here we give the search results a budget of 150 bytes.
 
-```python Pack matches with source details {8}
+```python inline {8}
 import json
 from dagster_ai import AI, Source, pack, retrieve
 

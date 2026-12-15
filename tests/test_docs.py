@@ -1,6 +1,7 @@
 """The reader should be able to run each Python example in a fresh interpreter."""
 
 import ast
+import inspect
 import json
 import re
 import runpy
@@ -30,6 +31,14 @@ PAGES = sorted(DOCS.rglob("*.mdx"))
 OPERATION_LINK = re.compile(r"^\| \[`(\w+)`\]\(/([^)]+)\)", re.M)
 
 
+def expected_output(match):
+    """Short examples show the result alongside print(). Longer ones use an Output block."""
+    if match["output"] is not None:
+        return match["output"]
+    inline = re.search(r"^print\(.*\)  # (.+)$", match["code"], re.M)
+    return inline[1] if inline else None
+
+
 def examples():
     for page in PAGES:
         for n, match in enumerate(EXAMPLES.finditer(page.read_text()), 1):
@@ -54,8 +63,9 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
             namespace["parcel_masks"](ai, frame)
         else:
             namespace["count_frames"](ai, [frame, frame])
-    if match["output"] is not None:
-        assert capsys.readouterr().out.rstrip() == match["output"]
+    output = expected_output(match)
+    if output is not None:
+        assert capsys.readouterr().out.rstrip() == output
 
 
 def test_documentation_navigation():
@@ -230,9 +240,14 @@ def test_operation_families_match_sidebar_and_readme():
         if title == "Decisions":
             assert "](/providers/decisions)" in section
             pages.append("providers/decisions")
-        if title == "Documents and media":
+        if title == "Transformations":
             assert "](/modeling/sources)" in section
             pages.append("modeling/sources")
+        if title == "Specialized operations":
+            from dagster_ai.routing import SPECIALISTS
+
+            # Embeddings require a dedicated model even when the client selects it by default.
+            assert {name for name, _ in links} == SPECIALISTS | {"embed"}
         assert pages == family["pages"], title
         row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
         for name, path in links:
@@ -251,15 +266,38 @@ def test_operation_guide_layout(name, page):
     frontmatter = guide.split("---")[1]
     assert "icon:" in frontmatter
     assert f'title: "{name.capitalize()}"' in frontmatter
-    example = EXAMPLES.search(guide)
-    assert example and example["output"]
-    intro = guide[: example.start()]
-    assert "<Badge" not in intro
+    assert "description:" not in frontmatter
+    intro = guide.split("## How it works")[0]
+    example = EXAMPLES.search(intro)
+    assert example and expected_output(example)
+    assert example["meta"].strip().startswith("inline ")
     illustration = re.search(r'import \{ (\w+).*? \} from "/(snippets/[\w-]+.mdx)"', intro)
-    assert illustration and f"<{illustration[1]}" in intro
+    assert illustration
     assert f"export const {illustration[1]} " in (DOCS / illustration[2]).read_text()
+    content = re.sub(r"^import .*", "", intro.split("---", 2)[2], flags=re.M).strip()
+    assert content.startswith(f"<{illustration[1]}")
+    explanation = content.split("/>", 1)[1].split("```python")[0].strip()
+    assert f"`ai.{name}`" in explanation and "\n\n" not in explanation
+
+    assert 'import { OperationCard } from "/snippets/operation.mdx"' in intro
+    card = intro[example.end() :].strip()
+    assert card.startswith("<OperationCard") and card.endswith("/>")
+    assert re.search(r'model="[^"]+"', card)
+    signatures = re.findall(rf'(?:signature|alternate)="ai\.{name}\((.*?)\) → ([^"]+)"', card)
+    assert len(signatures) == 1 + card.count("alternate=")
+    public = inspect.signature(getattr(AI, name))
+    for parameters, result in signatures:
+        definition = ast.parse(f"def {name}({parameters}) -> {result}: ...").body[0]
+        args = definition.args
+        assert all(a.annotation for a in args.args)
+        for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
+            assert arg.annotation or default is not None
+            if default is not None:
+                assert ast.literal_eval(default) == public.parameters[arg.arg].default
+        bound = public.bind(*[None for _ in args.args], **{a.arg: None for a in args.kwonlyargs})
+        assert list(bound.arguments) == [a.arg for a in args.args + args.kwonlyargs]
     lines = example["code"].splitlines()
-    call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}(?:\.map)?\(", line))
+    call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
     assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
     assert str(call + 1) in re.findall(r"\d+", example["meta"])
     assert re.findall(r"^## (.*)$", guide, re.M)[:2] == [
@@ -268,6 +306,12 @@ def test_operation_guide_layout(name, page):
     ]
     config = guide.split("## Configuration and compatible models\n")[1].split("\n## ")[0]
     assert "](/" in config and "`" in config
+
+
+def test_operation_card():
+    card = (DOCS / "snippets/operation.mdx").read_text()
+    assert re.findall(r"<dt>(.*?)</dt>", card) == ["Signature", "Model"]
+    assert 'href="#configuration-and-compatible-models"' in card
 
 
 def test_illustrations_repeat_without_user_input():
@@ -379,6 +423,9 @@ def test_lineage_reuses_owners_by_revision_across_materializations(lineage_examp
 @pytest.fixture(autouse=True)
 def document_requests(monkeypatch, tmp_path):
     """Model outputs in guides are illustrative. Run snippets without provider traffic."""
+    monkeypatch.setenv("LLM_MODEL", ANTHROPIC)
+    monkeypatch.setenv("CLASSIFIER_MODEL", OPENAI)
+    monkeypatch.setenv("FALLBACK_MODEL", ANTHROPIC)
     for key in [
         "MISTRAL_API_KEY",
         "COHERE_API_KEY",
@@ -405,11 +452,16 @@ def test_configuration_matches_runtime_defaults():
     install = (DOCS / "start/install.mdx").read_text()
     for identifier in (OPENAI, ANTHROPIC, EMBEDDING):
         assert f"`{identifier}`" in config
-    for key, name in (
-        ("OPENAI_API_KEY", "GPT-6.1 Terra"),
-        ("ANTHROPIC_API_KEY", "Claude Sonnet 5.5"),
-    ):
-        assert key in config and key in install and name in install
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        assert key in config and key in install
+    assert "](/operations/configuration#default-models)" in install
+
+
+def test_examples_do_not_pin_default_llm_versions():
+    for page in PAGES:
+        for example in EXAMPLES.finditer(page.read_text()):
+            for identifier in (OPENAI, ANTHROPIC):
+                assert identifier not in example[0], page
 
 
 def test_no_bundled_models_in_examples():

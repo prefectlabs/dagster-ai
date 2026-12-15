@@ -25,7 +25,7 @@ Operations are **atomic**. Each call describes one task and returns its result. 
 
 These examples use the [default models](/start/install#default-models). The answers can vary by model.
 
-```python Route a support ticket {7}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
@@ -47,7 +47,7 @@ One operation can make several model requests. For example, extracting a record 
 
 Operations are **composable** because they return ordinary Python values. [Redact](/functions/redact) returns a string. You can give that string to two other operations, then use plain Python to assemble the row you want to store.
 
-```python Redact and classify a ticket {6,7,8}
+```python inline {6,7,8}
 from dagster_ai import AI
 
 ai = AI()

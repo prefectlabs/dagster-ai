@@ -1,5 +1,6 @@
 import base64
 import json
+from types import SimpleNamespace
 
 import dagster as dg
 import httpx2
@@ -19,17 +20,13 @@ from dagster_ai import (
     Reply,
     SeasonalNaive,
     Source,
+    TimesFM,
     TransientError,
     Unresolved,
-    estimate,
-    forecast,
-    locate,
     pack,
-    parse,
-    rerank,
-    segment,
-    track,
+    rank,
 )
+from dagster_ai.ops import estimate, forecast, locate, parse, segment, track
 
 pytestmark = pytest.mark.usefixtures("test_bindings")
 
@@ -72,28 +69,28 @@ def test_ranking_returns_original_passages_even_on_cached_reads():
     )
     two = one.model_copy(update={"source_id": "b"})
     ai = AI(models=[FIXTURE], account="a")
-    details = ai.rerank([one, two], query="pricing", details=True)
+    details = ai.rank([one, two], query="pricing", details=True)
     assert [r.index for r in details] == [0, 1]
     assert details[1].item is two and details[1].score == 1
     copy = two.model_copy(update={"score": 0.9})
-    best = ai.rerank([one, copy], query="pricing")
+    best = ai.rank([one, copy], query="pricing")
     assert ai.stats.hits == 1 and best[1] is copy
     assert json.loads(pack(best, max_bytes=400))[1]["source_id"] == "b"
-    ai.rerank([two, one], query="pricing")
+    ai.rank([two, one], query="pricing")
     assert ai.stats.calls == 2
     with pytest.raises(ConfigurationError, match="account"):
-        ai.rerank([one, two.model_copy(update={"account": "x"})], query="pricing")
+        ai.rank([one, two.model_copy(update={"account": "x"})], query="pricing")
 
 
 def test_empty_rankings_are_free():
-    assert rerank([], query="security", max_requests=0) == []
+    assert rank([], query="security", max_requests=0) == []
 
 
-def test_rerank_map_keeps_empty_groups_and_each_groups_original_objects():
+def test_rank_map_keeps_empty_groups_and_each_groups_original_objects():
     one = Passage(text="tax", start=0, end=3, source_id="a", version="1", score=0.6, account="a")
     other = one.model_copy(update={"score": 0.8})
     ai = AI(models=[FIXTURE], max_requests=1)
-    left, empty, right = ai.rerank.map([[one], [], [other]], query="tax", details=True)
+    left, empty, right = ai.rank.map([[one], [], [other]], query="tax", details=True)
     assert left[0].item is one and right[0].item is other
     assert empty == []
     assert ai.stats.calls == 1
@@ -120,7 +117,7 @@ class Seasonal(AI):
         ("locate", ["new terms", "text"], ("terms",), {}),
         ("locate", [Image(b"a"), Image(b"b")], ("car",), {}),
         ("parse", [b"%PDF-a", b"%PDF-b"], (), {}),
-        ("rerank", [["one", "two"], ["two", "one"]], (), {"query": "two"}),
+        ("rank", [["one", "two"], ["two", "one"]], (), {"query": "two"}),
         ("segment", [Image(b"a"), Image(b"b")], ("car",), {}),
         ("track", [[Image(b"a")], [Image(b"a"), Image(b"b")]], ("car",), {}),
     ],
@@ -144,6 +141,43 @@ def test_specialist_mapping(name, values, args, options):
     with pytest.raises(BudgetExceeded, match="request"):
         getattr(limited, name).map(values, *args, **options)
     assert limited.stats.calls == 0
+
+
+def test_timesfm_batches_uncached_histories_and_restores_each_key():
+    calls = []
+
+    class Engine:
+        def predict_batch(self, series, *, horizon, return_quantiles):
+            calls.append(([s.tolist() for s in series], horizon, return_quantiles))
+            return [SimpleNamespace(forecast=s[-horizon:]) for s in series]
+
+    class Client(AI):
+        def adapters(self):
+            return {"demand": TimesFM("weights", engine=Engine())}
+
+    ai = Client(models=["demand"], max_requests=2)
+    histories = {"east": [1, 2], "west": [3, 4], "south": [1, 2]}
+    assert ai.forecast.map(histories, horizon=1) == {"east": [2.0], "west": [4.0], "south": [2.0]}
+    assert ai.stats.calls == 1
+    assert ai.forecast.map([[3, 4], [5, 6]], horizon=1) == [[4.0], [6.0]]
+    assert calls == [([[1, 2], [3, 4]], 1, False), ([[5, 6]], 1, False)]
+    assert ai.stats.calls == 2 and ai.stats.hits == 1
+
+
+def test_timesfm_rejects_incomplete_batch_without_cache_writes():
+    class Engine:
+        def predict_batch(self, series, **kwargs):
+            return [SimpleNamespace(forecast=series[0][-1:])]
+
+    class Client(AI):
+        def adapters(self):
+            return {"demand": TimesFM("weights", engine=Engine())}
+
+    ai = Client(models=["demand"])
+    for _ in range(2):
+        with pytest.raises(InvalidResponse, match="one forecast"):
+            ai.forecast.map([[1, 2], [3, 4]], horizon=1)
+    assert ai.stats.calls == 2 and not ai.stats.hits
 
 
 def test_forecast_is_one_series():
@@ -191,8 +225,8 @@ def test_media_rejects_text_only_guard(call):
         (lambda ai: ai.locate("abc", "a"), [dict(text="b", start=0, end=1)]),
         (lambda ai: ai.locate("abc", "a"), [dict(text="a", start=-3, end=1)]),
         (lambda ai: ai.locate(Image(PNG), "bus"), dict(left=0, top=1, right=1, bottom=0)),
-        (lambda ai: ai.rerank(["a", "b"], query="a"), [dict(index=1, score=1)] * 2),
-        (lambda ai: ai.rerank(["a"], query="a"), [dict(index=True, score=1)]),
+        (lambda ai: ai.rank(["a", "b"], query="a"), [dict(index=1, score=1)] * 2),
+        (lambda ai: ai.rank(["a"], query="a"), [dict(index=True, score=1)]),
         (lambda ai: ai.estimate("a", "cost", bounds=(0, 50)), dict(p10=21, median=12, p90=44)),
         (lambda ai: ai.forecast([1, 2], horizon=3), [2, 2]),
         (lambda ai: ai.parse(b"%PDF-test"), [dict(index=1, markdown="hi")]),
@@ -203,7 +237,7 @@ def test_media_rejects_text_only_guard(call):
 def test_bad_replies_never_cached(call, bad):
     class Broken(Adapter):
         capabilities = frozenset(
-            {"locate", "box", "rerank", "estimate", "forecast", "parse", "segment", "track"}
+            {"locate", "box", "rank", "estimate", "forecast", "parse", "segment", "track"}
         )
 
         def invoke(self, request):
@@ -283,7 +317,7 @@ def test_decider_native_spans(wire):
 def test_cohere_joint_request(wire):
     ai, requests, replies = wire
     replies.append({"results": [{"index": 1, "relevance_score": 0.95}]})
-    assert ai.rerank(["first", "second"], query="target", k=1) == ["second"]
+    assert ai.rank(["first", "second"], query="target", k=1, model=RANKER) == ["second"]
     assert requests == [
         (
             "https://api.cohere.com/v2/rerank",
@@ -427,10 +461,11 @@ def test_missing_extra_stops_before_dispatch(monkeypatch):
 
 def test_cached_ranking_does_not_require_credentials(wire, monkeypatch):
     ai, requests, replies = wire
+    ai = AI(models=[RANKER], allow_external=True, allowed_models=[RANKER])
     replies.append({"results": [{"index": 0, "relevance_score": 0.95}]})
-    assert ai.rerank(["A"], query="q") == ["A"]
+    assert ai.rank(["A"], query="q") == ["A"]
     monkeypatch.delenv("COHERE_API_KEY")
-    assert ai.rerank(["A"], query="q", details=True)[0].score == 0.95
+    assert ai.rank(["A"], query="q", details=True)[0].score == 0.95
     assert ai.stats.hits == 1 and len(requests) == 1
     with pytest.raises(ConfigurationError, match="COHERE_API_KEY"):
-        ai.rerank(["B"], query="q")
+        ai.rank(["B"], query="q")

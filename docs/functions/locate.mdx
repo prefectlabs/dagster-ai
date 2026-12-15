@@ -1,18 +1,16 @@
 ---
 title: "Locate"
-description: "Find exact words in text or a rectangle around an object in an image."
 icon: "location-crosshairs"
 ---
 
 import { Locate, Segment } from "/snippets/media.mdx"
-
-Use `ai.locate` when the next step needs to **point to the answer**. A contract may mention “Net 30” twice. Returning the phrase alone would leave the reader guessing which occurrence to highlight.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Locate />
 
-Give the operation the source and a description of what to find. Set up [Perplexity](/providers/specialists#perplexity) to locate the payment terms. Each citation includes the positions you can use to slice the original string.
+Use `ai.locate` to find where something appears. For text, you get the character positions of each match, even when the same phrase appears twice. For an image, you get a box around the object.
 
-```python Find exact spans for payment terms {7}
+```python inline {7}
 from dagster_ai import AI, Source
 
 models = ["perplexity:pplx-decider-v1.3"]
@@ -30,13 +28,19 @@ for match in matches:
 30 36 Net 30 True
 ```
 
+<OperationCard
+  signature="ai.locate(inputs: str | Source | Document, description: str) → list[Citation]"
+  alternate="ai.locate(inputs: Image, description: str) → Box"
+  model="Perplexity Decider for text or TypeSafe Jev for images"
+/>
+
 ## How it works
 
 The input determines what a location means. Text has character positions. An image has a horizontal and a vertical axis.
 
 | Input | Result | What you can do with it |
 | --- | --- | --- |
-| `str` or `Source` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
+| `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
 | `Image` | One `Box` | Crop the image using its four edges |
 
 For text, Dagster AI checks each quote against the source at the supplied offsets, removes duplicate positions and puts the matches in source order. No matches gives you an empty list. Verifying a citation confirms the words and position. A separate [decision](/functions/decide) can check what they mean.
@@ -47,7 +51,7 @@ For text, Dagster AI checks each quote against the source at the supplied offset
 
 If you work with both kinds of data, put both IDs on one client. A call with text skips Jev and uses Decider. A call with an `Image` uses Jev. You can leave out the ID and credentials for a format you never use.
 
-```python Configure a span location model {4,5}
+```python inline {4,5}
 from dagster_ai import AI
 
 models = [
@@ -61,7 +65,7 @@ An explicit `model=` must support the input you pass. If you pin the text model 
 
 ## Multiple documents
 
-`ai.locate(sources, description)` combines citations across versioned sources. Use [`ai.locate.map(sources, description)`](/modeling/collections#grouped-extraction) to keep one list per source, including empty lists. For a PDF, [parse](/functions/parse#use-the-text) the file and pass `document.source`.
+`ai.locate(sources, description)` combines citations across versioned sources. Use [`ai.locate.map(sources, description)`](/modeling/collections#grouped-extraction) to keep one list per source, including empty lists. For a PDF, [parse](/functions/parse#use-the-text) the file and pass the resulting `Document` directly.
 
 ## Image locations
 

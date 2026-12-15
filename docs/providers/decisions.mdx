@@ -26,7 +26,7 @@ Suppose you automatically assign tickets when the model reports at least `0.80` 
 
 Set the cutoff on the [client](/operations/configuration) or on the call. A call can raise the client's cutoff. Pass `details=True` to inspect the decision even when it falls below the cutoff.
 
-```python Route low-confidence answers to review {5,8,9}
+```python inline {5,8,9}
 from dagster_ai import AI
 
 ai = AI()
@@ -68,28 +68,31 @@ Your pipeline decides what happens next. The [human review recipe](/recipes/huma
 
 ## Fallback models
 
-Configure both models on the client. Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
+Set `CLASSIFIER_MODEL` and `FALLBACK_MODEL` to the IDs of two approved classifiers and configure credentials for both. Set `fallback` to try another approved decision model after a transient failure. Add `retry_uncertain=True` to ask it about uncertain answers too. Both models must meet the same cutoff.
 
-```python Fallback after an uncertain choice {6,10,11}
+```python inline {9,13,14}
+from os import environ
 from dagster_ai import AI
 
-models = ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]
-ai = AI(models=models)
+primary = environ["CLASSIFIER_MODEL"]
+backup = environ["FALLBACK_MODEL"]
+models = [primary, backup]
+ai = AI(models=models, allow_external=True, allowed_models=models)
 
 answer = ai.classify(
     "Unsure about a billing issue",
     ["billing", "support"],
     min_confidence=0.8,
-    fallback="anthropic:claude-sonnet-5-5",
+    fallback=backup,
     retry_uncertain=True,
     details=True,
 )
 
-print(answer.value, answer.model, ai.stats.calls)
+print(answer.value, "fallback" if answer.model == backup else "primary", ai.stats.calls)
 ```
 
 ```text Output
-billing anthropic:claude-sonnet-5-5 2
+billing fallback 2
 ```
 
 The [private trace](/operations/provenance) keeps both attempts. To apply this policy to individual fields, set `fallbacks` and `retry_uncertain` on the resource.

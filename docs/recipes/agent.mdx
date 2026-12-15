@@ -27,7 +27,7 @@ The [customer demo](/start/demo) exposes these operations through `ReminderTools
 
 After the [first run](/start/demo#first-run), you can read the queue for Acme.
 
-```python Read approved reminders {4}
+```python inline {4}
 from customer_intelligence.agent import ReminderTools
 
 def reminders():
@@ -47,7 +47,7 @@ A model can produce a valid row that fails a [quality check](/start/demo#block-i
 
 The reader verifies that the approved version is current and that its run succeeded. To inspect all staged versions, including ones the agent cannot read, query the demo database while the writer is idle.
 
-```sql Query approved reminder versions
+```sql inline
 SELECT account, run, json_array_length(payload) AS reminders
 FROM versions
 WHERE asset = 'reminder_queue'
@@ -60,7 +60,7 @@ The demo coordinates local DuckDB access with a file lock. For distributed write
 
 If `fresh` is false, ask Dagster to refresh the queue, poll for completion and read again. Keep the same tool instance until the worker finishes. Concurrent requests for the same account and input version share a handle.
 
-```python Request a refresh for stale reminders {8,10}
+```python inline {8,10}
 import time
 from customer_intelligence.agent import ReminderTools
 

@@ -1,31 +1,30 @@
 ---
 title: "Redact"
-description: "Mask sensitive text before saving it or sending it to a model."
 icon: "eraser"
 ---
 
 import { Redact } from "/snippets/text.mdx"
-
-Use `ai.redact` to **mask sensitive details in a copy** of your data. A support message can keep its question and deadline while the customer’s email disappears before indexing.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Redact />
 
-The built-in rules run locally. This example needs no model or API key.
+Use `ai.redact` to mask sensitive details in a copy of your data. The built-in rules run locally and leave the surrounding text intact.
 
-```python Remove an email address {6}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
 ticket = "Write to me at pat@example.com."
 
 clean = ai.redact(ticket)
-
-print(clean)
+print(clean)  # Write to me at [EMAIL].
 ```
 
-```text Output
-Write to me at [EMAIL].
-```
+<OperationCard
+  signature="ai.redact(inputs: str) → str"
+  alternate="ai.redact(inputs: Source) → Source"
+  model="None required"
+/>
 
 ## How it works
 
@@ -43,7 +42,7 @@ To remove whole lines, supply a `question` and a [local decision model](/recipes
 
 Redact data in the asset that first reads it when you want only the cleaned text to reach storage. Returning raw text from an upstream asset could save a copy before the redaction step runs.
 
-```python Redact the inbox at ingestion {10}
+```python inline {10}
 import dagster as dg
 from dagster_ai import AI
 
@@ -77,7 +76,7 @@ These rules can miss sensitive text and mask harmless numbers. Check representat
 
 Pass `terms` when you know the names or identifiers to remove. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
 
-```python Remove private names and terms {5}
+```python inline {5}
 from dagster_ai import redact
 
 message = "Send the Project Quartz report to Pat Lee."
@@ -95,7 +94,7 @@ Use `ai.redact()` to mask sensitive text. If you want the client to **block mode
 
 Here the first call stops before the model sees the email address. The second call succeeds after `redact` replaces it with `[EMAIL]`.
 
-```python Require redaction before model calls {5}
+```python inline {5}
 from dagster_ai import AI, SensitiveDataError
 
 ai = AI(
@@ -122,7 +121,7 @@ The guard checks text, source identifiers, fields sent to the model, questions, 
 
 To apply a private list of terms across calls, load them locally in `AI.sensitive_terms()`. Both `ai.redact` and the guard use that list. A `terms=` argument applies to a single redaction.
 
-```python Require redaction on the client class {4}
+```python inline {4}
 from dagster_ai import AI
 
 class SupportAI(AI):

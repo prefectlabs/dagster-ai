@@ -23,7 +23,7 @@ The two models both see the text after the initial rules. Each can still see det
 
 A reader needs the invoice request and deadline. The email rule handles the address. When you already know the customer name and the confidential sentence, pass both as private terms. This step runs locally without credentials.
 
-```python Redact a note before indexing {9}
+```python inline {9}
 from dagster_ai import AI
 
 ai = AI(allow_external=False)
@@ -60,7 +60,7 @@ The [event](/dagster/metadata) records counts. The private cache holds offsets, 
 
 Wrap a local function in `SpanDetector`. It takes a string and returns the start, exclusive end and category of each match. This rule hides customer account IDs while leaving invoice numbers visible.
 
-```python Define an account ID detector {10}
+```python inline {10}
 import re
 from dagster_ai import AI, SpanDetector
 
@@ -90,7 +90,7 @@ If you implement a [decision adapter](/providers/custom) directly, declare the `
 
 One option is [OpenAI Privacy Filter](https://github.com/openai/privacy-filter), a local model for names, addresses, account numbers and other sensitive text. Install the [OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. The factory below loads the optional package when called.
 
-```python Configure a local privacy filter {9}
+```python inline {9}
 from dagster_ai import AI, PrivacyFilter
 
 def local_client(checkpoint, revision):

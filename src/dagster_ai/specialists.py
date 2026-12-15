@@ -3,7 +3,6 @@
 import base64
 import math
 from dataclasses import dataclass
-from typing import Generic, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -17,7 +16,6 @@ from pydantic import (
 
 from .operations import bounded, collection
 from .plan import Job, Step
-from .retrieval import Passage
 from .routing import choose
 from .types import (
     BudgetExceeded,
@@ -28,8 +26,6 @@ from .types import (
     digest,
 )
 
-T = TypeVar("T", str, Passage)
-
 
 class Result(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False, frozen=True)
@@ -39,18 +35,6 @@ class Span(Result):
     start: int
     end: int
     text: str
-
-
-class Rank(Result):
-    index: int = Field(ge=0)
-    score: float
-
-
-@dataclass(frozen=True)
-class Ranked(Generic[T]):
-    item: T
-    index: int
-    score: float
 
 
 class Estimate(Result):
@@ -119,7 +103,6 @@ class Document(Result):
 
 
 _spans = TypeAdapter(list[Span])
-_ranks = TypeAdapter(list[Rank])
 _pages = TypeAdapter(list[Page])
 _masks = TypeAdapter(list[Mask])
 _tracks = TypeAdapter(list[Track])
@@ -182,52 +165,6 @@ def spans(ai, source, description, model):
         return [found[k] for k in sorted(found)]
 
     return _text_job(ai, "locate", model, description, source, validate)
-
-
-def rerank(ai, inputs, query, k, details, model):
-    if k is not None and (type(k) is not int or k < 1):
-        raise ConfigurationError("k must be a positive integer")
-    groups = [_items(ai, group) for group in inputs]
-    ranks = iter(ai.runtime.run(_ranking(ai, items, query, k, model) for items in groups if items))
-    # Two equivalent requests can share a ranking. Return each group's own objects.
-    return [
-        [
-            Ranked(items[r.index], r.index, r.score) if details else items[r.index]
-            for r in next(ranks)
-        ]
-        if items
-        else []
-        for items in groups
-    ]
-
-
-def _ranking(ai, items, query, k, model):
-    passages = all(isinstance(x, Passage) for x in items)
-    if not passages and not all(isinstance(x, str) for x in items):
-        raise ConfigurationError("expected strings or passages")
-    state = {
-        "documents": [x.text if passages else x for x in items],
-        "k": min(k or len(items), len(items)),
-    }
-    if passages:
-        accounts = {x.account for x in items}
-        if len(accounts) > 1 or (ai.account and accounts - {ai.account}):
-            raise ConfigurationError("account mismatch")
-    identity = (
-        [[x.source_id, x.version, x.start, x.end, x.account] for x in items] if passages else []
-    )
-
-    def validate(value):
-        ranks = _ranks.validate_python(value, strict=True)
-        if (
-            len(ranks) != state["k"]
-            or len({r.index for r in ranks}) != len(ranks)
-            or any(r.index >= len(items) for r in ranks)
-        ):
-            raise InvalidResponse("invalid ranking indices")
-        return ranks
-
-    return _job(ai, "rerank", model, query, state, identity, validate)
 
 
 def estimate(ai, source, question, bounds, model):

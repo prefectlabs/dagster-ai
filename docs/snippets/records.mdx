@@ -26,34 +26,21 @@ export const Cast = () => (
   </div>
 );
 
-export const Cities = ({ generate = false }) => (
+export const Cities = () => (
   <div className="ai-figure">
-    <svg viewBox="0 0 460 162" role="img" aria-label={generate
-      ? "Ask for three city names and get a list of exactly three strings, Paris, Rome and Oslo."
-      : "Two city names occur in the document. Each match becomes a separate item in the result."}>
-      {generate ? (
-        <g>
-          <rect className="sheet" x="32" y="39" width="161" height="84" rx="12" />
-          <text className="heading" x="112" y="72" textAnchor="middle">City names</text>
-          <text className="value" x="112" y="101">n = 3</text>
-          <Arrow x={209} y={81} length={53} />
+    <svg viewBox="0 0 460 162" role="img" aria-label="Two city names occur in the document. Each match becomes a separate item in the result.">
+      <path className="sheet" d="M42 11 H167 L192 36 V142 Q192 151 183 151 H42 Q33 151 33 142 V20 Q33 11 42 11 Z M167 11 V36 H192" />
+      <path className="lines" d="M51 32 H94 M51 54 H83 M51 77 H117 M130 77 H170 M51 104 H69 M51 129 H127" />
+      {["Paris", "Rome"].map((city, i) => (
+        <g key={city} transform={`translate(${95-i*14} ${54+i*50})`} style={{"--delay": `${i*0.2}s`}}>
+          <rect width="62" y="-12" height="24" rx="5" fill="var(--tint)" />
+          <text className="accent" x="31" y="6" textAnchor="middle">{city}</text>
+          <Arrow x={68} y={0} length={97+i*14} />
         </g>
-      ) : (
-        <g>
-          <path className="sheet" d="M42 11 H167 L192 36 V142 Q192 151 183 151 H42 Q33 151 33 142 V20 Q33 11 42 11 Z M167 11 V36 H192" />
-          <path className="lines" d="M51 32 H94 M51 54 H83 M51 77 H117 M130 77 H170 M51 104 H69 M51 129 H127" />
-          {["Paris", "Rome"].map((city, i) => (
-            <g key={city} transform={`translate(${95-i*14} ${54+i*50})`} style={{"--delay": `${i*0.2}s`}}>
-              <rect width="62" y="-12" height="24" rx="5" fill="var(--tint)" />
-              <text className="accent" x="31" y="6" textAnchor="middle">{city}</text>
-              <Arrow x={68} y={0} length={97+i*14} />
-            </g>
-          ))}
-        </g>
-      )}
+      ))}
       <path className="brackets" d="M289 13 h-10 v136 h10 M408 13 h10 v136 h-10" />
-      {(generate ? ["Paris", "Rome", "Oslo"] : ["Paris", "Rome"]).map((city, i) => (
-        <g key={city} transform={`translate(349 ${generate ? 37+i*44 : 54+i*50})`}>
+      {["Paris", "Rome"].map((city, i) => (
+        <g key={city} transform={`translate(349 ${54+i*50})`}>
           <g className="reveal" style={{"--delay": `${i*0.2}s`}}>
             <rect className="result" x="-53" y="-17" width="106" height="34" rx="9" />
             <text className="accent" textAnchor="middle" y="6">{city}</text>

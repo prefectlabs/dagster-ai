@@ -96,7 +96,7 @@ The shortcut accepts [operation arguments](/functions/overview) alongside Dagste
 
 The `tickets` asset in the graph holds a dictionary of messages keyed by ticket ID and revision. We want a team for **each ticket**, so we use [`.map()`](/modeling/collections). The same shortcut works for [`label`](/functions/label), which picks every topic that applies to each ticket.
 
-```python Route tickets by team {8,9}
+```python inline {8,9}
 import dagster as dg
 from dagster_ai import AI
 

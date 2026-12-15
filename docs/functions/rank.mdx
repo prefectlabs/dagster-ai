@@ -1,0 +1,105 @@
+---
+title: "Rank"
+icon: "arrow-down-wide-short"
+---
+
+import { Rank } from "/snippets/search.mdx"
+import { OperationCard } from "/snippets/operation.mdx"
+
+<Rank />
+
+Use `ai.rank` to reorder items by relevance to a query or by instructions such as “Most urgent first.” You get the original items back, best match first. Set `k` to keep the top few.
+
+```python inline {6}
+from dagster_ai import AI
+
+ai = AI()
+titles = ["Billing help", "Export invoices", "Invite a user"]
+
+best = ai.rank(titles, query="export invoices", k=2)
+print(best)  # ['Export invoices', 'Billing help']
+```
+
+<OperationCard
+  signature="ai.rank(inputs: list[T], *, query: str) → list[T]"
+  alternate="ai.rank(inputs: list[T], *, instructions: str) → list[T]"
+  model="General-purpose LLM, scoring model or ranker"
+/>
+
+## How it works
+
+Each result is an item you supplied. Dagster AI uses the item's original position to recover it, even when two items have the same text. An empty input gives `[]` without a request. By default you get every item back, best first.
+
+If you need a value you can compare to a fixed cutoff, [score](/functions/score) each item against a rubric. If you need the five items to handle first, use `rank(..., k=5)`. The number of items you keep and the number the model reads are different. All candidates participate in the ranking.
+
+Use [`ai.rank.map`](/modeling/collections) for several independent collections. For example, `ai.rank.map(queues, instructions="Most urgent first", k=5)` selects up to five items **per queue**. A dictionary keyed by team gives you a dictionary of ranked lists with those same keys.
+
+## Configuration and compatible models
+
+The [first compatible model](/operations/configuration#selecting-models) determines how Dagster AI produces the order. Choose a method based on what the model needs to see.
+
+| Model | How it ranks | What you get with `details=True` |
+| --- | --- | --- |
+| General-purpose LLM with structured output | Reads all candidates together and returns their indices in one request. Useful when comparisons depend on the rest of the list. | The original item and index. `score` is `None`. |
+| [TypeSafe Jev](/providers/specialists#typesafe) or another decision model with scoring | Rates each candidate independently on five levels, from no match to excellent match. Dagster AI sorts those scores and keeps input order for ties. Adding an item can reuse earlier scores. | The original item, index and score from 0 to 4. |
+| [Cohere Rerank](/providers/specialists#cohere) | Sends the query and candidate texts together to Cohere's ranking API. Best suited to a search shortlist. If you supply instructions, they become the query. | The original item, index and Cohere relevance score. |
+
+Each detailed result is a `Ranked` object. A score describes how one model judged the item. Compare the resulting order on examples you know before switching models. Score scales differ across methods.
+
+Use `model=` for one call or `operation_models={"rank": ranker}` for every ranking on a client. When you configure role defaults instead, `rank` uses `llm` first, then `decision_model` if you only configured that role. With an ordered `models` list, put your preferred ranker first.
+
+## Rank Python objects
+
+Pass a `key` function to select the text the model reads. The returned objects still carry the original fields, including any fields you kept private.
+
+```python inline {10}
+from dagster_ai import AI
+
+ai = AI()
+tickets = [
+    {"id": 42, "subject": "Change the color of my avatar"},
+    {"id": 87, "subject": "All users locked out of production"},
+]
+urgency = "Put tickets affecting the most users first"
+
+queue = ai.rank(tickets, key=lambda t: t["subject"], instructions=urgency)
+
+print(queue[0]["id"])
+```
+
+```text Output
+87
+```
+
+Strings, [sources](/modeling/sources) and passages work directly. Supply only items the caller can read. With a [Dagster asset](/dagster/assets#the-asset-shortcut), the same operation is available as `AI.asset.rank(tickets, key=..., instructions=..., name="queue")`.
+
+## Rank search results
+
+A search engine can find hundreds of candidates cheaply. Use a dedicated ranker to read a smaller shortlist alongside the original query and decide which passages answer it most directly. This example configures Cohere for ranking and OpenAI for embeddings.
+
+```python inline {12}
+import json
+from dagster_ai import AI, Source, chunk, pack, retrieve
+
+models = ["openai:text-embedding-3-large", "cohere:rerank-v5.0-fast"]
+ai = AI(models=models, allow_external=True, allowed_models=models)
+faq = Source.local("Billing history is in Settings.\nOpen Billing for past invoices.")
+question = "past invoices"
+vectors = ai.embed.map(chunk(faq))
+query = ai.embed(question, input_type="query")
+hits = retrieve(query, vectors, [faq], k=10)
+
+best = ai.rank(hits, query=question, k=1)
+
+print(json.loads(pack(best, max_bytes=500))[0]["text"])
+```
+
+```text Output
+Open Billing for past invoices.
+```
+
+The [search recipe](/functions/retrieval) explains how to find and package passages. Their source coordinates and original similarity scores stay intact.
+
+<Note>
+Migrating from `rerank`? Change `ai.rerank` to `ai.rank`, including in asset factories, operation overrides and custom adapter capabilities. Keep Cohere model IDs such as `cohere:rerank-v5.0-fast` unchanged. Pin the model if another compatible model comes first in your list.
+</Note>

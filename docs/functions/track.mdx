@@ -1,18 +1,16 @@
 ---
 title: "Track"
-description: "Follow the same objects through a sequence of images."
 icon: "film"
 ---
 
 import { Track } from "/snippets/media.mdx"
-
-A parcel moves down a conveyor belt and passes behind a pillar. Counting masks in every frame would count the same parcel many times. `ai.track` gives each object **an ID and a position for every frame**, including frames where it disappears.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Track />
 
-Pass equally sized images in playback order. Pass a [configured SAM 3 client](#configuration-and-compatible-models) and the image paths to this function. The loop counts how many frames contain each object.
+Use `ai.track` to follow the same objects across video frames. Each object gets an ID and a sequence of masks, so you can count a parcel once as it moves through the frame.
 
-```python Track objects across frames {7}
+```python inline {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -29,9 +27,14 @@ def count_frames(ai: AI, paths: list[Path]):
 1 2
 ```
 
+<OperationCard
+  signature="ai.track(frames: list[Image], description: str) → list[Track]"
+  model="SAM 3"
+/>
+
 ## How it works
 
-The model sees one ordered sequence. Each `Track` has an `id` and a `frames` list as long as the input. Position `i` holds the object's [pixel mask](/functions/segment) in frame `i`, or `None` if the model could not see it. An empty result means no object matched anywhere in the sequence.
+Supply equally sized frames in playback order. The example counts the frames in which each parcel is visible. Each `Track` has an `id` and a `frames` list as long as the input. Position `i` holds the object's [pixel mask](/functions/segment) in frame `i`, or `None` if the model could not see it. An empty result means no object matched anywhere in the sequence.
 
 An ID belongs to one sequence. Keep the frame timestamps if you need elapsed time. Two separate calls can assign the same number to different objects.
 

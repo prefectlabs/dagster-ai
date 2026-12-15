@@ -147,6 +147,26 @@ def test_access_policy_can_authorize_only_explicit_overrides(wire, monkeypatch):
     assert [host for host, _ in requests] == ["api.anthropic.com"]
 
 
+def test_rank_with_explicit_llm_outside_installed_catalog(wire, monkeypatch):
+    requests, replies = wire
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
+    model = "openai-responses:custom-structured-writer"
+    ai = AI(llm=model, allow_external=True, allowed_models=[model])
+    replies.append({"records": [{"index": 1}]})
+    assert ai.rank(["draft", "incident"], instructions="Urgent first", k=1) == ["incident"]
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("key", ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"])
+def test_language_models_rank_by_index_in_one_request(wire, monkeypatch, key):
+    requests, replies = wire
+    monkeypatch.setenv(key, "dummy")
+    replies.append({"records": [{"index": 1}]})
+    result = AI().rank(["draft", "incident"], instructions="Urgent first", k=1, details=True)
+    assert result[0].item == "incident" and result[0].score is None
+    assert len(requests) == 1
+
+
 def test_both_keys_prefer_openai_without_automatic_retry(wire, monkeypatch):
     requests, replies = wire
     monkeypatch.setenv("OPENAI_API_KEY", "dummy")

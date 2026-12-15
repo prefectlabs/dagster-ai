@@ -1,35 +1,35 @@
 ---
 title: "Classify"
-description: "Select one of the choices you supply for each input."
 icon: "tags"
 ---
 
 import { Choices } from "/snippets/choices.mdx"
-
-Classification assigns each input to **one of the categories you supply**. A ticket can mention both billing and security, but someone has to own the reply. Use `ai.classify` to pick the team. Use [label](/functions/label) to keep every topic the ticket mentions.
+import { OperationCard } from "/snippets/operation.mdx"
 
 <Choices />
 
-For a routing decision, give the model the teams it can choose from. Include `"other"` if some tickets belong to neither team.
+Use `ai.classify` to choose exactly one option from a list. For example, a ticket can mention several issues, but only one team owns the reply.
 
-```python Choose a support team {6}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
 teams = ["billing", "security", "other"]
 
 team = ai.classify("I need help with billing.", teams)
-
-print(team)
+print(team)  # billing
 ```
 
-```text Output
-billing
-```
+<OperationCard
+  signature="ai.classify(inputs: str | dict | list, choices: list[T]) → T"
+  model="Decision model or LLM"
+/>
 
 ## How it works
 
 Dagster AI gives the decision model your text, a question and the allowed choices. The model picks one option and Dagster AI returns the corresponding Python value. For a conversation, `ai.classify(messages, teams)` picks one team to handle the whole thread. [`ai.classify.map(messages, teams)`](/modeling/collections) picks a team for each message.
+
+Include `"other"` if some inputs might fall outside your categories. To keep several matching topics, use [label](/functions/label).
 
 The question defines **what the categories mean**. A customer who has lost access to their billing account might need the security team to restore access before billing can help. Use `question="Which team should reply first?"` to distinguish those tasks. Use `instructions` to explain the tie-breaker, such as giving account access problems priority over payment issues.
 
@@ -37,16 +37,22 @@ Choices can be distinct nonempty strings, a string `Literal` type or a string-va
 
 ## Configuration and compatible models
 
-Both [default models](/start/install#default-models) return a structured choice and a self-reported confidence estimate. To use a dedicated classifier, set `decision_model` to a [model that supports choices](/providers/generation#decision-models), such as TypeSafe Jev or Cloudflare Clef. You can also plug in a [local classifier](/providers/custom). The client needs a model that chooses among your options. A text completion alone would leave you to interpret the wording of its reply.
+If you already use a [general-purpose LLM](/providers/generation#decision-models) for extraction or writing, check whether it also supports classification. With `details=True`, the default LLMs return the winning choice and their own estimate of confidence.
+
+Use a [dedicated decision model](/providers/generation#decision-models) such as TypeSafe Jev when you need to see **how close the alternatives were**. With `details=True`, Jev can return a probability for each choice. Either way, `ai.classify` checks the choice against your list and returns the original Python object by default.
+
+If you route uncertain results to review, [compare models](/dagster/testing#prediction-quality) on the same labeled inputs. Measure how many correct assignments you can publish at a given review rate. A threshold tuned on one model can behave differently on another. You can also register a [local classifier](/providers/custom).
 
 For example, install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This configuration directs classification to Jev. Creating it sends no data.
 
-```python Configure a classification model {5}
+```python inline {6}
 from dagster_ai import AI
 
 model = "typesafe:jev-latest"
 ai = AI(
+    allow_external=True,
     decision_model=model,
+    allowed_models=[model],
 )
 ```
 
@@ -64,7 +70,7 @@ If `ticket` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.
 
 A model can abstain. You can also set `min_confidence` to reject answers with low or missing confidence. By default an unresolved choice raises `Unresolved`. Set `nullable=True` to keep the input’s position in a batch and return `None` for that choice.
 
-```python Allow uncertain tickets to abstain {8,9}
+```python inline {8,9}
 from dagster_ai import AI
 
 ai = AI()
@@ -91,7 +97,7 @@ You can classify a ticket directly into one of your application’s Python objec
 
 For example, a category can have both a name and an ID. The model chooses between `"billing"` and `"security"` using just the names. Your code gets the original dictionary, including its ID.
 
-```python Choose from Python objects {10}
+```python inline {10}
 from dagster_ai import AI
 
 ai = AI()

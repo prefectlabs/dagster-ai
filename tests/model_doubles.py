@@ -81,18 +81,24 @@ class Text(Generator):
 
 
 class Examples(Generator):
-    """Replay up to three synthetic support questions as strings or named records."""
+    """Replay the generated examples in the guides."""
 
     def invoke(self, request):
-        questions = (
+        examples = (
             "Can I change my billing address?",
             "Where can I find your security report?",
             "Do you offer annual pricing?",
         )
+        if "email subject line" in request.question:
+            examples = (
+                "Exports are delayed",
+                "Export delay update",
+                "Export fix expected by noon",
+            )
         size = request.schema["properties"]["records"]["minItems"]
         fields = next(iter(request.schema["$defs"].values()))["properties"]
         key = "question" if "question" in fields else "value"
-        return Reply(key=request.key, value=[{key: q} for q in questions[:size]], tokens=0)
+        return Reply(key=request.key, value=[{key: value} for value in examples[:size]], tokens=0)
 
 
 class Decisions(DecisionAdapter):
@@ -221,7 +227,7 @@ class TicketEmbedder(Embedder):
 class Specialists(Adapter):
     """Offline examples. The locator uses literal matches and the ranker counts shared words."""
 
-    capabilities = frozenset({"locate", "estimate", "rerank", "parse", "box", "segment", "track"})
+    capabilities = frozenset({"locate", "estimate", "rank", "parse", "box", "segment", "track"})
 
     def invoke(self, request):
         q = request.question
@@ -233,7 +239,7 @@ class Specialists(Adapter):
                 {"start": m.start(), "end": m.end(), "text": m.group()}
                 for m in re.finditer(re.escape(q), state["text"], re.IGNORECASE)
             ]
-        elif request.operation == "rerank":
+        elif request.operation == "rank":
             words = set(q.lower().split())
             scored = [
                 {"score": float(len(words.intersection(s.lower().split()))), "index": i}
@@ -287,6 +293,9 @@ def example_reply(name, request):
     if request.operation == "embed":
         return TicketEmbedder(name).invoke(request)
     if request.operation == "generate":
+        if "candidates" in request.state:
+            indices = [1, 0]
+            return Reply(key=request.key, value=[{"index": i} for i in indices], tokens=0)
         if "evidence" in str(request.schema) and "owner" in str(request.schema):
             return Tasks(name).invoke(request)
         if request.schema.get("properties", {}).get("records", {}).get("minItems", 0) > 1:

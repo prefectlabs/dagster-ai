@@ -4,7 +4,7 @@ icon: "sliders"
 description: "Set model defaults, access rules and execution limits on the AI resource."
 ---
 
-For one call, import an [operation](/functions/overview) from `dagster_ai` and pass settings as keyword arguments. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
+For one call, import an [operation](/functions/overview) from `dagster_ai.ops` and pass settings as keyword arguments. Common operations are also available directly from `dagster_ai`. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
 
 ## Default models
 
@@ -19,7 +19,7 @@ Configuring **any model** on `AI` replaces all of that client’s defaults, incl
 
 Execution settings preserve these defaults. This client can make ten requests in total, with at most two running at once.
 
-```python Set client-wide options {4,5}
+```python inline {4,5}
 from dagster_ai import AI
 
 ai = AI(
@@ -38,28 +38,32 @@ print(ai.label("Security review", labels))
 
 ## Selecting models
 
-For explicit routing, list models in priority order. Each operation uses the **first compatible model** unless you override it. Here both keys are set. Claude classifies tickets, Terra labels them and OpenAI creates the vectors.
+For explicit routing, list models in priority order. Each operation uses the **first compatible model** unless you override it. Here the embedding model creates vectors, a general-purpose LLM with decision support labels tickets, and a dedicated classifier picks the team.
 
-```python Choose models by capability {8,9}
+Model IDs are ordinary strings. This example reads them from `LLM_MODEL` and `CLASSIFIER_MODEL` so you can change models without editing the code. You can also pass the [IDs](/providers/generation) directly.
+
+```python inline {9,10,12}
+from os import environ
 from dagster_ai import AI
 
 vectors = "openai:text-embedding-3-large"
-terra = "openai:gpt-6.1-terra"
-sonnet = "anthropic:claude-sonnet-5-5"
+llm = environ["LLM_MODEL"]
+classifier = environ["CLASSIFIER_MODEL"]
 
 ai = AI(
-    models=[vectors, terra],
-    operation_models={"classify": sonnet},
+    models=[vectors, llm],
+    operation_models={"classify": classifier},
+    allow_external=True,
+    allowed_models=[vectors, llm, classifier],
 )
 
-print(ai.embed("billing").model)
-print(ai.classify("billing", ["billing", "other"], details=True).model)
+assert ai.embed("billing").model == vectors
+team = ai.classify("billing", ["billing", "other"], details=True)
+assert team.model == classifier
 print(ai.label("billing", ["billing", "security"]))
 ```
 
 ```text Output
-openai:text-embedding-3-large
-anthropic:claude-sonnet-5-5
 ['billing']
 ```
 
@@ -70,6 +74,10 @@ For each step Dagster AI checks the following settings in order.
 3. The operation’s entry in `operation_models`.
 4. The client’s role default, when the operation has one.
 5. The first compatible ID in `models`, from left to right.
+
+For example, with `models=[llm, cohere]`, [rank](/functions/rank) asks the general-purpose LLM to order the whole list. Set `operation_models={"rank": cohere}` to use Cohere’s relevance scores for ranking while keeping the LLM first for other operations. Pass `model=llm` to switch back for one call. If you set `allowed_models`, include both IDs.
+
+Among [specialized operations](/functions/overview#specialized-operations), only `embed` has a [default model](#default-models). For example, `estimate` needs a model that returns prediction percentiles. With only a general-purpose LLM and a search ranker configured, it raises `ConfigurationError` and tells you how to select Cloudflare Clairic.
 
 A record can need several steps. An override for `extract` selects the model that finds records. A `classify` override selects the model that chooses a team on each record. A field override can change just one of those decisions.
 

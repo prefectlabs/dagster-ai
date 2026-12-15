@@ -1,21 +1,43 @@
-export const Prompt = () => (
+export const PromptFigure = () => (
+  <div className="ai-figure prompt-figure">
+    <svg viewBox="0 0 564 192" role="img" aria-label="The instruction ‘Write a subject line’ and an email about delayed exports go into prompt. It returns one subject line, ‘Exports are delayed’.">
+      <rect className="sheet" x="6" y="5" width="238" height="68" rx="11" />
+      <text className="field" x="23" y="29">Instruction</text>
+      <text x="23" y="54">Write a subject line.</text>
+      <rect className="sheet" x="6" y="91" width="238" height="96" rx="11" />
+      <text className="field" x="23" y="116">Context</text>
+      <text x="23" y="142">Exports are delayed.</text>
+      <text x="23" y="165">We expect a fix by noon.</text>
+      <path className="route guide" d="M253 39 C291 39 277 96 308 96 H329 M253 139 C291 139 277 96 308 96 H329 M322 89 l7 7 -7 7" />
+      <path className="route draw" pathLength="1" d="M253 39 C291 39 277 96 308 96 H329" />
+      <path className="route draw" pathLength="1" d="M253 139 C291 139 277 96 308 96 H329" />
+      <path className="route reveal" d="M322 89 l7 7 -7 7" />
+      <rect className="result" x="340" y="62" width="218" height="68" rx="11" />
+      <text className="field" x="357" y="86">One answer</text>
+      <text className="accent prompt-answer" x="357" y="111">Exports are delayed</text>
+    </svg>
+  </div>
+);
+
+export const SubjectLines = () => (
   <div className="ai-figure">
-    <svg viewBox="0 0 460 154" role="img"
-      aria-label="One instruction, translate into French, combines with the context Hello to produce one answer, Bonjour.">
-      {["Translate into French", "Hello"].map((text, i) => (
-        <g key={text} transform={`translate(10 ${47+i*74})`}>
-          <text className="caption" x="98" y="-26">{i ? "Context" : "Instruction"}</text>
-          <rect className="sheet" width="196" height="38" y="-19" rx="10" />
-          <text x="98" y="6" textAnchor="middle">{text}</text>
-          <path className="route draw" pathLength="1" d={`M196 0 C249 0 216 ${i ? -37 : 37} 265 ${i ? -37 : 37} H294`} />
+    <svg viewBox="0 0 490 184" role="img" aria-label="Generate suggests three subject lines for one email about an export delay.">
+      <text className="caption" x="99" y="22">Email</text>
+      <rect className="sheet" x="4" y="36" width="190" height="130" rx="12" />
+      <text x="19" y="73">Exports are delayed.</text>
+      <text x="19" y="97">We expect a fix</text>
+      <text x="19" y="121">by noon.</text>
+      <path className="route draw" pathLength="1" d="M205 101 H239" />
+      <path className="route reveal" d="M233 95 l6 6 -6 6" />
+      <text className="caption" x="368" y="22">3 subject lines</text>
+      {["Exports are delayed", "Export delay update", "Export fix expected by noon"].map((subject, i) => (
+        <g key={subject} transform={`translate(368 ${55+i*46})`}>
+          <g className="reveal" style={{"--delay": `${i*0.22}s`}}>
+            <rect className="result" x="-117" y="-19" width="234" height="38" rx="9" />
+            <text className="accent" textAnchor="middle" fontSize="15" y="5">{subject}</text>
+          </g>
         </g>
       ))}
-      <path className="route reveal" d="M298 78 l6 6 -6 6" />
-      <text className="caption" x="379" y="58">Answer</text>
-      <g className="reveal">
-        <rect className="result" x="320" y="65" width="118" height="38" rx="10" />
-        <text x="379" y="90" textAnchor="middle" className="accent">Bonjour</text>
-      </g>
     </svg>
   </div>
 );
