@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Score />
 
-Use `ai.score` to rate an input on a scale you define. List the levels from lowest to highest. The first level scores zero, and a rating can fall between two levels.
+Use `ai.score` to measure an input on an ordered scale. Describe the levels from lowest to highest. You get a number you can average, compare with a cutoff or track over time.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -21,15 +21,59 @@ print(severity)  # 2.0
 ```
 
 <OperationCard
-  signature="ai.score(inputs: str | dict | list, levels: list[str]) → float"
+  signature="str, list[str] → float"
   model="Decision model or LLM"
-/>
+>
+  <ParamField body="inputs" type="str | number | record | sequence" required>
+    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+  </ParamField>
+
+  <ParamField body="levels" type="Sequence[str]" required>
+    Two or more distinct level names, from lowest to highest. The first scores zero and each step adds one.
+  </ParamField>
+
+  <ParamField body="question" type="str" default="None">
+    The property to rate. By default, the model scores the input against the ordered levels.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    How to interpret the scale, including which level to use near a boundary.
+  </ParamField>
+
+  <ParamField body="details" type="bool" default="False">
+    Return a `Decision[float]` with the rating, confidence and model. Some models also report probabilities for each level.
+  </ParamField>
+
+  <ParamField body="min_confidence" type="float" default="None">
+    Minimum confidence in the rating, from 0 to 1. This applies to the [model’s certainty](#score-and-confidence), independently of how high or low the rating is. Inherits the client cutoff, unset by default.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select a compatible model for this call. Omit it to use the [client’s selection order](/operations/configuration#selecting-models).
+  </ParamField>
+
+  <ParamField body="fallback" type="str" default="''">
+    Name a second decision model to try after transient failures exhaust the configured retries.
+  </ParamField>
+
+  <ParamField body="retry_uncertain" type="bool" default="None">
+    Let the fallback try an abstention or an answer below the cutoff. Both models use the same cutoff. Inherits the client setting, off by default.
+  </ParamField>
+
+  <ParamField body="on_error" type="str" default="'raise'">
+    With `details=True`, use `"record"` to keep a failed inference as a decision with an error code. Configuration, redaction and budget errors always raise.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-Dagster AI numbers levels starting at zero. With three levels the result is a `float` from `0.0` to `2.0`. [`ai.score.map(tickets, levels)`](/modeling/collections) returns one score per ticket, in order.
+Supply at least two levels. Dagster AI numbers them from zero, so a three-level scale runs from 0 to 2. Use `question` to name the property you’re rating and `instructions` to explain where one level ends and the next begins.
 
-A model that reports an expected score can return a value between levels. Equal probability on levels `1` and `2` gives `1.5`. Use [classify](/functions/classify) when you need the name of one level.
+A rating can fall between levels. If a model splits the probability evenly between levels 1 and 2, their weighted average is 1.5. Use [classify](/functions/classify) when you need the name of one level.
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.score.map(tickets, levels)` applies the same scale to each ticket. Scoring the entire list in one call produces one rating for the group.
 
 ## Configuration and compatible models
 
@@ -39,13 +83,13 @@ Give the same level descriptions to every model you compare. Moving “Full outa
 
 ## Score and confidence
 
-**`min_confidence` checks `rating.confidence`.** The rating itself can be anywhere on your scale. A model can be highly confident that severity is `0.0`.
+**The score measures the input. Confidence measures how certain the model is about that rating.** A model can be highly confident that severity is zero.
 
 - A **general-purpose LLM** estimates its own confidence alongside the probabilities for each level.
 - A **decision API** computes confidence using its own rules. [TypeSafe Jev](https://docs.typesafe.ai/confidence#score) measures how far probability spreads from the most likely level. A split between distant levels lowers confidence more than a split between neighbors.
-- A [custom adapter](/providers/custom#decision-results) can supply `Reply.confidence` directly.
+- A [custom adapter](/providers/custom#decision-results) can supply confidence directly.
 
-Choose a minimum from 0 to 1. If you set one and the reported confidence is missing or too low, `score` raises `Unresolved`. Pass `details=True` to inspect `rating.confidence` and `rating.resolved` before using `rating.value`. [Check the cutoff](/dagster/testing#prediction-quality) again when you switch models.
+Set `min_confidence` between 0 and 1 to require a minimum. Missing or insufficient confidence then raises `Unresolved`. Pass `details=True` to inspect the confidence and resolution status before using the rating. [Check the cutoff](/dagster/testing#prediction-quality) again when switching models.
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -94,6 +138,6 @@ print(row.severity, ai.stats.generations)
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, inspect `rating.probabilities` to see how the model distributed probability across the levels. The keys are strings starting at `"0"` for the first level. A score of `1.0` could mean the model was certain about “Slower service” or split evenly between “No disruption” and “Full outage.”
+[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. Request details and read `rating.probabilities` to distinguish a confident middle rating from a split between extremes. The keys are the level numbers as strings, starting at zero.
 
 After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.

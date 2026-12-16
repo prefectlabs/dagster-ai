@@ -9,7 +9,7 @@ A search result can reveal private information in its snippet even if the search
 
 ## Choose what to remove
 
-Start with the smallest piece of text you can safely remove. [`redact`](/functions/redact) applies its built-in rules and your private terms first. For anything still visible, you can add either local model or combine both.
+Start with [local redaction rules](/functions/redact#built-in-rules) and a list of known private terms. Choose how much surrounding text to remove based on the information that might still be visible. You can combine both local models when you need both kinds of protection.
 
 | What you need to hide | What to use | What stays visible |
 | --- | --- | --- |
@@ -19,9 +19,9 @@ Start with the smallest piece of text you can safely remove. [`redact`](/functio
 
 The two models both see the text after the initial rules. Each can still see details the other detects. Review the local adapters and their logs before processing sensitive inputs.
 
-## Example · Prepare a support note for search
+## Known private terms
 
-A reader needs the invoice request and deadline. The email rule handles the address. When you already know the customer name and the confidential sentence, pass both as private terms. This step runs locally without credentials.
+Literal terms work well when you know the exact wording to mask. In a support note, you can remove a customer name and a confidential sentence while keeping the invoice request and deadline. The built-in email rule handles the address. These rules run locally without credentials.
 
 ```python inline {9}
 from dagster_ai import AI
@@ -46,7 +46,7 @@ Use `example/private_notes.py` to materialize the cleaned note. A literal term o
 
 ## Handle uncertainty
 
-A positive or unresolved answer masks the whole line. At the default [threshold](/functions/decide#decision-threshold) of `0.90`, a line stays visible only when the probability of yes is at most `0.10`. A model error stops the operation.
+If a line may be sensitive, the line model must confidently rule that out before the line stays visible. With the [default 90% threshold](/functions/decide#decision-threshold), a line stays visible only when the probability of a sensitive match is at most 10%. A positive or unresolved answer masks the whole line. A model error stops the operation.
 
 ## Cache redaction decisions
 
@@ -82,9 +82,14 @@ print(SupportAI().redact(note, detector="accounts"))
 Invoice 4821 belongs to [ACCOUNT].
 ```
 
-Use one of the supported categories for each match. The detector accepts `PERSON`, `ADDRESS`, `EMAIL`, `PHONE`, `DATE`, `URL`, `ACCOUNT`, `CARD`, `SSN`, `SECRET` and `PRIVATE`. Return an empty list for no matches. Change the revision when the detector’s behavior changes to avoid using old matches.
+Return an empty list for no matches. For each match, use one of the supported categories below. Change the revision whenever the detector’s behavior changes so older matches stay out of the cache lookup.
 
-If you implement a [decision adapter](/providers/custom) directly, declare the `detect` capability and return a list of `[start, end, category]` lists in `Reply.value`. Count from zero in `request.state["text"]`. For both span and line decisions, set the revision on the adapter and omit `Reply.revision`, `Reply.probabilities` and matched text.
+```text inline
+PERSON   ADDRESS   EMAIL   PHONE   DATE   URL
+ACCOUNT  CARD      SSN     SECRET  PRIVATE
+```
+
+If you implement a [decision adapter](/providers/custom) directly, declare the `detect` capability. Return a list of `[start, end, category]` triples in `Reply.value` with offsets starting at zero in the request text. For both span and line decisions, set the revision on the adapter. Omit the revision, probabilities and matched text from the reply.
 
 ## Use a local privacy model
 

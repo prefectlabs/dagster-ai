@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Segment />
 
-Use `ai.segment` to find the pixels that belong to each matching object in a photo. You get one mask per object, so you can separate each parcel from the conveyor belt behind it.
+Use `ai.segment` to separate objects from the background of an image. Describe what to look for and you get one mask per matching object. Each mask identifies the pixels that belong to that object. The function below measures the area of each parcel using a [configured client](#configuration-and-compatible-models).
 
 ```python inline {7}
 from pathlib import Path
@@ -28,25 +28,39 @@ def parcel_masks(ai: AI, path: Path):
 ```
 
 <OperationCard
-  signature="ai.segment(image: Image, description: str) → list[Mask]"
+  signature="Image, str → list[Mask]"
   model="SAM 3"
-/>
+>
+  <ParamField body="image" type="Image" required>
+    One image built from encoded image bytes. The masks use the same dimensions as the image.
+  </ParamField>
+
+  <ParamField body="description" type="str" required>
+    Objects whose pixels you want to select. Each matching object gets its own mask.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Name of a registered segmentation model, such as a local SAM 3 model and processor.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-Call `parcel_masks` with a configured client and a photo path to print the width, height and number of foreground pixels for each parcel.
+A mask covers the same width and height as the image. Dagster AI stores the selected pixels as runs so you can measure an object without visiting every background pixel.
 
-Each `Mask` has the dimensions of the image and a compact list of foreground pixels. Number the pixels from zero, reading left to right and then down the rows. Each pair in `runs` includes the first position and stops just before the second. For example, `[0, 1]` marks only the left pixel.
+Number pixels from zero, left to right and then down the rows. Each pair in `runs` gives the first selected position and the position just past the end. For example, the pair (0, 1) selects only the first pixel.
 
 To count the pixels in a mask, use `sum(end - start for start, end in mask.runs)`. An image with no matching objects gives you an empty list. For a rectangular crop, [locate](/functions/locate#image-locations) gives you the four edges directly.
 
-Use [`ai.segment.map(photos, "parcel")`](/modeling/collections) to get one list of masks per photo. To identify the same parcel across frames of a video, use [track](/functions/track).
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.segment.map(photos, description)` gives you a separate list of masks for each photo. If the images are consecutive video frames and you need to follow the same objects between them, use [track](/functions/track).
 
 ## Configuration and compatible models
 
 Use the [local SAM 3 integration](/providers/specialists#local-models). The same model handles a single image here and sequences in [track](/functions/track). Your worker loads a Transformers `Sam3VideoModel` and its processor. Dagster AI uses them to turn the description into foreground masks.
 
-Register the loaded pair once per client. The function below takes your existing objects and returns a client ready for `ai.segment(photo, "parcel")`. The name `warehouse` belongs to your project.
+Register the loaded model and processor once on the client. Choose a name you can use to select the pair in later calls. Here the registered name is `warehouse`.
 
 ```python inline {7,9}
 from dagster_ai import AI

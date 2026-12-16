@@ -5,19 +5,19 @@ icon: "comments"
 description: "Return the relevant passage and its exact location in the original document."
 ---
 
-What should someone see when they click a search result? If they need a paragraph, an answer or a speaker’s turn, give each of those passages its own embedding. A match can then take them straight to the text that answered their question.
+Index a long document in passages so a search can take a reader straight to the relevant words. Choose the smallest useful unit to display, such as a paragraph or a speaker’s turn. Embed each unit separately and keep its position in the original document.
 
 ## Choose passage boundaries
 
 Keep enough context to understand a result on its own. A short answer might need its question. A speaker’s name belongs with their words. Try a few representative searches and read each hit without the surrounding document.
 
-Wrap the document in a [`Source`](/modeling/sources) with a stable ID and version. `chunk(source)` splits at line breaks and divides long lines into pieces of at most 512 characters by default. Adjust `size` to change that limit. Each chunk keeps its start and end offsets in the original source.
+Give the [source](/modeling/sources) a stable ID and version. The `chunk` helper splits the text at line breaks and divides long lines into pieces of at most 512 characters by default. Adjust the size to suit your documents.
 
-[Embed](/modeling/embeddings) the chunks with `ai.embed.map` and store the vectors. At search time, embed the query with `input_type="query"` and pass the vectors and the sources the caller may read to [`retrieve`](/functions/retrieval).
+[Embed each passage](/modeling/embeddings#mapping) and store the vectors. At search time, embed the question as a query. Pass the query vector, stored vectors and authorized sources to [retrieve](/functions/retrieval#passage-selection) to find the closest passages.
 
-## Example · Find a speaker’s exact words
+## Transcript search
 
-Here each speaker turn occupies one line. Searching for “migration” returns the speaker’s name and the suggestion in the same passage.
+A transcript with one speaker turn per line already has useful boundaries. A search for “migration” can return both the suggestion and the person who made it. Set `OPENAI_API_KEY` or [configure an embedding model](/modeling/embeddings) before running the search.
 
 ```python inline {10,12,15}
 from dagster_ai import AI, Source, chunk, retrieve
@@ -41,9 +41,7 @@ assert call.text[hit.start:hit.end] == hit.text
 Marco: Maybe Liv could put together a migration plan?
 ```
 
-Set `OPENAI_API_KEY` or [configure an embedding model](/modeling/embeddings#model-compatibility) before running this example.
-
-## Decide when to rebuild
+## Index updates
 
 Refresh a document’s vectors when its text, version or passage boundaries change. If you switch [embedding spaces](/modeling/embeddings#model-compatibility), rebuild all the vectors you’ll compare. A new query only needs its own embedding.
 

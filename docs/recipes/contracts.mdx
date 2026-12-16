@@ -7,15 +7,15 @@ description: "Store the exact passage behind a revised value and check whether i
 
 A value and its last modified date tell you what changed and when. To explain **why** it changed, save the passage that justified the update. A [citation](/modeling/sources) links that passage to one version of a source.
 
-## Save the evidence with the value
+## Evidence for updates
 
 1. Give each document a stable `Source.id` and a `version` that changes with the contents. Match the update to the record it revises using a shared identifier.
 2. Call `source.cite(quote)` with the exact wording. If the wording occurs more than once, use `source.cite_at(start, end)` with the offsets of the occurrence you checked.
 3. Store the citation alongside the new value. Before reusing it, call `citation.verify(current_source)`. A failed check tells you to revisit the update.
 
-## Example · Verify revised payment terms
+## Matching amendments
 
-Two contract amendments revise different clauses. Only the amendment naming clause C5 can supply its new terms. If the lookup finds several candidates or none, hold the change for review.
+Match an amendment to the clause it names before accepting new terms. If several candidates match or none do, hold the change for review. Here two amendments refer to different clauses and only one can change the payment terms for clause C5.
 
 ```python inline {15,18,19}
 from dagster_ai import Source
@@ -46,6 +46,6 @@ True False
 
 The original quote still verifies against version 3. Version 4 needs a new decision and its own citation. Keeping both versions lets a reviewer reconstruct the change.
 
-## When there’s no shared identifier
+## Missing identifiers
 
 Narrow the candidates by account, date or document type. A [classifier](/functions/classify) can choose among the remaining IDs and an explicit “none” option. Send unresolved choices for [review](/recipes/human-review). Even a verified quote needs a separate check that it supports the proposed value.

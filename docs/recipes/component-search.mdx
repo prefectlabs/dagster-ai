@@ -5,9 +5,9 @@ icon: "cubes"
 description: "Define labels and embeddings in YAML so you can change the filters without rebuilding the vectors."
 ---
 
-A search index can answer two different questions. Which rows match a filter? Which of those rows are closest in meaning to the query? Store labels for the first question and embeddings for the second.
+To search by both topic and meaning, store labels and embeddings alongside each row. Filter by label first, then compare the remaining vectors with the query. Separate assets let you change the filter vocabulary without paying to embed the same text again.
 
-## Set up two independent assets
+## Independent assets
 
 Start with a list of dictionaries. Each row needs a stable ID and the text you want to search. If it contains sensitive information, use [Redact](/dagster/component-settings#redact) before either branch reads it.
 
@@ -15,9 +15,9 @@ Configure [Label](/dagster/component-settings#label) and [Embed](/dagster/compon
 
 Join the two results by ID in a downstream asset. Check that each ID appears once on each side and that both sides used the same text. Store the vector space with each embedding so you can check it against the query model later.
 
-## Example · Search support tickets by topic and meaning
+## Index configuration
 
-Here `tickets` contains cleaned questions. Both Components keep the original ID and question. Label adds `topics` and Embed adds `embedding` and `space`. A Python asset writes the combined rows to DuckDB.
+Configure both [Components](/dagster/catalog) to read the cleaned questions. Each keeps the original ID and text, so a downstream Python asset can join the topics, vectors and vector spaces and write them to DuckDB.
 
 ![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
 
@@ -45,7 +45,7 @@ attributes:
   space_column: space
 ```
 
-## Run the example locally
+## Local runs
 
 The example project includes the YAML, an inbox with two synthetic questions, and an AI resource. Set `OPENAI_API_KEY` for the embedding and labeling steps. Its Dagster instance lives in `example/.state-catalog/home`. From the repository root, these commands build the four assets in the graph and query the saved table in a second process.
 
@@ -76,9 +76,9 @@ uv run --no-editable dagster dev \
 
 Open [Lineage](http://127.0.0.1:3141/asset-groups) and select [searchable_tickets → Events](http://127.0.0.1:3141/assets/searchable_tickets?view=events). The example configures a [local cache](/operations/cache#cache-location) at `example/.state-catalog/home/predictions.db`. Both questions are already there, so the second run reports two cache hits and zero model calls. If you override the embedding model, pass the same model ID with `--query-model` when you use `--search`.
 
-## Change the filters
+## Updating filters
 
-Edit `label/defs.yaml` under the example’s `ai_defs` directory. A change to the list of possible topics affects the labels and the table that stores them.
+A change to the label vocabulary affects the labels and the table that stores them. Refresh those two assets and reuse the saved vectors. In the example project, the vocabulary lives in the label Component’s YAML file.
 
 Add `history` to `labels` and rerun these two assets from the repository root.
 
@@ -90,7 +90,7 @@ uv run --no-editable python -m customer_intelligence.catalog \
 
 The billing question now has two labels, `billing` and `history`. The index joins the updated topics to the saved embeddings by ticket ID. If you change the questions themselves, refresh both branches.
 
-## Add an embedding column to an existing asset
+## Existing assets
 
 The [Embed Component](/dagster/component-settings#embed) adds a vector to each row. The configuration below expects a `tickets` asset that returns a list of dictionaries with a `question` field.
 
@@ -115,7 +115,7 @@ The scaffold uses the default column name `embedding`. Set `space_column` to `sp
 
 Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](/dagster/catalog#configure-the-models) and storage for the resulting rows.
 
-## Test the output schema in Python
+## Schema checks
 
 A Component can also run in memory. This test builds the Embed asset from its Python class and checks the original ID alongside the new vector.
 

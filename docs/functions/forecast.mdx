@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Forecast />
 
-Use `ai.forecast` to predict future values from observations in time order. Set `horizon` to the number of periods you want to predict. Here, each observation represents one day.
+Use `ai.forecast` to predict a sequence of future values from observations at regular intervals. The horizon specifies how many periods to predict. Daily observations give you daily predictions.
 
 ```python inline {11}
 from dagster_ai import AI
@@ -26,17 +26,31 @@ print(next_days)  # [43.0, 39.0, 41.0]
 ```
 
 <OperationCard
-  signature="ai.forecast(history: list[float], *, horizon: int) → list[float]"
+  signature="list[float] → list[float]"
   model="TimesFM or SeasonalNaive"
-/>
+>
+  <ParamField body="history" type="Iterable[float]" required>
+    One nonempty series of finite numbers, oldest first. Each observation should represent the same interval.
+  </ParamField>
+
+  <ParamField body="horizon" type="int" required>
+    Number of future periods to predict. Pass a positive integer by keyword. The first prediction immediately follows the history.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Name of the registered forecasting model. The client must have a compatible model, such as SeasonalNaive or TimesFM.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-One list represents one history. Its spacing gives the horizon its units. For daily inputs, three means three days. For monthly inputs, it means three months. Fill or otherwise account for missing periods before you pass the values in.
+Supply one history in chronological order. The first prediction follows the final observation by one period. Fill gaps or otherwise account for missing periods first, since the model receives values without timestamps.
 
-The weekly baseline runs locally without credentials or downloads. It uses last Monday’s count for next Monday and repeats the cycle as needed. Other models can use a longer history to learn patterns. Dagster AI checks that the result has exactly `horizon` finite numbers, starting with the period immediately after the last observation.
+Dagster AI checks that the result contains exactly the requested number of finite values. The local seasonal baseline repeats the last complete cycle. With a seven-day cycle, next Monday’s prediction is last Monday’s observation. A trained model can use a longer history to learn patterns.
 
-To predict demand at several warehouses, give [`ai.forecast.map(histories, horizon=3)`](/modeling/collections) one history per warehouse. Each result contains the next three values for that warehouse.
+## Mapping
+
+A single list of numbers describes one series. To forecast several series, [map over their histories](/modeling/collections). With `ai.forecast.map(histories, horizon=3)`, a dictionary keyed by warehouse gives you three predictions under each warehouse’s key.
 
 ## Configuration and compatible models
 

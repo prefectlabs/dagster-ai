@@ -15,9 +15,9 @@ The [Extract Component](/dagster/component-settings#extract) uses the partition 
 
 For partitions that mean something else, such as dates, you can use the [Python shortcut](/dagster/assets#the-asset-shortcut) with `partitions_def`. Dagster selects the inputs, and the shortcut uses the configured `ai` resource. If you need custom account selection, use a regular `@dg.asset` and call `ai.for_partition(account)` inside it.
 
-## Example · Extract commitments by account
+## Account partitions
 
-The [customer demo](/start/demo) groups call transcripts by account. Correcting one transcript means you can rematerialize `follow_ups` for just that customer. The YAML definition shares the Python version’s key, inputs, partitions and checks, so load only one version in each code location.
+Give the Component an upstream asset of transcripts, the record type for one match and the same partition definition as the transcripts. The [customer demo](/start/demo) uses these settings to extract commitments one account at a time. The YAML and Python definitions share the same key, inputs, partitions and checks, so load one version per code location.
 
 ```yaml defs/extraction/defs.yaml
 type: dagster_ai.ExtractComponent
@@ -31,7 +31,7 @@ attributes:
 
 In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/component-settings#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
 
-If you already have the Python types in scope, import `extraction_asset` from `dagster_ai`. Calling `extraction_asset("follow_ups", "transcripts", Commitment, accounts)` builds the same asset. Pass `None` in place of `accounts` for an unpartitioned source.
+In Python, the `extraction_asset` helper accepts the output key, input key, record type and partition definition directly. Pass `None` for the partition definition to process an unpartitioned source.
 
 ## Scaffold a new definition
 
@@ -47,7 +47,7 @@ The scaffold starts with the [unpartitioned catalog example](/dagster/component-
 
 ## Verify a single partition
 
-The demo already includes the generated file. After [initializing the store](/start/demo#first-run), run the alternative definition from the repository root.
+Materialize one partition first and check that the output contains only that account’s records. The demo includes the generated file. After [initializing the store](/start/demo#first-run), run the alternative definition from the repository root.
 
 ```bash inline
 cd example

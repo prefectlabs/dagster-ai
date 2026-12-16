@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
-Use `ai.generate` to create a list of examples from an instruction. Set `n` to choose how many you want. By default, each item is a string.
+Use `ai.generate` to create a specific number of new examples. Describe what to produce and set `n` to the count you need. The result is a list of strings by default, or a list of the Python type you specify.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -27,23 +27,51 @@ print(subjects)
 ```
 
 <OperationCard
-  signature="ai.generate(target: type[T] = str, n: int = 1, instructions: str = '') → list[T]"
+  signature="str, int → list[T]"
   model="General-purpose LLM"
-/>
+>
+  <ParamField body="target" type="type[T]" default="str">
+    Python type of each new item. Use a scalar or a record with at least one field the language model can write.
+  </ParamField>
+
+  <ParamField body="n" type="int" default="1">
+    How many items to create per input. Must be positive. Returning a different count raises an error.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    What the examples should contain. Required when you ask for strings, including when you omit the target type.
+  </ParamField>
+
+  <ParamField body="context" type="object" default="None">
+    Optional reference material. Supply text, a source or JSON-serializable data. Mapping creates a separate list of examples for each context.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Choose the language model that creates the examples.
+  </ParamField>
+
+  <ParamField body="decision_model" type="str" default="None">
+    Choose the model that evaluates categories, booleans and ratings on each generated record.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-`generate` always returns a list, even when you ask for one example. For one answer without a list, use [prompt](/functions/prompt). Pass a type as the first argument to choose what goes in the list. For example, `ai.generate(int, n=3)` returns three integers.
+The target type describes one item. The result is always a list, even when the count is one. For a single answer in its own type, use [prompt](/functions/prompt).
 
 The client requests the examples together, validates every item against the target type and checks the count. If the model returns a different count, Dagster AI raises `InvalidResponse`. Repeating the same request can reuse a [cached result](/operations/cache#cache-invalidation).
 
-Pass reference material as `context` when it should guide what the model invents. With [`ai.generate.map`](/modeling/collections), each item in `context` gets its own list of `n` examples. To find examples that actually occur in that material, use [extract](/modeling/fields).
+Pass reference material as `context` to guide what the model invents. To find records already present in that material, use [extract](/modeling/fields).
+
+## Mapping
+
+[Mapping](/modeling/collections) repeats the instruction for each context. With `ai.generate.map(n=3, instructions=task, context=documents)`, each document gets its own list of three examples.
 
 ## Configuration and compatible models
 
-Both [default models](/providers/generation) can write the open-ended fields and answer the decision questions. To use different providers, set `llm` for writing and `decision_model` for Booleans, categories and scores.
+The [default LLMs](/start/install#default-models) can write open-ended fields and make decisions. To [split that work](/operations/configuration#selecting-models), choose an LLM for writing and a decision model for booleans, categories and scores.
 
-When using two providers, [configure both models](/operations/configuration#selecting-models) on the client. On a single call `model=` selects the writer and `decision_model=` selects the model that judges the generated examples.
+On a single call, `model` selects the writer and `decision_model` selects the model that judges the generated examples.
 
 ## Typed examples
 
@@ -73,7 +101,7 @@ print(tickets[0].model_dump())
 {'question': 'Can I change my billing address?', 'team': 'billing'}
 ```
 
-Generated labels are predictions. To [evaluate a model](/dagster/testing#prediction-quality), have someone review the expected answers independently. Use [extract](/modeling/fields) to find records supported by a source document, or [prompt](/functions/prompt) for a list whose length the model can choose.
+Generated labels are predictions. If you use these records to [evaluate a model](/dagster/testing#prediction-quality), have someone review the expected answers independently.
 
 ## Reusable test inputs
 

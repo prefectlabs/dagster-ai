@@ -21,27 +21,41 @@ print(vector.dimensions)  # 3072
 ```
 
 <OperationCard
-  signature="ai.embed(inputs: str | Source | Chunk) → Vector"
+  signature="str → Vector"
   model="Embedding model"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Chunk" required>
+    Text to represent as one vector. A source or chunk keeps its document ID, version and character range on the result.
+  </ParamField>
+
+  <ParamField body="input_type" type="str" default="'document'">
+    Use `"document"` to index text and `"query"` for a search phrase. Some models encode these differently.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Embedding model for this call. Use the same model and revision for stored documents and queries.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-An embedding model places related passages near each other in the same coordinate system. The default `input_type="document"` prepares text for storage. Embed the question with `input_type="query"` and compare that vector with the saved document vectors. The [document search recipe](/functions/retrieval) shows the lookup.
+An embedding model assigns coordinates to text so that related passages are close together. Save a vector for each document, then embed a search query and compare it with those saved vectors. The [document search recipe](/functions/retrieval) shows the lookup.
 
-Pass one string to get a `Vector`. Its size depends on the model. Use [`ai.embed.map(tickets)`](/modeling/collections) for one vector per ticket. Store `vector.values` for similarity calculations and `vector.space` to identify compatible vectors. When you embed a [source](/modeling/sources) or a chunk, the vector also identifies the source version and character range.
+A vector contains the numbers in `values` and an identifier for the model’s coordinate system in `space`. Store both so you can tell which vectors are comparable. Embedding a [source](/modeling/sources) or chunk also records the source version and character range.
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.embed.map(passages)` returns one vector per passage, in order. OpenAI can process up to 32 uncached texts from the same account in one request. Each vector has its own cache entry, so adding one new passage only requires embedding that passage.
 
 ## Configuration and compatible models
 
-With `OPENAI_API_KEY` set, `AI()` selects `openai:text-embedding-3-large`, the [OpenAI default](/providers/specialists#openai). Otherwise, [configure an embedding model](#model-compatibility) before you start. See [compatible embedding models](/providers/generation#embeddings). Use the same model and revision for both sides of a search. A model that writes prose cannot fill a vector column by itself.
-
-With OpenAI, [`ai.embed.map`](/modeling/collections#concurrency-and-retries) sends up to 32 uncached texts from the same account in one request. Each vector has its own cache entry. If you add one ticket to a collection you’ve already embedded, only that ticket goes to the model.
+With [OpenAI credentials](/providers/specialists#openai), the client defaults to `openai:text-embedding-3-large`. Otherwise, [configure an embedding model](/providers/generation#embeddings) before you start. Use the same model and revision for documents and queries.
 
 The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
 ## Query vectors
 
-Set `input_type="query"` for a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
+The default input type prepares documents for storage. Set `input_type="query"` for a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
 `query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search).
 

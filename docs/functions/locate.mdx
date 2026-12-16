@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Locate />
 
-Use `ai.locate` to find where something appears. For text, you get the character positions of each match, even when the same phrase appears twice. For an image, you get a box around the object.
+Use `ai.locate` when you need to point to the evidence itself. Describe what to find. For text you get the character positions of every match. For an image you get a box around the object.
 
 ```python inline {7}
 from dagster_ai import AI, Source
@@ -29,21 +29,37 @@ for match in matches:
 ```
 
 <OperationCard
-  signature="ai.locate(inputs: str | Source | Document, description: str) → list[Citation]"
-  alternate="ai.locate(inputs: Image, description: str) → Box"
+  signature="str, str → list[Citation]"
+  alternate="Image, str → Box"
   model="Perplexity Decider for text or TypeSafe Jev for images"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Document | Image" required>
+    Text or versioned sources return a list of citations. An image returns a single bounding box. Parse PDFs before locating text.
+  </ParamField>
+
+  <ParamField body="description" type="str" required>
+    What to look for, such as “the payment terms” in a document or “the parcel” in a photo.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Choose a model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-The input determines what a location means. Text has character positions. An image has a horizontal and a vertical axis.
+The type of input determines both the model Dagster AI selects and how to read the result.
 
 | Input | Result | What you can do with it |
 | --- | --- | --- |
 | `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
 | `Image` | One `Box` | Crop the image using its four edges |
 
-For text, Dagster AI checks each quote against the source at the supplied offsets, removes duplicate positions and puts the matches in source order. No matches gives you an empty list. Verifying a citation confirms the words and position. A separate [decision](/functions/decide) can check what they mean.
+For text, Dagster AI checks each quote at the supplied offsets, removes duplicate positions and returns matches in source order. No matches gives you an empty list. Verifying a citation confirms the words and their position. A separate [decision](/functions/decide) can check what they mean.
+
+## Mapping
+
+A single call across several [sources](/modeling/sources) combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. For PDFs, [parse the files](/functions/parse) first.
 
 ## Configuration and compatible models
 
@@ -63,13 +79,9 @@ ai = AI(models=models)
 
 An explicit `model=` must support the input you pass. If you pin the text model and pass an image, the client reports the missing image capability before sending the request.
 
-## Multiple documents
-
-`ai.locate(sources, description)` combines citations across versioned sources. Use [`ai.locate.map(sources, description)`](/modeling/collections#grouped-extraction) to keep one list per source, including empty lists. For a PDF, [parse](/functions/parse#use-the-text) the file and pass the resulting `Document` directly.
-
 ## Image locations
 
-Wrap encoded image bytes in `Image`. For example, `ai.locate(Image(photo), "the parcel")` gives you `left`, `top`, `right` and `bottom` edges between zero and one, measured from the top left. For a collection of photos, `ai.locate.map(photos, "the parcel")` gives you one box per image. Multiply horizontal edges by the width and vertical edges by the height to get pixel coordinates.
+Wrap encoded image bytes in `Image`. The four edges of a box range from zero to one, measured from the top left. Multiply the left and right edges by the image width and the top and bottom edges by its height to get pixel coordinates.
 
 <Segment />
 

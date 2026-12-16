@@ -6,15 +6,17 @@ description: "Control which data reaches a model, a stored asset or a Dagster ev
 
 import { AccountScope } from "/snippets/assets.mdx"
 
+Control what you store and what you send to a model separately. An asset can save data a model never sees, and a model can receive data you leave out of the final asset.
+
 If an asset should contain only redacted text, [mask sensitive values](/functions/redact) while reading the source. Waiting until the next asset runs can leave a stored copy of the original.
 
 ## Model inputs
 
-For decision fields, `field_inputs` controls which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. Use [`plan`](/modeling/routing#inspecting-inputs) to inspect these inputs before sending data.
+For decision fields, use `field_inputs` to select which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. [Inspect the planned inputs](/modeling/routing#inspecting-inputs) before sending data.
 
 The extraction LLM receives the full source. For [decisions on existing records](/recipes/dataframes), select the fields each operation needs before you call it.
 
-Use [`ai.redact()`](/functions/redact) to mask sensitive text before it reaches another operation. Set `require_redaction=True` if you also want the client to reject requests and responses that match built-in patterns or configured private terms. Input that passes those checks can proceed directly. See [Protect model calls](/functions/redact#protect-model-calls) for an example of a blocked request.
+[Redaction](/functions/redact) masks sensitive text. The optional [redaction guard](/functions/redact#protect-model-calls) checks what remains. Set `require_redaction=True` to reject requests and responses containing a recognized pattern or private term. The guard accepts data that passes the check, including data that never needed masking.
 
 ## Provider access
 
@@ -24,7 +26,7 @@ Treat source text as untrusted. Keep schemas, field descriptions, instructions a
 
 ## Access scope
 
-Authenticate and authorize the caller before running a tool or reading stored results. The client separates cache entries by `tenant`, `account` and `authority`. Change `authority` when permissions change. The host controls file permissions and encryption. Restrict access to traces, evidence and vectors. Use counts and opaque references in events.
+Authenticate and authorize the caller before running a tool or reading stored results. The cache separates predictions by tenant, account and access scope. Change `authority` when permissions change. The host controls file permissions and encryption. Restrict access to traces, evidence and vectors. Use counts and opaque references in events.
 
 ## Account scope
 

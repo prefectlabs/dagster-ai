@@ -5,19 +5,19 @@ icon: "file-pen"
 description: "Recompute a changing field while keeping the original facts and the evidence for each revision."
 ---
 
-Separate what you learned from the original source from what you know today. A new message might change a status, a later report might revise an estimate, or a correction might supersede a value. If you save the original extraction as an [asset](/dagster/assets), each update can reuse it.
+Save the original facts and their evidence in one [asset](/dagster/assets). Compute fields that change over time in a downstream asset. A new message can then update a status without repeating the original extraction.
 
-## Decide which fields to refresh
+## Eligible records
 
 Keep the original record and its [citation](/modeling/sources). Pass both the saved records and the new evidence to a downstream asset. Match evidence by account or record ID and reject versions that predate the original observation.
 
-For a field with a fixed set of states, build a [`DecisionInput`](/functions/decide#different-questions) for each eligible record. Put the stable record key in `identity` and include the versions of both inputs in `revision`. These values identify the [cached decision](/operations/cache#cache-invalidation). Only put the facts the model should read in `evidence`.
+For a fixed set of states, give each eligible record a [decision input](/functions/decide#different-questions). Use the record key as its identity and include both source versions in the revision. These values identify the [cached decision](/operations/cache#cache-invalidation). Keep the model’s evidence limited to the facts needed to judge the new state.
 
 Use [`classify.map`](/functions/classify) to compute the new states. Include an explicit unresolved state for conflicting evidence. Pair answers with the eligible records in order, then carry the remaining records forward unchanged.
 
-## Example · Update commitments from later emails
+## Updating commitments
 
-In the [customer demo](/start/demo), `track` revisits only tasks someone accepted. It shows the classifier the owner, the task and later messages from that account. The choices are `open`, `completed`, `withdrawn` and `uncertain`. A separate Python function, `select`, filters open tasks by deadline.
+Only an accepted commitment can change from open to completed or withdrawn. The [customer demo](/start/demo) passes the owner, task and later messages from the same account to the classifier. It includes an uncertain state for conflicting evidence. Python then filters open tasks by deadline.
 
 ```python inline {12,17}
 from customer_intelligence.models import Commitment
@@ -52,6 +52,6 @@ The three rows show why both filters matter. Priya still owes the security packe
 
 Before publishing a change, require a passage that supports it. Keep the new citation alongside the original so a reviewer can reconstruct both decisions. A citation verifies where the text came from. Your update rule determines whether that text justifies the change.
 
-In `customer_intelligence.pipeline`, `support` requires exactly one message from the owner about the same subject for a completion or withdrawal. It calls `message.cite(message.text)` on that source. The `update` field points to the confirmation and `evidence` still points to the promise. Missing or ambiguous support blocks the update.
+In the demo, marking a task complete or withdrawn requires exactly one message from the owner about the same subject. The record keeps a citation to that message alongside the original promise. Missing or ambiguous evidence blocks the update.
 
 For a larger collection, narrow the candidates by key and time before calling a model. If several remain plausible, let the classifier choose a source ID or an explicit “none” option and send unresolved cases for [review](/recipes/human-review).

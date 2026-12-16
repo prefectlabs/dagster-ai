@@ -6,11 +6,11 @@ icon: "cubes"
 
 import { Components } from "/snippets/assets.mdx"
 
-A **Component** is a reusable definition for a Dagster asset. For example, give the Summarize Component an upstream table, the column to read and a name for the output. Dagster builds an asset that adds a summary to each row.
+An AI **Component** defines a Dagster asset from settings. Choose an operation, specify where its data comes from and name the output. Dagster builds the asset and tracks its dependencies alongside assets you write in Python.
 
 Dagster AI provides [eleven Components](/dagster/component-settings). They use the project's `AI` resource and record the same [metadata](/dagster/metadata) as an asset you write in Python. You can call every [operation](/functions/overview) directly in a [Dagster asset](/dagster/assets), including operations such as `forecast` and `parse` that currently have no Component.
 
-In one pipeline, a Python function can load the documents, a Component can summarize them and another function can publish the summaries. Dagster can refresh each asset independently.
+You can mix both styles in the same pipeline. For example, load a table in Python, add a summary column with a Component and publish the enriched rows from another Python asset.
 
 <Components />
 
@@ -32,7 +32,7 @@ For **tables**, each column operation takes a list of dictionaries, one per row.
 
 Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
 
-For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and returns the matching records. In the example project, the `assigned_promises` Python asset [maps a classifier](/recipes/records) over the extracted tasks and keeps each original citation.
+For **documents**, [Extract](/dagster/component-settings#extract) reads [versioned sources](/modeling/sources) and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
 
 For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 
@@ -69,7 +69,7 @@ In a project that loads its Components as `component_defs`, `dg.Definitions.merg
 
 ## Account partitions
 
-A partitioned AI Component calls [`ai.for_partition(context.partition_key)`](/operations/privacy#account-scope) automatically. Set `partitions` when the keys identify accounts. This separates cached predictions, traces and embedding spaces even if two accounts have identical inputs.
+Use account partitions when separate customers share the same pipeline. A partitioned Component automatically [scopes the client to the partition key](/operations/privacy#account-scope). Each account gets separate cached predictions, traces and embedding spaces, even for identical inputs.
 
 Register the partition definition in `dagster_ai_registry.py` in the top-level package that contains your definitions. The keys in `PARTITIONS` are the names available to the Component.
 

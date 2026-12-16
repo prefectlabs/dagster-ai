@@ -1,12 +1,12 @@
 ---
 title: "Quickstart"
 icon: "play"
-description: "Remove contact details and count support tickets by topic in two Dagster assets."
+description: "Apply an operation to every row and inspect the results in Dagster."
 ---
 
-You can count how often a topic comes up by labeling each message and counting the labels. A message can contribute to several counts. For example, “Does pricing include a security review?” counts once for pricing and once for security.
+A pipeline can separate the work that prepares data from the work that calls a model. Keep the prepared data in one asset and [map an operation](/modeling/collections) over it in a second asset. You can then change the model or its instructions without changing how you read the data.
 
-This pipeline [redacts](/functions/redact) contact details locally before asking a decision model to [label](/functions/label) each message.
+This quickstart uses that pattern to count support tickets by topic. The first asset masks contact details locally. The second [labels](/functions/label) each cleaned message. A message can contribute to several counts when it covers more than one topic.
 
 ## Run the example
 
@@ -26,9 +26,9 @@ After the Dagster logs, you’ll see the cleaned messages and the counts. Here�
 
 ## How the pipeline works
 
-The `tickets` asset calls [`redact`](/functions/redact) while reading the inbox so Dagster saves only the cleaned messages. The second asset uses the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut) to [label](/functions/label) those messages. Adding [`.map()`](/modeling/collections) gives us a separate list of topics for each ticket.
+The first asset redacts messages while reading the inbox, so Dagster only stores cleaned text. The second uses the [asset shortcut](/dagster/assets#the-asset-shortcut) to apply the same labels to every message. Mapping keeps a separate list of topics for each ticket, which lets Python count each topic once per ticket.
 
-Both assets use the same [`AI` resource](/dagster/assets#resources), which supplies the decision model and enforces `require_redaction`.
+Both assets use the same [AI resource](/dagster/assets#resources). It configures the decision model and [checks for remaining sensitive data](/functions/redact#protect-model-calls) before sending a request.
 
 ```python example/quickstart.py {14,16} wrap
 from collections import Counter
@@ -76,7 +76,7 @@ Does pricing include a security review? [PHONE]
 {'billing': 1, 'pricing': 1, 'security': 1}
 ```
 
-Add `"history"` to the topic list and rerun the script. The report gains a fourth category, with one mention. The `require_redaction` setting blocks a request if a recognized sensitive value reaches the model.
+Changing the list of topics changes what the model checks for. Adding “history” to this list gives the report a fourth category, with one mention.
 
 ## Inspect model usage
 

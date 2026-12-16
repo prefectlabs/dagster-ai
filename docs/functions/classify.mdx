@@ -9,7 +9,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Choices />
 
-Use `ai.classify` to choose **exactly one** of the options you supply. It returns the selected value with its original Python type.
+Use `ai.classify` to choose exactly one category for an input. It returns one of the choices you supply, with its original Python type. Here the choices are three possible sentiments, so the result is a single string.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -22,35 +22,91 @@ print(sentiment)  # positive
 ```
 
 <OperationCard
-  signature="ai.classify(inputs: str | dict | list, choices: list[T]) → T"
+  signature="str, list[T] → T"
   model="Decision model or LLM"
-/>
+>
+  <ParamField body="inputs" type="str | number | record | sequence" required>
+    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+  </ParamField>
+
+  <ParamField body="choices" type="Sequence[T] | type[T]" required>
+    Distinct names or objects to choose from. You can also pass a string enum, a string Literal or `bool` for a [yes-or-no decision](#boolean-classification).
+  </ParamField>
+
+  <ParamField body="question" type="str" default="None">
+    What the model should judge. For a review, you can ask about setup alone or the entire product. By default the model picks the best fit.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    Rules for choosing between categories. For instance, you can tell the classifier how to handle mixed sentiment. You can combine these with a question.
+  </ParamField>
+
+  <ParamField body="key" type="Callable" default="None">
+    Give each Python object a unique, nonempty name the model can read. The result contains the original object.
+  </ParamField>
+
+  <ParamField body="details" type="bool" default="False">
+    Return a `Decision[T]` with the choice, confidence, model and reason for any unresolved answer. Its value is `None` when unresolved.
+  </ParamField>
+
+  <ParamField body="min_confidence" type="float" default="None">
+    Minimum [reported confidence](#uncertain-choices) from 0 to 1 for a categorical choice. The client has no cutoff by default. A call may tighten an existing cutoff.
+  </ParamField>
+
+  <ParamField body="nullable" type="bool" default="False">
+    Return `None` for an unresolved decision instead of raising `Unresolved`. A failed request still raises.
+  </ParamField>
+
+  <ParamField body="threshold" type="float" default="None">
+    Only for Boolean classification. Minimum probability for either yes or no. Inherits the client threshold, normally 0.9.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select a compatible model for this call. Omit it to use the [client’s selection order](/operations/configuration#selecting-models).
+  </ParamField>
+
+  <ParamField body="fallback" type="str" default="''">
+    Name a second decision model to try after transient failures exhaust the configured retries.
+  </ParamField>
+
+  <ParamField body="retry_uncertain" type="bool" default="None">
+    Let the fallback try an abstention or an answer below the cutoff. Both models use the same cutoff. Inherits the client setting, off by default.
+  </ParamField>
+
+  <ParamField body="on_error" type="str" default="'raise'">
+    With `details=True`, use `"record"` to keep a failed inference as a decision with an error code. Configuration, redaction and budget errors always raise.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-The model sees your input and the allowed choices. Use `question` to specify what to classify and `instructions` to explain how to choose between overlapping categories.
+The choices define the possible answers. The model reads the input and picks the best fit. Start with distinct, nonempty names. If several choices can apply at once, use [label](/functions/label).
 
-Passing a list to `ai.classify(reviews, sentiments)` gives you one overall sentiment. Use [`ai.classify.map(reviews, sentiments)`](/modeling/collections) for one sentiment per review. If several choices can apply to a single input, use [`label`](/functions/label).
+When the same input supports several interpretations, use `question` to say what you’re judging. “How does the reviewer feel about setup?” can have a different answer from “How do they feel about the product overall?”
 
-You can supply distinct nonempty strings, a string `Literal` type, a string-valued enum class or [Python objects](#classifying-python-objects). With an enum, you get the selected member back.
+Use `instructions` to give the model a rule for making that choice, such as “Treat equally positive and negative comments as neutral.” You can supply both a question and a rule. Without either, the model simply chooses one option.
+
+## Mapping
+
+Classifying a list of reviews gives you one overall sentiment. [Mapping](/modeling/collections) with `ai.classify.map(reviews, sentiments)` gives you one sentiment per review, in order. When the reviews come from a Dagster asset, [map over its output](/dagster/assets#working-with-a-collection) to keep the same one-to-one relationship.
 
 ## Configuration and compatible models
 
 You can classify with a [general-purpose LLM](/start/install#default-models) or a [specialized decision model](#specialized-models). Both return one choice. They differ in [how they report confidence](#uncertain-choices).
 
-Set [`decision_model`](/providers/generation#decision-models) for all decisions or `operation_models={"classify": model}` for classification alone. Use `ai.classify(review, sentiments, model=model)` to override a single call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
+Set a [decision model](/providers/generation#decision-models) for all decisions or [choose a model for classification](/operations/configuration#selecting-models) on the client. Pass `model` to override it for one call. You can also [choose a classifier for one field](/modeling/routing) or register a [local classifier](/providers/custom).
 
 ## Uncertain choices
 
-**The model supplies `confidence`. You set `min_confidence`.** Dagster AI checks the cutoff after the model answers. By default, it accepts any valid choice.
+**The model reports confidence. You choose the cutoff.** By default, Dagster AI accepts any valid choice. Set `min_confidence` when you want to act only on choices that meet a minimum confidence.
 
-| Model | Where `confidence` comes from |
+| Model | How it reports confidence |
 | --- | --- |
-| General-purpose LLM | Dagster AI asks the LLM to pick a category and estimate its own confidence from 0 to 1 in one response. Dagster AI doesn’t calculate it from token probabilities. |
+| General-purpose LLM | The LLM estimates its own confidence from 0 to 1 as it chooses a category. This is a self-assessment, independent of token probabilities. |
 | [Decision model](#specialized-models) | The provider returns confidence alongside each option’s probability. Gemini Decisions uses the winning probability. Jev adjusts it for the number of choices. |
-| [Custom classifier](/providers/custom#decision-results) | Your adapter supplies `Reply.confidence` if available. Dagster AI never infers it from `Reply.probabilities`. |
+| [Custom classifier](/providers/custom#decision-results) | The adapter can return confidence directly. Option probabilities alone leave confidence unset. |
 
-With `min_confidence=0.8`, the reported confidence must be at least `0.8`. If the model abstains or the required confidence is missing or too low, the call raises `Unresolved`. Set `nullable=True` to get `None` for those inputs and [review them separately](/recipes/human-review).
+A cutoff of 0.8 accepts a confidence of 0.8 or higher. If confidence is missing or below the cutoff, or the model abstains, the call raises `Unresolved`. Use `nullable=True` to get a missing value instead and [review those inputs separately](/recipes/human-review). A call can tighten a cutoff set on the client.
 
 Move the slider to change the cutoff while keeping the predictions fixed.
 
@@ -58,9 +114,9 @@ Move the slider to change the cutoff while keeping the predictions fixed.
 
 ### Inspecting a decision
 
-Pass `details=True` to inspect `answer.confidence` even when the choice is unresolved. With a general-purpose LLM, `answer.probabilities` is `None`.
+Pass `details=True` to inspect the choice, confidence and reason together, including for unresolved choices. General-purpose LLMs report confidence without a probability for each option. The same question and decision rule apply to every review below.
 
-```python inline {7,8,9}
+```python inline {11,12}
 from dagster_ai import AI
 
 ai = AI()
@@ -69,7 +125,10 @@ sentiments = ["positive", "neutral", "negative"]
 
 answers = ai.classify.map(
     reviews, sentiments,
-    min_confidence=0.8, details=True,
+    question="How does the reviewer feel about the product overall?",
+    instructions="Treat equally positive and negative comments as neutral.",
+    min_confidence=0.8,
+    details=True,
 )
 
 for answer in answers:
@@ -82,25 +141,21 @@ for answer in answers:
 0.95 positive
 ```
 
-The first choice falls below `0.8`, so `answer.value` is `None` and `answer.reason` is `"low confidence"`. If a custom classifier omitted confidence, the reason would be `"missing confidence"`.
+The first review falls below the cutoff. Its decision has no value and gives “low confidence” as the reason. A classifier that omitted confidence would give “missing confidence” instead.
 
 ### Choosing a cutoff
 
-A cutoff of `0.8` doesn’t guarantee 80% accuracy. [Compare cutoffs on reviewed data](/dagster/testing#prediction-quality) to see how many inputs you can classify automatically and how often those classifications are correct. You can try different cutoffs on the same [cached predictions](/operations/cache#cache-invalidation).
+A cutoff of 0.8 doesn’t guarantee 80% accuracy. [Compare predictions with reviewed answers](/dagster/testing#prediction-quality) to measure how many inputs you can classify automatically and how often those classifications are correct. You can try different cutoffs on the same [cached predictions](/operations/cache).
 
 Repeat the comparison when you change models or choices. Even two models that return identical probabilities can report [different confidence values](#specialized-models).
 
-## Classifying an upstream asset
-
-If `reviews` is a [Dagster asset](/dagster/assets#the-asset-shortcut), `AI.asset.classify.map(reviews, sentiments, name="review_sentiments")` defines a downstream asset with one result per review. Use `AI.asset.classify(reviews, sentiments, name="overall_sentiment")` for one result across all reviews.
-
 ## Boolean classification
 
-Passing `bool` as the choices delegates to [`decide`](/functions/decide). For example, `ai.classify(review, bool, question="Does the review mention a crash?")` returns `True` or `False`. Use [`threshold`](/functions/decide#decision-threshold) for this yes-or-no question. With `nullable=True`, an unresolved answer returns `None`.
+Passing `bool` in place of a list delegates to [decide](/functions/decide). Supply a yes-or-no question and use [the decision threshold](/functions/decide#decision-threshold) to set the minimum probability for either answer. The confidence cutoff applies to categories only.
 
 ## Classifying Python objects
 
-Use `key` to give each object a unique, nonempty string for the model to choose from. Here the model sees the names of the sentiments. Your code gets the original object back.
+A string-valued enum returns the selected member. A string `Literal` returns one of its allowed strings. For other Python objects, supply a `key` function that gives each object a unique, nonempty name. The model sees the names and your code gets back the original object.
 
 ```python inline {10}
 from dagster_ai import AI
@@ -131,16 +186,16 @@ Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the
 
 ## Specialized models
 
-Decision APIs return both `answer.probabilities` for the individual options and `answer.confidence` for the choice. **Only `answer.confidence` determines whether the choice clears `min_confidence`.**
+Decision APIs can report a probability for every option alongside the overall confidence. **The cutoff uses the confidence reported for the choice.**
 
-Here both models assign `0.80` to positive, `0.15` to neutral and `0.05` to negative. Both pick positive. The cutoff is `min_confidence=0.8`.
+Two models can agree on every probability and still disagree on confidence. Suppose both give positive 80%, neutral 15% and negative 5%. A cutoff of 0.8 produces different outcomes.
 
 | Decision API | Calculation | Confidence | Result |
 | --- | --- | --- | --- |
 | [Google Gemini Decisions](https://aistudio.google.com/docs/decisions-api#confidence) | Uses the winning probability | `0.80` | Accepted |
 | [TypeSafe Jev](https://docs.typesafe.ai/confidence#choice) | Rescales the winning probability so an even split gives 0 and certainty gives 1 | `0.70` | Unresolved |
 
-With three choices, an even split is `1/3`. Jev’s calculation is `(0.80 - 1/3) / (1 - 1/3) = 0.70`.
+With three choices, an even split is one third. Jev measures how far the winning probability has moved from that baseline toward certainty. Here, (0.80 − ⅓) ÷ (1 − ⅓) = 0.70.
 
 Install the [TypeSafe integration](/providers/specialists#typesafe) and set `TYPESAFE_API_KEY` on the worker. This client uses Jev for classification.
 

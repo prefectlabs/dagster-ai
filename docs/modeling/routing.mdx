@@ -8,7 +8,7 @@ import { Routing } from "/snippets/data.mdx"
 
 A single record can combine text from an LLM with decisions from several models. The [field type](/modeling/fields#field-types) determines the operation. Each decision follows the client's [model selection rules](/operations/configuration#selecting-models) and can read the available facts on the record by default.
 
-Use `field_models` to [assign different models to different fields](/providers/jev#per-field-selection). Use `field_inputs` to specify exactly which values the decision can use. These settings are independent. Two fields can use the same model with different inputs.
+Choose the model and the evidence independently. [Assigning a model to a field](/providers/jev#per-field-selection) determines who answers. Selecting the input fields determines what that model can read. Two fields can use the same model with different evidence.
 
 ## Field paths
 
@@ -66,7 +66,7 @@ Include another decision field in `field_inputs` when its answer should inform t
 
 ## Overrides
 
-Dagster AI looks for a field-specific model on the call, then on the client. Otherwise it uses the call’s `decision_model` or the client default. On `extract`, `model` is shorthand for `llm`. A call can narrow the client’s permitted field inputs. Asking for additional fields fails before dispatch.
+A model assigned directly to a field takes priority. Dagster AI checks the call first, then the client, then follows the [usual selection order](/operations/configuration#selecting-models). On extraction, `model` selects the writer. Set `decision_model` separately to override the decision step. You can narrow the permitted inputs on a call. Asking for additional fields fails before dispatch.
 
 Use `questions` to override a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
 
@@ -78,4 +78,6 @@ For repeated records, the model finding the rows needs to keep related fields to
 
 ## Runtime choices
 
-A `str` field ordinarily accepts open-ended text. When the permitted values change independently of your Python type, set `vocabularies` on the client. For example, if you declare `team: str` on `Reviewed`, then `vocabularies={"Reviewed.team": ["billing", "security"]}` turns that field into a single choice. A `list[str]` field with a vocabulary selects every matching label. Use `Literal` or an enum for choices fixed in the type.
+A string field ordinarily accepts open-ended text. To restrict its values without changing the Python type, set `vocabularies` on the client. For example, `vocabularies={"Reviewed.team": ["billing", "security"]}` turns the team field into a choice between two categories.
+
+A list of strings with a vocabulary selects every matching label. Use a `Literal` or enum when the choices belong in the type itself.

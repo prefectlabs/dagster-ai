@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Parse />
 
-Use `ai.parse` to turn a PDF into a searchable document. You get the text of each page in order, along with the full text. For this example, choose an `invoice.pdf` you can share with Mistral.
+Use `ai.parse` to turn PDF bytes into a document you can search, summarize or quote. You get the text of each page in order and a single source for the entire document. The call below sends the PDF to Mistral, so choose a file you can share with that provider.
 
 ```python inline {8}
 from pathlib import Path
@@ -23,17 +23,27 @@ print(document.pages[0].markdown)  # Payment terms: Net 30.
 ```
 
 <OperationCard
-  signature="ai.parse(pdf: bytes) → Document"
+  signature="bytes → Document"
   model="Mistral OCR"
-/>
+>
+  <ParamField body="pdf" type="bytes" required>
+    Contents of one PDF. Read the file as bytes before calling the operation. The selected provider receives the document.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Choose a Mistral OCR model or a registered PDF adapter. A compatible model must be configured.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
 Optical character recognition (OCR) turns words on a scanned page into text. Dagster AI checks that the returned pages are in order, starting at index zero. Each `Page` contains Markdown and can include the provider's layout blocks for regions such as tables.
 
-The `Document` also has a `source`. It joins the pages' Markdown with two newlines between pages. Its ID identifies the file content and its version identifies the resulting text. A [citation](/modeling/sources) points to positions in that text, while layout blocks use the provider’s page coordinates.
+The document also includes a versioned [source](/modeling/sources) that joins the pages with two newlines. Its ID identifies the file content and its version identifies the resulting text. Citations use character positions in that text. Layout blocks use page coordinates.
 
-Use [`ai.parse.map(pdfs)`](/modeling/collections) to read several files. You get one `Document` per file, each with its own pages and source.
+## Mapping
+
+Each call reads a whole file, including every page. [Mapping](/modeling/collections) with `ai.parse.map(pdfs)` returns one document per file. Page numbers and citation offsets stay local to that document.
 
 ## Configuration and compatible models
 
@@ -52,9 +62,9 @@ The adapter sends the file to the provider. The [request limit](/operations/cost
 
 ## Use the text
 
-To quote the exact wording in a PDF, parse it once and pass the resulting `Document` to [`locate`](/functions/locate). Verify each match against the source before you display it. Keep the parsed result if several steps need to read the same document.
+Keep the parsed document when several operations need to read the same PDF. Each operation can use the same text without repeating OCR.
 
-For example, one step can locate payment terms on an invoice while others [read the total](/functions/cast) or [extract each line item](/modeling/fields).
+For instance, [locate](/functions/locate) can find the exact wording of payment terms while [extract](/modeling/fields) finds the line items. Verify each citation against the source before displaying it.
 
 ```python inline {7,9}
 from pathlib import Path

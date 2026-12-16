@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Estimate />
 
-Use `ai.estimate` to predict a quantity, such as how many days a customer will take to pay an invoice. You get a median and a range of likely values.
+Use `ai.estimate` when you need both a numerical prediction and a range of plausible values. Supply the evidence, a question with units and the allowed bounds. The result includes a median and two endpoints.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -22,19 +22,41 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 ```
 
 <OperationCard
-  signature="ai.estimate(inputs: str, question: str, *, bounds: tuple[float, float]) → Estimate"
+  signature="str, str → Estimate"
   model="Cloudflare Clairic"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Document" required>
+    The evidence for a single numerical prediction. If you supply several documents, the model considers them together.
+  </ParamField>
+
+  <ParamField body="question" type="str" required>
+    The quantity to predict, including its unit. The median and both endpoints use that unit.
+  </ParamField>
+
+  <ParamField body="bounds" type="tuple[float, float]" required>
+    Lowest and highest permitted values, in increasing order. Both must be finite. Pass this pair by keyword. The model predicts the interval inside these bounds.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select Cloudflare Clairic or a registered model that returns the 10th, 50th and 90th percentiles. A compatible model must be configured.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-The model predicts **three percentiles for one quantity**. Here the median is 30 days. The model puts 10% of the probability at or below about 21 days and 90% at or below about 38 days. The two endpoints give a central 80% prediction interval.
+The bounds describe what you will accept. The model predicts three percentiles **within** those bounds. The middle value is the median. The 10th and 90th percentiles enclose the middle 80% of the model’s predicted outcomes.
 
-You supplied `bounds=(0, 120)` to define the allowed range in days. The model supplied the narrower interval of 21 to 38 days. Dagster AI checks that the three values are finite, ordered and within your bounds. Use [`ai.estimate.map`](/modeling/collections) to get one `Estimate` per invoice.
+In the invoice above, the allowed range is 0 to 120 days. The model predicts a median of 30 days and an interval of 21 to 38 days. Dagster AI checks that the values are finite, ordered and within bounds. [Check the interval](#check-the-interval) against actual outcomes before relying on its coverage.
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.estimate.map(invoices, question, bounds=(0, 120))` uses the same question and bounds for every invoice. Each invoice gets its own median and interval.
 
 ## Configuration and compatible models
 
-The only built-in integration is [Cloudflare Clairic](/providers/specialists#cloudflare). Its numerical estimation request returns the percentiles directly. Without Clairic or a compatible adapter, `estimate` raises `ConfigurationError`. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic only for `estimate`.
+[Cloudflare Clairic](/providers/specialists#cloudflare) is the only built-in model that returns all three percentiles. Without Clairic or a compatible adapter, estimation raises `ConfigurationError`.
+
+Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic for estimation alone.
 
 ```python inline {5}
 from dagster_ai import AI

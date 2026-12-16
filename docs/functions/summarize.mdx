@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Summarize />
 
-Use `ai.summarize` to condense a document into a shorter piece of text. Set `instructions` to describe the audience, length or details to keep.
+Use `ai.summarize` to condense one or more documents into a single piece of text. Describe the audience, length or facts to preserve. A short issue title and a detailed handoff can come from the same material.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -21,15 +21,31 @@ print(summary)  # My export is empty.
 ```
 
 <OperationCard
-  signature="ai.summarize(inputs: str | Source | Document, *, instructions: str = '') → str"
+  signature="str → str"
   model="General-purpose LLM"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Document" required>
+    Text to condense. If you supply several documents, their text is joined in order and summarized together.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    What to preserve or emphasize. You can name an audience, request a particular length or describe the format.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select a language model for this summary. Omit it to use the configured writing model.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-`ai.summarize(tickets)` asks a language model for a single summary of the whole inbox. [`ai.summarize.map(tickets)`](/modeling/collections) gives you one summary per ticket, in order.
+The model reads all the supplied text together and writes one summary. Use `instructions` to tell it what to emphasize or leave out. Those instructions guide the writing. If you need a strict length limit, check the returned string in Python.
 
-If a reviewer needs to verify specific facts, [extract](/modeling/fields) can keep a supporting quote for each one.
+A summary can paraphrase and omit details. When a reviewer needs to verify individual facts, [extract](/modeling/fields) can keep a supporting quote for each one.
+
+## Mapping
+
+Summarizing a list of tickets produces one overview of the inbox. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` gives you one summary per ticket in the original order.
 
 ```python inline {9}
 from dagster_ai import AI
@@ -53,6 +69,6 @@ print(summaries)
 
 ## Configuration and compatible models
 
-Use a [general-purpose LLM](/providers/generation) that can write text. Set `llm` on the client to use the same model for all writing tasks. To choose a different model just for summaries, set `operation_models={"summarize": model_id}`.
+Use a [general-purpose LLM](/providers/generation) that can write text. Set `llm` on the client for all writing tasks or [choose a model for summaries](/operations/configuration#selecting-models).
 
 [Configure provider access](/providers/specialists) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.
