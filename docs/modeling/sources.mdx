@@ -6,13 +6,15 @@ icon: "quote-left"
 
 import { Citation } from "/snippets/data.mdx"
 
-A task list says Alex should send the report by Friday. Did Alex agree to do it? The answer depends on who said what in the meeting.
+Keep the evidence for a result when someone may need to check it later. Saving just the extracted value loses the surrounding words and makes it hard to tell which revision of a document the model read.
 
 A **source** pairs the text you give an operation with an ID and a version. A **citation** identifies a passage in that version. You can keep a citation on each [extracted record](/modeling/fields) or use [locate](/functions/locate) to get the positions of the words themselves.
 
 ## Evidence on records
 
-Add a `Citation` field to keep the quote on each record. The model supplies the words and Dagster AI checks that they appear exactly once in the source. Call `verify` to check a saved citation against a copy of the transcript.
+Add a `Citation` field to the output type. With a general-purpose LLM, Dagster AI checks that the supporting words appear exactly once in the source. A saved citation can then be verified against the original document.
+
+For an extracted task, the wording matters. A transcript can identify a proposed owner even when that person never accepted the work.
 
 ```python inline {8,16,19}
 from pydantic import BaseModel
@@ -43,17 +45,17 @@ Sam: Maybe Alex could send the report by Friday?
 True
 ```
 
-`True` means the quote appears in this version of the transcript at the recorded position. Read the words and you’ll see that **Sam made a suggestion**. If your pipeline sends reminders, use a [separate decision](/modeling/fields#decision-fields) to check whether Alex agreed.
+Successful verification confirms that the quote occurs at the saved position in this version of the transcript. The words themselves show that Sam made a suggestion. Use a [separate decision](/modeling/fields#decision-fields) to determine whether Alex agreed.
 
 ## Source versions
 
-For one document you can pass a string directly to `extract`. Dagster AI derives an ID from the text, just as `Source.local(text)` does. Use a `Source` when you want the citation to point back to an ID in your own system. When [mapping over documents](/modeling/collections#grouped-extraction), supply one `Source` per document with unique IDs and a single account per batch.
+For a single string, Dagster AI derives an ID from the text. Supply a `Source` when you want citations to carry an ID from your own system. When [mapping over documents](/modeling/collections#grouped-extraction), give each document a unique ID and keep each batch within one account.
 
 Keep the same `id` when you correct a transcript and change its `version`. Both are strings. A citation from version 1 fails verification against version 2 even if the quoted words are still there. Run extraction on the new version to get current citations. The [contract amendment recipe](/recipes/contracts) uses versioned citations to trace a payment term to the document that changed it.
 
 ## Source manifests
 
-What if your result is just a number? `extract` still verifies a quote for each match. The client keeps those quotes separately in a **manifest**, a list of the documents it processed and the records it found in each one.
+Extraction keeps supporting quotes even for results such as numbers that have no place for a citation field. A **manifest** lists the documents the client processed and the records it found in each one.
 
 For example, the two receipts below produce just one amount. Use `ai.manifest(float)` on the same client to see which receipt it came from and confirm that the other receipt was processed. Each entry has one group of citations per match, in result order.
 
@@ -108,4 +110,4 @@ Friday
 True
 ```
 
-`citation.verify(source)` checks the quote, position, source ID and version. It also checks the source’s optional `account` and `timestamp`, which default to `""` and `0`.
+`citation.verify(source)` checks the quote, position, source ID and version. It also checks the optional account and timestamp, which default to an empty string and zero.

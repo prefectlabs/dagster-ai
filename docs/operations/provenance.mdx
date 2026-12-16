@@ -6,11 +6,13 @@ description: "Inspect the requests behind a prediction, including cache hits, re
 
 A Dagster [materialization event](/dagster/metadata) tells you how many times an asset called a model. A **trace** shows what happened on each attempt. Use it to see which model handled a request, whether the answer came from the [cache](/operations/cache) and why a decision went to review.
 
-For example, a ticket router might try two models before returning one answer. The trace lets you see how confident the first model was and which model supplied the answer you used.
+A single decision can produce several trace entries. Read them in order to see why the first attempt ended, whether a fallback ran and which model supplied the final answer.
 
 ## Client trace
 
-Read `ai.trace` to see the attempts made by the current `AI` client. This example reads the model IDs from `CLASSIFIER_MODEL` and `FALLBACK_MODEL`. Configure credentials for both providers. Suppose the first model reports confidence below the cutoff of `0.8`. With `retry_uncertain=True`, the client asks the [fallback model](/operations/failures#retries-and-fallback) to classify the ticket.
+Read `ai.trace` on the client that made the requests. When you [retry uncertain answers](/operations/failures#retries-and-fallback), the trace preserves the original model’s confidence alongside the second attempt.
+
+Here a confidence below 0.8 triggers a second classification. Set `CLASSIFIER_MODEL` and `FALLBACK_MODEL` to the two model IDs and configure credentials for both providers.
 
 ```python inline {12,13,17}
 from os import environ

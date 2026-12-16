@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Cast />
 
-Use `ai.cast` to convert an input to one value of a Python type you choose. For example, turn an amount written in words into a number you can add to a total.
+Use `ai.cast` to turn an input into one value of a Python type you choose. The type can be as simple as an integer or as detailed as a record with nested fields. Here the result is a number you can use in a calculation.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -20,15 +20,55 @@ print(amount)  # 300.0
 ```
 
 <OperationCard
-  signature="ai.cast(inputs: str | Source | Document, target: type[T]) → T"
+  signature="str, type[T] → T"
   model="General-purpose LLM, decision model or Clairic"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Document" required>
+    Text to convert. Several documents supplied together produce a single value.
+  </ParamField>
+
+  <ParamField body="target" type="type[T]" default="str">
+    Type of the result. Supply a scalar, list, supported choice type, dataclass or Pydantic model.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    How to interpret or format the value. Required for a string result. For a Boolean, these instructions supply the yes-or-no question.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select a model for the whole value. For a direct decision choose one model here or through the decision model setting.
+  </ParamField>
+
+  <ParamField body="llm" type="str" default="None">
+    Select the writer by role. This is an alternative to the model argument for generation. The older name `generator` is also supported.
+  </ParamField>
+
+  <ParamField body="decision_model" type="str" default="None">
+    Choose the model for decision fields, such as booleans, categories and ratings. For direct decisions, pass the options for [decide](/functions/decide), [classify](/functions/classify) or [label](/functions/label) as appropriate. To request details, call that operation directly.
+  </ParamField>
+
+  <ParamField body="field_models" type="dict" default="None">
+    Select a model for an individual [field path](/modeling/routing#field-paths). Field settings take priority over shared defaults.
+  </ParamField>
+
+  <ParamField body="field_inputs" type="dict" default="None">
+    Limit the facts available to each decision. A call can narrow the fields allowed by the client.
+  </ParamField>
+
+  <ParamField body="questions" type="dict" default="None">
+    Override the question for a decision field using its field path.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-A single input produces one value, which can itself be a list or a record. Dagster AI uses the target type to plan the questions the model needs to answer, then validates the result. Set `instructions` to specify a unit or formatting rule. Use [`ai.cast.map`](/modeling/collections) to get one value per input.
+The target type tells Dagster AI what to ask the model for and how to validate the answer. Add `instructions` to specify a unit, format or interpretation. If you leave out the type, describe the transformation you want and you’ll get a string.
 
-For the total of an invoice, cast the document to a number. For every line item, [extract](/modeling/fields) a record per match. For a predicted amount with an interval, use [estimate](/functions/estimate).
+Choose a target that describes the whole result. An invoice total is one number. To find a separate record for each line item, use [extract](/modeling/fields). To predict an amount and its likely range, use [estimate](/functions/estimate).
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.cast.map(inputs, int)` converts each input independently. The target describes **one** result. A list target therefore gives you a list of lists, one per input.
 
 ## Configuration and compatible models
 
@@ -38,7 +78,7 @@ For `bool`, a string enum or a `Literal`, Dagster AI uses a [decision model](/pr
 
 ## List values
 
-A list can itself be the target type. Casting one string to `list[int]` produces one list of integers. Use `ai.cast.map` for a batch of strings. It adds an outer list so each input keeps its own result.
+Casting to a list type lets the model fill in the elements of a single value. Here each input describes several numbers, so the target is a list of integers.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -75,7 +115,7 @@ print(ai.cast("NYC", Location))
 Location(city='New York', state='New York')
 ```
 
-The default target is `str`. For a string result, supply `instructions` describing the transformation. You can use the same input to get a formatted string.
+For a formatted string, describe how to rewrite the input. You can leave out the target type.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -112,4 +152,4 @@ print(ai.cast.map(["yes", "no", "unsure"], bool | None))
 
 [Cloudflare Clairic](/providers/specialists#cloudflare) can fill a flat record such as an invoice with a vendor name and a numeric total. It accepts `str`, `int` and `float` fields, including optional ones. A missing required value raises `Unresolved`. Each text field can require another pass over the input.
 
-Put `"cloudflare:@cf/cloudflare/clairic"` before your general-purpose LLM in [`models`](/operations/configuration#selecting-models). Dagster AI selects Clairic for compatible records and skips it for lists and nested records. If you explicitly select Clairic with `model=` for an unsupported type, the call raises `ConfigurationError` before sending data.
+Put Clairic first in the [model list](/operations/configuration#selecting-models) to use it for compatible records. Dagster AI skips it for lists and nested records. Selecting Clairic explicitly for an unsupported type raises `ConfigurationError` before any data is sent.

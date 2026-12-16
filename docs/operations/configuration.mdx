@@ -4,7 +4,7 @@ icon: "sliders"
 description: "Set model defaults, access rules and execution limits on the AI resource."
 ---
 
-For one call, import an [operation](/functions/overview) from `dagster_ai.ops` and pass settings as keyword arguments. Common operations are also available directly from `dagster_ai`. Use `AI` to share settings, an in-memory cache and usage counters across calls. In Dagster, register it as a [resource](/dagster/assets#resources).
+The AI client holds the settings that should stay the same across calls. Reuse a client to share model choices, access rules, an in-memory cache and usage counters. In Dagster, register it as a [resource](/dagster/assets#resources). For occasional calls, [standalone operations](/functions/overview) accept settings directly.
 
 ## Default models
 
@@ -38,9 +38,9 @@ print(ai.label("Security review", labels))
 
 ## Selecting models
 
-For explicit routing, list models in priority order. Each operation uses the **first compatible model** unless you override it. Here the embedding model creates vectors, a general-purpose LLM with decision support labels tickets, and a dedicated classifier picks the team.
+Give the client an **ordered list** of models. For each step it uses the first one that can do the work. To reserve a particular model for one operation, set an operation override. That choice takes precedence over the list and leaves the selection order for other operations unchanged.
 
-Model IDs are ordinary strings. This example reads them from `LLM_MODEL` and `CLASSIFIER_MODEL` so you can change models without editing the code. You can also pass the [IDs](/providers/generation) directly.
+Here the first model creates vectors. The next one can label tickets, and an override sends classification to a dedicated classifier. Set `LLM_MODEL` and `CLASSIFIER_MODEL` to [compatible model IDs](/providers/generation) or supply the IDs directly.
 
 ```python inline {9,10,12}
 from os import environ
@@ -75,60 +75,168 @@ For each step Dagster AI checks the following settings in order.
 4. The client’s role default, when the operation has one.
 5. The first compatible ID in `models`, from left to right.
 
-For example, with `models=[llm, cohere]`, [rank](/functions/rank) asks the general-purpose LLM to order the whole list. Set `operation_models={"rank": cohere}` to use Cohere’s relevance scores for ranking while keeping the LLM first for other operations. Pass `model=llm` to switch back for one call. If you set `allowed_models`, include both IDs.
+For instance, if a general-purpose LLM comes before Cohere in the list, [rank](/functions/rank) asks the LLM to order the candidates. A ranking override selects Cohere for every ranking on that client. Passing a different model directly to one call takes priority for that call alone.
 
-Among [specialized operations](/functions/overview#specialized-operations), only `embed` has a [default model](#default-models). For example, `estimate` needs a model that returns prediction percentiles. With only a general-purpose LLM and a search ranker configured, it raises `ConfigurationError` and tells you how to select Cloudflare Clairic.
+Among [specialized operations](/functions/overview#specialized-operations), only embedding has a [default model](#default-models). An estimate needs a model that returns prediction percentiles. If you’ve configured only a general LLM and a search ranker, the client raises a configuration error and explains how to select Cloudflare Clairic.
 
 A record can need several steps. An override for `extract` selects the model that finds records. A `classify` override selects the model that chooses a team on each record. A field override can change just one of those decisions.
 
-Model selection happens before dispatch. An incompatible explicit choice, denied model or missing dependency raises an error. Installing a provider never changes the priority order. After a model is selected, a request failure follows the [retry and fallback policy](/operations/failures). The rest of the list is never used as a retry queue.
+An explicit choice must be compatible and allowed. A missing dependency or invalid choice stops the operation before dispatch. Once a model has been selected, the [retry and fallback policy](/operations/failures) determines what happens if its request fails. The client never walks the priority list on failure.
 
 Configuring a model on `AI` authorizes the client to use it. A call can select a different hosted model only if the client already includes it in its configuration or in `allowed_models`. See [provider setup](/providers/specialists) and [custom adapters](/providers/custom).
 
 ## Model settings
 
-Model lists, role or field assignments, operation overrides, fallbacks and access policies each replace the [client defaults](#default-models). Limits, cache settings and `field_inputs` preserve them.
+Use the model list for the usual selection order. Set a role when several operations should share one model, or name an operation to give just that operation its own model. Explicit model choices and access policies replace the [built-in defaults](#default-models). Limits, cache settings and input field restrictions leave them in place.
 
-| Parameter | Default | Behavior |
-| --- | --- | --- |
-| `models` | `None` | Ordered candidates for unbound work. An empty list disables the defaults |
-| `operation_models` | `{}` | Default model IDs by operation name |
-| `decision_model` | Unset | Boolean, classification, labeling and scoring model |
-| `llm` | Unset | Language model for open-ended work. `generator` is the original spelling |
-| `embedding_model` | Unset | Model for document and query vectors |
-| `field_models` | `{}` | Model IDs by decision field or scalar field in a single-record cast |
-| `questions` | `{}` | Criteria by field, overriding field descriptions |
-| `field_inputs` | Available facts | Permitted inputs for each decision |
-| `vocabularies` | `{}` | Fixed options for `str` and `list[str]` fields |
-| `fallbacks` | `{}` | Alternate decision models after transient failures |
-| `min_confidence` | `None` | Minimum confidence for [categorical choices](/functions/classify#uncertain-choices) and [scores](/functions/score#score-and-confidence) |
-| `retry_uncertain` | `False` | Allow an approved fallback to answer an unresolved decision |
-| `threshold` | `0.90` | [Probability cutoff](/functions/decide#decision-threshold) for Boolean answers and individual labels in the interval (0.5, 1] |
+<ParamField body="models" type="list[str]" default="None">
+  Model IDs in priority order. Dagster AI uses the first compatible model for work without an explicit assignment. An empty list disables automatic defaults.
+</ParamField>
 
-A call can narrow the fields a model sees or raise the threshold for a direct decision.
+<ParamField body="operation_models" type="dict[str, str]" default="{}">
+  Choose a model by operation name. For instance, a ranking override can send every ranking to a dedicated ranker while other operations keep using the same LLM.
+</ParamField>
+
+<ParamField body="llm" type="str" default="None">
+  Language model for writing, summarizing and filling open-ended fields.
+</ParamField>
+
+<ParamField body="generator" type="str" default="None">
+  Earlier name for the writing model. Use `llm` in new code. If you set both, their values must agree.
+</ParamField>
+
+<ParamField body="decision_model" type="str" default="None">
+  Model for yes-or-no questions, classification, labeling and scoring, including decisions inside records.
+</ParamField>
+
+<ParamField body="embedding_model" type="str" default="None">
+  Model for both [document and query vectors](/modeling/embeddings). Use the same revision for each side of a search.
+</ParamField>
+
+### Record fields
+
+A [field path](/modeling/routing#field-paths) identifies one part of a record. Use it to select the model, the question and the evidence for that field independently.
+
+<ParamField body="field_models" type="dict[str, str]" default="{}">
+  Map field paths to model IDs. You can override individual decisions and, when casting one record, assign a specialist to a top-level scalar field.
+</ParamField>
+
+<ParamField body="field_inputs" type="dict[str, list[str]]" default="{}">
+  Select the fields each decision may read. An operation can narrow this selection. For external decisions on existing records, [approve the fields](/functions/decide#record-inputs) before sending them.
+</ParamField>
+
+<ParamField body="questions" type="dict[str, str]" default="{}">
+  Set the question for each decision field. A question here takes precedence over the field description.
+</ParamField>
+
+<ParamField body="vocabularies" type="dict[str, list[str]]" default="{}">
+  Limit a string field to one of the supplied choices or a list of strings to all matching choices. Use this when [the choices can change](/modeling/routing#runtime-choices) independently of the schema.
+</ParamField>
+
+### Decision policy
+
+Choose when to accept an answer and whether to ask a second model. A single call can tighten a cutoff you set here.
+
+<ParamField body="threshold" type="float" default="0.9">
+  Minimum probability for either answer to a [yes-or-no question](/functions/decide#decision-threshold). Must be greater than 0.5 and at most 1. Label applies the same threshold to each label.
+</ParamField>
+
+<ParamField body="min_confidence" type="float" default="None">
+  Minimum reported confidence from 0 to 1 for [classification](/functions/classify#uncertain-choices) and [scoring](/functions/score#score-and-confidence). By default, any valid answer is accepted. Setting a minimum leaves answers without confidence unresolved.
+</ParamField>
+
+<ParamField body="fallbacks" type="dict[str, str]" default="{}">
+  Map decision field paths to alternate models. After a transient failure exhausts retries, the [fallback](/operations/failures#retries-and-fallback) receives the same question and permitted evidence.
+</ParamField>
+
+<ParamField body="retry_uncertain" type="bool" default="False">
+  Also try the configured fallback when the first model abstains or misses the cutoff. Both models must meet the same acceptance rule.
+</ParamField>
 
 ## Data access and storage
 
-| Parameter | Default | Behavior |
-| --- | --- | --- |
-| `require_redaction` | `False` | [Block recognized sensitive data](/functions/redact#protect-model-calls) before model dispatch and before caching a response |
-| `allowed_models` | `None` | Restrict all calls to these IDs, including local adapters, overrides and fallbacks. An empty list blocks every model |
-| `allow_external` | `None` | `False` blocks hosted requests. `True` permits configured hosted models and disables the built-in defaults |
-| `tenant` | `"local"` | Organization that owns the data |
-| `account` | `""` | Optional account restriction |
-| `authority` | `"private"` | Access scope for reuse |
-| `cache_path` | `""` | In memory on this client by default. Set a [local SQLite file path](/operations/cache#cache-location) to keep responses on the worker’s disk |
-| `cache_epoch` | `"1"` | Change to invalidate cached responses |
-| `prompt_version` | `"1"` | Version of shared instructions |
+Limit which models can receive data and which results the client can reuse. The [privacy guide](/operations/privacy) explains how these settings apply to model requests and saved predictions.
 
-Use [`ai.for_partition(account)`](/operations/privacy#account-scope) to restrict the client to one account.
+<ParamField body="allowed_models" type="list[str]" default="None">
+  Restrict all model calls to these IDs, including local adapters, overrides and fallbacks. An empty list blocks every model. An allowed model can be selected explicitly without joining the priority list.
+</ParamField>
+
+<ParamField body="allow_external" type="bool" default="None">
+  Set to `False` to block remote requests. Setting it to `True` permits configured hosted models and disables automatic defaults. Any allowlist still applies.
+</ParamField>
+
+<ParamField body="require_redaction" type="bool" default="False">
+  [Reject recognized sensitive data](/functions/redact#protect-model-calls) before dispatch and check responses before caching them. The guard checks built-in patterns and configured terms. To mask text, run redaction first.
+</ParamField>
+
+### Access scope
+
+Separate predictions by organization, account and permissions. In a partitioned asset, [bind the client to an account](/operations/privacy#account-scope) for each run.
+
+<ParamField body="tenant" type="str" default="'local'">
+  Organization that owns the data. Set a distinct, nonempty name for each tenant.
+</ParamField>
+
+<ParamField body="account" type="str" default="''">
+  Restrict inputs to this account. An empty value leaves the client unbound. Authorize rows before passing plain text, which carries no account information.
+</ParamField>
+
+<ParamField body="authority" type="str" default="'private'">
+  Access scope for cached responses. Change this nonempty value when permissions change.
+</ParamField>
+
+### Cached results
+
+<ParamField body="cache_path" type="str" default="''">
+  Path to a [local SQLite file](/operations/cache#cache-location) for responses, manifests and traces. When empty, these stay in memory for the lifetime of the client.
+</ParamField>
+
+<ParamField body="cache_epoch" type="str" default="'1'">
+  Change this value to prevent reuse of earlier cache entries. Older entries remain on disk until you [delete them](/operations/privacy#deletion).
+</ParamField>
+
+<ParamField body="prompt_version" type="str" default="'1'">
+  Version of the shared prompting rules. Change it to separate cached predictions when those rules change.
+</ParamField>
 
 ## Execution limits
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `concurrency` | `4` | Maximum simultaneous adapter calls |
-| `timeout` | `30.0` | Seconds to wait per attempt |
-| `retries` | `0` | Extra attempts after a transient failure |
+Set limits for each client. A single operation may make several requests. The [budget check](/operations/costs#client-limits) accounts for planned retries and fallbacks before starting a stage.
 
-`ai.with_limits(max_requests=4)` returns a client with tighter limits and fresh counters. You can’t raise a configured ceiling this way. Each client has its own allowance, so enforce shared budgets across jobs separately. See [costs and limits](/operations/costs) for rows, bytes, requests, tokens and estimated spend.
+<ParamField body="concurrency" type="int" default="4">
+  Maximum number of model requests the client can run at once.
+</ParamField>
+
+<ParamField body="timeout" type="float" default="30.0">
+  Time allowed for each request attempt, in seconds. Must be positive.
+</ParamField>
+
+<ParamField body="retries" type="int" default="0">
+  Number of additional attempts after a transient request failure.
+</ParamField>
+
+<ParamField body="max_rows" type="int" default="1000">
+  Maximum inputs or results in a batch. For separate questions about the same record, the client counts distinct row identities.
+</ParamField>
+
+<ParamField body="max_bytes" type="int" default="1000000">
+  Size limit in bytes for input data and individual serialized requests. Large provider batches may be split to stay within the limit.
+</ParamField>
+
+<ParamField body="max_requests" type="int" default="1000">
+  Maximum number of model calls over the lifetime of this client. Retries count toward the limit. Cache hits do not.
+</ParamField>
+
+<ParamField body="output_tokens" type="int" default="4096">
+  Maximum output allowance for one generation. The client includes it when reserving tokens for a request.
+</ParamField>
+
+<ParamField body="max_tokens" type="int" default="1000000">
+  Cumulative token budget for the client. The client reserves estimated usage before dispatch.
+</ParamField>
+
+<ParamField body="max_cost" type="float" default="None">
+  Ceiling on estimated cumulative cost. Setting a ceiling [blocks calls with unknown prices](/operations/costs#unknown-prices).
+</ParamField>
+
+Use `ai.with_limits(max_requests=4)` to create a client with tighter limits and fresh counters. You can’t raise a configured ceiling this way. Enforce shared budgets across workers and runs separately.

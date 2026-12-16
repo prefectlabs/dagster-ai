@@ -7,7 +7,7 @@ description: "Save embeddings in DuckDB so each new search needs just one query 
 
 When people search the same collection repeatedly, most of the work stays the same. Build an index when the documents change. A search then needs just one new embedding for the query, even if the collection contains thousands of documents.
 
-## Separate indexing from search
+## Indexing and search
 
 1. Decide what a search result should contain. Use a whole record for short text or [individual passages](/recipes/retrieval) for long documents. [Redact](/recipes/private-notes) sensitive details before saving or embedding the text.
 2. Use [`AI.asset.embed.map`](/dagster/assets#working-with-a-collection) to compute a vector per item. Store the text, vector and [vector space](/modeling/embeddings#model-compatibility) together. Keep a stable ID and revision if you’ll update individual rows.
@@ -15,9 +15,9 @@ When people search the same collection repeatedly, most of the work stays the sa
 
 If you also want filters, compute labels in a separate branch. You can change the labels without rebuilding the vectors. The [Components recipe](/recipes/component-search) shows how to set up both branches in YAML.
 
-## Example · Index support tickets in DuckDB
+## DuckDB storage
 
-The [quickstart](/start/extraction) already produces clean text and topics. Add an embedding asset that reads the same text. This definition refers to the existing asset by key.
+Keep the embedding asset independent of the topic labels. Both can read the cleaned text, so a change to the labels leaves the vectors valid. This definition refers to the [quickstart’s](/start/extraction) cleaned tickets by asset key.
 
 ```python inline {4,5,6}
 import dagster as dg
@@ -45,7 +45,7 @@ uv run --no-editable example/ticket_search.py
 2 tickets indexed
 ```
 
-Each row has the redacted `ticket`, a list of `topics`, a fixed-size `embedding` array and a `space` identifying the model revision and access scope. The Dagster preview shows the ticket, its topics and the first three coordinates. DuckDB stores the full vector.
+Each row stores the redacted ticket, a list of topics, a fixed-size vector and an identifier for the model revision and access scope. The Dagster preview lets you inspect the text and topics without displaying thousands of coordinates.
 
 ### Search the stored rows
 
@@ -62,7 +62,7 @@ Where can I see my billing history? [EMAIL]
 
 Try `"audit cost"` to find the pricing and security ticket. The closest match depends on the embedding model.
 
-### How the query works
+### Query parameters
 
 The script checks that every row shares the query’s [vector space](/modeling/embeddings#model-compatibility). Bind `query.values` to the SQL parameter. The default model uses 3,072 dimensions. Match the array width to `query.dimensions` when switching models.
 
@@ -90,7 +90,7 @@ uv run --no-editable dagster dev \
 
 Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=events) for the table preview. Materialize `ticket_embeddings` again and check [its event](http://127.0.0.1:3138/assets/ticket_embeddings?view=events) for **two cache hits and zero embedding calls**. Dagster loads the saved tickets from the filesystem. The example’s `AI` resource sets [`cache_path`](/operations/cache#cache-location) to `example/.state-tickets/embeddings.sqlite`, so it can read both model responses from the earlier run.
 
-## Refresh only the affected data
+## Incremental updates
 
 | Change | What to refresh |
 | --- | --- |

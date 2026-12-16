@@ -5,13 +5,13 @@ sidebarTitle: "Prediction caching"
 description: "Avoid repeated model calls on one machine or across a fleet of workers."
 ---
 
-Suppose you label 100 support tickets every night. Tonight only one ticket changed. How do you pay for just one prediction?
+The prediction cache lets you rerun a pipeline while paying only for model requests that still need an answer. Dagster AI checks each request independently. Unchanged inputs can reuse their predictions even when other rows in the same batch change.
 
-On **one machine**, you can pass all 100 tickets to [`ai.label.map`](/modeling/collections) again. Give the client a persistent SQLite file and it can reuse the other 99 responses. On **distributed workers**, save the labels in your warehouse and select the one ticket that needs a new prediction. Dagster AI has no built-in distributed cache.
+The right storage depends on where the next run happens. On **one machine**, use a local SQLite file to keep responses between runs. Across **distributed workers**, store predictions in a shared table and select the rows that need new answers. Dagster AI’s built-in cache is local.
 
 ## Cache location
 
-By default **nothing is written to disk**. The cache lives in memory on one `AI` client. Calls to `ai.label` on that client can reuse responses. The standalone `label` function creates a fresh client on each call.
+By default the cache lives **in memory on one client**. Repeated calls can reuse answers until that client goes away. Standalone functions create a fresh client for each call.
 
 Set `cache_path` to the name of a SQLite file to keep responses after the client exits. The worker creates the file and any missing parent directories when it opens the cache.
 
@@ -25,9 +25,9 @@ Setting `DAGSTER_HOME` or configuring an [I/O manager](https://dagster.io/docs/g
 
 ## Local reruns
 
-Save this example as `topics.py` and run it twice from the same directory. The script prints the absolute path of the cache and the counts from the [Dagster event](/dagster/metadata).
+A persistent cache lets you rebuild an asset even after its previous output is gone. For example, [mapping](/modeling/collections) over the same tickets a second time can restore all their labels from the cache.
 
-`materialize_to_memory` discards the asset output when the script exits. The SQLite file survives, so the second run can rebuild the output without calling the model.
+Save the script as `topics.py` and run it twice from the same directory. Each run discards the in-memory asset output on exit and leaves the SQLite file in place. Compare the printed file path and [usage counters](/dagster/metadata) across runs.
 
 ```python inline {14,15}
 from pathlib import Path
@@ -63,7 +63,7 @@ In the [ticket search example](/recipes/semantic-search#inspect-the-run), the cl
 
 ## Distributed workers
 
-A new container with an empty `/data` directory starts with an empty cache, even if yesterday’s worker also used `/data/topics.sqlite`. Two workers can also make the same request concurrently. Avoid sharing a writable SQLite file across hosts over a [network filesystem](https://www.sqlite.org/useovernet.html).
+A cache file belongs to the disk where the worker wrote it. A new container with empty storage starts fresh, even if it uses the same path. Concurrent workers may each send the same request. Avoid sharing a writable SQLite file across hosts over a [network filesystem](https://www.sqlite.org/useovernet.html).
 
 If you only need to rebuild a report, save `ticket_topics` in shared storage and run the downstream report asset by itself. [Dagster partitions](https://dagster.io/docs/guides/build/partitions-and-backfills/partitioning-assets) let you limit a refresh to one day or one account.
 

@@ -8,9 +8,9 @@ Choose [which model should run](/providers/generation) and configure it where th
 
 ## External requests
 
-Configuring a hosted model on the client authorizes its use. Set `allowed_models` to restrict access to specific IDs. Use `models` to give the client a priority order. An ID can be allowed for an explicit override without being a candidate for automatic selection.
+Configuring a hosted model on the client authorizes its use. The priority list controls [automatic selection](/providers/generation#selection-order). The allowlist restricts which IDs may run, including explicit overrides. This lets you approve a model for occasional use without making it a default.
 
-For example, a PDF pipeline can read pages with Mistral and find clauses with Perplexity. The first ID supports `parse`. When you pass the resulting `Document` to `locate`, the client selects the second ID because it can return character positions in the parsed text.
+A pipeline can use different providers for different steps. Here [Mistral OCR](/functions/parse) converts PDFs to text. When you ask for the position of a clause in that text, the client selects [Perplexity Decider](/functions/locate) because it can return character offsets.
 
 ```python inline {4,5,7}
 from dagster_ai import AI
@@ -67,7 +67,7 @@ uv sync --extra typesafe
 
 ## Local models
 
-Register your own name for a local implementation in [`AI.adapters()`](/providers/custom). Use that name in `models` or on a call with `model=`. Your application controls the weights, hardware and revision.
+For a local model, [register the loaded implementation](/providers/custom) under a name in `AI.adapters()`. Use that name anywhere you’d use a model ID. Your application controls the weights, hardware and model lifetime.
 
 | Operation | Setup |
 | --- | --- |

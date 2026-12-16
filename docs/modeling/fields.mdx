@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Cities />
 
-Use `ai.extract` to find every match in a document. Specify the type of one match and you get a list. Here, `instructions` limits the results to amounts and skips the order number.
+Use `ai.extract` to find every occurrence of a particular kind of information. Describe one match with a Python type. You get a list of values of that type, or an empty list when nothing matches. Here the instruction distinguishes amounts from other numbers in the text.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -23,15 +23,55 @@ print(amounts)  # [300.0, 20.0]
 ```
 
 <OperationCard
-  signature="ai.extract(inputs: str | Source | Document, output: type[T]) → list[T]"
+  signature="str, type[T] → list[T]"
   model="General-purpose LLM, GLiNER2 or CalOn"
-/>
+>
+  <ParamField body="inputs" type="str | Source | Document" required>
+    Text or documents to search. A collection of versioned sources preserves the location of each match.
+  </ParamField>
+
+  <ParamField body="output" type="type[T]" default="str">
+    The type of one match. Use a scalar, dataclass or Pydantic model. Each match becomes one element of the returned list.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    Which matches to include. Required for a string result. The [specialized extractors](#specialized-models) use their registered record type and require empty instructions.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Select the model that finds the records. This may be a language model or an extractor registered for your output type.
+  </ParamField>
+
+  <ParamField body="llm" type="str" default="None">
+    Select the writer by role. This is an alternative to the model argument for generation. The older name `generator` is also supported.
+  </ParamField>
+
+  <ParamField body="decision_model" type="str" default="None">
+    Choose the model for decision fields, such as booleans, categories and ratings.
+  </ParamField>
+
+  <ParamField body="field_models" type="dict" default="None">
+    Select a model for an individual [field path](/modeling/routing#field-paths). Field settings take priority over shared defaults.
+  </ParamField>
+
+  <ParamField body="field_inputs" type="dict" default="None">
+    Limit the facts available to each decision. A call can narrow the fields allowed by the client.
+  </ParamField>
+
+  <ParamField body="questions" type="dict" default="None">
+    Override the question for a decision field using its field path.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-Dagster AI checks each match against the source and validates the fields you requested. Include a [`Citation` field](/modeling/sources) to keep the supporting passage in each row. If you only need the positions of words or phrases, use [locate](/functions/locate).
+The output type defines the shape of each match. The instructions narrow what to look for. You can leave out the type and describe the matches in words to get a list of strings.
 
-For one value representing the entire document, use [cast](/functions/cast). For multiple documents, [`extract.map`](/modeling/collections#grouped-extraction) keeps the matches grouped by source.
+Dagster AI validates the fields and checks the supporting text against the source. Include a `Citation` field to keep that passage with the result. For positions alone, use [locate](/functions/locate). For one value that represents the entire input, use [cast](/functions/cast).
+
+## Mapping
+
+One extraction across several sources gives you a single list of matches. [Mapping](/modeling/collections#grouped-extraction) with `ai.extract.map(documents, Record)` preserves the document boundaries. Each document gets its own list, even when it has no matches.
 
 ## Configuration and compatible models
 
@@ -89,7 +129,7 @@ A string enum works like a `Literal`. A plain `list[str]` allows arbitrary text.
 
 Dagster AI leaves decision fields out of the schema it sends to the LLM. Once the records exist, a decision model evaluates each such field using the facts on that record. Use a field description to give the model its question, and allow `None` to preserve [uncertain answers](/functions/overview#decisions).
 
-For example, a request and a promise can describe the same task. A Boolean field can capture whether the proposed owner agreed to it. Here the decision model can read the task and its supporting quote.
+A task description alone may leave it unclear whether someone agreed to do it. Giving the decision model the supporting quote lets it distinguish a request from a commitment.
 
 ```python inline {9}
 from pydantic import BaseModel, Field
@@ -132,7 +172,7 @@ Bind the model to a Pydantic record with string fields and an optional `Citation
 
 ### Relationships with GLiNER2
 
-In [GLiNER2](https://github.com/fastino-ai/GLiNER2/blob/main/tutorial/6-relation_extraction.md), `head` and `tail` give the direction of the relationship. Here, `buyer` acquired `target`. Even if an article covers several deals, each `Purchase` keeps the right pair together and cites the passage spanning both names.
+Use the two ends of a relationship to define its direction. In an acquisition, the buyer is the head and the acquired company is the tail. Each match keeps the pair together and cites the passage spanning both names.
 
 Install `dagster-ai[gliner2]`. From a repository checkout, run `uv sync --extra gliner2`.
 
@@ -192,4 +232,4 @@ Pass a loaded CalOn engine with `extract_events`. CalOn reads one English docume
 
 ### Choosing a model by record type
 
-If you register both adapters on one client, set `models=["deals", "hires"]`. An extraction for `Hiring` skips `deals` because it only supports `Purchase`. For other record types or free-form `instructions`, put a compatible LLM later in [`models`](/operations/configuration#selecting-models). Pinning an incompatible adapter with `model=` raises `ConfigurationError` before inference.
+With both adapters in your [model list](/operations/configuration#selecting-models), the requested record type selects the right one. An extraction for hires skips a model registered only for acquisitions. Put a compatible LLM later in the list for other record types or free-form instructions. Pinning an incompatible adapter raises `ConfigurationError` before inference.

@@ -5,7 +5,7 @@ description: "Choose a task, give it data and use the result in your next step."
 icon: "puzzle-piece"
 ---
 
-An **AI operation** is a Python function with one job. If a support ticket needs an owner, `classify` picks a team from the choices you give it. Your pipeline decides what to do with that choice.
+An **AI operation** is a Python function with one job and a defined return type. You supply the data and describe the result you need. Dagster AI selects a compatible model, runs the task and checks the result before returning it to your code.
 
 ## Five operations to know
 
@@ -17,11 +17,13 @@ An **AI operation** is a Python function with one job. If a support ticket needs
 | [`cast`](/functions/cast) | One typed value, such as a receipt total | `13.0` |
 | [`extract`](/modeling/fields) | All matches, such as each charge on a receipt | `[9.0, 4.0]` |
 
-The difference between `cast` and `extract` is how many results you expect. Ask for **the invoice total** with `cast`. Ask for **each line item** with `extract`. Either can return a fully typed record. You can compare all the return types in [All operations](/functions/overview).
+Two operations can use the same Python type and do different jobs. Cast returns one value for the whole input. Extract returns one value per match. For an invoice, that’s the difference between reading the total and collecting the individual charges. [Compare all operations](/functions/overview) by their return types.
 
 ## One task per call
 
-Operations are **atomic**. Each call describes one task, even when Dagster AI makes several model requests. Here the task is to choose a team for one ticket using the [default models](/start/install#default-models).
+An operation is **atomic** from your code’s point of view. You ask for one result even if producing it takes several model requests. The operation determines which results are valid, and the model predicts an answer within those limits.
+
+For classification, you supply the possible answers. Here the [default model](/start/install#default-models) chooses which team should handle a ticket.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -39,15 +41,13 @@ print(owner)
 billing
 ```
 
-- **The operation defines the result.** `classify` picks one of the teams you supplied. If several teams can share the ticket, use `label` to get a list.
-- **The model makes the prediction.** Switching to a [different classifier](/functions/classify#specialized-models) can change the winning team and what the model reports about its confidence. Your list of allowed teams stays the same.
-- **Your code decides what to accept.** Being on the list makes billing a valid answer. Whether to assign the ticket automatically is a separate question. A [confidence cutoff](/functions/classify#uncertain-choices) lets you leave uncertain tickets for review.
+A [different classifier](/functions/classify#specialized-models) may pick a different team or report a different confidence. The allowed choices stay the same. You can set a [confidence cutoff](/functions/classify#uncertain-choices) to hold uncertain tickets for review.
 
-The same pattern works [field by field](/modeling/routing). For example, `extract` can ask a language model for the subject of each ticket and a decision model for the team. You get one typed record per match.
+The same separation works inside a record. During extraction, a language model can find a subject and a decision model can choose a team. Your code receives one [typed record](/modeling/fields#structured-records) per match.
 
 ## Combining operations
 
-Operations are **composable** because they return ordinary Python values. [Redact](/functions/redact) returns a string. You can give that string to two other operations, then use plain Python to assemble the row you want to store.
+Operations are **composable** because they return ordinary Python values. Pass a result to another operation, use it more than once or combine it with your own data. Here two decisions share the same [redacted text](/functions/redact) and Python assembles the results into a row.
 
 ```python inline {6,7,8}
 from dagster_ai import AI
@@ -72,6 +72,6 @@ The code fixes the order of the steps. Both decisions see the cleaned text. Neit
 
 ## Working with lists
 
-Every operation has a **`.map()` method**. The difference is what counts as one input. To assign a whole conversation to one team, call `ai.classify(messages, teams)`. To assign each message independently, call `ai.classify.map(messages, teams)`.
+Every operation has a **mapping method**. Use a single call when several items form one input, such as messages in the same conversation. Add `.map()` to apply the same task independently to each item.
 
-With `.map()`, you get one result per input, in order. A model that supports [batching](/modeling/collections#concurrency-and-retries) can process several inputs in one request without changing that rule. [Mapping](/modeling/collections) also works with dictionaries when you want to keep results by key.
+[Mapping](/modeling/collections) preserves order for lists and keys for dictionaries. Models can [process multiple inputs in one request](/modeling/collections#concurrency-and-retries) without changing the number or order of the results.

@@ -9,21 +9,21 @@ import { Pack } from "/snippets/data.mdx"
 
 A search can return more text than you want to send to a model. Reserve room for the question, instructions and answer, then spend the remaining space on the most relevant passages.
 
-## Set a budget for the evidence
+## Evidence budget
 
-Give `pack` a list of passages in priority order and a `max_bytes` limit. It returns a JSON array with the text and source coordinates of each quote. If a passage is too long for the space left, `pack` tries the next one. Each quote stays intact.
+Give `pack` a list of passages in priority order and a byte limit. It returns a JSON array with the text and source coordinates of each quote. If a passage won’t fit, the function tries the next one. Each quote stays intact.
 
 <Pack />
 
 The limit counts UTF-8 bytes, including JSON syntax. Check the complete prompt separately with the model’s tokenizer if you have a token limit. When no passage fits, you can [use smaller passages](/recipes/retrieval) or tell the caller that you lack enough evidence.
 
-## Choose which passages to send
+## Passage selection
 
-Start with sources the caller can read. If you already have ranked `Passage` objects, [pack them directly](#pack-the-matches). Otherwise, `retrieve(query, vectors, sources)` ranks passages by cosine similarity. Use `input_type="query"` for the question and the same [embedding space](/modeling/embeddings#model-compatibility) as the stored documents.
+Start with sources the caller can read. If you already have ranked passages, [pack them directly](#pack-the-matches). Otherwise, `retrieve` ranks passages by cosine similarity. Embed the question as a query in the same [vector space](/modeling/embeddings#model-compatibility) as the stored documents.
 
-## Example · Answer a question from an FAQ
+## Search an FAQ
 
-Someone searches for “past invoices.” The relevant paragraph uses the words “billing history.” Here `chunk` gives each FAQ entry its own vector so we can select just the matching entry.
+A question and a useful answer can share no keywords. Embedding each FAQ entry separately lets a search for “past invoices” find the paragraph about “billing history” without including unrelated entries.
 
 ```python inline {12}
 from dagster_ai import AI, Source, chunk, retrieve
@@ -46,7 +46,7 @@ print(hits[0].source_id, hits[0].text)
 faq Billing history is in Settings.
 ```
 
-`retrieve` checks the source version and content fingerprint. By default it returns up to five matches (`k=5`) with a `score` strictly above `min_score=0.0`. A zero query vector gives an empty list.
+Retrieval checks the source version and content fingerprint. By default it returns up to five matches with a positive similarity score. Set `k` to change the count and `min_score` to set an exclusive lower bound. A zero query vector gives an empty list.
 
 Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
 
@@ -54,7 +54,7 @@ You can [rank](/functions/rank) the selected passages with the original query be
 
 ## Pack the matches
 
-Each JSON entry keeps `text`, `source_id`, `version`, `start` and `end` so you can cite the passage. The `account` and `score` stay local. Here we give the search results a budget of 150 bytes.
+Each JSON entry keeps the text, source ID, version and character offsets needed to cite the passage. The account and score stay local. Here the search results have a budget of 150 bytes.
 
 ```python inline {8}
 import json

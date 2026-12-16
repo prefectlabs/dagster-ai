@@ -4,15 +4,15 @@ icon: "screwdriver-wrench"
 description: "Diagnose rejected requests, unexpected model calls and AI Component errors."
 ---
 
-Start with the exception raised by the [operation](/operations/failures). For a successful run with unexpected results, use [model usage](/dagster/metadata) to see which models ran, then inspect the [private trace](/operations/provenance#dagster-metadata) for cache hits and unresolved decisions.
+For a failed run, use the [exception](/operations/failures) to identify which check failed before retrying. For a successful run with unexpected results, [check the asset’s usage](/dagster/metadata) to see which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits and unresolved decisions.
 
 ## SensitiveDataError
 
-A [protected call](/functions/redact#protect-model-calls) matched a sensitive pattern. Check the source ID, account, version, input fields, instructions and answer choices. The response can also contain sensitive text. Reproduce the problem with synthetic values so private text stays out of logs.
+The [redaction guard](/functions/redact#protect-model-calls) found a sensitive pattern or private term. Check the source ID, account, version, input fields, instructions and answer choices. A response can also trigger the guard. Reproduce the problem with synthetic values to keep private text out of logs.
 
 ## The client rejects a model
 
-Check the [model ID](/providers/generation), provider extra and worker credentials. The [default models](/start/install#default-models) use `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Check that the model is configured on the client. If you use `allowed_models`, include every ID you need, including local models.
+Check the [model ID](/providers/generation), [provider package and worker credentials](/providers/specialists). Confirm that the client is configured to use the model. An allowlist must include every model that could run, including local models and fallbacks.
 
 For decisions, choose a language model that supports structured output or a native decision model. Check nested fields and fallbacks. Use `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction to see the selected models and inputs.
 
@@ -36,7 +36,14 @@ Check both `space` and `dimensions` on stored vectors and the query. A change in
 
 ## The Component is missing
 
-Run `uv run dg list components` in the project loading your definitions. Look for the `dagster_ai` class for your operation, such as `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster uses the environment where you installed Dagster AI. For a local checkout, try `uv sync --no-editable` and `uv run --no-editable dg list components`. Reload the code location.
+Run `uv run dg list components` in the project loading your definitions. Look for the class for your operation, such as `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster uses the environment where you installed Dagster AI. For a local checkout, reinstall from the repository root and check discovery again.
+
+```bash inline
+uv sync --no-editable
+uv run --no-editable dg list components
+```
+
+Reload the code location.
 
 Open source Dagster loads [Component YAML](/dagster/catalog#define-an-asset). Creating a Component in a form requires an editor-enabled Dagster+ location. Check access and editing permissions if you can load the YAML but can’t see the editor.
 

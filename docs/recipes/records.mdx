@@ -7,17 +7,17 @@ description: "Extend a schema with predictions and validate the combined record 
 
 When you already have validated records, let Python carry the IDs, timestamps and [citations](/modeling/sources) into the result. The model only needs to supply the missing fields.
 
-## Extend the input model
+## Schema extension
 
 1. Subclass the input model and declare the new fields. Define a `Literal` type for a fixed set of choices. Use a list of that type when several can apply.
 2. For each new field, select the input values it needs. [Map the operation](/modeling/collections) over those values in record order. Independent fields can use different inputs.
-3. Pair the records with the predictions using `zip(..., strict=True)`. Construct each output from `record.model_dump()` and the new values. Pydantic validates the combined record, and `strict=True` catches a missing answer.
+3. Pair records and predictions with a strict zip so different lengths raise an error. Build each result from the original record’s fields and the predicted values. Pydantic validates the combined record.
 
 If you store predictions separately or reorder the records, join them by ID and revision before validating the result.
 
-## Example · Add an owner and topics to a ticket
+## Independent fields
 
-Each ticket has one owner and zero or more topics. [`classify`](/functions/classify) chooses the owner and [`label`](/functions/label) returns all applicable topics. Both operations can use the subject alone.
+Use separate operations for fields with different meanings, even when they read the same input. For a ticket, [classify](/functions/classify) chooses one owner while [label](/functions/label) selects every relevant topic. Both can use the subject alone.
 
 ```python inline {23,24,26}
 from typing import Literal
@@ -58,7 +58,7 @@ for row in rows:
 2 billing []
 ```
 
-The first ticket has one owner and two topics. The second has an empty list of topics. Both keep their original IDs. The `Triage` constructor would reject an owner outside the set of teams.
+The resulting records keep their original IDs. The first has two topics and the second has none. The extended schema would reject an owner outside the allowed set of teams.
 
 ## Recompute one field
 

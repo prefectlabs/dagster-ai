@@ -6,15 +6,17 @@ description: "Use AI operations in your existing assets and track model usage in
 
 import { Resource } from "/snippets/assets.mdx"
 
-There are two ways to use AI operations in Dagster assets. You can [call them inside any Python asset](#use-ai-in-an-asset) or [create an asset directly from an operation](#the-asset-shortcut).
+A Dagster asset gives a result a name, a place in the dependency graph and a history of runs. Give a prediction its own asset when you want to **refresh it independently**. Keep several operations in one asset when you’ll always run them together.
 
-Give a prediction its own asset when you want to **refresh it independently**. In the graph below, you can change the topics and rebuild the triage table without assigning owners again.
+In this graph, the same messages feed two independent predictions. Changing the topics only requires updating the labels and rebuilding the table that combines them. The saved owners stay valid.
 
 ![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
 
 ## Use AI in an asset
 
-Write a regular `@dg.asset` function, give it an `ai: AI` parameter and register the resource in `dg.Definitions`. Here [`classify`](/functions/classify) picks a team to answer a support ticket. You can use the answer anywhere in the function.
+[Call an operation](/functions/overview) inside a regular Dagster asset whenever you need to prepare inputs, combine predictions or act on the result. Register the AI client as a resource and request it as a parameter of the asset function.
+
+Here the asset reads a ticket from an upstream asset and uses [classification](/functions/classify) to choose the team that owns it.
 
 ```python ticket.py {11,12,17}
 import dagster as dg
@@ -40,7 +42,7 @@ defs = dg.Definitions(
 
 ![Dagster Lineage shows ticket feeding ticket_owner, with both assets materialized.](/images/ticket-python-lineage.png)
 
-Dagster loads the text from `ticket` and supplies the configured `ai` resource. The model might pick `"billing"`.
+Dagster supplies the ticket text and the configured client when the asset runs. The return value becomes the asset’s output.
 
 <Accordion title="Run ticket.py">
 Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model.
@@ -48,9 +50,9 @@ Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv r
 
 ## The asset shortcut
 
-When your asset returns the result of an AI operation, you can define it directly with `AI.asset.classify`, `AI.asset.extract` or any other [operation](/functions/overview). Pass the upstream asset where you’d normally pass its value.
+When the result of one operation is the entire asset, you can define it with `AI.asset`. Pass an upstream asset where you’d normally pass the data. Dagster loads its value and calls the operation at materialization time.
 
-Here’s the same pipeline with the shortcut. `AI.asset.classify` takes the `ticket` asset and the teams to choose from. The `name` argument gives the result its asset key.
+The same ownership asset takes just the ticket, the list of teams and a name for the result.
 
 ```python shortcut.py {10,11,12}
 import dagster as dg
@@ -90,11 +92,13 @@ The shortcut uses the resource registered as `ai`. Inside a Python asset, the re
 
 Register the client once to share [model settings](/providers/generation), [provider access](/operations/privacy#provider-access) and [request limits](/operations/costs#client-limits) across assets and [Components](/dagster/catalog). Use `model=` to override the model for one operation.
 
-The shortcut accepts [operation arguments](/functions/overview) alongside Dagster options like `group_name` and `partitions_def`. For `prompt` and `generate`, pass an upstream asset as `context=` if you need one.
+The shortcut accepts [operation arguments](/functions/overview) alongside Dagster settings for groups and partitions. For [prompting](/functions/prompt) and [generation](/functions/generate), pass the upstream asset as `context`.
 
 ## Working with a collection
 
-The `tickets` asset in the graph holds a dictionary of messages keyed by ticket ID and revision. We want a team for **each ticket**, so we use [`.map()`](/modeling/collections). The same shortcut works for [`label`](/functions/label), which picks every topic that applies to each ticket.
+[Map over the input](/modeling/collections) to keep one result per row in a single asset. When you refresh branches of a pipeline independently, use a dictionary to keep each prediction attached to its original row.
+
+In the graph above, both branches read messages keyed by ticket ID and revision. Classification chooses one owner per ticket. [Labeling](/functions/label) picks every topic that applies.
 
 ```python inline {8,9}
 import dagster as dg
@@ -110,9 +114,9 @@ ticket_topics = AI.asset.label.map(tickets, topics, name="ticket_topics")
 
 Each call defines one asset. Dagster uses the asset key `tickets` to load the dictionary. Both operations read only the messages and return predictions under the same dictionary keys.
 
-Suppose the inbox refreshes in reverse order. You rebuild topics and reuse yesterday’s owners. A positional join with `zip(..., strict=True)` would still succeed because the lengths match, but each ticket would get the other ticket’s owner. **Join by key** so the order of each materialization can vary independently.
+**Join by key** when combining separately materialized outputs. Two runs can have the same number of rows in different orders. Matching by position would silently attach the wrong owner to each ticket.
 
-For immutable messages, a unique ticket ID is enough. If a message can change, use `(id, revision)` and update the revision whenever the message changes. The final asset checks both sets of keys before joining. If a prediction is missing or belongs to an older revision, rematerialize the affected asset before rebuilding the table.
+A unique ID is enough for immutable rows. For editable rows, include a revision in the key and change it whenever the row changes. Compare the keys on both sides of the join so you catch stale predictions before publishing the result.
 
 <Accordion title="Run the four assets shown in Lineage">
 Save these definitions as `ticket_pipeline.py` in your [local checkout](/start/install). The final asset combines the two predictions with the original data.
@@ -121,11 +125,9 @@ Save these definitions as `ticket_pipeline.py` in your [local checkout](/start/i
 import dagster as dg
 from dagster_ai import AI
 
-
 TicketKey = tuple[int, int]
 teams = ["billing", "security", "support"]
 topics = ["billing", "pricing", "security"]
-
 
 @dg.asset
 def tickets() -> dict[TicketKey, str]:
@@ -135,10 +137,8 @@ def tickets() -> dict[TicketKey, str]:
         (42, 1): "Does pricing include a security review?",
     }
 
-
 ticket_owners = AI.asset.classify.map(tickets, teams, name="ticket_owners")
 ticket_topics = AI.asset.label.map(tickets, topics, name="ticket_topics")
-
 
 @dg.asset
 def ticket_triage(
@@ -162,7 +162,6 @@ def ticket_triage(
         for key, message in tickets.items()
     ]
 
-
 defs = dg.Definitions(
     assets=[tickets, ticket_topics, ticket_owners, ticket_triage],
     resources={
@@ -180,7 +179,7 @@ Open the URL printed in the terminal and select **Lineage** → **Materialize al
 
 ## Migrating from `@AI.asset`
 
-Replace `@AI.asset` with `@dg.asset` and keep the function body and existing options. Add `"AI"` to `kinds` to retain the Lineage tag. If the function only returns one operation, you can replace it with a factory call using the old function name as `name=` to preserve its asset key.
+Replace `@AI.asset` with `@dg.asset` and keep the function body and existing options. Set `kinds={"AI"}` or add AI to the existing kinds to retain the Lineage tag. If the function only returns one operation, you can replace it with a factory call using the old function’s name to preserve its asset key.
 
 To mark existing assets across a project, call `dagster_ai.assets.with_ai_kinds(defs)` and use the returned definitions. It adds the **AI** kind to outputs of `@dg.asset` and `@dg.multi_asset` functions that require an `AI` resource. Dagster allows three kinds per asset. Both this helper and the asset factories preserve existing kinds and add **AI** when there’s room.
 

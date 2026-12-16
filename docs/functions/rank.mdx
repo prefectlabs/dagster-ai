@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Rank />
 
-Use `ai.rank` to reorder items by relevance to a query or by instructions such as “Most urgent first.” You get the original items back, best match first. Set `k` to keep the top few.
+Use `ai.rank` to put the best matches first. Give it either the words someone is searching for (`query`) or a rule for what should come first (`instructions`). You get the original items back in the new order. Here a search for “export invoices” returns the two most relevant titles.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -21,28 +21,59 @@ print(best)  # ['Export invoices', 'Billing help']
 ```
 
 <OperationCard
-  signature="ai.rank(inputs: list[T], *, query: str) → list[T]"
-  alternate="ai.rank(inputs: list[T], *, instructions: str) → list[T]"
+  signature="list[T] → list[T]"
   model="General-purpose LLM, scoring model or ranker"
-/>
+>
+  <ParamField body="inputs" type="Iterable[T]" required>
+    Items to compare. Strings, sources and passages work directly. For other objects, supply a key function.
+  </ParamField>
+
+  <ParamField body="query" type="str" default="None">
+    The search text, such as “export invoices”. Items that best answer the search come first. Supply either a query or instructions, never both.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="None">
+    An ordering rule, such as “Put requests affecting the most users first”. Use this when the order depends on a policy instead of a search.
+  </ParamField>
+
+  <ParamField body="k" type="int" default="None">
+    Maximum number of items to return. Use a positive integer. Omit it to keep the whole list. All candidates take part in the comparison.
+  </ParamField>
+
+  <ParamField body="key" type="Callable" default="None">
+    Select the text, source or passage the model should read from each item. The result still contains the original objects.
+  </ParamField>
+
+  <ParamField body="details" type="bool" default="False">
+    Return `list[Ranked[T]]` with the original item, its zero-based input index and the model’s score. The score is `None` for a general-purpose LLM.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Choose a model for this call. [How the models rank](#specialized-models) determines which scores are available.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-Each result is an item you supplied. Dagster AI uses the item's original position to recover it, even when two items have the same text. An empty input gives `[]` without a request. By default you get every item back, best first.
+A **search query** asks which items best answer someone’s request. A search for “export invoices” favors a page that explains how to download invoices, even if it uses different words. An **ordering rule** can express a priority unrelated to search, such as putting requests that affect the most users first. Supply exactly one of the two.
 
-If you need a value you can compare to a fixed cutoff, [score](/functions/score) each item against a rubric. If you need the five items to handle first, use `rank(..., k=5)`. The number of items you keep and the number the model reads are different. All candidates participate in the ranking.
+By default you get the whole list back. Set `k` to a positive integer to keep up to that many items. All candidates still participate, even when you ask for just the best match. If you need a value you can compare against a fixed threshold across lists, [score each item](/functions/score) on the same scale.
 
-Use [`ai.rank.map`](/modeling/collections) for several independent collections. For example, `ai.rank.map(queues, instructions="Most urgent first", k=5)` selects up to five items **per queue**. A dictionary keyed by team gives you a dictionary of ranked lists with those same keys.
+Dagster AI uses each item’s original position to recover it, even when two items have identical text. An empty collection returns an empty list without a model call.
+
+## Mapping
+
+One call ranks items **against each other**. [Mapping](/modeling/collections) ranks each group independently. For example, `ai.rank.map(queues, instructions="Most urgent first", k=5)` keeps up to five items per queue. A dictionary keyed by team gives you a ranked list under each team’s key.
 
 ## Configuration and compatible models
 
 Use a general-purpose LLM with structured output when the best order depends on how the candidates compare with one another. [Specialized models](#specialized-models) can score each item independently or rank passages against a search query.
 
-Use `model=` for one call or `operation_models={"rank": ranker}` for every ranking on a client. If you set both `llm` and `decision_model`, `rank` prefers `llm`. With an [ordered list of models](/operations/configuration#selecting-models), put your preferred ranker first.
+Pass `model` to choose a ranker for one call. To [set a default for ranking](/operations/configuration#selecting-models), use the client’s operation settings or put the ranker first in the ordered list of models. If you configure both a general LLM and a decision model by role, ranking prefers the LLM.
 
 ## Rank Python objects
 
-Pass a `key` function to select the text the model reads. The returned objects still carry the original fields, including any fields you kept private.
+Strings, [sources](/modeling/sources) and passages work directly. For records, supply a `key` function that returns the text to compare. Only that text goes to the model. You get the complete records back, including fields such as database IDs.
 
 ```python inline {10}
 from dagster_ai import AI
@@ -63,13 +94,13 @@ print(queue[0]["id"])
 87
 ```
 
-Strings, [sources](/modeling/sources) and passages work directly. Supply only items the caller can read. With a [Dagster asset](/dagster/assets#the-asset-shortcut), the same operation is available as `AI.asset.rank(tickets, key=..., instructions=..., name="queue")`.
+Apply access controls before ranking. A key function limits what the model sees, but the caller receives the full items.
 
 ## Specialized models
 
 Use a scoring model when the list changes frequently and you want to reuse scores. For a search shortlist, a dedicated ranker can compare all the passages with the query in one request.
 
-With `details=True`, each `Ranked` result contains the original item, its input index and a model-specific `score`.
+With `details=True`, each result includes the item, its original zero-based position and a score when the model provides one.
 
 | Model | How it ranks | Score |
 | --- | --- | --- |
@@ -81,7 +112,7 @@ The scales differ. When switching models, compare the order they produce on the 
 
 ### Rank search results
 
-This example uses OpenAI embeddings to find candidates and Cohere to rank them against the original question.
+A vector search can narrow a large collection to a short list. Ranking then compares those passages with the original question. Here OpenAI supplies the vectors and Cohere orders the matches.
 
 ```python inline {12}
 import json
@@ -104,7 +135,7 @@ print(json.loads(pack(best, max_bytes=500))[0]["text"])
 Open Billing for past invoices.
 ```
 
-The [search recipe](/functions/retrieval) explains how to find and package passages. Their source coordinates and original similarity scores stay intact.
+Ranking preserves the original passages, including their similarity scores. [Packing the passages](/functions/retrieval) keeps their text and source coordinates and leaves the scores out of the prompt.
 
 <Note>
 Migrating from `rerank`? Change `ai.rerank` to `ai.rank`, including in asset factories, operation overrides and custom adapter capabilities. Keep Cohere model IDs such as `cohere:rerank-v5.0-fast` unchanged. Pin the model if another compatible model comes first in your list.

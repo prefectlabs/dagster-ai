@@ -7,9 +7,9 @@ description: "Publish the answers you trust and pick up human decisions on a lat
 
 Put human review **between runs**. One asset saves the predictions and a second publishes the resolved records. A reviewer can take hours to answer without tying up a worker or delaying the rest of the batch.
 
-## Decide what goes to review
+## Review criteria
 
-Choose a [confidence cutoff](/dagster/testing#prediction-quality) on tickets your team has already reviewed. Recheck it for each model. With `nullable=True`, `classify` returns `None` when the model abstains or misses the cutoff. Treat that differently from a valid choice like “other” or a [failed request](/operations/failures).
+Choose a [confidence cutoff](/dagster/testing#prediction-quality) using records your team has already reviewed. Recheck it for each model. [Allow missing classifications](/functions/classify#uncertain-choices) so you can identify abstentions and answers below the cutoff. A valid category such as “other” and a [failed request](/operations/failures) each need different handling.
 
 Store each prediction with the record ID and the revision the model saw. The publishing asset can then decide what to do without calling a model.
 
@@ -19,9 +19,9 @@ Store each prediction with the record ID and the revision the model saw. The pub
 | The model made a confident choice | The prediction |
 | `classify` returned `None` and nobody has reviewed it | Withhold this record and add it to the review queue |
 
-## Example · Route support tickets
+## Review queue
 
-In this run, the second prediction falls below the cutoff. Your results can vary by model. Use the ID and revision of a ticket in your review queue.
+Keep the record ID and revision with each prediction you send for review. In this ticket queue, the second prediction falls below the cutoff. The same cutoff may admit different predictions with another model.
 
 ```python inline {10,11}
 from dagster_ai import AI
@@ -63,9 +63,9 @@ The `ticket_triage` asset saves both predictions. The command prints only the ti
 ]
 ```
 
-### Publish the clear cases
+### Partial publication
 
-Try routing the tickets while the question is still open. Only ticket 41 goes to billing. Dagster records one assignment and one withheld ticket on `assigned_tickets`.
+Publish records with an accepted prediction or a current human decision while the rest stay in the queue. On the first run, only ticket 41 has an accepted prediction. Dagster records one assignment and one withheld ticket.
 
 ```bash inline
 uv run --no-editable example/human_review.py route
@@ -73,7 +73,7 @@ uv run --no-editable example/human_review.py route
 
 ![The first Dagster event shows one assigned ticket and one withheld for review.](/images/review-before.png)
 
-### Record a review
+### Recording decisions
 
 To assign ticket 42 to support, record your choice against the revision you reviewed. The command accepts either `support` or `billing` and saves the reviewer’s name and the time in UTC alongside the choice.
 
@@ -82,7 +82,7 @@ uv run --no-editable example/human_review.py review 42 \
   --revision 1 --team support --reviewer Morgan
 ```
 
-### Pick up the decision
+### Publishing reviewed records
 
 Run only the downstream asset again. It reads the saved assignments from `$DAGSTER_HOME/review.sqlite`. You’ll see both tickets, with Morgan listed as the reviewer for ticket 42. Ticket 41 keeps its original prediction.
 
@@ -105,6 +105,6 @@ To start over, stop the server and run `source example/review.sh` again. Each se
 
 Include every input that can change the answer in the revision, including the policy you apply. At review time, check the record ID, revision and pending status in one database statement. This prevents a second reviewer or an edit during review from silently overwriting a newer decision. Use the signed-in reviewer’s identity in a shared queue.
 
-Apply the same revision check when publishing. A changed record should leave the published results until it has a current answer. Keep predictions and reviews separately so you can later measure overrides and adjust the cutoff.
+Apply the same revision check when publishing. Exclude a changed record until it has a current answer. Store predictions and reviews separately so you can measure overrides and adjust the cutoff later.
 
 In the example, editing the subject increments the ticket revision. An outdated review fails, and running `triage` again classifies only revisions the system hasn’t seen. The local command trusts the reviewer name you supply.

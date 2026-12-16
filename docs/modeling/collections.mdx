@@ -7,11 +7,11 @@ icon: "layer-group"
 
 import { Mapping } from "/snippets/data.mdx"
 
-A support team can assign **one owner to a conversation** or **one owner to each message**. Both tasks start with the same list of messages.
+Every operation has a `.map()` method. Use it when each item should have **its own result**. Pass the collection directly when the items belong together and you want **one result for the group**.
 
 <Mapping />
 
-With `ai.classify(messages, teams)`, the model sees both messages together. With `ai.classify.map(messages, teams)`, it sees each message separately. Both calls use the same set of teams.
+The difference is what the model can see. To assign one owner to a conversation, classify all the messages together. To assign a separate owner to each message, map the same classifier over the messages. The choices stay the same.
 
 ```python inline {10,11}
 from dagster_ai import AI
@@ -35,13 +35,13 @@ billing
 ['billing', 'security']
 ```
 
-The second message says “it.” The whole thread tells the model what “it” means. Use a single call when the answer depends on that context. Use `.map()` when each row should stand on its own.
+In the second message, “it” refers to the billing notice. Only the whole conversation supplies that context. An independent decision can draw on the wording of that message alone.
 
 ## One result per input
 
-**Every AI operation has a `.map()` method**, both on the `AI` client and on the standalone function. For lists and generators, `.map()` reads the input once and returns a list **in input order**, even when requests finish out of order. An empty input gives `[]`, and a single item gives a one-element list.
+Mapping works on the AI client and on standalone functions. It reads a list or generator once and returns a list in **input order**, even if requests finish out of order. Empty inputs give empty results. A single item gives a one-element list.
 
-You can pass the results straight into the next operation. Here `redact.map` removes contact details before `label.map` assigns topics. The second message has no matching topics, so the second result is an empty list.
+That one-to-one relationship lets you pass a mapped result straight into another operation. Here redaction removes contact details before labeling assigns topics. A message with no matching topics still has a result, an empty list.
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -69,7 +69,7 @@ If you used implicit batching in an earlier version, add `.map` to keep getting 
 
 ## Keep results by key
 
-When results will be saved or joined later, pass a dictionary to `.map()`. It processes each value independently and returns a dictionary with the same keys in insertion order. An empty dictionary gives `{}`. The keys stay in Python and never enter model requests or cache keys.
+When you need to join results later, map over a dictionary. Each value becomes a separate input. You get a dictionary with the same keys in insertion order, even when the input is empty. Keys stay in Python and never enter model requests or cache keys.
 
 ```python inline
 from dagster_ai import AI
@@ -86,17 +86,17 @@ print(owners)
 {41: 'billing', 42: 'security'}
 ```
 
-Only the outer dictionary supplies keys. For example, `ai.classify({"subject": "Billing question"}, teams)` sends one structured record. With `ai.classify.map({41: {"subject": "Billing question"}}, teams)`, the model sees that same record and you get `{41: "billing"}`.
+Only the outer dictionary supplies keys. A dictionary passed directly to classification is a single record with named fields. To keep a local row ID separate from the fields the model reads, use the ID as the outer key and the record as its value.
 
 Use a unique key for each input. If records can change between runs, include the revision in the key and compare the result keys with the current input keys before joining, as in the [ticket pipeline](/dagster/assets#working-with-a-collection).
 
 ## Mapping in Dagster
 
-The [asset shortcut](/dagster/assets#the-asset-shortcut) makes the same distinction. When `messages` is an upstream asset, `AI.asset.classify(messages, teams, name="owner")` assigns the whole conversation to one team. `AI.asset.classify.map(messages, teams, name="owners")` produces a list of teams for a list of messages or a dictionary of teams for a dictionary of messages. Either way, Dagster materializes a single downstream asset.
+Mapping over an upstream asset produces **one downstream asset** containing the mapped results. Its value is a list for a list of inputs or a dictionary for a dictionary of inputs. The [asset shortcut](/dagster/assets#working-with-a-collection) works the same way as a call inside a Python asset.
 
 ## One collection, one task
 
-An input can itself be a collection. To forecast demand at one warehouse, pass its full history of daily orders to `ai.forecast(history, horizon=7)`. For five warehouses, use `ai.forecast.map(histories, horizon=7)` with a list of five histories.
+Some operations take a collection even for a single task. A forecast needs an entire history of observations. To forecast for five warehouses independently, map over five histories.
 
 | Operation | One task | Independent tasks |
 | --- | --- | --- |
@@ -105,9 +105,9 @@ An input can itself be a collection. To forecast demand at one warehouse, pass i
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow an object across frames | Track it separately in each video |
 
-For [`prompt`](/functions/prompt) and [`generate`](/functions/generate), supply the inputs as `context=`. For example, `ai.prompt.map("Write a title", context=reports)` keeps the instruction fixed and returns one title per report. Pass a dictionary as `context=` to keep report IDs.
+For [prompting](/functions/prompt) and [generation](/functions/generate), map over `context` to keep the instruction fixed. For example, `ai.prompt.map("Write a title", context=reports)` returns one title per report. A dictionary of reports preserves their IDs.
 
-[`parse`](/functions/parse) takes one PDF and [`embed`](/modeling/embeddings) takes one text or chunk. Use `.map()` for several of these.
+For operations that require an individual input, such as [parsing a PDF](/functions/parse) or embedding a passage, use mapping to process several at once.
 
 ## Grouped extraction
 
@@ -142,7 +142,7 @@ print([sum(group, 0.0) for group in by_receipt])
 
 You can now match each total to its receipt by position. The [source manifest](/modeling/sources#source-manifests) also keeps the quotes behind each amount.
 
-[Locating text](/functions/locate#multiple-documents) works the same way. `ai.locate(sources, phrase)` returns all citations together. `ai.locate.map(sources, phrase)` gives you one list per source, so you can tell which documents contain the phrase.
+[Locating text](/functions/locate#mapping) works the same way. Mapping keeps the citations for each source together, including empty lists for documents that contain no matches.
 
 If you pass a list of plain strings to `extract`, Dagster AI joins them with a newline and reads them as one document. `extract.map` reads each string as a separate document. Repeated strings keep their positions even when two inputs share a cached response.
 

@@ -4,9 +4,9 @@ icon: "microchip"
 description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-Start with the operation. It defines what your code gets back. The model determines how to produce that result. The [default models](/operations/configuration#default-models) handle both text and decisions.
+Choose an operation by its result, then choose a model that can produce it. The [default models](/operations/configuration#default-models) cover text and decisions. Use a dedicated model when you need a different kind of output, a particular confidence measure or a more efficient way to process a batch.
 
-For example, [`rank`](/functions/rank#specialized-models) returns your original items in the requested order. A language model can compare the whole list. A scoring model can rate items separately, letting Dagster AI reuse scores when the list changes. You get the same Python type either way, though the order, available scores and number of requests can differ.
+Switching compatible models keeps the result usable by the same Python code. For instance, [ranking](/functions/rank#specialized-models) returns the original items in a new order. An LLM can compare the entire list at once. A scoring model rates each item independently, so you can reuse its scores when the list changes.
 
 ## Find a compatible model
 
@@ -30,7 +30,9 @@ The [provider setup guide](/providers/specialists) lists the credentials and pac
 
 ## Selection order
 
-For a single operation, pass `model=`. For several, give the client an ordered list. Here the first model supports embeddings and the second handles classification. Set `CLASSIFIER_MODEL` to a [compatible model ID](#decision-models) and configure credentials for both models.
+Give the client a list in priority order. For each step it picks the **first model that supports the required work**. When two models can do the same thing, put the preferred one first.
+
+Here an embedding model handles vectors and a classifier handles choices. Set `CLASSIFIER_MODEL` to a [compatible model ID](#decision-models) and configure credentials for both models.
 
 ```python inline {10,11}
 from os import environ
@@ -49,11 +51,11 @@ assert team.model == classifier
 assert vector.model == vectors
 ```
 
-The first model can produce a vector. It cannot choose a team, so `classify` uses the second. If two models can do the same work, the earlier one wins. A missing dependency raises a setup error. A failed request follows the [retry policy](/operations/failures). Installing a new SDK alone never changes which model sees your data.
+Classification skips the embedding model because it can’t choose a team. Once the client selects a model, a missing dependency raises a setup error and a failed request follows the [retry policy](/operations/failures). Neither condition hands your data to the next model in the list.
 
 ## Set defaults
 
-Use `operation_models={"summarize": writer}` to choose a default for one operation. When several operations share a model, these three shortcuts apply to the work they have in common.
+Use `operation_models` to choose a model for one operation. To reuse a model across several operations, set a default for the kind of work they have in common.
 
 | Setting | Work it handles |
 | --- | --- |
@@ -78,7 +80,7 @@ For a native decision API, use a [Pydantic AI decision model](https://pydantic.d
 
 For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom).
 
-Model selection happens before the prediction. For example, a classifier can pick a valid category and omit confidence. If you require [minimum confidence](/functions/classify#uncertain-choices), that choice stays unresolved unless you [configure a fallback](/operations/failures#retries-and-fallback) with `retry_uncertain=True`.
+A model’s ability to classify is separate from whether you accept a particular prediction. If you require [minimum confidence](/functions/classify#uncertain-choices) and the model omits it, the choice stays unresolved unless you [enable a fallback for uncertain decisions](/operations/failures#retries-and-fallback).
 
 Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. If your writing model supports neither, configure a separate decision model.
 
@@ -115,7 +117,7 @@ See [testing and evaluation](/dagster/testing) for ways to check model routing w
 
 ## Per-call overrides
 
-Pass `model=` to select a different model for one operation. The override leaves the client’s defaults in place for subsequent calls. For a record with both open-ended fields and decisions, you can override each role separately with `llm` and `decision_model` on `extract`.
+Pass `model` to override the model for one call. Later calls keep the client’s defaults. For [extraction](/modeling/fields) that combines open-ended fields with decisions, you can select the writer and the decision model separately.
 
 The example below uses the configured classifier for one ticket. Set `LLM_MODEL` to a general-purpose LLM that supports decisions and `CLASSIFIER_MODEL` to your classifier’s ID.
 

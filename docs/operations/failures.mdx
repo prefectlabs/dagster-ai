@@ -4,7 +4,9 @@ icon: "rotate-right"
 description: "Handle missing results, uncertain answers and failed requests separately."
 ---
 
-An empty list from `extract` means the operation succeeded and found no matches. A failed extraction raises an exception and preserves the previous [manifest](/modeling/sources#source-manifests). Let the exception stop the asset so a provider outage can’t overwrite a valid dataset with an empty one.
+Keep three outcomes separate in your pipeline. An operation can succeed with no matches, a model can be unable to decide, or a request can fail. Publish empty results when they’re valid, route uncertain decisions to review and let a failed request stop publication.
+
+For example, a successful extraction with no matches returns an empty list. A failed extraction raises an exception and preserves the previous [manifest](/modeling/sources#source-manifests). Converting that exception to an empty list could overwrite a valid dataset during an outage.
 
 ## Outcomes
 
@@ -20,7 +22,7 @@ An empty list from `extract` means the operation succeeded and found no matches.
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
 | Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
 
-Catch `TransientError` when you want to retry. Its parent `ExecutionError` also includes `InvalidResponse` and `BudgetExceeded`. The broader `ContextError` covers all three plus `ConfigurationError`, `SensitiveDataError` and `Unresolved`. For help diagnosing a specific failure, see [troubleshooting](/reference/troubleshooting).
+Catch `TransientError` when you want to retry. Its parent `ExecutionError` also covers malformed responses and exhausted budgets. The broader `ContextError` covers all three, along with invalid configuration, sensitive data and unresolved decisions. For help diagnosing a specific failure, see [troubleshooting](/reference/troubleshooting).
 
 ## Batch limits
 
@@ -43,9 +45,9 @@ Requests sent: 0
 
 ## Retries and fallback
 
-An [ordered list of models](/providers/generation#selection-order) determines which model answers first. Set `retries=1` for one more attempt after a transient failure. If it also fails, `fallback` can ask a second approved decision model the same question with the same permitted inputs. Use the [`fallbacks` mapping](/operations/configuration) for individual fields.
+[Model selection](/providers/generation#selection-order) happens before the request. To retry a transient failure on the selected model, set the number of extra attempts with `retries`. For decisions, you can also specify a fallback model. After retries are exhausted, that model gets the same question and permitted inputs. [Configure fallbacks by field](/operations/configuration#model-settings) when different fields need different models.
 
-To get a second opinion when the model abstains or misses the cutoff, set `fallback` and `retry_uncertain=True`. The same cutoff applies to both models. See [both attempts in the trace](/operations/provenance#client-trace).
+To request a second opinion after an abstention or a missed cutoff, supply a fallback and enable `retry_uncertain`. Both models must meet the same cutoff. You can [inspect both attempts](/operations/provenance#client-trace).
 
 A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
 

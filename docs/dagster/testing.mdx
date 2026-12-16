@@ -4,7 +4,7 @@ icon: "flask"
 description: "Test AI operations offline and measure prediction quality against reviewed examples."
 ---
 
-Offline tests tell you whether your code handles the model’s response correctly. To measure how often a model gives the right answer, run it on inputs with independently reviewed answers. Both tests can use the same asset by changing the [AI resource](/dagster/assets#resources).
+Test two things separately. **Does the pipeline handle each possible response correctly?** Use controlled responses for fast, repeatable offline tests. **How often does the model give the right answer?** Compare its predictions with independently reviewed answers. You can run both checks against the same asset by changing the [AI resource](/dagster/assets#resources).
 
 ## Output shapes
 

@@ -21,20 +21,48 @@ print(clean)  # Write to me at [EMAIL].
 ```
 
 <OperationCard
-  signature="ai.redact(inputs: str) → str"
-  alternate="ai.redact(inputs: Source) → Source"
+  signature="str → str"
+  alternate="Source → Source"
   model="None required"
-/>
+>
+  <ParamField body="inputs" type="str | Source" required>
+    Text to mask. The result has the same type. A modified source gets a new version.
+  </ParamField>
+
+  <ParamField body="terms" type="Iterable[str]" default="()">
+    Additional private terms to mask for this call. Matching ignores case and can match inside longer words.
+  </ParamField>
+
+  <ParamField body="detector" type="str" default="None">
+    Name of a registered local detector that identifies spans to mask after the built-in rules run.
+  </ParamField>
+
+  <ParamField body="question" type="str" default="None">
+    Yes-or-no question about each line. A yes or an uncertain answer masks the entire line. Omit it to skip line decisions.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Local decision model for the line question. Supplying this option requires a question.
+  </ParamField>
+
+  <ParamField body="threshold" type="float" default="None">
+    Minimum probability for accepting a line decision. A line stays visible only on a confident no. Requires a question and inherits the client threshold, normally 0.9.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-Rules replace recognized spans with category markers and preserve the surrounding text. A string returns a string. A [`Source`](/modeling/sources) returns a new source. Use [`ai.redact.map`](/modeling/collections) to clean a collection in order.
+The built-in rules replace each recognized span with a marker that identifies the category, such as `[EMAIL]`. You can pass a string or a versioned source. The result has the same type as the input.
 
-The operation returns a cleaned copy. Your application still controls the original data and where it is stored.
+Redaction leaves the original data untouched. If you want only the masked copy to reach a database, log or model, run redaction before that step.
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.redact.map(messages)` masks each message independently. A dictionary keeps the same keys, so use opaque IDs as keys and keep sensitive text in the values.
 
 ## Configuration and compatible models
 
-The built-in rules run with `AI()` and need no model. Add [private terms](#private-terms) for exact matches. To [recognize sensitive details from context or remove whole lines](/recipes/private-notes#choose-what-to-remove), you can use [specialized models](#specialized-models). These models must run locally.
+The [built-in rules](#built-in-rules) run locally without credentials. Add `terms` for exact matches or [configure a guard](/operations/privacy) to check model requests. To recognize sensitive details from context or remove whole lines, configure a [specialized model](#specialized-models) that runs locally.
 
 ## Redaction at ingestion
 
@@ -88,9 +116,9 @@ Send the [PRIVATE] report to [PRIVATE].
 
 ## Protect model calls
 
-Use `ai.redact()` to mask sensitive text. If you want the client to **block model calls when it detects a sensitive value**, set `require_redaction=True`. The check uses built-in patterns and the terms you configure. Input that passes the check can go straight to the model. If the check finds a match, it raises `SensitiveDataError` and leaves the input untouched.
+To prevent a model call when the client detects sensitive data, set `require_redaction=True`. The client checks for built-in patterns and configured private terms. A match raises `SensitiveDataError` before the request leaves the worker. The check leaves the input untouched, so call redaction explicitly to produce a safe copy for the next step.
 
-Here the first call stops before the model sees the email address. The second call succeeds after `redact` replaces it with `[EMAIL]`.
+Here the guard blocks the first request. After redaction replaces the email address with a marker, the same check passes.
 
 ```python inline {5}
 from dagster_ai import AI, SensitiveDataError
@@ -117,7 +145,7 @@ Blocked 0
 
 The guard checks text, source identifiers, fields sent to the model, questions, options and the schema before dispatching a batch stage. It also checks responses before caching or reuse. A rejected response may still cost money.
 
-To apply a private list of terms across calls, load them locally in `AI.sensitive_terms()`. Both `ai.redact` and the guard use that list. A `terms=` argument applies to a single redaction.
+Load a shared list of private terms locally in `AI.sensitive_terms()`. Both redaction and the guard use that list. Terms passed directly to a redaction call apply only to that call.
 
 ```python inline {4}
 from dagster_ai import AI

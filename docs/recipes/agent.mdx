@@ -5,9 +5,9 @@ icon: "robot"
 description: "Return data to an agent only when its inputs are current and its producing run passed the required checks."
 ---
 
-An agent asking for the latest result needs to know two things. Did this version pass the required checks? Have any of its inputs changed since then? A successful run from yesterday can still give the wrong answer today.
+Before returning data to an agent, check both **approval** and **freshness**. Approval ties a result to a successful run that passed your quality checks. Freshness tells you whether the inputs have changed since that run. A result can pass one test and fail the other.
 
-## Define what the agent can read
+## Read access
 
 Save each materialization with a run ID and a fingerprint of the inputs, model revisions and policies that affect it. Keep a separate reference to the version that passed your [quality checks](/dagster/testing#prediction-quality). On every read, compare that version with the current inputs and confirm that its run succeeded.
 
@@ -21,11 +21,11 @@ Let the host application determine which records the caller may access. Enforce 
 
 After a refresh succeeds, read again. Inputs may have changed while the run was in progress.
 
-## Example · Read an approved reminder queue
+## Approved results
 
-The [customer demo](/start/demo) exposes these operations through `ReminderTools`. The host gives the assistant access to one account. A fresh response includes the source coordinates for each task. A stale or unapproved response omits `result`.
+Return the data and supporting [citations](/modeling/sources) only when both checks pass. Otherwise report the status so the agent can request a refresh. In the [customer demo](/start/demo), a reminder tool applies those rules to one account at a time.
 
-After the [first run](/start/demo#first-run), you can read the queue for Acme.
+After the [first run](/start/demo#first-run), read the approved queue for Acme.
 
 ```python inline {4}
 from customer_intelligence.agent import ReminderTools
@@ -81,7 +81,7 @@ def read_current(account, tools: ReminderTools):
 
 A new message requires updated messages, statuses and reminders. A policy change needs only the queue. Missing upstream data requires a rebuild.
 
-## Limit what the agent can do
+## Refresh permissions
 
 The adapter authorizes every operation and restricts refreshes to the reminder queue. It has no operation for sending reminders.
 

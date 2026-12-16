@@ -4,11 +4,11 @@ icon: "download"
 description: "Run the examples from a checkout or add Dagster AI to your own project."
 ---
 
-Use Python 3.11–3.13 and `uv`. The private repository includes the `dagster_ai` library and a separate example project, `customer_intelligence`.
+Dagster AI supports Python 3.11–3.13. You can [add the library to a project](#add-the-library-to-an-existing-project) on its own. To run the guides that use the customer intelligence project, install the full repository with uv.
 
 ## Run the examples
 
-From the repository root, install both packages into the same virtual environment. The lockfile pins Dagster to 1.13.33.
+From the repository root, install the library and example project into the same virtual environment. The lockfile pins their dependencies so the examples run against the expected Dagster version.
 
 ```bash inline
 uv sync --locked --all-packages --no-editable
@@ -20,7 +20,7 @@ uv sync --locked --all-packages --no-editable
 
 [Configuring your own models](/operations/configuration#default-models) replaces these defaults for that client. Pass `AI(models=[])` to disable them.
 
-[Run the quickstart](/start/extraction). Hosted requests may incur charges.
+The [quickstart](/start/extraction) uses these defaults. Hosted requests may incur charges.
 
 ## Add the library to an existing project
 
@@ -36,4 +36,6 @@ You can use Dagster AI with open source Dagster. The similarly named [Dagster+ A
 
 ## Update an earlier checkout
 
-Run the sync command again. [Rebuild stored vectors](/modeling/embeddings#model-compatibility) when switching embedding models, even if the input text is unchanged. Change Python imports to `dagster_ai` and use `dagster_ai.ExtractComponent` in [Component YAML](/dagster/component-settings#extract). Restart Dagster to reload the package. If a stored Python object still points to the old module, rematerialize the asset that produced it before running its dependents.
+Sync the environment again and restart Dagster to load the new package. If you’re upgrading from an earlier module name, update Python imports to `dagster_ai` and [Component YAML](/dagster/component-settings#extract) to `dagster_ai.ExtractComponent`. Rematerialize assets that stored Python objects under the old name before running their dependents.
+
+If you also changed embedding models, [rebuild your stored vectors](/modeling/embeddings#model-compatibility) even when the input text is unchanged.

@@ -6,7 +6,9 @@ description: "Measure model usage and limit requests, tokens and estimated cost 
 
 One model request can answer several questions, and a cached answer can save you a request entirely. The client tracks requests, individual decisions and cache hits separately so you can see how much work a rerun actually required.
 
-`max_requests` limits calls to model adapters across the life of one client. A [label](/functions/label) request can evaluate multiple labels at once. Repeating the same operation on the same client can reuse that response even after the request allowance runs out.
+Set `max_requests` to cap the number of model calls over the life of a client. The client can still serve cache hits after it reaches that limit.
+
+For example, [labeling](/functions/label) can evaluate several labels in a single request. Repeating that call on the same input lets you see how the client counts decisions, requests and cache hits.
 
 ```python inline {8,10}
 from dagster_ai import AI
@@ -35,9 +37,11 @@ The first pair of numbers shows one call and zero hits. The next shows one call 
 - `stats.judgments` counts attempted evaluations by field.
 - `stats.elapsed_ms` adds the time spent on attempts and cache lookups. Concurrent attempts can overlap, so the sum can exceed the run’s wall time. The [asset event](/dagster/metadata) measures elapsed time for each public operation instead.
 
-Read `ai.stats.unresolved` and `ai.stats.errors` alongside `input_tokens`, `output_tokens`, `tokens` and `estimated_cost` on the same client. For totals by asset output across clients, use [Dagster metadata](/dagster/metadata).
+The same client statistics include unresolved decisions, errors, token totals and estimated cost. To measure usage for one asset output across multiple clients, use [Dagster metadata](/dagster/metadata).
 
 ## Client limits
+
+Choose a limit that matches what you need to control. Row and byte limits bound the size of the work you submit. Request and token budgets constrain how much of that work the client can send to models.
 
 | Setting | Default | Scope |
 | --- | ---: | --- |

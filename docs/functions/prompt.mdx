@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <PromptFigure />
 
-Use `ai.prompt` to ask a question or give the model an instruction. You get one answer as a string by default. Set `result_type` to get a different Python type.
+Use `ai.prompt` for an open-ended question or instruction. You get one answer, usually a string. You can request a different Python type when your next step needs a structured value.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -21,28 +21,50 @@ print(subject)  # Exports are delayed
 ```
 
 <OperationCard
-  signature="ai.prompt(prompt: str, result_type: type[T] = str, *, context=None) → T"
+  signature="str → str"
+  alternate="str, type[T] → T"
   model="General-purpose LLM"
-/>
+>
+  <ParamField body="prompt" type="str" required>
+    A question or instruction. Keep it fixed when you want to apply the same task to different data.
+  </ParamField>
+
+  <ParamField body="result_type" type="type[T]" default="str">
+    Python type for the answer. By default you get text. A record type returns a validated record, and a fixed set of choices routes the task to a decision model.
+  </ParamField>
+
+  <ParamField body="context" type="object" default="None">
+    Material for the model to read. Supply text, a source or JSON-serializable data. Mapping varies this argument while keeping the prompt fixed.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Choose the model for this call. For a result consisting only of a decision, this can select the decision model.
+  </ParamField>
+
+  <ParamField body="decision_model" type="str" default="None">
+    Choose the model for decisions in a structured answer. For a decision alone, specify only one model.
+  </ParamField>
+</OperationCard>
 
 ## How it works
 
-In the example, `context` supplies the email. You can reuse the same instruction with a different email by changing only `context`.
+Keep the task you want to repeat in the prompt and pass the data it should operate on as `context`. This lets you reuse the same instruction across different inputs. For the subject line above, the email is the part that changes.
 
-You can pass text, a [source](/modeling/sources) or any JSON-serializable value as context. If you pass a list of emails, the model reads them together and gives you one answer for the whole list.
+Context can be text, a [source](/modeling/sources) or a JSON-serializable value. A list supplied as context gives the model all the items together. To request a fixed number of new alternatives for that input, use [generate](/functions/generate).
 
-- For **one subject line per email**, use [`ai.prompt.map`](/modeling/collections).
-- For **three subject lines for one email**, use [`ai.generate(n=3, …)`](/functions/generate).
+## Mapping
+
+To get one answer per input, [map over the context](/modeling/collections). For example, `ai.prompt.map(instruction, context=emails)` writes one subject line per email. The instruction stays the same.
 
 ## Configuration and compatible models
 
 A general-purpose LLM writes text. A [decision model](/providers/generation#decision-models) handles Booleans and fixed choices. The [default LLMs](/operations/configuration#default-models) can do both. See [result types](#result-types) for how Dagster AI chooses a model.
 
-[Configure access](/providers/specialists) for the models you use. To override the defaults for one call, pass `model=` for generation and `decision_model=` for choices.
+[Configure provider access](/providers/specialists) for the models you use. To override them for one call, `model` selects the writer and `decision_model` selects the model for choices.
 
 ## Typed results
 
-Pass a Pydantic model or dataclass as `result_type` to get one validated record. For a variable number of records, use a list of that type. For results with supporting quotes, use [extract](/modeling/fields).
+Set `result_type` to a Pydantic model or dataclass for one validated record. Request a list of that type when the model should determine the number of records. To keep supporting quotes, use [extract](/modeling/fields).
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 

@@ -4,7 +4,9 @@ icon: "chart-column"
 description: "See which models ran, how long they took and how many tokens they used."
 ---
 
-Open an asset’s **Events** tab in Dagster and select a materialization to see the work that produced that output. An **operation** is a Python call such as `ai.label`. It can make several **model calls**, answer multiple **decisions** in one call, or reuse a cached response without contacting the model. Dagster AI records each count separately.
+Dagster AI records model usage on each asset materialization. Use it to find out which model ran, whether a cached result saved a request and how much work a change in your pipeline caused. Open the asset’s **Events** tab in Dagster and select a materialization.
+
+An **operation** is one Python call. A **model call** is one request to a model. An operation may use several requests, answer multiple **decisions** in one request or reuse a cached response without making a request.
 
 For example, requesting the same summary twice on one client can produce one model call and one [cache hit](/operations/cache). In this simulated event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
@@ -14,7 +16,7 @@ Run `example/usage.py` to inspect actual reported usage.
 
 ## Event metadata
 
-You can check the same numbers in a test. Here a single call checks two possible labels, so the event records one request and two decisions.
+You can read the same counters in Python to check that an asset makes the expected number of requests. Here one label operation evaluates two possible labels, so the event records one request and two decisions.
 
 ```python inline {16,18,19}
 import dagster as dg
@@ -83,4 +85,4 @@ Decisions 1
 
 ## Multiple outputs
 
-Import `metadata_for` from `dagster_ai`. In a function that materializes several assets, wrap each group of calls in `with metadata_for("asset_name"):` before yielding its output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.
+When a function materializes several assets, attribute each group of model calls to the asset it produces. Wrap the calls in `with metadata_for("asset_name"):` before yielding that output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.

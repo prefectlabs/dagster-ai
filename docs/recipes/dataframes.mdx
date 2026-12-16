@@ -7,7 +7,7 @@ description: "Add predictions as columns while preserving the original rows and 
 
 Adding an AI prediction to a DataFrame takes two steps. [Map an operation](/modeling/collections) over the values you want it to read, then give the resulting list to `df.assign()`. You get a new DataFrame with one prediction per row.
 
-## Choose the input and output columns
+## Column selection
 
 Start with the column you want to add. Its shape tells you which [operation](/functions/overview) to use.
 
@@ -21,11 +21,11 @@ For one input column, pass the Series directly. For several, select the columns 
 
 **Keep the rows in the same order between prediction and assignment.** The list from `.map()` follows input order. Pandas assigns a list by position, even when the index is unsorted. If you filter out missing inputs first, assign to that subset and join the results back by a unique row ID.
 
-## Example · Check submitted expense categories
+## Comparing categories
 
 Install pandas with `uv add pandas` in your [Dagster AI project](/start/install).
 
-Here we want to find disagreements between the submitted category and a prediction based solely on the item description. Keep both columns so you can compare them in pandas.
+To detect discrepancies, predict a category from the description alone. Keep the submitted category out of the model input, then compare the two columns in pandas. Here each expense has a description and a category supplied by the employee.
 
 ```python inline {14,15}
 import pandas as pd
@@ -53,13 +53,13 @@ print(reviewed.index[reviewed["category"] != reviewed["submitted"]].tolist())
 [7]
 ```
 
-Only row 7 needs [review](/recipes/human-review). The employee submitted `dining` for “Office supplies” and the classifier chose `office`. The original DataFrame still has just its two input columns.
+Only row 7 needs [review](/recipes/human-review). The employee submitted “dining” for office supplies and the classifier chose “office”. The original DataFrame still has its two input columns.
 
 ## Dependent columns
 
 If one prediction depends on another, pass a function to `assign` for the second column. Pandas calls it once with the entire intermediate DataFrame, including any columns you just added.
 
-For example, we can check whether a memo explains a business purpose **for the predicted category**. Each decision needs just two values from the row.
+To check whether a memo gives a business purpose for the predicted category, pass only those two values to the second decision. That lets you omit the submitted category and the original description.
 
 ```python inline {18,19,20}
 import pandas as pd

@@ -45,15 +45,24 @@ html.dark { --aurora-opacity: .21; }
   background: linear-gradient(102deg, rgb(106 100 249 / 12%), rgb(101 174 244 / 7%));
 }
 
-/* Style inline identifiers separately from the Mintlify syntax themes. */
-:is(p, table, .prose, li, h1, h2, h3, h4, h5, h6) code:not(pre code) {
-  color: #f72585 !important;
-  background-color: rgba(247, 37, 133, 0.09);
+/* Almond renders highlighted lines inside a shadow root. Scope its tint to code. */
+article [data-cb-host] {
+  --brand-a2: rgb(96 89 230 / 14%);
+  --brand-a8: #6455da;
+}
+html.dark article [data-cb-host] {
+  --brand-a2: rgb(143 139 255 / 23%);
+  --brand-a8: #b4afff;
 }
 
-html.dark :is(p, table, .prose, li) code:not(pre code) {
-  color: #ff7bb6 !important;
-  background-color: rgb(247 37 133 / 13%);
+/* Keep inline names distinct without competing with the prose. */
+article code:not(pre code) {
+  color: #6146ae !important;
+  background-color: rgb(107 79 193 / 8%);
+}
+html.dark article code:not(pre code) {
+  color: #c6b5ff !important;
+  background-color: rgb(180 155 255 / 12%);
 }
 
 /* Operation illustrations */
@@ -399,8 +408,38 @@ html.dark .operation-card {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-@container (min-width: 22rem) {
-  .operation-card samp span > span { white-space: nowrap; }
+.operation-card > details {
+  border-top: 1px solid color-mix(in srgb, var(--card-accent) 18%, transparent);
+  padding-top: .65rem;
+  margin-top: .7rem;
+  font-size: .875rem;
+}
+.operation-card > details > summary {
+  cursor: pointer;
+  color: var(--card-accent);
+  font-weight: 600;
+  width: fit-content;
+  padding-inline-start: .3rem;
+}
+.operation-card > details > summary::marker { font-size: .8em; }
+.operation-card > details > summary + div { margin-top: 0; }
+article [data-component-item="field-header"] [data-component-item="badge"],
+article [data-component-item="field-header"] [data-component-item="badge-label"] {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+article [data-component-item="api-field"] {
+  scroll-margin-top: 5rem;
+  padding-block: .95rem;
+  gap: .5rem;
+}
+article [data-component-item="field-name"] { background: transparent; }
+/* Almond v2 puts the HTTP location between the type and the default.
+   Python arguments have no HTTP location. Keep all typed badges. */
+article [id^="param-"] [data-component-item="field-header"]
+  > [data-component-item="badge"]:nth-of-type(2):not(:has(.font-mono)) {
+  display: none;
 }
 @container (max-width: 40.5rem) {
   .operation-card dl { grid-template-columns: minmax(0, 1fr); gap: .2rem; }

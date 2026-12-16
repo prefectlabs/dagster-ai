@@ -301,7 +301,6 @@ def test_operation_families_match_sidebar_and_readme():
 )
 def test_operation_guide_layout(name, page):
     guide = (DOCS / f"{page}.mdx").read_text()
-    assert f"{name}.map" in guide and "](/modeling/collections" in guide
     frontmatter = guide.split("---")[1]
     assert "icon:" in frontmatter
     assert f'title: "{name.capitalize()}"' in frontmatter
@@ -320,30 +319,29 @@ def test_operation_guide_layout(name, page):
 
     assert 'import { OperationCard } from "/snippets/operation.mdx"' in intro
     card = intro[example.end() :].strip()
-    assert card.startswith("<OperationCard") and card.endswith("/>")
+    assert card.startswith("<OperationCard") and card.endswith("</OperationCard>")
     assert re.search(r'model="[^"]+"', card)
-    signatures = re.findall(rf'(?:signature|alternate)="ai\.{name}\((.*?)\) → ([^"]+)"', card)
+    signatures = re.findall(r'(?:signature|alternate)="([^"]+) → ([^"]+)"', card)
     assert len(signatures) == 1 + card.count("alternate=")
-    public = inspect.signature(getattr(AI, name))
-    for parameters, result in signatures:
-        definition = ast.parse(f"def {name}({parameters}) -> {result}: ...").body[0]
-        args = definition.args
-        assert all(a.annotation for a in args.args)
-        for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True):
-            assert arg.annotation or default is not None
-            if default is not None:
-                assert ast.literal_eval(default) == public.parameters[arg.arg].default
-        bound = public.bind(*[None for _ in args.args], **{a.arg: None for a in args.kwonlyargs})
-        assert list(bound.arguments) == [a.arg for a in args.args + args.kwonlyargs]
+    for inputs, result in signatures:
+        # The card shows composable types. Argument names and defaults belong in Parameters.
+        assert not re.search(r"[()=:]", inputs + result)
+        ast.parse(inputs, mode="eval")
+        ast.parse(result, mode="eval")
     lines = example["code"].splitlines()
     call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
     assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
     assert str(call + 1) in re.findall(r"\d+", example["meta"])
     sections = re.findall(r"^## (.*)$", guide, re.M)
-    assert sections[:2] == [
+    assert sections[:3] == [
         "How it works",
+        "Mapping",
         "Configuration and compatible models",
     ]
+    mechanics, mapping = guide.split("## How it works")[1].split("## Mapping")
+    assert ".map" not in mechanics
+    mapping = mapping.split("\n## ")[0]
+    assert f"ai.{name}.map" in mapping and "](/modeling/collections" in mapping
     config = guide.split("## Configuration and compatible models\n")[1].split("\n## ")[0]
     assert "](/" in config and "`" in config
     if "Specialized models" in sections:
@@ -351,10 +349,50 @@ def test_operation_guide_layout(name, page):
         assert sections[-1] == "Specialized models"
 
 
+@pytest.mark.parametrize(
+    ("name", "page"), OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
+)
+def test_operation_parameters(name, page):
+    from dagster_ai.plan import compile_plan
+
+    guide = (DOCS / f"{page}.mdx").read_text()
+    card = guide.split("<OperationCard")[1].split("</OperationCard>")[0]
+    parameters = dict(inspect.signature(getattr(AI, name)).parameters)
+    if name in {"cast", "extract"}:
+        # These operations forward the public record settings to the planner.
+        parameters.pop("kwargs")
+        plan = inspect.signature(compile_plan).parameters
+        for key in ("field_models", "field_inputs", "questions", "decision_model"):
+            parameters[key] = plan[key]
+        parameters["llm"] = plan["generator"]
+    assert_parameter_fields(card, parameters)
+
+
+def assert_parameter_fields(section, parameters):
+    fields = re.findall(
+        r'<ParamField body="(\w+)" type="[^"]+" (required|default="[^"]+")>(.*?)</ParamField>',
+        section,
+        re.S,
+    )
+    assert len(fields) == section.count("<ParamField")
+    assert all(description.strip() for _, _, description in fields)
+    documented = {key: setting for key, setting, _ in fields}
+    assert len(documented) == len(fields)
+    assert documented.keys() == parameters.keys()
+    for key, parameter in parameters.items():
+        default = parameter.default
+        if default is inspect.Parameter.empty:
+            assert documented[key] == "required"
+        else:
+            value = "str" if default is str else repr(default)
+            assert documented[key] == f'default="{value}"'
+
+
 def test_operation_card():
     card = (DOCS / "snippets/operation.mdx").read_text()
     assert re.findall(r"<dt>(.*?)</dt>", card) == ["Signature", "Model"]
     assert 'href="#configuration-and-compatible-models"' in card
+    assert "<summary>Parameters</summary>" in card and "{children}" in card
 
 
 def test_illustrations_repeat_without_user_input():
@@ -508,6 +546,7 @@ def document_requests(monkeypatch, tmp_path):
 def test_configuration_matches_runtime_defaults():
     config = (DOCS / "operations/configuration.mdx").read_text()
     install = (DOCS / "start/install.mdx").read_text()
+    assert_parameter_fields(config, inspect.signature(AI).parameters)
     for identifier in (OPENAI, ANTHROPIC, EMBEDDING):
         assert f"`{identifier}`" in config
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
