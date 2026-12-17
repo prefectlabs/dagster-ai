@@ -80,7 +80,7 @@ Changing the list of topics changes what the model checks for. Adding “history
 
 ## Inspect model usage
 
-The model checks three topics for each of two tickets. That’s **six decisions in two calls**. Token usage depends on the provider. Dagster AI attaches these counts to the asset automatically.
+The model checks three topics for each of two tickets. That’s **six decisions in two calls**. Dagster AI attaches call and decision counts to the asset automatically, along with token usage when the provider reports it.
 
 | Event field | Value on the first run |
 | --- | --- |

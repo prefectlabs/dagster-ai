@@ -1,14 +1,11 @@
 ---
 title: "Costs and limits"
 icon: "coins"
-description: "Measure model usage and limit requests, tokens and estimated cost per client."
 ---
 
-One model request can answer several questions, and a cached answer can save you a request entirely. The client tracks requests, individual decisions and cache hits separately so you can see how much work a rerun actually required.
+The number of rows in a pipeline is often a poor guide to how many model calls it will make. Several questions can share a request, a cached answer can save one entirely, and a single record can take several requests to assemble.
 
-Set `max_requests` to cap the number of model calls over the life of a client. The client can still serve cache hits after it reaches that limit.
-
-For example, [labeling](/functions/label) can evaluate several labels in a single request. Repeating that call on the same input lets you see how the client counts decisions, requests and cache hits.
+The client counts model calls, decisions and cache hits separately. For instance, [labeling](/functions/label) a message with three possible topics can make three decisions in one request. Asking for the same labels on the same message again can reuse that answer, even after the client reaches its `max_requests` limit.
 
 ```python inline {8,10}
 from dagster_ai import AI
@@ -33,15 +30,15 @@ print(ai.stats.judgments)
 
 The first pair of numbers shows one call and zero hits. The next shows one call and one hit. The final count records three label decisions.
 
-- `stats.calls` counts adapter invocations, including retries. Check `stats.requests` for counts by model and `stats.generations` for the number of generation calls.
+- `stats.calls` counts adapter invocations, including retries. `stats.requests` breaks down counts by model, and `stats.generations` counts generation calls.
 - `stats.judgments` counts attempted evaluations by field.
 - `stats.elapsed_ms` adds the time spent on attempts and cache lookups. Concurrent attempts can overlap, so the sum can exceed the run’s wall time. The [asset event](/dagster/metadata) measures elapsed time for each public operation instead.
 
-The same client statistics include unresolved decisions, errors, token totals and estimated cost. To measure usage for one asset output across multiple clients, use [Dagster metadata](/dagster/metadata).
+The same client statistics include unresolved decisions, errors, token totals and estimated cost. [Dagster metadata](/dagster/metadata) aggregates usage for one asset output across multiple clients.
 
 ## Client limits
 
-Choose a limit that matches what you need to control. Row and byte limits bound the size of the work you submit. Request and token budgets constrain how much of that work the client can send to models.
+Row and byte limits control how much work a client can accept. Request and token budgets constrain how much of that work the client can send to models.
 
 | Setting | Default | Scope |
 | --- | ---: | --- |
@@ -52,11 +49,13 @@ Choose a limit that matches what you need to control. Row and byte limits bound 
 | `max_tokens` | 1,000,000 | Cumulative token reservation per client |
 | `max_cost` | `None` | Optional ceiling on estimated cumulative cost |
 
-These limits apply to a batch, a request or a client as indicated. A new client starts a fresh allowance, including clients created with `for_partition` or `with_limits`. Enforce shared limits separately across workers and runs.
+A new client starts with a fresh allowance, including clients created with `for_partition` or `with_limits`. Shared limits across workers and runs need separate enforcement.
 
-The client checks known cache misses before each stage. It can only count the decisions needed for an extraction after it knows how many records the LLM found. Each retry consumes more of the allowance.
+The client checks the budget in stages. During extraction, it can only count the decisions needed for each record after the LLM has found the records. Before starting a stage, the client checks the cache and reserves enough requests, tokens and estimated cost for the remaining work, including possible retries and fallbacks.
 
-For each stage of a [mapped operation](/modeling/collections), the client reserves requests, tokens and estimated cost for all distinct misses together, including every possible retry and reachable fallback. If any limit would be exceeded, that stage makes zero calls. The client releases unused reservations when the stage finishes. Identical requests within one batch share an answer and retain their positions. When mapping over [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct row identities and each question gets its own result.
+If the remaining budget can’t cover the stage, the client sends none of its requests. When a stage finishes, it releases any unused allowance.
+
+Identical requests in a [mapped operation](/modeling/collections) can share an answer while keeping their places in the result. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
 
 By default, the client estimates token use by adding the serialized request size in bytes to the output allowance. If reported usage exceeds the reservation, `BudgetExceeded` can arrive after the provider has run the request.
 
@@ -64,4 +63,4 @@ By default, the client estimates token use by adding the serialized request size
 
 Setting `max_cost` blocks calls with unknown prices. An adapter can provide `estimated_cost` per invocation. Built-in Pydantic AI integrations leave the price unknown. Missing usage also leaves the token total unknown.
 
-Enforce monetary limits with the provider too. An SDK can retry internally, particularly for embeddings, so billing records may show more requests than the client observed.
+An SDK can retry internally, particularly for embeddings, so billing records may show more requests than the client observed. Spending limits at the provider cover those requests too.

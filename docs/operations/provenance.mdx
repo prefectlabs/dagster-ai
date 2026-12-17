@@ -1,18 +1,17 @@
 ---
 title: "Model traces"
 icon: "route"
-description: "Inspect the requests behind a prediction, including cache hits, retries and fallbacks."
 ---
 
-A Dagster [materialization event](/dagster/metadata) tells you how many times an asset called a model. A **trace** shows what happened on each attempt. Use it to see which model handled a request, whether the answer came from the [cache](/operations/cache) and why a decision went to review.
+A [materialization event](/dagster/metadata) can show that an asset made two model calls. A **trace** can show that both calls were about the same decision and that the first model’s confidence was too low to accept its answer.
 
-A single decision can produce several trace entries. Read them in order to see why the first attempt ended, whether a fallback ran and which model supplied the final answer.
+Each entry records one attempt, including whether the client reused a [cached answer](/operations/cache). Reading the entries in order shows what triggered a retry or a fallback and which model supplied the final prediction.
 
 ## Client trace
 
-Read `ai.trace` on the client that made the requests. When you [retry uncertain answers](/operations/failures#retries-and-fallback), the trace preserves the original model’s confidence alongside the second attempt.
+`ai.trace` exposes the attempt log on the client that made the requests. When a client [retries uncertain answers](/operations/failures#retries-and-fallback), the trace preserves the original model’s confidence alongside the second attempt.
 
-Here a confidence below 0.8 triggers a second classification. Set `CLASSIFIER_MODEL` and `FALLBACK_MODEL` to the two model IDs and configure credentials for both providers.
+In this example, a confidence below 0.8 triggers a fallback classification once `CLASSIFIER_MODEL`, `FALLBACK_MODEL` and credentials for both providers are set in the environment.
 
 ```python inline {12,13,17}
 from os import environ
@@ -42,15 +41,15 @@ primary 0.6 False
 fallback 0.95 False
 ```
 
-Both attempts have `hit=False`, so both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. For Boolean and label decisions, look for `p_yes`. Classifications can report both `confidence` and `probabilities`. See [Decisions](/functions/overview#decisions) for how to read them.
+Both attempts have `hit=False`, confirming that both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. Boolean and label decisions record `p_yes`, while classifications can report both `confidence` and `probabilities`, as described under [Decisions](/functions/overview#decisions).
 
 ## Dagster metadata
 
-The asset’s **Events** tab shows totals and a list of references under `ai/provenance`. The worker keeps the detailed traces in memory by default. To inspect them after the worker exits, set [`cache_path`](/operations/cache#cache-location) **before the run** and retain that SQLite file.
+The asset’s **Events** tab shows totals and a list of references under `ai/provenance`. The worker keeps detailed traces in memory by default. Setting [`cache_path`](/operations/cache#cache-location) **before the run** saves them in a local SQLite file.
 
-If a container exits and its disk disappears, the totals and references remain in Dagster’s event log. The references alone can’t recover the traces. For a review workflow, save the [evidence](/modeling/sources) or [confidence scores](/functions/classify#inspecting-a-decision) you need with the asset output.
+If a container exits and its disk disappears, only the totals and references remain in Dagster’s event log. A review workflow can keep the [evidence](/modeling/sources) or [confidence scores](/functions/classify#inspecting-a-decision) it needs with the asset output.
 
-Pass a reference to `ai.provenance(reference)` on a client with the same file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation. It needs access to the file but no model credentials.
+`ai.provenance(reference)` looks up the attempts for a reference on any client sharing the same SQLite file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation with access to the file and no model credentials.
 
 ```python inline {14,19,20}
 from tempfile import TemporaryDirectory
@@ -80,4 +79,4 @@ with TemporaryDirectory() as folder:
 label False
 ```
 
-A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. To see the words behind an extracted record, follow its [citation](/modeling/sources) to the original document.
+A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. An extracted record’s [citation](/modeling/sources) leads back to the words in the original document.

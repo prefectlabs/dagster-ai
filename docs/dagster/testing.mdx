@@ -1,14 +1,15 @@
 ---
 title: "Testing and evaluation"
 icon: "flask"
-description: "Test AI operations offline and measure prediction quality against reviewed examples."
 ---
 
-Test two things separately. **Does the pipeline handle each possible response correctly?** Use controlled responses for fast, repeatable offline tests. **How often does the model give the right answer?** Compare its predictions with independently reviewed answers. You can run both checks against the same asset by changing the [AI resource](/dagster/assets#resources).
+Pipeline code and model judgment fail in different ways, so they call for different tests. A classifier can pick the wrong category even when the asset routes, caches and validates every output exactly as intended.
+
+Controlled responses make it easy to check how an asset handles a confident choice, an uncertain answer or a failed request. Measuring how often a model makes the right judgment takes [independently reviewed answers](#prediction-quality). Swapping the [AI resource](/dagster/assets#resources) lets both tests exercise the same asset.
 
 ## Output shapes
 
-Use `AI(allow_external=False)` to catch accidental provider calls. With a [default provider key](/start/install#default-models) set, you can inspect the planned work without sending data. For example, this test verifies that a category stays out of the generation step.
+`ai.plan` shows which operations will run and which fields each model will see. With a [default provider key](/start/install#default-models) configured, the test below checks that the category stays out of the generation step. Planning makes no requests.
 
 ```python inline
 from typing import Literal
@@ -26,11 +27,11 @@ assert [step["operation"] for step in steps] == ["generate", "classify"]
 
 ## Decision behavior
 
-For a predictable response, supply a [custom adapter](/providers/custom) in your test or mock the provider transport. Include a case below your confidence cutoff and verify that your [review policy](/functions/classify#uncertain-choices) withholds that assignment. Check [event metadata](/dagster/metadata) to catch unexpected retries.
+A [custom adapter](/providers/custom) or a mock provider can return responses that are hard to elicit reliably from a live model. A prediction just below the confidence cutoff lets a test verify that the [review policy](/functions/classify#uncertain-choices) withholds the assignment. The [event metadata](/dagster/metadata) can reveal unexpected retries.
 
 ## Block provider calls
 
-Put Pydantic AI’s request guard in a pytest fixture. It also covers code that creates its own client inside the test process.
+`AI(allow_external=False)` blocks remote inference on one client. Pydantic AI’s request guard also covers other clients created during a test that use Pydantic AI. An autouse pytest fixture applies the guard to every test in scope.
 
 ```python inline {6}
 import pytest
@@ -42,19 +43,19 @@ def offline_models():
         yield
 ```
 
-Configure separate workers independently. Dagster AI’s external model policy still applies. To inspect the exact request and return your own generated answer, see Pydantic AI’s [FunctionModel](https://pydantic.dev/docs/ai/guides/testing/#unit-testing-with-functionmodel). The repository uses it in `tests/test_offline.py` to check the schema and field descriptions.
+Separate workers need their own guard. Pydantic AI’s [FunctionModel](https://pydantic.dev/docs/ai/guides/testing/#unit-testing-with-functionmodel) lets a test inspect the exact request and return a synthetic answer. The repository uses it in `tests/test_offline.py` to check the generated schema and field descriptions.
 
 ## Prediction quality
 
-Type validation can catch an unexpected category. To catch a valid but incorrect choice, compare the model’s predictions against a representative set of reviewed examples. Match each prediction to its reference answer by ID.
+A classifier can return one of the allowed categories and still make the wrong choice. Testing prediction quality takes a representative set of reviewed examples, with each prediction matched to its reference answer by ID.
 
-Measure **coverage** (the fraction of inputs resolved) separately from **accuracy on resolved inputs** (the fraction of accepted answers that were correct). For example, suppose you try two [confidence cutoffs](/functions/classify#uncertain-choices) on the same 100 reviewed tickets.
+A higher [confidence cutoff](/functions/classify#uncertain-choices) can improve accuracy simply by leaving more work for people. **Coverage** measures how many inputs the model resolves. **Accuracy on resolved inputs** measures how often the accepted answers are correct. Here are both measures for the same 100 tickets at two cutoffs.
 
 | Minimum confidence | Assigned automatically | Correct assignments | Sent to review |
 | --- | --- | --- | --- |
 | 0.70 | 90 of 100 | 81 of 90 (90%) | 10 |
 | 0.85 | 80 of 100 | 76 of 80 (95%) | 20 |
 
-Here the higher cutoff prevents five incorrect assignments and sends ten more tickets to review. Choose the tradeoff your team can handle. Repeat the comparison for each model on the same tickets, then check the chosen cutoff on a fresh set.
+The higher cutoff prevents five incorrect assignments and sends ten more tickets to review. The right tradeoff depends on the cost of a mistake and the time available for review. Comparing models on the same tickets makes that tradeoff visible. A fresh set of tickets then tests how well the chosen cutoff holds up.
 
-A blocking asset check can enforce a minimum score before dependent steps publish the results. The [reminder pipeline](/start/demo#block-incorrect-predictions) uses one to catch a model that mistakes a suggestion for a promise. Keep private examples and predictions out of check metadata.
+A blocking asset check can enforce a minimum score before dependent steps publish results, as the [reminder pipeline](/start/demo#block-incorrect-predictions) does to catch suggestions mistaken for commitments. Check metadata should omit private examples and raw predictions.

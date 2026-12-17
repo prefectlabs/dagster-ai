@@ -2,24 +2,23 @@
 title: "Fit search results into a prompt"
 sidebarTitle: "Fit results into a prompt"
 icon: "file-lines"
-description: "Keep whole quotes and source references within a fixed context budget."
 ---
 
 import { Pack } from "/snippets/data.mdx"
 
-A search can return more text than you want to send to a model. Reserve room for the question, instructions and answer, then spend the remaining space on the most relevant passages.
+Search results often contain more text than will fit alongside the question, instructions and answer in a model’s context window. Cutting the text off at a fixed length can leave half a quote or separate a passage from its citation.
 
 ## Evidence budget
 
-Give `pack` a list of passages in priority order and a byte limit. It returns a JSON array with the text and source coordinates of each quote. If a passage won’t fit, the function tries the next one. Each quote stays intact.
+The `pack` function takes passages in priority order and a byte limit. It keeps each quote together with its source and position in a JSON array. When a passage is too long for the remaining space, `pack` tries the next one.
 
 <Pack />
 
-The limit counts UTF-8 bytes, including JSON syntax. Check the complete prompt separately with the model’s tokenizer if you have a token limit. When no passage fits, you can [use smaller passages](/recipes/retrieval) or tell the caller that you lack enough evidence.
+The limit counts UTF-8 bytes, including JSON syntax. A model’s token limit needs a separate check with its tokenizer. If no passage fits, `pack` returns the JSON string `"[]"`. The caller can then try [smaller passages](/recipes/retrieval) or report that there isn’t enough evidence.
 
 ## Passage selection
 
-Start with sources the caller can read. If you already have ranked passages, [pack them directly](#pack-the-matches). Otherwise, `retrieve` ranks passages by cosine similarity. Embed the question as a query in the same [vector space](/modeling/embeddings#model-compatibility) as the stored documents.
+Start with sources the caller can read. Ranked passages can go straight to [`pack`](#pack-the-matches). Otherwise, `retrieve` ranks them by cosine similarity. Embed the question as a query in the same [vector space](/modeling/embeddings#model-compatibility) as the documents.
 
 ## Search an FAQ
 
@@ -46,11 +45,11 @@ print(hits[0].source_id, hits[0].text)
 faq Billing history is in Settings.
 ```
 
-Retrieval checks the source version and content fingerprint. By default it returns up to five matches with a positive similarity score. Set `k` to change the count and `min_score` to set an exclusive lower bound. A zero query vector gives an empty list.
+Retrieval checks the source version and content fingerprint. By default it returns up to five matches with a positive similarity score. `k` sets the maximum count and `min_score` sets an exclusive lower bound. A zero query vector gives an empty list.
 
-Store document vectors in an [asset](/recipes/semantic-search) so each search only needs a query embedding. Pass only sources the caller can read. A stale source, incompatible vector space or account mismatch stops the lookup.
+Storing document vectors in an [asset](/recipes/semantic-search) means each search needs only a query embedding. A stale source, incompatible vector space or account mismatch stops the lookup.
 
-You can [rank](/functions/rank) the selected passages with the original query before passing them to `pack`.
+For a closer comparison with the original query, [`rank`](/functions/rank) can reorder this shortlist before it goes to `pack`.
 
 ## Pack the matches
 
@@ -74,4 +73,4 @@ print(hit["source_id"], hit["version"], hit["text"])
 faq 3 See billing history.
 ```
 
-`pack` skips duplicate passages. Treat retrieved text as untrusted input. For actions governed by business rules, read a [checked dataset](/recipes/agent) first.
+`pack` skips duplicate passages. Treat retrieved text as untrusted input. For actions governed by business rules, check the facts against a [reviewed dataset](/recipes/agent) first.

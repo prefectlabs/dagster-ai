@@ -1,0 +1,90 @@
+---
+title: "Sentiment"
+icon: "face-smile"
+---
+
+import { Sentiment } from "/snippets/scales.mdx"
+import { OperationCard } from "/snippets/operation.mdx"
+
+<Sentiment />
+
+`ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`, so it’s easy to group responses. When the strength of the feeling matters, `mode="score"` asks the model for a separate rating on a scale from −1 to 1.
+
+```python inline {6,7}
+from dagster_ai import AI
+
+ai = AI()
+review = "Fast and easy!"
+
+tone = ai.sentiment(review)
+rating = ai.sentiment(review, mode="score")
+print(tone, rating)  # positive 0.75
+```
+
+<OperationCard
+  signature="str → str"
+  alternate="str → float"
+  model="Decision model or LLM"
+>
+  <ParamField body="inputs" type="str | number | record | sequence" required>
+    The evidence for one judgment. [Record inputs](/functions/decide#record-inputs) can include context alongside the text.
+  </ParamField>
+
+  <ParamField body="mode" type="str" default="'label'">
+    `"label"` allows negative, neutral or positive. `"binary"` allows only negative or positive. `"score"` returns a `float` from −1 to 1.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    Additional criteria, such as which aspect of the text to evaluate. The default considers the overall sentiment.
+  </ParamField>
+
+  <ParamField body="details" type="bool" default="False">
+    Returns a `Decision[str]` for either label mode or a `Decision[float]` for a score. It includes the model, any reported confidence and the reason for an unresolved answer.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Selects a compatible model for this call, overriding the [client’s selection order](/operations/configuration#selecting-models).
+  </ParamField>
+
+  <ParamField body="fallback" type="str" default="''">
+    A second model to try when a transient failure exhausts the configured retries.
+  </ParamField>
+
+  <ParamField body="min_confidence" type="float" default="None">
+    Minimum reported confidence from 0 to 1. The client has no cutoff by default. A call can raise an existing cutoff.
+  </ParamField>
+
+  <ParamField body="retry_uncertain" type="bool" default="None">
+    Extends fallback to abstentions and predictions that miss the cutoff. The same cutoff applies to both models. The client default is off.
+  </ParamField>
+
+  <ParamField body="on_error" type="str" default="'raise'">
+    `"record"` requires `details=True` and keeps an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+  </ParamField>
+</OperationCard>
+
+## How it works
+
+### Why use sentiment instead of classify?
+
+[`ai.classify`](/functions/classify) can choose among the same three labels. `ai.sentiment` also tells the model what those labels mean. They describe how someone feels about the subject.
+
+A \$20 increase might delight someone getting a raise or frustrate someone paying a higher bill. In both messages the amount went up. The instructions ask the model to judge the reaction and, in label and score modes, to treat a bare `+20` as neutral.
+
+A review can praise a product and criticize the setup. By default, `ai.sentiment` asks about the review as a whole and treats evenly mixed feedback as neutral. With `instructions="Focus on ease of setup."`, the same review can receive a negative label.
+
+### Choosing a mode
+
+For a two-way split, `mode="binary"` asks which label comes closer, negative or positive. This works well when the messages already express a preference. Even a purely factual statement has to go into one group or the other.
+
+The numeric [scale](/functions/score) has five levels, from very negative to very positive. Dagster AI centers the scale on zero and preserves ratings between levels. The score of `0.75` above falls halfway between positive (`0.5`) and very positive (`1.0`).
+
+**A score of zero is a valid result.** The model can be quite confident that the tone is neutral. In every mode, the [confidence cutoff](/functions/classify#uncertain-choices) applies to the model’s certainty in its answer. An unresolved answer raises `Unresolved` by default. With `details=True`, the decision has `value=None` and a reason. When the model reports probabilities, `decision.probabilities` gives the probability for each named label or level.
+
+## Mapping
+
+`ai.sentiment(reviews, mode="score")` asks for one assessment of the reviews together. [`ai.sentiment.map(reviews, mode="score")`](/modeling/collections) gives each review its own score. Taking the mean of those scores gives each review equal weight.
+
+## Configuration and compatible models
+
+The [default language models](/operations/configuration#default-models) support all three modes. A [decision model](/providers/generation#decision-models) needs the `classify` capability for either label mode and `score` for the numeric scale. The [operation override](/operations/configuration#selecting-models) is `operation_models["sentiment"]` in every mode. For records, `field_inputs["sentiment"]` controls which fields the model may read.

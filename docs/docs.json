@@ -47,7 +47,8 @@
               "functions/classify",
               "functions/decide",
               "functions/label",
-              "functions/score"
+              "functions/score",
+              "functions/sentiment"
             ],
             "icon": "code-branch"
           },

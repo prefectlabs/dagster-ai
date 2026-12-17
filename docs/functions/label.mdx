@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Choices multiple />
 
-Use `ai.label` to select every category that applies to an input. You supply the possible labels and get a list of matches in the order you supplied them. The list can be empty.
+`ai.label` takes an input and a list of choices and returns every choice that applies. The matches keep their original order.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -30,7 +30,7 @@ print(matches)  # ['pricing', 'security']
   </ParamField>
 
   <ParamField body="labels" type="Sequence[T] | type[T]" required>
-    Possible labels in the order you want them returned. Supply distinct names, Python objects, a string enum or a string Literal.
+    Distinct names, Python objects, a string enum or a string `Literal`. Their order determines the order of the result.
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
@@ -38,11 +38,11 @@ print(matches)  # ['pricing', 'security']
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
-    Rules for including or excluding matches, such as ignoring text in quoted replies. These apply to every label.
+    Criteria for including or excluding matches. These apply to every label.
   </ParamField>
 
   <ParamField body="key" type="Callable" default="None">
-    Choose a unique, nonempty name for each object. The result contains the original objects for all matching names.
+    Maps each object to a unique, nonempty name. The result contains the original objects for all matching names.
   </ParamField>
 
   <ParamField body="threshold" type="float" default="None">
@@ -54,48 +54,48 @@ print(matches)  # ['pricing', 'security']
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select a compatible model for this call. Omit it to use the [client’s selection order](/operations/configuration#selecting-models).
+    A compatible model for this call. It overrides the [client’s selection order](/operations/configuration#selecting-models).
   </ParamField>
 
   <ParamField body="fallback" type="str" default="''">
-    Name a second decision model to try after transient failures exhaust the configured retries.
+    Second decision model to try when a transient failure exhausts the configured retries.
   </ParamField>
 
   <ParamField body="retry_uncertain" type="bool" default="None">
-    Let the fallback try an abstention or an answer below the cutoff. Both models use the same cutoff. Inherits the client setting, off by default.
+    Extends fallback to abstentions and predictions below the cutoff. Both models use the same cutoff. The client default is off.
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    With `details=True`, use `"record"` to keep a failed inference as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
 </OperationCard>
 
 ## How it works
 
-The model makes a separate yes-or-no decision for each label. A positive answer for one label leaves every other label available. Use [classify](/functions/classify) when the categories are mutually exclusive.
+[Classification](/functions/classify) picks the single best match. Labeling asks a separate yes-or-no question about each option. A message about pricing can also be about security, so both labels can appear in the result. Matches keep the order of the original choices.
 
-Use `question` to define what counts as a match, such as “Which topics does the sender want help with?” Add `instructions` to draw a boundary, such as “Ignore topics mentioned only in quoted replies.”
+The `question` defines what counts as a match. The optional `instructions` can clarify whether a passing mention is enough. Both apply to every label.
 
-Supply distinct strings, a string `Literal` or a string-valued enum. For [Python objects](/functions/classify#classifying-python-objects), use a key function to name each option. You get back the original objects for all matches.
+Labels can be strings, a string `Literal`, members of a string-valued enum or [Python objects](/functions/classify#classifying-python-objects) with a `key` function. For objects, the model sees each label’s name and Dagster AI returns the matching objects.
 
 ## Mapping
 
-Labeling a conversation gives you one list of topics for the entire conversation. [Mapping](/modeling/collections) with `ai.label.map(messages, topics)` keeps a separate list for each message, including an empty list wherever nothing matched.
+`ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list.
 
 ## Configuration and compatible models
 
-The [default LLMs](/start/install#default-models) estimate a probability for each label. A [specialized decision model](#specialized-models) can evaluate several questions together. Set `decision_model` for all decisions or [choose a model for labeling](/operations/configuration#selecting-models).
+The [default LLMs](/start/install#default-models) estimate a probability for each label. A [specialized model](#specialized-models) can evaluate several questions together. The [client settings](/operations/configuration#selecting-models) allow a shared `decision_model` or a model specifically for labeling.
 
-A [custom adapter](/providers/custom#decision-results) must supply an answer for every label. A classifier that only names one winner would lose the other matches.
+A [custom adapter](/providers/custom#decision-results) must supply an answer for every label. A single winning choice would leave the status of the other labels unknown.
 
 ## Uncertain labels
 
-Each answer must meet the [decision threshold](/functions/decide#decision-threshold). When every answer is a confident no, the result is an empty list. If even one answer is uncertain, the whole set is unresolved. Otherwise a missing label could mean either no or unknown.
+Every answer must meet the [decision threshold](/functions/decide#decision-threshold). When all answers are confident negatives, the result is `[]`. If even one answer is uncertain, the whole set is unresolved. Returning a partial list would make it impossible to distinguish a rejected label from one the model could not judge.
 
-By default, an unresolved set raises `Unresolved`. Pass `details=True` to inspect whether the set resolved and see each label’s probability in `p_yes`.
+By default, an unresolved set raises `Unresolved`. With `details=True`, the `Decision` has `resolved=False` and `value=None`. Its `p_yes` field holds the responses for the individual labels.
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) answers every label question for one input in a single request. When you [map over messages](/modeling/collections#concurrency-and-retries), each distinct uncached message gets its own request.
+[TypeSafe Jev](/providers/jev#how-jev-answers) answers every label question for one input in a single request. When [mapping](/modeling/collections#concurrency-and-retries), each distinct uncached input gets its own request.
 
-After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.
+With [TypeSafe access](/providers/specialists#typesafe) configured, `decision_model="typesafe:jev-latest"` selects Jev for decisions on the client.

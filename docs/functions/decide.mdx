@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Decide />
 
-Use `ai.decide` to answer a yes-or-no question about your data. The result is a Python boolean you can use directly in a condition. You can also keep uncertain answers separate for review.
+`ai.decide` answers a yes-or-no question about an input. The answer is a Python Boolean, so it can go straight into an `if` statement.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -29,11 +29,11 @@ print(agreed)  # True
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
-    The yes-or-no question to answer about the input. Supply a question here, through instructions or in each [decision input](#different-questions).
+    The yes-or-no question about the input. The question can also come from instructions or each [decision input](#different-questions).
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
-    Additional criteria for a yes. For instance, specify whether a conditional offer counts as a commitment.
+    Additional criteria for a yes. When both are present, the instructions follow the question.
   </ParamField>
 
   <ParamField body="threshold" type="float" default="None">
@@ -41,7 +41,7 @@ print(agreed)  # True
   </ParamField>
 
   <ParamField body="nullable" type="bool" default="False">
-    Return `None` for an unresolved decision instead of raising `Unresolved`. A failed request still raises.
+    When enabled, an unresolved answer returns `None`. With `details=True`, the `Decision` carries that `None` in `value`. Request failures still raise unless recorded.
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
@@ -49,41 +49,41 @@ print(agreed)  # True
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select a compatible model for this call. Omit it to use the [client’s selection order](/operations/configuration#selecting-models).
+    A compatible model for this call. It overrides the [client’s selection order](/operations/configuration#selecting-models).
   </ParamField>
 
   <ParamField body="fallback" type="str" default="''">
-    Name a second decision model to try after transient failures exhaust the configured retries.
+    Second decision model to try when a transient failure exhausts the configured retries.
   </ParamField>
 
   <ParamField body="retry_uncertain" type="bool" default="None">
-    Let the fallback try an abstention or an answer below the cutoff. Both models use the same cutoff. Inherits the client setting, off by default.
+    Extends fallback to abstentions and predictions below the cutoff. Both models use the same cutoff. The client default is off.
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    With `details=True`, use `"record"` to keep a failed inference as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
 </OperationCard>
 
 ## How it works
 
-Give the model the evidence and a question. If the question needs a more precise rule, add `instructions`. For example, when checking for a commitment, you can specify whether a conditional offer counts.
+A promise to do something and an offer to consider it might mention exactly the same task. The `question` tells the model what to look for, and `instructions` can spell out what counts as a yes.
 
-The model estimates the probability of yes. Dagster AI accepts either answer when its probability reaches the [decision threshold](#decision-threshold). If neither does, or the model abstains, the call raises `Unresolved`. With `nullable=True`, an uncertain answer becomes `None`.
+The model estimates the probability of yes. Dagster AI uses the remaining probability for no. A confident yes returns `True` and a confident no returns `False`. If neither answer meets the [threshold](#decision-threshold) or the model abstains, the call raises `Unresolved` by default. With `nullable=True`, the result is `None` instead.
 
 ## Mapping
 
-Pass a list to ask one question about the collection as a whole. [Mapping](/modeling/collections) with `ai.decide.map(replies, question)` asks the question separately for each reply. An uncertain answer keeps its position when you allow missing values.
+One call can consider an entire conversation when a later reply clarifies an earlier one. [Mapping](/modeling/collections) with `ai.decide.map(replies, question)` asks the question about each reply in isolation. With `nullable=True`, a reply that leaves the answer unclear keeps its place in the list as `None`.
 
 ## Configuration and compatible models
 
 The [default LLMs](/start/install#default-models) estimate the probability of yes. A [specialized decision model](#specialized-models) can answer the question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
 
-Set `decision_model` on the client or pass a model for one call. You can tighten the threshold for an individual decision.
+The [client’s `decision_model`](/operations/configuration#selecting-models) applies across decisions. The `model` argument overrides it for one call.
 
 ## Record inputs
 
-A dictionary, Pydantic model or dataclass gives the model one record with named fields. Include only the fields needed to answer your question. The following decision uses both the speaker and the wording of a reply.
+A dictionary, Pydantic model or dataclass gives the model one record with named fields. The following decision uses both the speaker and the wording of a reply.
 
 ```python inline {7,8}
 from dagster_ai import AI
@@ -103,17 +103,15 @@ True
 
 Dictionaries take string keys and JSON values. Pydantic models send declared fields by name and respect serialization exclusions. A root model must wrap a dictionary with the same key and value constraints. Dataclasses send public constructor fields included in their representation.
 
-For external models, [approve the fields](/operations/privacy) the model may read. Approval includes nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, even for an account field excluded from the evidence.
+External models require [approval for the fields](/operations/privacy) they may read, including nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, even for an account field excluded from the evidence.
 
-Text and sources travel in a field called `text`, individual numbers and booleans in `value`, and whole collections in `items`. Approve the corresponding field for the operation you’re running. [Classify](/functions/classify), [label](/functions/label) and [score](/functions/score) accept the same inputs.
+Text and sources travel in a field called `text`, individual numbers and booleans in `value`, and whole collections in `items`. The approval applies to the corresponding field for each operation. [Classify](/functions/classify), [label](/functions/label) and [score](/functions/score) accept the same inputs.
 
 ## Decision threshold
 
 The default threshold is 90%. A probability of yes at or above 90% gives a yes. A probability at or below 10% gives a no. Everything between those bounds is unresolved. Raising `threshold` widens that uncertain range.
 
-Test for a missing answer with `answer is None`. A truth test alone would group a confident no with an uncertain answer.
-
-Keeping those missing values makes it possible to pair every reply with its decision, including the ones that need [human review](/recipes/human-review).
+With `nullable=True`, `answer is None` identifies just the decisions that need [review](/recipes/human-review). A truth test alone would group a confident no with an uncertain answer.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -133,7 +131,7 @@ print(answers)
 
 ## Decision details
 
-Pass `details=True` to inspect the probability of yes, the answer and whether it met the threshold. This lets you examine an unresolved decision without catching an exception.
+With `details=True`, a `Decision` preserves the probability of yes and the resolution status even when the answer is unresolved.
 
 ```python inline {8}
 from dagster_ai import AI
@@ -153,11 +151,11 @@ print(answer.p_yes, answer.value, answer.resolved)
 0.5 None False
 ```
 
-Provider errors raise exceptions by default. [Record individual errors](/operations/failures) when you need the other results from the same batch.
+Provider errors raise exceptions by default. With `details=True` and `on_error="record"`, [individual inference failures](/operations/failures) appear alongside the other decisions in the batch.
 
 ## Different questions
 
-When each decision needs its own question, evidence or model, build one `DecisionInput` per question and map over them. Give questions about the same row a common identity so they count once against the row limit. Here only the deadline question needs the date.
+Each `DecisionInput` can supply its own question, evidence or model. Questions that share a row identity count once against the row limit. The two questions below refer to the same row but only one needs the deadline.
 
 ```python inline {20}
 from dagster_ai import AI, DecisionInput
@@ -189,17 +187,17 @@ row-a True None
 row-a True None
 ```
 
-The result follows input order. Request details to see which model and revision answered each question and whether the result came from cache. An empty reported revision means the adapter supplied none.
+The result follows input order. The details identify the model and revision that answered each question and whether the response came from cache. An empty reported revision means the adapter supplied none.
 
 An abstention includes a reason. With `on_error="record"`, an inference failure includes an error code and omits the provider message. Both leave the value unset. Configuration, redaction and budget failures always raise.
 
-Keep the row identity stable within a dataset and partition. Change the revision when the rule changes. The [cache key](/operations/cache#cache-invalidation) includes both, along with the field, question, evidence and client scope. Only the question and evidence go to the provider. To reuse that evidence elsewhere, pass `item.evidence` directly. Nesting the whole decision input would expose local metadata and raises a configuration error.
+A stable identity identifies the row within its dataset and partition. A new revision distinguishes an updated rule. The [cache key](/operations/cache#cache-invalidation) includes both, along with the field, question, evidence and client scope. Only the question and evidence go to the provider. `item.evidence` contains the reusable evidence. Nesting the whole decision input would expose local metadata and raises a configuration error.
 
-Set [models, fallbacks and allowed inputs by field path](/modeling/routing). A fully qualified path takes precedence over a shorter match. Each external route needs approval for all supplied fields, including fallback routes and cache hits. A wider grant never adds evidence. Conflicting questions are rejected before dispatch.
+[Field paths](/modeling/routing) control models, fallbacks and allowed inputs. A fully qualified path takes precedence over a shorter match. Each external route needs approval for all supplied fields, including fallback routes and cache hits. A wider grant never adds evidence. Conflicting questions are rejected before dispatch.
 
 ## Specialized models
 
-[Cloudflare Clef](/providers/specialists#cloudflare) and [TypeSafe Jev](/providers/specialists#typesafe) return a probability of yes through a [decision API](/providers/generation#decision-models). For Jev, set `decision_model="typesafe:jev-latest"`.
+[Cloudflare Clef](/providers/specialists#cloudflare) and [TypeSafe Jev](/providers/specialists#typesafe) return a probability of yes through a [decision API](/providers/generation#decision-models). `decision_model="typesafe:jev-latest"` selects Jev.
 
 Jev can answer several questions about the same evidence in one request. With [`ai.decide.map`](#different-questions), the row identity, revision, evidence and Jev model must all match. In the example above, only the second question includes the deadline, so Jev receives two requests. Questions with a fallback always run separately.
 

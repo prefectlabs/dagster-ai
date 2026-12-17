@@ -4,53 +4,53 @@ icon: "screwdriver-wrench"
 description: "Diagnose rejected requests, unexpected model calls and AI Component errors."
 ---
 
-For a failed run, use the [exception](/operations/failures) to identify which check failed before retrying. For a successful run with unexpected results, [check the asset’s usage](/dagster/metadata) to see which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits and unresolved decisions.
+When a run fails, the [exception](/operations/failures) helps narrow down what went wrong. When it succeeds with an unexpected result, the asset’s [usage metadata](/dagster/metadata) shows which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits and unresolved decisions.
 
 ## SensitiveDataError
 
-The [redaction guard](/functions/redact#protect-model-calls) found a sensitive pattern or private term. Check the source ID, account, version, input fields, instructions and answer choices. A response can also trigger the guard. Reproduce the problem with synthetic values to keep private text out of logs.
+The [redaction guard](/functions/redact#protect-model-calls) found a sensitive pattern or private term in the source ID, account, version, input fields, instructions, answer choices or model response. Reproducing the issue with synthetic values keeps private text out of logs.
 
 ## The client rejects a model
 
-Check the [model ID](/providers/generation), [provider package and worker credentials](/providers/specialists). Confirm that the client is configured to use the model. An allowlist must include every model that could run, including local models and fallbacks.
+This error points to an invalid [model ID](/providers/generation), a missing [provider package or worker credential](/providers/specialists), or a client policy that blocks the model. An allowlist must include every model that could run, including local models and fallbacks.
 
-For decisions, choose a language model that supports structured output or a native decision model. Check nested fields and fallbacks. Use `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction to see the selected models and inputs.
+Decisions require a language model that supports structured output or a native decision model, including on nested fields and fallbacks. Calling `ai.plan(Output, casting=True)` for a cast or `ai.plan(Output)` for extraction shows the selected models and inputs before sending a request.
 
 ## The client rejects a field
 
-Check the class name, field path, type and description. For a list of strings, supply a fixed vocabulary to get label decisions. Give ambiguous decisions an explicit question. For optional fields, pair a concrete type with `None`.
+Check the class name, field path, type and description. A list of strings needs a fixed vocabulary to produce label decisions. For ambiguous decisions, supply an explicit question. For optional fields, pair a concrete type with `None`.
 
-During extraction, include a field that identifies the record, such as the task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/sources#source-manifests) even when you omit it. The name `dc_evidence` is reserved for that automatic field.
+An extraction record also needs a field that identifies the match, such as a task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/sources#source-manifests) automatically and reserves `dc_evidence` for that internal field.
 
 ## A rerun made unexpected model calls
 
-A new client starts with an empty cache by default. If you set `cache_path`, check that both workers opened the same [SQLite file](/operations/cache#cache-location). A relative path depends on the working directory. Two containers can have identical absolute paths on separate disks. For [distributed runs](/operations/cache#distributed-workers), save predictions in shared storage.
+A new client starts with an empty cache by default. When `cache_path` is set, both workers must open the same [SQLite file](/operations/cache#cache-location). A relative path resolves against the working directory, and two containers can map identical absolute paths to separate disks. [Distributed runs](/operations/cache#distributed-workers) need shared storage for cross-worker reuse.
 
-If the file is the same, compare the access scope, prompt version, model revision, source version, permitted inputs and vocabulary.
+If both runs share the same file, compare the access scope, prompt version, model revision, source version, permitted inputs and vocabulary. Changing any of these can prevent reuse.
 
-Changing [supporting messages](/recipes/status) changes the input for every decision that reads it. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
+A change to [supporting messages](/recipes/status) affects every decision that reads them. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
 
 ## Incompatible vectors
 
-Check both `space` and `dimensions` on stored vectors and the query. A change in model revision or account scope can make vectors [incompatible](/modeling/embeddings#model-compatibility) even when the number of dimensions stays the same. Rebuild the document vectors with the same model and scope as the query.
+Check both `space` and `dimensions` on the stored vectors and the query. A change in model revision or account scope can make vectors [incompatible](/modeling/embeddings#model-compatibility) even when their dimensions match. Rebuild the document vectors with the same model and scope as the query.
 
 ## The Component is missing
 
-Run `uv run dg list components` in the project loading your definitions. Look for the class for your operation, such as `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster uses the environment where you installed Dagster AI. For a local checkout, reinstall from the repository root and check discovery again.
+Run `uv run dg list components` in the project that loads the definitions. Look for the class for the operation, such as `dagster_ai.EmbedComponent`. If it’s missing, check that Dagster runs in the environment where Dagster AI is installed. For a local checkout, reinstall from the repository root and check discovery again.
 
 ```bash inline
 uv sync --no-editable
 uv run --no-editable dg list components
 ```
 
-Reload the code location.
+Reloading the code location picks up the newly discovered components.
 
-Open source Dagster loads [Component YAML](/dagster/catalog#define-an-asset). Creating a Component in a form requires an editor-enabled Dagster+ location. Check access and editing permissions if you can load the YAML but can’t see the editor.
+Open source Dagster loads [Component YAML](/dagster/catalog#define-an-asset). Creating a Component in a form requires an editor-enabled Dagster+ location. If the YAML loads but the editor is missing, check access and editing permissions.
 
 ## The editor doesn’t recognize a schema
 
-Check the spelling and capitalization against `SCHEMAS` in [the project registry](/dagster/component-settings#record-types-and-partitions). Enter a short name like `Commitment` in the form. Dotted import paths are supported only in trusted extraction files. For a missing partition definition, check `PARTITIONS` in the same module.
+The Component editor looks up short names like `Commitment` in `SCHEMAS` inside [the project registry](/dagster/component-settings#record-types-and-partitions), matching spelling and capitalization exactly. Dotted import paths work only in trusted extraction files. Missing partition definitions are looked up in `PARTITIONS` in the same module.
 
 ## A Component reports a column error
 
-Inspect the upstream result. Most Components take an ordered list of dictionaries. Every row must have the input column, including rows with a null value. Choose a fresh name for every output, including optional probability and confidence columns. [Redact](/dagster/component-settings#redact) can replace the input column in its result.
+Most Components expect an ordered list of dictionaries. Every row must have the input column, even when its value is null. Choose a fresh name for each output, including any probability and confidence columns. [Redact](/dagster/component-settings#redact) can reuse the input name because it drops the original column.

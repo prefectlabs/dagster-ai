@@ -2,18 +2,17 @@
 title: "Reusing predictions"
 icon: "database"
 sidebarTitle: "Prediction caching"
-description: "Avoid repeated model calls on one machine or across a fleet of workers."
 ---
 
-The prediction cache lets you rerun a pipeline while paying only for model requests that still need an answer. Dagster AI checks each request independently. Unchanged inputs can reuse their predictions even when other rows in the same batch change.
+Rerunning an AI pipeline often means asking a model questions it’s already answered. Dagster AI saves each model response separately, so even a run that produces a different final result can reuse much of the earlier work.
 
-The right storage depends on where the next run happens. On **one machine**, use a local SQLite file to keep responses between runs. Across **distributed workers**, store predictions in a shared table and select the rows that need new answers. Dagster AI’s built-in cache is local.
+For instance, a new category might warrant classifying every [extracted record](/modeling/fields) again. If the request that found the records hasn’t changed, the client can reuse that response and send only the new classification questions.
+
+A change to a [confidence cutoff](/functions/classify#uncertain-choices) can save even that trip to the model. The client applies the new cutoff to the saved prediction locally. An answer that now falls below the cutoff can still trigger a second request if a [fallback model](/operations/failures#retries-and-fallback) is configured to retry uncertain answers.
 
 ## Cache location
 
-By default the cache lives **in memory on one client**. Repeated calls can reuse answers until that client goes away. Standalone functions create a fresh client for each call.
-
-Set `cache_path` to the name of a SQLite file to keep responses after the client exits. The worker creates the file and any missing parent directories when it opens the cache.
+By default the cache lives **in memory on one client**. Standalone functions create a fresh client for each call. Setting `cache_path` to a SQLite file lets another client reuse responses when it opens that same file with the same [access scope](/operations/privacy#access-scope). The worker creates the file and missing parent directories when it opens the cache.
 
 | `cache_path` | Where predictions go |
 | --- | --- |
@@ -23,11 +22,28 @@ Set `cache_path` to the name of a SQLite file to keep responses after the client
 
 Setting `DAGSTER_HOME` or configuring an [I/O manager](https://dagster.io/docs/guides/build/io-managers) leaves the prediction cache unchanged. The I/O manager controls where Dagster saves the **output of an asset**. The cache holds **individual model responses** used while the asset runs.
 
+## Cache invalidation
+
+A saved answer is reusable when the same client scope and model settings apply to the same request. That includes the input and its identity, the operation and field, the question, the available choices and the response schema.
+
+| Change | Effect on the next run |
+| --- | --- |
+| Input text, source ID or version | The changed document gets a separate cache key |
+| Instructions, choices, schema, model ID or revision | Only requests that use the changed setting get a new key |
+| Client `prompt_version` or `output_tokens` | All requests use the new setting in their cache keys |
+| [Decision threshold or minimum confidence](/functions/overview#decisions) | The client applies the new cutoff to the cached response |
+| Embedding input type | Query and document embeddings have separate entries |
+| Embedding model | Stored vectors need to be rebuilt in the new [embedding space](/modeling/embeddings#model-compatibility) |
+
+A new `cache_epoch` on the [client](/operations/configuration#data-access-and-storage) prevents reuse of earlier predictions. Old entries stay on disk. The file can also contain [extracted quotes](/modeling/sources#source-manifests) and [model traces](/operations/provenance), so the same [retention policy](/operations/privacy#deletion) applies to all three.
+
 ## Local reruns
 
-A persistent cache lets you rebuild an asset even after its previous output is gone. For example, [mapping](/modeling/collections) over the same tickets a second time can restore all their labels from the cache.
+An asset’s output and the model responses that produced it can have different lifetimes. A worker with a persistent prediction cache can rebuild the asset even after its output is gone. If the cache path is relative, starting the same script in a different directory can open a fresh cache.
 
-Save the script as `topics.py` and run it twice from the same directory. Each run discards the in-memory asset output on exit and leaves the SQLite file in place. Compare the printed file path and [usage counters](/dagster/metadata) across runs.
+<Accordion title="Worked example with a local SQLite file">
+
+This script materializes the assets in memory and writes model responses to a file. The path and [usage counters](/dagster/metadata) distinguish a rerun against the same file from a run with an empty cache.
 
 ```python inline {14,15}
 from pathlib import Path
@@ -59,17 +75,19 @@ print("Cache hits", event.metadata["ai/cache_hits"].value)
 | Replace “Show me pricing.” with “Security review?” | 1 | 1 |
 | Run from a new directory | 2 | 0 |
 
-In the [ticket search example](/recipes/semantic-search#inspect-the-run), the client writes responses to `example/.state-tickets/embeddings.sqlite`. The search table lives separately in `example/.state-tickets/tickets.duckdb`. Rebuilding the table can use cached vectors. Searching it reads the stored vectors directly.
+</Accordion>
 
 ## Distributed workers
 
-A cache file belongs to the disk where the worker wrote it. A new container with empty storage starts fresh, even if it uses the same path. Concurrent workers may each send the same request. Avoid sharing a writable SQLite file across hosts over a [network filesystem](https://www.sqlite.org/useovernet.html).
+A file at the same path in two containers can refer to two different disks. A new worker with empty storage starts with an empty cache, and concurrent workers can each send the same request. The built-in cache is local. Sharing a writable SQLite file across hosts introduces [network filesystem risks](https://www.sqlite.org/useovernet.html).
 
-If you only need to rebuild a report, save `ticket_topics` in shared storage and run the downstream report asset by itself. [Dagster partitions](https://dagster.io/docs/guides/build/partitions-and-backfills/partitioning-assets) let you limit a refresh to one day or one account.
+When a downstream step needs a complete result, a Dagster I/O manager can load the saved asset from shared storage. [Partitions](https://dagster.io/docs/guides/build/partitions-and-backfills/partitioning-assets) narrow that reuse to a subset of the asset.
 
-If you need to refresh individual tickets **within** that partition, keep a predictions table in the warehouse. For each ticket, save its account, ID, revision, labeling policy version and topics. Change the ticket revision when its text changes. Change the policy version when you change the labels, instructions or model.
+Reuse within a partition requires a way to identify individual predictions across workers. A pipeline can store predictions in a shared table keyed by source identity, source revision and the version of the model and instructions. Selecting only missing keys before [mapping](/modeling/collections) limits inference to new or changed inputs. Concurrent workers need disjoint sets of keys to prevent duplicate requests.
 
-This query selects tickets that still need labels under policy `v3`. With 99 current predictions it returns one row. Your asset sends only that row to `ai.label` and writes the result back under the same keys.
+<Accordion title="Worked example with a shared predictions table">
+
+The ticket revision changes when its text changes. The policy version changes when the labels, instructions or model change. The query selects only tickets without a prediction for that combination under policy `v3`.
 
 ```sql inline
 SELECT t.account, t.id, t.revision, t.question
@@ -83,19 +101,6 @@ WHERE NOT EXISTS (
 )
 ```
 
-This selection happens in your pipeline. The [human review recipe](/recipes/human-review#handle-edits) runs a local version of this pattern. If workers run concurrently, assign them disjoint sets of tickets to avoid duplicate calls.
+The pipeline writes each result under the same keys. The [human review recipe](/recipes/human-review#handle-edits) shows a local implementation of this pattern.
 
-## Cache invalidation
-
-The local cache checks each model request separately within the client’s [access scope](/operations/privacy#access-scope). A single [extraction](/modeling/fields) can make one request to find facts and another to classify them. Changing the classification options lets the client reuse the facts.
-
-| Change | Effect on the next run |
-| --- | --- |
-| Input text, source ID or version | Make a new request for that document |
-| Instructions, choices, schema, model ID or revision | Repeat the requests that use the new settings |
-| Client `prompt_version` or `output_tokens` | Look up all requests under the new setting |
-| [Decision threshold or minimum confidence](/functions/overview#decisions) | Apply the new cutoff to the cached response |
-| Embedding input type | Look up query and document embeddings separately |
-| Embedding model | Rebuild the vectors in the new [embedding space](/modeling/embeddings#model-compatibility) |
-
-To force fresh predictions, change `cache_epoch` to a new value on the [client](/operations/configuration#data-access-and-storage). Old entries stay on disk. The file also holds [extracted quotes](/modeling/sources#source-manifests) and [model traces](/operations/provenance), so restrict access and apply your [retention policy](/operations/privacy#deletion).
+</Accordion>

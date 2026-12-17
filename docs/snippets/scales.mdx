@@ -23,6 +23,35 @@ export const Score = () => (
   </div>
 );
 
+export const Sentiment = () => (
+  <div className="ai-figure">
+    <svg viewBox="0 0 460 150" role="img"
+      aria-label="Sentiment ranges from −1 for very negative through 0 for neutral to 1 for very positive. A score of 0.75 lies halfway between positive and very positive.">
+      <path d="M50 70 H230" stroke="var(--blush)" strokeWidth="10" />
+      <path d="M230 70 H410" stroke="var(--tint)" strokeWidth="10" />
+      <path className="rule" d="M50 70 H410" />
+      <path className="route draw" pathLength="1" d="M230 70 H365" />
+      {["Very negative", "Negative", "Neutral", "Positive", "Very positive"].map((label, i) => (
+        <g key={label} transform={`translate(${50+i*90} 70)`}>
+          <path stroke="currentColor" strokeWidth="2" d="M0 -8 v16" />
+          <text y="29" className="heading" textAnchor="middle">{["−1", "−0.5", "0", "0.5", "1"][i]}</text>
+          {label.split(" ").map((word, line) => (
+            <text key={word} y={50+line*17} className="caption">{word}</text>
+          ))}
+        </g>
+      ))}
+      <g transform="translate(365 70)">
+        <g className="reveal">
+          <rect className="result" x="-32" y="-56" width="64" height="34" rx="9" />
+          <text className="value" y="-33">0.75</text>
+          <path stroke="var(--accent)" strokeWidth="1.6" d="M0 -22 V0" />
+          <circle r="7" fill="var(--accent)" stroke="var(--paper)" strokeWidth="2" />
+        </g>
+      </g>
+    </svg>
+  </div>
+);
+
 export const Decide = () => (
   <div className="ai-figure">
     <svg viewBox="0 0 460 154" role="img"

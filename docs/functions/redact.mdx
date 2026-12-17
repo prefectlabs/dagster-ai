@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Redact />
 
-Use `ai.redact` to mask sensitive details in a copy of your data. The built-in rules run locally and leave the surrounding text intact.
+`ai.redact` masks sensitive details like email addresses and phone numbers in a copy of the input. The built-in rules run locally, so the same cleaned text can go to search, storage and other AI operations without sending the original to a model.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -52,21 +52,21 @@ print(clean)  # Write to me at [EMAIL].
 
 ## How it works
 
-The built-in rules replace each recognized span with a marker that identifies the category, such as `[EMAIL]`. You can pass a string or a versioned source. The result has the same type as the input.
+Each match becomes a marker for the kind of information the rules recognized. An email address becomes `[EMAIL]`, for instance. The cleaned copy has the same type as the input. For a [versioned source](#sources-and-citations), a change to the text also gives the copy a new version.
 
-Redaction leaves the original data untouched. If you want only the masked copy to reach a database, log or model, run redaction before that step.
+The original text is still available to the program. Where redaction happens matters because any earlier step may already have logged or saved that text. [Redaction at ingestion](#redaction-at-ingestion) lets later steps work entirely from the cleaned copy.
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.redact.map(messages)` masks each message independently. A dictionary keeps the same keys, so use opaque IDs as keys and keep sensitive text in the values.
+[Mapping](/modeling/collections) with `ai.redact.map(messages)` masks each message independently. For a dictionary, the keys stay untouched. Opaque IDs keep sensitive text out of the keys.
 
 ## Configuration and compatible models
 
-The [built-in rules](#built-in-rules) run locally without credentials. Add `terms` for exact matches or [configure a guard](/operations/privacy) to check model requests. To recognize sensitive details from context or remove whole lines, configure a [specialized model](#specialized-models) that runs locally.
+The [built-in rules](#built-in-rules) run locally without credentials. `terms` adds known names or phrases. A [redaction guard](/operations/privacy) can check model requests for recognized patterns. A [local model](#specialized-models) can identify sensitive details from context or remove whole lines.
 
 ## Redaction at ingestion
 
-Redact data in the asset that first reads it when you want only the cleaned text to reach storage. Returning raw text from an upstream asset could save a copy before the redaction step runs.
+Redaction in the asset that first reads the data keeps raw text out of its output. If an upstream asset returns the original text, Dagster may already have saved a copy by the time redaction runs.
 
 ```python inline {10}
 import dagster as dg
@@ -96,11 +96,11 @@ The [materialization event](/dagster/metadata) shows which categories matched an
 | `[SECRET]` | Bearer credentials and common assignments such as `password=` or `api_key=` |
 | `[PRIVATE]` | Literal terms you supply, matched case-insensitively |
 
-These rules can miss sensitive text and mask harmless numbers. Check representative samples, especially for names, addresses, medical history and indirect identifiers. People may still be identifiable after masking. Limit access to the results and [assess disclosure risk](https://csrc.nist.gov/pubs/sp/800/188/final).
+The rules can miss sensitive text and mask harmless numbers. Representative samples help reveal gaps, especially around names, addresses, medical history and indirect identifiers. People can still be identifiable after masking, so the results still need access controls and a [disclosure risk assessment](https://csrc.nist.gov/pubs/sp/800/188/final).
 
 ## Private terms
 
-Pass `terms` when you know the names or identifiers to remove. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
+`terms` masks known names or identifiers. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
 
 ```python inline {5}
 from dagster_ai import redact
@@ -116,7 +116,7 @@ Send the [PRIVATE] report to [PRIVATE].
 
 ## Protect model calls
 
-To prevent a model call when the client detects sensitive data, set `require_redaction=True`. The client checks for built-in patterns and configured private terms. A match raises `SensitiveDataError` before the request leaves the worker. The check leaves the input untouched, so call redaction explicitly to produce a safe copy for the next step.
+Setting `require_redaction=True` blocks model calls whenever the client detects built-in patterns or configured private terms. A match raises `SensitiveDataError` before the request leaves the worker. Because the guard inspects inputs without modifying them, redaction must run explicitly to produce a cleaned copy for downstream steps.
 
 Here the guard blocks the first request. After redaction replaces the email address with a marker, the same check passes.
 
@@ -145,7 +145,7 @@ Blocked 0
 
 The guard checks text, source identifiers, fields sent to the model, questions, options and the schema before dispatching a batch stage. It also checks responses before caching or reuse. A rejected response may still cost money.
 
-Load a shared list of private terms locally in `AI.sensitive_terms()`. Both redaction and the guard use that list. Terms passed directly to a redaction call apply only to that call.
+`AI.sensitive_terms()` supplies a shared list of private terms locally. Both redaction and the guard use that list, while terms passed directly to a redaction call apply only to that call.
 
 ```python inline {4}
 from dagster_ai import AI
@@ -165,12 +165,14 @@ print(ai.redact("Project Quartz is ready."))
 
 ## Sources and citations
 
-Redact a whole [source](/modeling/sources) before splitting it. A phone number that spans chunks can slip past a pattern. If the text changes, the copy gets a new version so quotes and offsets point to the masked text. The original stays intact. The copy keeps its ID, account and timestamp, so use opaque identifiers. Sensitive values in identifiers or versions raise `SensitiveDataError`.
+A phone number can straddle two chunks and escape detection in both. Redacting a whole [source](/modeling/sources) before splitting it lets the rules see the complete number.
 
-Select only the columns you want to store. For example, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. The guard covers the model call. Your application controls [storage and logs](/operations/privacy).
+When the text changes, the copy gets a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account and timestamp. Opaque IDs help keep private information out of that metadata. Sensitive values in identifiers or versions raise `SensitiveDataError`.
+
+The guard covers model calls. The application controls [storage and logs](/operations/privacy). For instance, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. A table saved immediately after `assign` can still contain the raw text.
 
 ## Specialized models
 
-To mask just the sensitive words, register a [local detector](/recipes/private-notes#use-your-own-detector) and pass its ID as `detector=`. For example, [OpenAI Privacy Filter](/recipes/private-notes#use-a-local-privacy-model) can identify names and addresses while leaving the rest of a note intact.
+A registered [local detector](/recipes/private-notes#use-your-own-detector) selected via `detector=` masks individual sensitive spans. For example, [OpenAI Privacy Filter](/recipes/private-notes#use-a-local-privacy-model) identifies names and addresses while leaving the rest of a note intact.
 
-To mask a whole line, supply a `question` and a [local decision model](/recipes/private-notes#choose-what-to-remove). A positive or unresolved answer masks the line. Both the detector and the decision model see text that has already passed through the built-in rules.
+Passing a `question` alongside a [local decision model](/recipes/private-notes#choose-what-to-remove) evaluates each line and masks any line with a positive or unresolved answer. Both detectors and line decision models see text that has already passed through the built-in rules.

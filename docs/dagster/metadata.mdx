@@ -1,22 +1,21 @@
 ---
 title: "Dagster metadata"
 icon: "chart-column"
-description: "See which models ran, how long they took and how many tokens they used."
 ---
 
-Dagster AI records model usage on each asset materialization. Use it to find out which model ran, whether a cached result saved a request and how much work a change in your pipeline caused. Open the asset’s **Events** tab in Dagster and select a materialization.
+An asset can produce the same result twice and do far less work the second time. Dagster AI records model calls, cache hits and elapsed time on each materialization of the asset. The **Events** tab makes it easy to compare runs, including token counts and cost estimates when available.
 
-An **operation** is one Python call. A **model call** is one request to a model. An operation may use several requests, answer multiple **decisions** in one request or reuse a cached response without making a request.
+The number of Python calls alone can be misleading. One [operation](/functions/overview) can take several requests, a single request can answer several questions, and a [cache hit](/operations/cache) can avoid a request altogether.
 
-For example, requesting the same summary twice on one client can produce one model call and one [cache hit](/operations/cache). In this simulated event, the first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
+In this simulated event, the same client requested a summary twice. The first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
 ![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
 
-Run `example/usage.py` to inspect actual reported usage.
+Running `example/usage.py` prints reported usage from a live run.
 
 ## Event metadata
 
-You can read the same counters in Python to check that an asset makes the expected number of requests. Here one label operation evaluates two possible labels, so the event records one request and two decisions.
+Python tests can read the same counters from the materialization event to check how many requests an asset sends. Here one label operation evaluates two possible labels, so the event records one request and two decisions.
 
 ```python inline {16,18,19}
 import dagster as dg
@@ -69,9 +68,9 @@ If an operation fails, the log includes counts and timing. An unhandled failure 
 
 ## Usage by model
 
-Expand **ai/model_usage** to compare requests, cache hits, tokens and cost by model ID. If only one model has a known price, its estimate still appears here even when the total is unknown.
+**ai/model_usage** groups requests, cache hits, token counts and cost estimates by model ID. When only one model has a known price, its estimate still appears under that model even when the combined total is unknown.
 
-For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. Run the [example](/start/install) to see both counts on one output.
+For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. The [repository example](/start/install) reports both counts on one output.
 
 ```bash inline
 uv run --no-editable example/incident_brief.py
@@ -85,4 +84,4 @@ Decisions 1
 
 ## Multiple outputs
 
-When a function materializes several assets, attribute each group of model calls to the asset it produces. Wrap the calls in `with metadata_for("asset_name"):` before yielding that output. When several outputs are selected, Dagster AI skips automatic attribution unless you name a target.
+When a function materializes several assets, each model call needs a target. The `with metadata_for("asset_name"):` block assigns the calls inside it to that output. If several outputs are selected, Dagster AI skips automatic attribution for calls outside these blocks.

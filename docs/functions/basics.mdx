@@ -1,77 +1,44 @@
 ---
 title: "How operations work"
 sidebarTitle: "The basics"
-description: "Choose a task, give it data and use the result in your next step."
 icon: "puzzle-piece"
 ---
 
-An **AI operation** is a Python function with one job and a defined return type. You supply the data and describe the result you need. Dagster AI selects a compatible model, runs the task and checks the result before returning it to your code.
+An [operation](/functions/overview) is a Python function that asks a model to do one job and returns a value of a known type. Dagster AI prepares the request and checks the answer before passing it back to the program.
 
-## Five operations to know
+<span id="one-result-per-call" />
+<span id="five-operations-to-know" />
 
-| Operation | Use it when you need | Example result |
-| --- | --- | --- |
-| [`classify`](/functions/classify) | One choice, such as the team that owns a ticket | `"billing"` |
-| [`decide`](/functions/decide) | A yes or no answer to “Was a reply promised?” | `True` |
-| [`label`](/functions/label) | Every topic that applies, including none | `["tax", "fees"]` |
-| [`cast`](/functions/cast) | One typed value, such as a receipt total | `13.0` |
-| [`extract`](/modeling/fields) | All matches, such as each charge on a receipt | `[9.0, 4.0]` |
+## Choosing an operation
 
-Two operations can use the same Python type and do different jobs. Cast returns one value for the whole input. Extract returns one value per match. For an invoice, that’s the difference between reading the total and collecting the individual charges. [Compare all operations](/functions/overview) by their return types.
+The easiest way to choose an operation is to work backward from the result.
 
-## One task per call
-
-An operation is **atomic** from your code’s point of view. You ask for one result even if producing it takes several model requests. The operation determines which results are valid, and the model predicts an answer within those limits.
-
-For classification, you supply the possible answers. Here the [default model](/start/install#default-models) chooses which team should handle a ticket.
-
-```python inline {7}
-from dagster_ai import AI
-
-ai = AI()
-ticket = "Can I change my billing address?"
-teams = ["billing", "support", "other"]
-
-owner = ai.classify(ticket, teams)
-
-print(owner)
-```
-
-```text Output
-billing
-```
-
-A [different classifier](/functions/classify#specialized-models) may pick a different team or report a different confidence. The allowed choices stay the same. You can set a [confidence cutoff](/functions/classify#uncertain-choices) to hold uncertain tickets for review.
-
-The same separation works inside a record. During extraction, a language model can find a subject and a decision model can choose a team. Your code receives one [typed record](/modeling/fields#structured-records) per match.
+| Intended result | Operation |
+| --- | --- |
+| A yes-or-no answer | [`decide`](/functions/decide) |
+| One of the supplied choices | [`classify`](/functions/classify) |
+| All applicable choices, in the order supplied | [`label`](/functions/label) |
+| One typed value for the whole input | [`cast`](/functions/cast) |
+| A list of typed matches found in the input | [`extract`](/modeling/fields) |
 
 ## Combining operations
 
-Operations are **composable** because they return ordinary Python values. Pass a result to another operation, use it more than once or combine it with your own data. Here two decisions share the same [redacted text](/functions/redact) and Python assembles the results into a row.
+The results can go straight into ordinary Python code. When the choices for `classify` are [Python objects](/functions/classify#classifying-python-objects), the model can choose by name and the application gets the matching object back.
 
-```python inline {6,7,8}
-from dagster_ai import AI
+One operation can also prepare input for several others. Once [redaction](/functions/redact) has masked sensitive details, the same text can go to a classifier and a summarizer.
 
-ai = AI()
-ticket = "Please email pricing to pat@example.com about billing."
+Even a single [typed record](/modeling/fields#structured-records) can combine the work of several models. A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles the answers and validates the record, so [changing the model for one field](/modeling/routing) leaves the Python code that reads the record intact.
 
-clean = ai.redact(ticket)
-owner = ai.classify(clean, ["billing", "support", "other"])
-topics = ai.label(clean, ["pricing", "security"])
+<span id="validity-and-uncertainty" />
 
-print(clean)
-print({"owner": owner, "topics": topics})
-```
+## Uncertain answers
 
-```text Output
-Please email pricing to [EMAIL] about billing.
-{'owner': 'billing', 'topics': ['pricing']}
-```
+A model can pick a valid choice and still be wrong. A [confidence cutoff](/functions/classify#uncertain-choices) lets a pipeline act on confident choices automatically and set uncertain ones aside for [human review](/recipes/human-review).
 
-The code fixes the order of the steps. Both decisions see the cleaned text. Neither needs the email address or the other decision. In [Dagster](/dagster/assets), you can save the cleaned tickets as an asset and refresh either decision independently.
+For a [yes-or-no question](/functions/decide#decision-threshold), a confident `False` is just as meaningful as a confident `True`. The same probability threshold applies to either answer. When neither reaches it, Dagster AI raises `Unresolved` by default. With `nullable=True`, the call returns `None` so application code can handle uncertainty separately from `False`.
+
+<span id="one-task-per-call" />
 
 ## Working with lists
 
-Every operation has a **mapping method**. Use a single call when several items form one input, such as messages in the same conversation. Add `.map()` to apply the same task independently to each item.
-
-[Mapping](/modeling/collections) preserves order for lists and keys for dictionaries. Models can [process multiple inputs in one request](/modeling/collections#concurrency-and-retries) without changing the number or order of the results.
+By default, an operation evaluates its entire input as one unit, even when that input is a list. When each item in a list or dictionary needs its own prediction, [`.map()`](/modeling/collections) runs the operation independently on every item and preserves the original order or keys. A single call can evaluate a list of messages as one conversation, while `.map()` evaluates each message in a batch separately. In a [Dagster pipeline](/dagster/assets), a mapped operation produces one asset containing all the results.

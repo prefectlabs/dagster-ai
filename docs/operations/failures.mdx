@@ -1,12 +1,11 @@
 ---
 title: "Failures and recovery"
 icon: "rotate-right"
-description: "Handle missing results, uncertain answers and failed requests separately."
 ---
 
-Keep three outcomes separate in your pipeline. An operation can succeed with no matches, a model can be unable to decide, or a request can fail. Publish empty results when they’re valid, route uncertain decisions to review and let a failed request stop publication.
+An empty list of matches is a perfectly good result from [extraction](/modeling/fields). It means the search finished and found nothing. A request that timed out leaves the question open. Treating both as an empty list could erase a valid dataset during an outage.
 
-For example, a successful extraction with no matches returns an empty list. A failed extraction raises an exception and preserves the previous [manifest](/modeling/sources#source-manifests). Converting that exception to an empty list could overwrite a valid dataset during an outage.
+A model can also finish its work and still be unsure of the answer. That distinction is useful in a pipeline. An uncertain prediction can go to [a reviewer](/recipes/human-review) while other records go through, and a temporary outage can trigger a retry.
 
 ## Outcomes
 
@@ -22,7 +21,7 @@ For example, a successful extraction with no matches returns an empty list. A fa
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
 | Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
 
-Catch `TransientError` when you want to retry. Its parent `ExecutionError` also covers malformed responses and exhausted budgets. The broader `ContextError` covers all three, along with invalid configuration, sensitive data and unresolved decisions. For help diagnosing a specific failure, see [troubleshooting](/reference/troubleshooting).
+`TransientError` identifies retryable failures. Its parent `ExecutionError` also covers malformed responses and exhausted budgets. The broader `ContextError` covers all three, along with invalid configuration, sensitive data and unresolved decisions. The [troubleshooting guide](/reference/troubleshooting) covers specific failures.
 
 ## Batch limits
 
@@ -45,14 +44,14 @@ Requests sent: 0
 
 ## Retries and fallback
 
-[Model selection](/providers/generation#selection-order) happens before the request. To retry a transient failure on the selected model, set the number of extra attempts with `retries`. For decisions, you can also specify a fallback model. After retries are exhausted, that model gets the same question and permitted inputs. [Configure fallbacks by field](/operations/configuration#model-settings) when different fields need different models.
+[Model selection](/providers/generation#selection-order) happens before the request. The `retries` setting allows extra attempts on the selected model after a transient failure. Once those attempts run out, a decision can go to a fallback model with the same question and permitted inputs. Each [decision field](/operations/configuration#model-settings) can have its own fallback.
 
-To request a second opinion after an abstention or a missed cutoff, supply a fallback and enable `retry_uncertain`. Both models must meet the same cutoff. You can [inspect both attempts](/operations/provenance#client-trace).
+Supplying a fallback together with `retry_uncertain=True` requests a second opinion after an abstention or a missed cutoff. Both models must meet the same cutoff, and the [client trace](/operations/provenance#client-trace) preserves both attempts.
 
-A malformed reply or denied request stops the operation. Count provider and Dagster retries together when estimating the cost of a failed job.
+A malformed reply or denied request stops the operation. Both provider retries and Dagster retries can add to the cost of a failed job.
 
 ## Recovering predictions
 
 A failed batch can still leave validated responses in the [prediction cache](/operations/cache). A retry in a new process can reuse those responses if it opens the same SQLite file. A retry on a fresh worker with an empty disk can repeat the calls.
 
-For a valid but incorrect prediction, repeating the same request may return the same cached answer. Update the model revision or decision criteria and rerun the affected operation against [reviewed examples](/dagster/testing#prediction-quality). Other steps can still reuse their predictions.
+For a valid but incorrect prediction, repeating the same request may return the same cached answer. A change to the model revision or decision criteria gives the affected requests new cache keys. That lets a pipeline test the change against [reviewed examples](/dagster/testing#prediction-quality) while reusing predictions for unchanged steps.
