@@ -75,7 +75,8 @@ def seed():
     assert tools.read("acme")["result"] == []
     record("repeat", run("acme", "policy"), 0)
     record("component", run("acme", "recover", component=True), 0)
-    record("retrieval", run("acme", "index"), 3)
+    retrieval = record("retrieval", run("acme", "index"), 1)
+    assert retrieval["assets"]["turn_vectors"]["rows"] == 3
     print("Migration search", search())
     change("acme", policy="friday")
     record("ready", run("acme", "policy"), 0)
