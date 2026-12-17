@@ -102,6 +102,42 @@ def test_jev_wire_contract(transport):
     assert ai.trace[0]["p_yes"] == 0.9 and "dummy-secret" not in str(ai.trace)
 
 
+@pytest.mark.parametrize("model", [JEV, WRITER])
+@pytest.mark.parametrize(
+    "mode,options",
+    [
+        ("label", ["negative", "neutral", "positive"]),
+        ("binary", ["negative", "positive"]),
+        ("score", ["very negative", "negative", "neutral", "positive", "very positive"]),
+    ],
+)
+def test_sentiment_rubric_reaches_the_provider(transport, model, mode, options):
+    ai, requests, replies = transport
+    ai = ai.model_copy(update={"field_inputs": {"sentiment": ["value"]}})
+    focus = "Focus on the customer's reaction."
+    # Inspect the actual outgoing request without supplying a canned sentiment.
+    replies.append(httpx.Response(403))
+    with pytest.raises(ExecutionError):
+        ai.sentiment(-20, mode=mode, model=model, instructions=focus)
+    ((_, request),) = requests
+    body = request["json"]
+    if model == JEV:
+        question = body["questions"]["q"]
+        assert body["state"] == {"value": -20}
+        assert list(question["criteria"]) == options
+        rubric = question["instructions"]
+    else:
+        system, evidence = body["messages"]
+        assert json.loads(evidence["content"]) == {"value": -20}
+        rubric, choices = system["content"].split("\nOptions: ")
+        assert json.loads(choices) == options
+    assert "attitude or feeling" in rubric
+    assert "sign alone conveys no sentiment" in rubric
+    assert "Interpret ratings in context" in rubric
+    assert ("evenly mixed views as neutral" in rubric) == (mode != "binary")
+    assert rubric.endswith(focus) and "-20" not in rubric
+
+
 def test_jev_missing_key(transport):
     ai, _, replies = transport
     replies.append(response({"q0": {"type": "noul", "noul": 0.9}}))

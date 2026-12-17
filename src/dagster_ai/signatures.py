@@ -25,6 +25,8 @@ Document = Input | ParsedDocument | Sequence[Input | ParsedDocument]
 ErrorMode = Literal["raise", "record"]
 Choices = Sequence[V] | type[V]
 RaiseOnly = Literal["raise"]
+SentimentLabelMode = Literal["label", "binary"]
+SentimentMode = Literal[SentimentLabelMode, "score"]
 
 
 class Redact(Protocol):
@@ -472,6 +474,129 @@ class Label(Protocol):
         on_error: ErrorMode = ...,
         **kw,
     ) -> list[Decision[list[V]]]: ...
+
+
+class Sentiment(Protocol):
+    @overload
+    def __call__(
+        self,
+        inputs: Evidence,
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> str: ...
+    @overload
+    def __call__(
+        self,
+        inputs: Evidence,
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> Decision[str]: ...
+    @overload
+    def __call__(
+        self,
+        inputs: Evidence,
+        *,
+        mode: Literal["score"],
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> float: ...
+    @overload
+    def __call__(
+        self,
+        inputs: Evidence,
+        *,
+        mode: Literal["score"],
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> Decision[float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> dict[K, str]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[str]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        *,
+        mode: Literal["score"],
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> dict[K, float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Evidence],
+        *,
+        mode: Literal["score"],
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Decision[float]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> list[str]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> list[Decision[str]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        *,
+        mode: Literal["score"],
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> list[float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[Evidence],
+        *,
+        mode: Literal["score"],
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> list[Decision[float]]: ...
 
 
 class Score(Protocol):

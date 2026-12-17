@@ -8,7 +8,7 @@ import dagster as dg
 from typing_extensions import TypeForm
 
 from .operations import Operation
-from .signatures import ErrorMode
+from .signatures import ErrorMode, SentimentMode
 
 Upstream = dg.AssetsDefinition | dg.AssetKey | dg.SourceAsset | dg.AssetSpec | str
 
@@ -80,6 +80,18 @@ class _Score(_Mapped, Protocol):
         *,
         name: str,
         question: str | None = ...,
+        min_confidence: float | None = ...,
+        **kw: Unpack[_DecisionOptions],
+    ) -> dg.AssetsDefinition: ...
+
+
+class _Sentiment(_Mapped, Protocol):
+    def __call__(
+        self,
+        inputs: Upstream,
+        *,
+        name: str,
+        mode: SentimentMode = ...,
         min_confidence: float | None = ...,
         **kw: Unpack[_DecisionOptions],
     ) -> dg.AssetsDefinition: ...
@@ -312,6 +324,7 @@ class AssetFactories:
     classify: _Classify
     label: _Label
     score: _Score
+    sentiment: _Sentiment
     decide: _Decide
     redact: _Redact
     embed: _Embed
