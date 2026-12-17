@@ -2,10 +2,9 @@
 title: "Extract records by partition"
 sidebarTitle: "Extract by partition"
 icon: "layer-group"
-description: "Set up extraction so you can correct or backfill one group of documents at a time."
 ---
 
-When documents change independently, choose a partition key that matches the work you want to repeat. A correction should require reprocessing only the documents in the affected partition.
+A correction to one document rarely calls for reprocessing the whole archive. Partitioning the documents and the extracted records together lets Dagster rerun extraction for just the group that changed.
 
 ## Choose a partition key
 

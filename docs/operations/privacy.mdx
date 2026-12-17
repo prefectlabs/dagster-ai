@@ -1,38 +1,39 @@
 ---
 title: "Privacy and retention"
 icon: "shield-halved"
-description: "Control which data reaches a model, a stored asset or a Dagster event."
 ---
 
 import { AccountScope } from "/snippets/assets.mdx"
 
-Control what you store and what you send to a model separately. An asset can save data a model never sees, and a model can receive data you leave out of the final asset.
+What a model can read and what a pipeline saves are separate decisions. A model might see the full text of a message even when an asset saves only a label. The asset can also keep private columns the classifier never saw.
 
-If an asset should contain only redacted text, [mask sensitive values](/functions/redact) while reading the source. Waiting until the next asset runs can leave a stored copy of the original.
+When only cleaned text should reach storage, [redaction](/functions/redact) belongs in the asset that reads the source. Waiting until the next asset runs can leave a stored copy of the original.
 
 ## Model inputs
 
-For decision fields, use `field_inputs` to select which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. [Inspect the planned inputs](/modeling/routing#inspecting-inputs) before sending data.
+For decision fields, `field_inputs` controls which values each model can read. A classifier might need only a description, while a decision about the same record might require the original quote. [Inspecting the planned inputs](/modeling/routing#inspecting-inputs) confirms that boundary before sending data.
 
-The extraction LLM receives the full source. For [decisions on existing records](/recipes/dataframes), select the fields each operation needs before you call it.
+The extraction LLM receives the full source. For [decisions on existing records](/recipes/dataframes), selecting only the fields each operation needs keeps unrelated columns out of the request.
 
-[Redaction](/functions/redact) masks sensitive text. The optional [redaction guard](/functions/redact#protect-model-calls) checks what remains. Set `require_redaction=True` to reject requests and responses containing a recognized pattern or private term. The guard accepts data that passes the check, including data that never needed masking.
+[Redaction](/functions/redact) masks sensitive text. The optional [redaction guard](/functions/redact#protect-model-calls) checks what remains. With `require_redaction=True`, a recognized pattern or private term in a request or response triggers an error. Text that passes the check needs no masking to go through.
 
 ## Provider access
 
-`AI()` can send data to OpenAI or Anthropic through its [default models](/start/install#default-models). Set `allow_external=False` to block remote inference. Configuring a model on the client authorizes requests to it. Use `allowed_models` to restrict all calls, including overrides and fallbacks, to specific IDs. Supply credentials in the worker environment.
+`AI()` can send data to OpenAI or Anthropic through its [default models](/start/install#default-models). Configuring a hosted model on the client authorizes requests to that model, subject to the client’s access settings. `allowed_models` restricts all calls, including overrides and fallbacks, to specific IDs. `allow_external=False` blocks remote inference.
 
-Treat source text as untrusted. Keep schemas, field descriptions, instructions and custom adapter code under application control. Separate actions from generation.
+The worker environment supplies provider credentials. Source text is untrusted input, so the application controls the schema, field descriptions, instructions and custom adapter code. It also decides which actions a model’s output may trigger.
 
 ## Access scope
 
-Authenticate and authorize the caller before running a tool or reading stored results. The cache separates predictions by tenant, account and access scope. Change `authority` when permissions change. The host controls file permissions and encryption. Restrict access to traces, evidence and vectors. Use counts and opaque references in events.
+The application authenticates the caller and checks access before running a tool or reading stored results. The cache separates predictions by tenant, account and access scope. Changing `authority` when permissions change keeps the new requests separate from earlier ones.
+
+The host controls file permissions and encryption for traces, evidence and vectors. Counts and opaque references let Dagster events describe the work without exposing the original text.
 
 ## Account scope
 
-`ai.for_partition(account)` creates a new client bound to one account. It rejects sources with a different account and prevents switching an already bound client to another account. Pass only rows the caller may read. A plain string carries no account information of its own.
+`ai.for_partition(account)` creates a new client bound to one account. It rejects sources with a different account and prevents switching an already bound client to another account. Because a plain string carries no account information of its own, callers must supply only rows that the account may read.
 
-In a Python asset partitioned by account, use `ai.for_partition(context.partition_key)`. [Partitioned Components](/dagster/catalog#account-partitions) do this automatically. Using a date as the account creates a separate cache and [embedding space](/modeling/embeddings#model-compatibility) for each day.
+In a Python asset partitioned by account, `ai.for_partition(context.partition_key)` binds the client to the active account. [Partitioned Components](/dagster/catalog#account-partitions) do this automatically. Using a date as the account creates a separate cache and [embedding space](/modeling/embeddings#model-compatibility) for each day.
 
 Two clients with the same access scope can reuse predictions in the same [local SQLite file](/operations/cache#cache-location). A client for a different account makes a new request even when the text and choices are identical.
 
@@ -62,6 +63,6 @@ juniper False
 
 ## Deletion
 
-Changing `cache_epoch` prevents reuse but leaves old entries on disk. Use `ai.purge(before=timestamp)` to remove older SQLite entries in the current scope, including traces and manifests. Omit the cutoff to remove the whole scope.
+Changing `cache_epoch` prevents reuse but leaves old entries on disk. `ai.purge(before=timestamp)` removes older SQLite entries in the current scope, including traces and manifests. A call to `ai.purge()` without a cutoff removes the whole scope.
 
-Apply retention rules separately to stored asset outputs, Dagster event logs, backups and recordings.
+Stored asset outputs, Dagster event logs, backups and recordings each follow their own retention rules outside the cache.

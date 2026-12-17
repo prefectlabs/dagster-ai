@@ -1,19 +1,38 @@
 ---
 title: "Dagster AI"
+description: "A standard library of small AI operations for data pipelines."
 icon: "house"
 sidebarTitle: "Welcome"
-description: "A standard library of AI operations for data pipelines."
 ---
 
-Dagster AI gives you Python functions for tasks like classifying text, extracting records and summarizing documents. You decide how the functions fit together. Dagster AI calls the models, validates the results and returns typed Python values.
+**Dagster AI** is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets us describe the result we want. Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](/dagster/assets) for orchestrating AI pipelines.
 
-![An email flows through redact, then branches into classify, extract and summarize. The ticket goes to Billing, refers to order 4821 and reports a duplicate charge.](/images/overview.svg)
+![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](/images/operations.svg)
 
-## In Python
+<span id="choose-an-operation" />
+<span id="operation-results" />
+<span id="why-ai-operations" />
+<span id="models-and-providers" />
 
-Compose operations in any order and mix them with your own Python code. You can pass a result straight to the next function, use it in a condition or share it across several steps.
+## Typed operations
 
-Here, four operations turn an email into a support ticket. [Redact](/functions/redact) removes the email address once. [Classify](/functions/classify), [extract](/modeling/fields) and [summarize](/functions/summarize) each read the cleaned text to choose a team, find the order numbers and write a title.
+A return type tells us what we can count on from an LLM operation, even when we can’t predict the exact answer.
+
+Given a list of teams, [`classify`](/functions/classify) always returns one of those teams. Asked to find order numbers, [`extract`](/modeling/fields) always returns a list of matches, even if it’s empty.
+
+That’s enough to write the code that builds a support ticket. It takes a team and a list of order numbers, and it works the same way if we switch to another compatible [model or provider](/operations/configuration).
+
+<span id="in-python" />
+<span id="control-flow" />
+<span id="composition" />
+
+## Composing operations
+
+The results are ordinary Python values, so one call can feed several others. Here, [`redact`](/functions/redact) removes the sender’s email address once. Three operations read the same redacted message to choose a team, find the order numbers and write a summary. Python brings the results together in a support ticket.
+
+![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
+
+<Accordion title="See Python code">
 
 ```python inline {6-9}
 from dagster_ai import AI
@@ -21,33 +40,36 @@ from dagster_ai import AI
 ai = AI()
 email = "I was charged twice for order #4821. Reach me at sam@example.com"
 
-clean = ai.redact(email)
-team = ai.classify(clean, ["Billing", "Shipping", "Other"])
-orders = ai.extract(clean, int, instructions="Order numbers")
-summary = ai.summarize(clean, instructions="Use a short issue title")
+redacted = ai.redact(email)
+team = ai.classify(redacted, ["Billing", "Shipping", "Other"])
+orders = ai.extract(redacted, int, instructions="Order numbers")
+summary = ai.summarize(redacted, instructions="Use a short issue title")
 
-print(team, orders, summary)
+support_ticket = {"team": team, "orders": orders, "summary": summary}
+print(support_ticket)
 ```
 
 ```text Output
-Billing [4821] Duplicate charge
+{'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
 ```
 
-The team and title are strings. The order numbers are a list of integers, so the same code works for emails that mention several orders. To process a whole inbox, [map an operation over the messages](/modeling/collections).
+</Accordion>
 
-You can [run this code locally](/start/install#add-the-library-to-an-existing-project) with a [provider key](/start/install#default-models).
+<span id="in-dagster" />
 
-## In Dagster
+## Running a pipeline in Dagster
 
-You can build and test a pipeline in Python. When you need to schedule it, monitor runs or retry a failed step, run it in Dagster. Each [asset](/dagster/assets) represents a result you want to track or refresh independently.
+As a pipeline grows, a single model call can affect several tables and reports. [Dagster](/dagster/assets) shows those connections in the same graph as the rest of the data pipeline. When a source changes, the graph shows which results depend on it and where to start a new run.
 
-In the same pipeline, the cleaned email feeds three downstream assets. Dagster shows how they depend on one another and records when each was last updated.
+Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each asset. That makes it possible to see which steps account for most of the work as the inbox grows.
 
-![Dagster shows email feeding clean. The team, orders and summary assets each read clean.](/images/email-lineage.png)
+![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
 
-You can [call any operation inside a Dagster asset](/dagster/assets#use-ai-in-an-asset). When one operation produces the entire asset, the [AI.asset shortcut](/dagster/assets#the-asset-shortcut) lets you define it in one call.
+<Accordion title="See Dagster code">
 
-```python inline {8-12}
+`AI.asset` defines an asset for a single operation. The last asset is a regular Python function that combines the three results.
+
+```python inline {8-13,15-17}
 import dagster as dg
 from dagster_ai import AI
 
@@ -55,42 +77,25 @@ from dagster_ai import AI
 def email() -> str:
     return "I was charged twice for order #4821. Reach me at sam@example.com"
 
-clean = AI.asset.redact(email, name="clean")
-team = AI.asset.classify(clean, ["Billing", "Shipping", "Other"], name="team")
-orders = AI.asset.extract(clean, int, instructions="Order numbers", name="orders")
+redact = AI.asset.redact(email, name="redact")
+team = AI.asset.classify(redact, ["Billing", "Shipping", "Other"], name="team")
+orders = AI.asset.extract(redact, int, instructions="Order numbers", name="orders")
 summary = AI.asset.summarize(
-    clean, instructions="Use a short issue title", name="summary"
+    redact, instructions="Use a short issue title", name="summary"
 )
 
+@dg.asset
+def support_ticket(team, orders, summary):
+    return {"team": team, "orders": orders, "summary": summary}
+
 defs = dg.Definitions(
-    assets=[email, clean, team, orders, summary],
+    assets=[email, redact, team, orders, summary, support_ticket],
     resources={"ai": AI()},
 )
 ```
 
-If classification fails, you can rerun just that asset using the saved email. Dagster records [the model, duration and reported token usage](/dagster/metadata) for each step, so you can compare runs when you [change models](/operations/configuration). You can also [define individual steps in YAML](/dagster/catalog).
+</Accordion>
 
-## Choose an operation
+<span id="where-to-start" />
 
-Choose an operation by the result your next step needs. The same review can give you a single sentiment for a dashboard, a list of topics for analysis or a vector for search.
-
-![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](/images/operations.svg)
-
-| Operations | What you get back |
-| --- | --- |
-| [classify, label, decide, score](/functions/overview#decisions) | One choice, a list of choices, a boolean or a score |
-| [cast, extract](/functions/overview#transformations) | One value of your chosen type or a list of matches |
-| [redact, summarize](/functions/overview#transformations) | A masked copy or a shorter version of the input |
-| [prompt, generate](/functions/overview#prompts-and-generation) | One response or a list of new examples |
-| [rank](/functions/rank) | The original items in order of relevance or priority |
-| [embed](/modeling/embeddings) | A vector for similarity search |
-| [estimate, forecast](/functions/overview#specialized-operations) | An estimate with an interval or a series of future values |
-| [parse, locate, segment, track](/functions/overview#specialized-operations) | A document, citations or a box, masks or tracks |
-
-[Browse the operations](/functions/overview) for inputs and return types, or [try a recipe](/recipes) for a complete pipeline.
-
-## Control flow
-
-You can build a pipeline without an agent. Each model handles the task you give it, and your code controls what happens next. For instance, you can accept a classification automatically when it meets a confidence threshold and [send the rest for review](/recipes/human-review).
-
-Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.
+The [installation guide](/start/install) covers setup, the [operation directory](/functions/overview) lists every built-in operation, and the [extraction quickstart](/start/extraction) walks through a small pipeline in Python.

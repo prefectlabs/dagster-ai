@@ -4,13 +4,13 @@ icon: "microchip"
 description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-Choose an operation by its result, then choose a model that can produce it. The [default models](/operations/configuration#default-models) cover text and decisions. Use a dedicated model when you need a different kind of output, a particular confidence measure or a more efficient way to process a batch.
+The operation determines what kind of value comes back. The model determines how to produce it. That separation makes it possible to try a faster model or a more accurate classifier without changing the Python code that uses the result.
 
-Switching compatible models keeps the result usable by the same Python code. For instance, [ranking](/functions/rank#specialized-models) returns the original items in a new order. An LLM can compare the entire list at once. A scoring model rates each item independently, so you can reuse its scores when the list changes.
+For instance, [ranking](/functions/rank#specialized-models) returns the original items in order of relevance by default. An LLM can compare the entire list at once. A scoring model rates each item independently, so the client can reuse cached scores when the list changes.
 
 ## Find a compatible model
 
-The [provider setup guide](/providers/specialists) lists the credentials and packages for each model.
+The [default models](/operations/configuration#default-models) cover text generation and decisions. Dedicated models can handle other kinds of output, report confidence differently or process a batch more efficiently. The [provider setup guide](/providers/specialists) lists the credentials and packages for each model.
 
 | What you need | A compatible choice |
 | --- | --- |
@@ -26,13 +26,13 @@ The [provider setup guide](/providers/specialists) lists the credentials and pac
 | [Fill a flat record](/functions/cast#specialized-models) or [predict a range](/functions/estimate) | Cloudflare Clairic |
 | Predict the next values in a series | A seasonal baseline or TimesFM |
 
-[Specialized operations](/functions/overview#specialized-operations) need a dedicated model. `embed` can use the [default embedding model](/operations/configuration#default-models). Configure the others explicitly. For example, `estimate` requires a model that returns numerical percentiles. Configuring a language model for `cast` lets you ask for a single number, but it leaves `estimate` unavailable.
+[Specialized operations](/functions/overview#specialized-operations) need a dedicated model. `embed` can use the [default embedding model](/operations/configuration#default-models). The others require explicit configuration. For instance, a language model can supply a single number for `cast`. An `estimate` needs a model that can also predict a range of likely values.
 
 ## Selection order
 
-Give the client a list in priority order. For each step it picks the **first model that supports the required work**. When two models can do the same thing, put the preferred one first.
+For each step, the client chooses the **first model that supports the required work**. Putting a specialist first in the list lets it handle the tasks it knows, leaving other operations to a general-purpose model later in the list.
 
-Here an embedding model handles vectors and a classifier handles choices. Set `CLASSIFIER_MODEL` to a [compatible model ID](#decision-models) and configure credentials for both models.
+In this example, an embedding model handles vectors and a classifier handles choices. Running it requires credentials for both models and `CLASSIFIER_MODEL` set to a [compatible model ID](#decision-models).
 
 ```python inline {10,11}
 from os import environ
@@ -51,11 +51,11 @@ assert team.model == classifier
 assert vector.model == vectors
 ```
 
-Classification skips the embedding model because it can’t choose a team. Once the client selects a model, a missing dependency raises a setup error and a failed request follows the [retry policy](/operations/failures). Neither condition hands your data to the next model in the list.
+Classification skips the embedding model because it can’t choose a team. Once the client selects a model, a missing dependency raises a setup error and a failed request follows the [retry policy](/operations/failures). Neither condition sends data to the next model in the list.
 
 ## Set defaults
 
-Use `operation_models` to choose a model for one operation. To reuse a model across several operations, set a default for the kind of work they have in common.
+`operation_models` assigns a model to a single operation. Role defaults reuse one model across all operations that share the same kind of work.
 
 | Setting | Work it handles |
 | --- | --- |
@@ -63,13 +63,13 @@ Use `operation_models` to choose a model for one operation. To reuse a model acr
 | `llm` | Finding records, filling open-ended fields and writing text |
 | `embedding_model` | Document and query vectors |
 
-A [field override](/modeling/routing) takes priority over a call override, followed by the operation default, the shared default and finally the [ordered list](/operations/configuration#selecting-models). The same rule applies whether a request uses [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/), a provider's API or your own adapter.
+A [field override](/modeling/routing) takes priority over a call override, followed by the operation default, the shared default and finally the [ordered list](/operations/configuration#selecting-models). The same rule applies whether a request uses [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/), a provider's API or a custom adapter.
 
 ## Decision models
 
-For classification, a [general-purpose LLM](/operations/configuration#default-models) estimates its own confidence. A decision API returns confidence alongside a probability for each choice. Providers can report [different confidence values for the same probabilities](/functions/classify#specialized-models), so [test the cutoff](/dagster/testing#prediction-quality) whenever you switch models.
+For classification, a [general-purpose LLM](/operations/configuration#default-models) estimates its own confidence. A decision API returns confidence alongside a probability for each choice. Providers can report [different confidence values for the same probabilities](/functions/classify#specialized-models), so switching models calls for [testing the cutoff](/dagster/testing#prediction-quality).
 
-For a native decision API, use a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) for `decide`, `classify`, `label` and `score`. The prefix selects the decision API, so it matters even if you already use the same provider for text generation.
+The prefix in a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) ID selects the provider’s decision API for `decide`, `classify`, `label` and `score`. A provider can have separate prefixes for decisions and text generation.
 
 | Provider | Example decision model ID |
 | --- | --- |
@@ -78,15 +78,15 @@ For a native decision API, use a [Pydantic AI decision model](https://pydantic.d
 | OpenAI | `openai-decisions:gpt-6-luna` |
 | TypeSafe | [`typesafe:jev-latest`](/providers/jev) |
 
-For a compatible System One endpoint, use the `system-one:` prefix with your model name. You can also [connect your own classifier](/providers/custom).
+Compatible System One endpoints use the `system-one:` prefix with the model name. [Custom adapters](/providers/custom) can also wrap an existing classifier.
 
-A model’s ability to classify is separate from whether you accept a particular prediction. If you require [minimum confidence](/functions/classify#uncertain-choices) and the model omits it, the choice stays unresolved unless you [enable a fallback for uncertain decisions](/operations/failures#retries-and-fallback).
+Even a compatible classifier can omit confidence. With [minimum confidence](/functions/classify#uncertain-choices) set, that answer stays unresolved. A [fallback for uncertain decisions](/operations/failures#retries-and-fallback) can give a second model a chance to answer.
 
-Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. If your writing model supports neither, configure a separate decision model.
+Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. When a writing model supports neither, decisions require a separate decision model.
 
 ## Configure the resource
 
-To restrict a client to specific model IDs, set `allowed_models`. Once you set the list it also applies to local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it. Creating the client makes no model requests. This example reads the ID of your general-purpose LLM from `LLM_MODEL`.
+Setting `allowed_models` restricts a client to specific model IDs, including local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it, and creating the client makes no model requests. This example reads the general-purpose LLM ID from `LLM_MODEL`.
 
 ```python inline {9,10,11}
 from os import environ
@@ -105,21 +105,19 @@ ai = AI(
 )
 ```
 
-To run those models, install the matching `pydantic-ai-slim` extras and set `OPENAI_API_KEY`, `TYPESAFE_API_KEY` and the credentials for your LLM on the Dagster worker.
+Running those models requires the matching `pydantic-ai-slim` extras along with `OPENAI_API_KEY`, `TYPESAFE_API_KEY` and the credentials for the chosen LLM on the Dagster worker.
 
 ```bash inline
 uv add 'pydantic-ai-slim[typesafe]>=2.81,<3'
 ```
 
-The OpenAI and Anthropic SDKs come with Dagster AI. [Plan a request](/modeling/routing#inspecting-inputs) to check model selection before sending data.
-
-See [testing and evaluation](/dagster/testing) for ways to check model routing without making requests.
+The OpenAI and Anthropic SDKs come with Dagster AI. A [request plan](/modeling/routing#inspecting-inputs) shows which model the client selected for each field. The [testing guide](/dagster/testing) covers how to check that selection without making live requests.
 
 ## Per-call overrides
 
-Pass `model` to override the model for one call. Later calls keep the client’s defaults. For [extraction](/modeling/fields) that combines open-ended fields with decisions, you can select the writer and the decision model separately.
+The `model` argument overrides the model for a single call while later calls keep the client’s defaults. For [extraction](/modeling/fields) that combines open-ended fields with decisions, the writer and decision model can be overridden separately.
 
-The example below uses the configured classifier for one ticket. Set `LLM_MODEL` to a general-purpose LLM that supports decisions and `CLASSIFIER_MODEL` to your classifier’s ID.
+The example below routes one classification call to a dedicated classifier, reading a decision-capable LLM ID from `LLM_MODEL` and a classifier ID from `CLASSIFIER_MODEL`.
 
 ```python inline {10}
 from os import environ
@@ -141,4 +139,4 @@ assert ai.models[0] == llm
 
 ## Embeddings
 
-[`embed`](/modeling/embeddings) passes your model ID to Pydantic AI’s `Embedder`. Use the default `"document"` when building a table and `input_type="query"` when searching it. Pin revisions when possible. If a model alias changes, update the [cache](/operations/cache#cache-invalidation) and rebuild affected vector columns.
+[`embed`](/modeling/embeddings) passes the configured model ID to Pydantic AI’s `Embedder`. The default `"document"` input type prepares vectors for storage. `input_type="query"` encodes search phrases. Pinning revisions helps keep vector spaces stable. If the model behind an alias changes, the [cache](/operations/cache#cache-invalidation) needs a new version and the stored vectors need rebuilding.

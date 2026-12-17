@@ -165,14 +165,16 @@ def decision_jobs(ai, inputs, base, retry_uncertain, *, model=None):
             identity = ["decision", item.identity, item.revision]
         else:
             step = base
-            approved = ai.field_inputs.get(step.operation)
+            approved = ai.field_inputs.get(base.field)
             state, identity, length = _evidence(ai, item)
         if not step.question.strip():
             raise ConfigurationError("question required")
         # An explicit field binding can supply the only model for a question.
         if not step.model:
             if default_model is None:
-                default_model, _ = choose(ai, step.operation, model)
+                # The public operation owns the binding. Its mode determines the
+                # capability, e.g. sentiment needs either classification or scoring.
+                default_model, _ = choose(ai, base.field, model, capability=step.operation)
             step = replace(step, model=default_model)
         if step.model == step.fallback and step.fallback:
             raise ConfigurationError("fallback must be another decision binding")

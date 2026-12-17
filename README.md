@@ -2,38 +2,33 @@
 
 A standard library of small AI operations for data pipelines.
 
-![After redacting the email address, Dagster AI classifies the message as Billing, extracts order number 4821 and summarizes the issue as a duplicate charge.](docs/images/overview.svg)
+Dagster AI is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets you describe the result you want while Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](docs/dagster/assets.mdx) for orchestrating AI pipelines.
 
-Some transformations are easier to describe than to write rules for. Dagster AI lets you express them as **simple Python function calls**. Each call gives the model one job and returns a typed value. Your code decides what happens next.
+![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](docs/images/operations.svg)
 
-[Install Dagster AI](docs/start/install.mdx) to run this example.
+A return type tells you what you can count on from a model call, even when you can’t predict the exact answer. [`sentiment`](docs/functions/sentiment.mdx) returns `"negative"`, `"neutral"` or `"positive"` by default, and [`extract`](docs/modeling/fields.mdx) returns a list of every match for your instructions, even when the list is empty. Because operations are typed and provider-agnostic, you can reason about downstream code and switch to another compatible [model or provider](docs/operations/configuration.mdx) while keeping the same return type.
+
+To run this example, follow the [installation guide](docs/start/install.mdx) and set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` so `AI()` can call a default hosted model. Hosted requests may incur charges.
 
 ```python
 from dagster_ai import AI
 
 ai = AI()
 
-sentiment = ai.classify("Excellent service!", ["positive", "negative"])
+sentiment = ai.sentiment("Excellent service!")
 # "positive"
 
 emails = ai.extract("To: sam@example.com", instructions="Email addresses")
 # ["sam@example.com"]
 ```
 
-[`classify`](docs/functions/classify.mdx) picks one of your choices. [`extract`](docs/modeling/fields.mdx) finds every match for your instructions.
+## Composable operations
 
-## Atomic, composable AI operations
+Because every operation returns an ordinary Python value, one call can feed several others or flow straight into application logic and data tables. In this support ticket flow, [`redact`](docs/functions/redact.mdx) removes a sender’s email address once. [`classify`](docs/functions/classify.mdx), [`extract`](docs/modeling/fields.mdx) and [`summarize`](docs/functions/summarize.mdx) read that same redacted message to choose a team, find order numbers and write a short summary that Python combines into one support ticket.
 
-![Classify assigns “Fast and easy!” one sentiment, Positive. Label returns two qualities, Speed and Usability. Embed returns a vector for search.](docs/images/operations.svg)
+![Redact masks the email address once. Classify, extract and summarize read the redacted message to supply the team, order numbers and summary for a combined support ticket.](docs/images/overview.svg)
 
-Operations are **atomic** because each does one job. They’re **composable** because every operation returns a typed Python value. You can pass that value to another operation, use it in a calculation or store it in a table.
-
-Here are a few of the [available operations](#choose-an-ai-operation).
-
-- [`classify`](docs/functions/classify.mdx) picks one of the choices you supply.
-- [`cast`](docs/functions/cast.mdx) converts an input to a value of the Python type you specify.
-- [`extract`](docs/modeling/fields.mdx) finds every matching value or record in a document.
-- [`embed`](docs/modeling/embeddings.mdx) turns text into a vector for similarity search.
+Other core operations include [`cast`](docs/functions/cast.mdx) to convert an input into a Python type you specify, [`label`](docs/functions/label.mdx) to tag every matching topic and [`embed`](docs/modeling/embeddings.mdx) to turn text into a vector for similarity search. Browse the full set of [available operations](#choose-an-ai-operation).
 
 ## Built-in batch support
 
@@ -43,9 +38,9 @@ Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a ba
 
 Use any AI operation inside a [Dagster asset](docs/dagster/assets.mdx#use-ai-in-an-asset) and get [LLM observability](docs/dagster/metadata.mdx) as part of your pipeline. Each materialization shows which models ran, how long the operations took and how many tokens the models reported.
 
-You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). In the [welcome pipeline](docs/welcome.mdx#in-dagster), `AI.asset.redact(email, name="clean")` defines an asset that masks the address. Three downstream assets use the cleaned email to choose a team, extract order numbers and summarize the issue.
+You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). In the [welcome pipeline](docs/welcome.mdx#running-a-pipeline-in-dagster), `AI.asset.redact(email, name="redact")` defines an asset that masks the address. Three downstream assets use the cleaned email to choose a team, extract order numbers and summarize the issue. A final Python asset assembles the support ticket.
 
-![Dagster shows email feeding clean. The team, orders and summary assets each read clean.](docs/images/email-lineage.png)
+![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](docs/images/email-lineage.png)
 
 ### Build a pipeline in Python
 
@@ -105,7 +100,7 @@ Every operation works in a notebook or Python asset. The [Component catalog](COM
 
 | Family | Operations |
 | --- | --- |
-| Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx) |
+| Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx), [`sentiment`](docs/functions/sentiment.mdx) |
 | Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`summarize`](docs/functions/summarize.mdx), [`rank`](docs/functions/rank.mdx), [`redact`](docs/functions/redact.mdx) |
 | Prompts and generation | [`prompt`](docs/functions/prompt.mdx), [`generate`](docs/functions/generate.mdx) |
 | Specialized operations | [`embed`](docs/modeling/embeddings.mdx), [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |

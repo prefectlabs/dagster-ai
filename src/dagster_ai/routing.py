@@ -8,7 +8,7 @@ from .types import ConfigurationError
 DECISIONS = {"decide", "classify", "label", "score"}
 WRITING = {"cast", "extract", "generate", "prompt", "summarize"}
 SPECIALISTS = NATIVE_CAPABILITIES - {"box", "fields", "rank"}
-OPERATIONS = DECISIONS | WRITING | SPECIALISTS | {"redact", "embed", "rank"}
+OPERATIONS = DECISIONS | WRITING | SPECIALISTS | {"redact", "embed", "rank", "sentiment"}
 
 
 OPENAI = "openai:gpt-6.1-terra"

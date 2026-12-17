@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Summarize />
 
-Use `ai.summarize` to condense one or more documents into a single piece of text. Describe the audience, length or facts to preserve. A short issue title and a detailed handoff can come from the same material.
+`ai.summarize` produces a string summary of its input. It can condense a long conversation into a few sentences or pull the main issue out of a support request.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -39,13 +39,13 @@ print(summary)  # My export is empty.
 
 ## How it works
 
-The model reads all the supplied text together and writes one summary. Use `instructions` to tell it what to emphasize or leave out. Those instructions guide the writing. If you need a strict length limit, check the returned string in Python.
+By default the model aims for a concise summary that preserves the key facts. The same conversation might need a short title for a queue and a more detailed account for the person handling it. The `instructions` argument can describe the audience, length and details that matter.
 
-A summary can paraphrase and omit details. When a reviewer needs to verify individual facts, [extract](/modeling/fields) can keep a supporting quote for each one.
+A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields) keeps the evidence with each result.
 
 ## Mapping
 
-Summarizing a list of tickets produces one overview of the inbox. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` gives you one summary per ticket in the original order.
+A single call summarizes the whole collection. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` returns one summary per ticket in the original order.
 
 ```python inline {9}
 from dagster_ai import AI
@@ -69,6 +69,6 @@ print(summaries)
 
 ## Configuration and compatible models
 
-Use a [general-purpose LLM](/providers/generation) that can write text. Set `llm` on the client for all writing tasks or [choose a model for summaries](/operations/configuration#selecting-models).
+Summarization requires a [general-purpose LLM](/providers/generation) that can write text. Setting `llm` on the client applies one model across all writing tasks, while [operation overrides](/operations/configuration#selecting-models) can assign a dedicated model to `summarize`.
 
-[Configure provider access](/providers/specialists) on the worker and pass `model=` to try a different model on a single document. Compare its summary against the original for names, dates and commitments you need to preserve.
+With [provider access configured](/providers/specialists) on the worker, `model=` overrides the writer for a single call. Comparing the result against the original text verifies whether names, dates and commitments carried through.

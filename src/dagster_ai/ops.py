@@ -21,6 +21,7 @@ rank = AI.rank
 redact = AI.redact
 score = AI.score
 segment = AI.segment
+sentiment = AI.sentiment
 summarize = AI.summarize
 track = AI.track
 
@@ -41,6 +42,7 @@ __all__ = [
     "redact",
     "score",
     "segment",
+    "sentiment",
     "summarize",
     "track",
 ]

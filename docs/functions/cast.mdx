@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Cast />
 
-Use `ai.cast` to turn an input into one value of a Python type you choose. The type can be as simple as an integer or as detailed as a record with nested fields. Here the result is a number you can use in a calculation.
+`ai.cast` turns an input into a value of the requested Python type. It can turn “a dozen” into the integer `12` or a paragraph into a structured record.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -62,19 +62,21 @@ print(amount)  # 300.0
 
 ## How it works
 
-The target type tells Dagster AI what to ask the model for and how to validate the answer. Add `instructions` to specify a unit, format or interpretation. If you leave out the type, describe the transformation you want and you’ll get a string.
+The target type describes what the whole input represents. A number written in words can become an `int` or a `float`. For a document with several related fields, a dataclass or Pydantic model describes how they fit together. Dagster AI checks the result against that type before returning it.
 
-Choose a target that describes the whole result. An invoice total is one number. To find a separate record for each line item, use [extract](/modeling/fields). To predict an amount and its likely range, use [estimate](/functions/estimate).
+The type alone may leave a choice of units or formats. That’s what `instructions` are for. With the default target of `str`, instructions are required to describe how the text should change.
+
+Casting a receipt to a record can capture the merchant, date and total together. For a list of individual charges, [extraction](/modeling/fields) finds each match and can keep the passage it came from. For a quantity that needs to be predicted, [estimation](/functions/estimate) includes a range of likely values.
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.cast.map(inputs, int)` converts each input independently. The target describes **one** result. A list target therefore gives you a list of lists, one per input.
+[Mapping](/modeling/collections) with `ai.cast.map(inputs, int)` converts each input to an integer. A target of `list[int]` gives each input its own list of integers.
 
 ## Configuration and compatible models
 
-Use [either default model](/start/install#default-models) for open-ended values, lists and nested records. For text, numbers or a flat record, you can also use a [specialized model](#specialized-models) such as Cloudflare Clairic.
+[Either default model](/start/install#default-models) handles open-ended values, lists and nested records. Text, numbers and flat records also work with a [specialized model](#specialized-models) such as Cloudflare Clairic.
 
-For `bool`, a string enum or a `Literal`, Dagster AI uses a [decision model](/providers/generation#decision-models). If a record mixes decisions with open-ended fields, you can [assign models by field](/modeling/routing#scalar-fields).
+For `bool`, a string enum or a `Literal`, Dagster AI routes the call to a [decision model](/providers/generation#decision-models). When a record mixes decisions with open-ended fields, [per-field configuration](/modeling/routing#scalar-fields) can assign different models to individual fields.
 
 ## List values
 
@@ -95,7 +97,7 @@ print(ai.cast.map(responses, list[int]))
 
 ## Structured values
 
-Pass a dataclass or Pydantic model to convert each input into a record. Dagster AI validates each field against the type you declared. For instance, you can expand a city abbreviation into separate city and state fields.
+Passing a dataclass or Pydantic model converts an input into a structured record, and Dagster AI validates every field against the declared types. For instance, a city abbreviation can expand into separate city and state fields.
 
 ```python inline {11}
 from dataclasses import dataclass
@@ -115,7 +117,7 @@ print(ai.cast("NYC", Location))
 Location(city='New York', state='New York')
 ```
 
-For a formatted string, describe how to rewrite the input. You can leave out the target type.
+For a formatted string, `instructions` describes how to rewrite the input, and the target type can be omitted because `cast` defaults to `str`.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -134,7 +136,7 @@ New York, New York
 
 For a type with a fixed set of answers, Dagster AI uses a decision model. A string enum or `Literal` selects [one option](/functions/classify). A list of either selects [all matches](/functions/label). The same rules apply to [fields inside records](/modeling/fields#field-types).
 
-For `bool`, the default question is whether the input is affirmative. Pass your own question as `instructions` or choose `bool | None` to preserve uncertain answers.
+For `bool`, the default question asks whether the input is affirmative. Passing `instructions` supplies a custom question, and `bool | None` preserves uncertain answers as `None`.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -152,4 +154,4 @@ print(ai.cast.map(["yes", "no", "unsure"], bool | None))
 
 [Cloudflare Clairic](/providers/specialists#cloudflare) can fill a flat record such as an invoice with a vendor name and a numeric total. It accepts `str`, `int` and `float` fields, including optional ones. A missing required value raises `Unresolved`. Each text field can require another pass over the input.
 
-Put Clairic first in the [model list](/operations/configuration#selecting-models) to use it for compatible records. Dagster AI skips it for lists and nested records. Selecting Clairic explicitly for an unsupported type raises `ConfigurationError` before any data is sent.
+Placing Clairic first in the [model list](/operations/configuration#selecting-models) routes compatible flat records to it while skipping it for lists and nested records. Selecting Clairic explicitly for an unsupported type raises `ConfigurationError` before any data is sent.

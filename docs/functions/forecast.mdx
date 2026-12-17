@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Forecast />
 
-Use `ai.forecast` to predict a sequence of future values from observations at regular intervals. The horizon specifies how many periods to predict. Daily observations give you daily predictions.
+`ai.forecast` takes a series of past observations and predicts what comes next. With daily order counts and a horizon of three, the result is a list of predictions for the next three days.
 
 ```python inline {11}
 from dagster_ai import AI
@@ -44,25 +44,25 @@ print(next_days)  # [43.0, 39.0, 41.0]
 
 ## How it works
 
-Supply one history in chronological order. The first prediction follows the final observation by one period. Fill gaps or otherwise account for missing periods first, since the model receives values without timestamps.
+The model sees a sequence of numbers in chronological order, so a missing day would make the days on either side look consecutive. Daily data needs an entry for every day, including days with zero orders.
 
-Dagster AI checks that the result contains exactly the requested number of finite values. The local seasonal baseline repeats the last complete cycle. With a seven-day cycle, next Monday’s prediction is last Monday’s observation. A trained model can use a longer history to learn patterns.
+The simplest forecasting model repeats the last complete cycle. With a seven-day cycle, next Monday’s prediction is last Monday’s order count. A trained model can draw on a longer history. In either case, Dagster AI checks that the result contains one finite number for each period in the forecast.
 
 ## Mapping
 
-A single list of numbers describes one series. To forecast several series, [map over their histories](/modeling/collections). With `ai.forecast.map(histories, horizon=3)`, a dictionary keyed by warehouse gives you three predictions under each warehouse’s key.
+One list of numbers represents a single history. [Mapping](/modeling/collections) with `ai.forecast.map(histories, horizon=3)` over a dictionary of order histories keeps each warehouse’s three predictions under its own key.
 
 ## Configuration and compatible models
 
-Register a forecasting model in [`AI.adapters()`](/providers/custom#register-an-adapter) and include its name in `models`. For a repeatable baseline, `SeasonalNaive` needs a period and at least one complete cycle of observations. For a trained model that can use a longer history, see [TimesFM](#specialized-models).
+The client looks up forecasting models by name in [`AI.adapters()`](/providers/custom#register-an-adapter). A model’s name in `models` makes it available for forecasts. `SeasonalNaive` needs a period and at least one complete cycle of observations. A trained model like [TimesFM](#specialized-models) can draw on a longer history.
 
 ## Compare forecasts
 
-Hold back the last few observations and forecast those periods using only the earlier history. Compare the errors against the weekly baseline across several starting dates. If your input is a written description and you need a range for one quantity, use [estimate](/functions/estimate).
+A useful test is to hide the last few observations and forecast those periods from the earlier history. Repeating this at several starting dates shows how often the model improves on the weekly baseline. For a range of likely values based on a written description, [estimate](/functions/estimate) handles a single quantity.
 
 ## Specialized models
 
-Use [TimesFM](/providers/specialists#local-models) to test whether a trained model improves on the seasonal baseline. Install NumPy and load a TimesFM 3 engine with `predict_batch` on the worker. Give the engine a revision so [cached forecasts](/operations/cache) stay tied to the weights and settings you used.
+[TimesFM](/providers/specialists#local-models) needs NumPy and a loaded TimesFM 3 engine with `predict_batch` on the worker. The revision string ties [cached forecasts](/operations/cache) to the model’s weights and settings.
 
 ```python inline {2,7,11}
 from dagster_ai import AI
@@ -78,4 +78,4 @@ def forecast_demand(forecaster, histories):
     return ai.forecast.map(histories, horizon=3)
 ```
 
-Dagster AI groups uncached histories with the same horizon for `predict_batch`. Each warehouse still gets a separate forecast. If you update only one warehouse’s history, only that series needs another prediction.
+Dagster AI groups uncached histories with the same horizon for `predict_batch`. Each warehouse still gets its own forecast. When the other forecasts are cached, updating one warehouse’s history requires a new prediction only for that warehouse.

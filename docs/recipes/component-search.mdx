@@ -92,7 +92,7 @@ The billing question now has two labels, `billing` and `history`. The index join
 
 ## Existing assets
 
-The [Embed Component](/dagster/component-settings#embed) adds a vector to each row. The configuration below expects a `tickets` asset that returns a list of dictionaries with a `question` field.
+When a project already has an upstream table asset, a single [Embed Component](/dagster/component-settings#embed) can add vectors to each row on its own. The configuration below expects a `tickets` asset that returns a list of dictionaries with a `question` field.
 
 In a project with the Dagster+ Component editor enabled, choose **Embed**. In the form, enter these values.
 

@@ -433,6 +433,7 @@ class AI(dg.ConfigurableResource):
         question,
         options=(),
         *,
+        field=None,
         model=None,
         fallback="",
         threshold=None,
@@ -459,7 +460,7 @@ class AI(dg.ConfigurableResource):
         ):
             raise ConfigurationError("min_confidence must tighten a choice or score cutoff")
         step = Step(
-            op,
+            field or op,
             op,
             "",
             (),
@@ -651,6 +652,70 @@ class AI(dg.ConfigurableResource):
             retry_uncertain=retry_uncertain,
             on_error=on_error,
         )
+
+    @operation(signatures.Sentiment, batch=decision_batch)
+    def sentiment(
+        self,
+        inputs,
+        *,
+        mode: signatures.SentimentMode = "label",
+        instructions="",
+        details=False,
+        model=None,
+        fallback="",
+        min_confidence=None,
+        retry_uncertain=None,
+        on_error="raise",
+    ):
+        """Assess the attitude expressed in the input as a label or a score from −1 to 1."""
+        task = (
+            "Judge the attitude or feeling expressed in the input. "
+            "A number's sign alone conveys no sentiment. Interpret ratings in context. "
+        )
+        neutral = "Treat factual statements with no opinion and evenly mixed views as neutral."
+        options: tuple[str, ...]
+        if mode == "label":
+            options = ("negative", "neutral", "positive")
+            question = f"What is the overall sentiment? {neutral}"
+        elif mode == "binary":
+            options = ("negative", "positive")
+            question = "Which sentiment is closer to the overall tone, negative or positive?"
+        elif mode == "score":
+            options = ("very negative", "negative", "neutral", "positive", "very positive")
+            question = f"Rate the overall sentiment from very negative to very positive. {neutral}"
+        else:
+            raise ConfigurationError("sentiment mode must be label, binary or score")
+        answers = self._direct(
+            inputs,
+            "score" if mode == "score" else "classify",
+            criteria(task + question, instructions),
+            options,
+            field="sentiment",
+            model=model,
+            details=details,
+            fallback=fallback,
+            min_confidence=min_confidence,
+            retry_uncertain=retry_uncertain,
+            on_error=on_error,
+        )
+        if mode != "score":
+            return answers
+
+        # Scoring adapters return positions from 0 to 4. Keep the cached
+        # prediction intact and center only the public result on neutral.
+        def centered(answer):
+            if not isinstance(answer, Decision):
+                return None if answer is None else answer / 2 - 1
+            probabilities = answer.probabilities
+            if probabilities is not None:
+                probabilities = {label: probabilities[str(i)] for i, label in enumerate(options)}
+            return replace(
+                answer,
+                value=centered(answer.value),
+                probabilities=probabilities,
+            )
+
+        return [centered(answer) for answer in answers]
 
     @operation()
     def embed(

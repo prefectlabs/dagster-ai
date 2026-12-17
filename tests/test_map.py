@@ -57,6 +57,8 @@ def test_mapped_signatures_show_shared_options_and_require_context():
         ("prompt", "billing", ("Write a subject",), {}),
         ("redact", "a@example.org", (), {}),
         ("score", "outage", (["low", "high"],), {}),
+        ("sentiment", "excellent", (), {"mode": "binary"}),
+        ("sentiment", "outage", (), {"mode": "score"}),
         ("summarize", "First. Second.", (), {}),
     ],
 )

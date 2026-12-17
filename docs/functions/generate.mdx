@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
-Use `ai.generate` to create a specific number of new examples. Describe what to produce and set `n` to the count you need. The result is a list of strings by default, or a list of the Python type you specify.
+`ai.generate` creates a list of new items of a given type. It’s useful for drafting several alternatives to choose from or generating a set of [test inputs](#reusable-test-inputs) to run through a pipeline.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -27,7 +27,7 @@ print(subjects)
 ```
 
 <OperationCard
-  signature="str, int → list[T]"
+  signature="type[T], int → list[T]"
   model="General-purpose LLM"
 >
   <ParamField body="target" type="type[T]" default="str">
@@ -57,25 +57,25 @@ print(subjects)
 
 ## How it works
 
-The target type describes one item. The result is always a list, even when the count is one. For a single answer in its own type, use [prompt](/functions/prompt).
+The type describes one item, and `n` sets how many to create. With a single email as `context`, the model can write three different subject lines based on the same message. With a record type, it can create whole rows of synthetic data.
 
-The client requests the examples together, validates every item against the target type and checks the count. If the model returns a different count, Dagster AI raises `InvalidResponse`. Repeating the same request can reuse a [cached result](/operations/cache#cache-invalidation).
+Dagster AI requests the items together and checks both the type of each item and the number returned. A different count raises `InvalidResponse`. Even with `n=1` the result is a list. For a single answer, [`prompt`](/functions/prompt) returns the value directly.
 
-Pass reference material as `context` to guide what the model invents. To find records already present in that material, use [extract](/modeling/fields).
+Generated items can come from the [cache](/operations/cache#cache-invalidation) when the request is identical. For items that already appear in a source, [extraction](/modeling/fields) finds as many matches as the source contains.
 
 ## Mapping
 
-[Mapping](/modeling/collections) repeats the instruction for each context. With `ai.generate.map(n=3, instructions=task, context=documents)`, each document gets its own list of three examples.
+[Mapping](/modeling/collections) applies the same instructions to each context. With `ai.generate.map(n=3, instructions=task, context=emails)`, each email gets a list of three subject lines.
 
 ## Configuration and compatible models
 
-The [default LLMs](/start/install#default-models) can write open-ended fields and make decisions. To [split that work](/operations/configuration#selecting-models), choose an LLM for writing and a decision model for booleans, categories and scores.
+The [default LLMs](/start/install#default-models) can write open-ended fields and make decisions. To [split that work](/operations/configuration#selecting-models), a client can assign an LLM to writing and a separate decision model to booleans, categories and scores.
 
 On a single call, `model` selects the writer and `decision_model` selects the model that judges the generated examples.
 
 ## Typed examples
 
-Pass a record type as the first argument to generate structured data. Each record needs at least one open-ended field for the LLM to write. A decision model then evaluates any [decision fields](/modeling/fields#decision-fields) against each generated record independently.
+A record type in the first argument describes one item of structured data. Each record needs at least one open-ended field for the LLM to write. A decision model then evaluates any [decision fields](/modeling/fields#decision-fields) on each generated record.
 
 Here the LLM writes each question and the decision model chooses one of the allowed teams. The output is a list of `Ticket` objects.
 
@@ -101,11 +101,11 @@ print(tickets[0].model_dump())
 {'question': 'Can I change my billing address?', 'team': 'billing'}
 ```
 
-Generated labels are predictions. If you use these records to [evaluate a model](/dagster/testing#prediction-quality), have someone review the expected answers independently.
+Generated labels are predictions. When these records become a [test set](/dagster/testing#prediction-quality), an independent review establishes which answers are actually correct.
 
 ## Reusable test inputs
 
-To compare two classifiers, run them on the same inputs. Generate the test data in one asset and classify it in another. With a persistent I/O manager, you can rerun the classifier against the saved examples whenever you change the model or choices.
+A fair comparison between classifiers starts with the same inputs. Generating the test data in one asset and classifying it in another keeps the dataset stable. With a persistent I/O manager, the classifier can run against the saved examples whenever its model or choices change.
 
 Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
 
@@ -121,7 +121,7 @@ assigned_teams = AI.asset.classify.map(
 )
 ```
 
-Run this example from the [repository root](/start/install). It materializes both assets in memory and prints their [model usage](/dagster/metadata). One LLM request creates both questions. The classifier makes one decision per question.
+Running this example from the [repository root](/start/install) materializes both assets in memory and prints their [model usage](/dagster/metadata). One LLM request creates both questions, and the classifier makes one decision per question.
 
 ```bash inline
 uv run --no-editable example/synthetic_tickets.py

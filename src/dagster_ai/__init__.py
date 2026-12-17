@@ -26,6 +26,7 @@ from .ops import (
     rank,
     redact,
     score,
+    sentiment,
     summarize,
 )
 from .ranking import Ranked
@@ -78,6 +79,7 @@ __all__ = [
     "Decision",
     "DecisionInput",
     "score",
+    "sentiment",
     "cast",
     "summarize",
     "metadata_for",

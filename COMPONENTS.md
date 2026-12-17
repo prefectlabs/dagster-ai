@@ -2,9 +2,9 @@
 
 ![Dagster shows a redaction asset feeding separate label and embedding assets, then a DuckDB search index.](docs/images/components.png)
 
-Each Dagster AI operation has a Component. Configure one in a **Dagster+ location with editing enabled**, check in a `defs.yaml` file or instantiate the same class in Python. The project supplies the `AI` resource, access policy and storage. Every Component produces one asset with native lineage and model usage metadata.
+Configure a [Dagster AI Component](docs/dagster/catalog.mdx) in a **Dagster+ location with editing enabled**, check in a `defs.yaml` file or instantiate the same class in Python. The project supplies the `AI` resource, access policy and storage. Every Component produces one asset with native lineage and model usage metadata. [Python assets](docs/dagster/assets.mdx) support the full set of [operations](docs/functions/overview.mdx).
 
-[Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse all 11 configurations](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
+[Run the local walkthrough](docs/recipes/component-search.mdx) · [Browse Component settings](docs/dagster/component-settings.mdx) · [Troubleshoot a missing Component](docs/reference/troubleshooting.mdx#the-component-is-missing)
 
 ## Example pipeline
 
@@ -51,11 +51,11 @@ Inspect the resulting file and adjust the input key and column for your data. Co
 
 ## How to verify the editor integration
 
-The [integration test](tests/components/test_editor.py) writes all eleven definitions through Dagster’s app-managed state storage, reopens them, materializes the catalog and changes the topic list. It checks that only the topic and index assets run after the change. Tests also cover rejected import paths, scaffold parity and form schemas on Dagster 1.13.33.
+The [integration test](tests/components/test_editor.py) writes the catalog definitions through Dagster’s app-managed state storage, reopens them, materializes the catalog and changes the topic list. It checks that only the topic and index assets run after the change. Tests also cover rejected import paths, scaffold parity and form schemas on Dagster 1.13.33.
 
 The local open source UI shows lineage, asset events and usage. A hosted Dagster+ editor still needs a visual check. Use a private test location with only the sample inputs and resources. Load the components from saved editor state or YAML once per key to avoid duplicate definitions.
 
-1. Confirm that all eleven types appear and that the author has edit access.
+1. Confirm that the Component types in the catalog appear and that the author has edit access.
 2. Create Embed with input `tickets`, text column `question`, output `searchable_tickets` and vector space column `space`.
 3. Save and reopen the definition. Check the defaults, advanced settings and resource binding.
 4. Materialize it. Confirm two rows, a consistent vector width and two embedding calls on a fresh cache. A repeat should show two hits and zero model calls.

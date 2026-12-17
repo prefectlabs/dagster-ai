@@ -154,9 +154,9 @@ class Decisions(DecisionAdapter):
                 if re.search(r"i[’']ll\b", text)
                 else ("request" if "?" in text else "other")
             )
-        elif set(request.options) == {"positive", "negative"} and "excellent" in text:
+        elif {"positive", "negative"}.issubset(request.options) and "excellent" in text:
             value = "positive"
-        elif set(request.options) == {"positive", "negative"} and "terrible" in text:
+        elif {"positive", "negative"}.issubset(request.options) and "terrible" in text:
             value = "negative"
         else:
             value = next((k for k in request.options if k.lower() in text), "other")
@@ -313,6 +313,14 @@ def example_reply(name, request):
         if request.schema.get("properties", {}).get("records", {}).get("minItems", 0) > 1:
             return Examples(name).invoke(request)
         return Text(name).invoke(request)
+    if request.operation == "score" and request.state.get("text") == "Fast and easy!":
+        return Reply(
+            key=request.key,
+            value=3.5,
+            probabilities={"0": 0.0, "1": 0.0, "2": 0.0, "3": 0.5, "4": 0.5},
+            confidence=0.95,
+            tokens=0,
+        )
     if request.operation == "classify":
         # Keep illustrative predictions in the test provider so examples can use natural inputs.
         predictions = {

@@ -5,17 +5,17 @@ icon: "code-branch"
 description: "Combine specialized models in one structured result and inspect which fields each model will see."
 ---
 
-You can keep a classifier trained on your own categories while using a general decision model for the rest of a record. Set a default once and assign a different model only to the fields that need it. The output type stays the same.
+A classifier trained on a project’s own categories may be the best choice for just one field. Dagster AI can use that classifier alongside a general decision model for the rest of the record. The application still gets a single result of the same Python type.
 
 ## Per-field selection
 
-Use `decision_model` for the default and `field_models` for exceptions. Each key has the form `ModelName.field_name`, using the name of your output type. Choose the inputs separately with `field_inputs`. When you use an allowlist, include every model you intend to run, including local ones.
+`decision_model` sets the default. `field_models` selects a different model for a field by name, using `ModelName.field_name`. `field_inputs` controls which values that model can read. When `allowed_models` is set, it must include every model that can run, including local ones.
 
-Call [`ai.plan`](/modeling/routing#inspecting-inputs) with the output type to check the routing before processing any records. For a [cast](/functions/cast), add `casting=True`. You can inspect the plan without making a model request.
+[`ai.plan`](/modeling/routing#inspecting-inputs) shows which model handles each field before any requests go out. For a [cast](/functions/cast), pass `casting=True` alongside the output type.
 
 ## Reuse a classifier
 
-A record made entirely of decisions can use the input text directly and skip generation. Here [Jev](https://pydantic.dev/docs/ai/models/typesafe/) judges urgency, while your existing classifier chooses a category. Set `CLASSIFIER_MODEL` to the ID of that classifier.
+A record made entirely of decisions can use the input text directly and skip generation. Here [Jev](https://pydantic.dev/docs/ai/models/typesafe/) judges urgency while an existing classifier chooses a category. Set `CLASSIFIER_MODEL` to the ID of that classifier.
 
 ```python inline {17,18,27}
 from os import environ
@@ -49,11 +49,11 @@ by_field = {step["field"]: step["model"] for step in plan}
 assert by_field == {"urgent": jev, "category": classifier}
 ```
 
-The override affects only `Classified.category`. Remove it to use the default for both decisions.
+The override affects only `Classified.category`, and removing it routes both fields to the default decision model.
 
 ## Configuration
 
-To run decisions with Jev, install `pydantic-ai-slim[typesafe]` and set `TYPESAFE_API_KEY` on the worker. If you set `allowed_models`, include the Jev model ID. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
+Running decisions with Jev requires installing `pydantic-ai-slim[typesafe]` and setting `TYPESAFE_API_KEY` on the worker. When `allowed_models` is configured, it must include the Jev model ID. The resulting client can use Jev for direct decisions and for [decision fields](/modeling/fields#decision-fields) in structured results.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -66,7 +66,7 @@ ai = AI(
 )
 ```
 
-Pin a revision when choosing a [confidence cutoff](/functions/classify#choosing-a-cutoff) so you can evaluate changes against the same model.
+Pinning a specific model revision keeps [confidence cutoff](/functions/classify#choosing-a-cutoff) evaluations comparable across runs.
 
 ## How Jev answers
 
@@ -79,4 +79,4 @@ Jev calls a yes-or-no question a *Noul*. A request can contain several of these,
 | `label` | One Noul question per label in a single request | Every applicable label |
 | [`score`](/functions/score) | One Score question with ordered levels | Expected score |
 
-Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. Use [`details=True`](/functions/classify#inspecting-a-decision) to inspect probabilities and confidence. The [trace](/operations/provenance) records the signals separately. Missing answers in a keyed response raise `InvalidResponse`.
+Passing `bool` to [classify](/functions/classify#boolean-classification) asks the same question as `decide`. With [`details=True`](/functions/classify#inspecting-a-decision), the result includes any probabilities and confidence the model reports. The [trace](/operations/provenance) records those signals separately. Missing answers in a keyed response raise `InvalidResponse`.

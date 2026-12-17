@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Score />
 
-Use `ai.score` to measure an input on an ordered scale. Describe the levels from lowest to highest. You get a number you can average, compare with a cutoff or track over time.
+`ai.score` rates an input on a scale described in words and returns a number. That makes it possible to compare incident severity across services or track how it changes over time.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -49,37 +49,37 @@ print(severity)  # 2.0
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select a compatible model for this call. Omit it to use the [client’s selection order](/operations/configuration#selecting-models).
+    A compatible model for this call. It overrides the [client’s selection order](/operations/configuration#selecting-models).
   </ParamField>
 
   <ParamField body="fallback" type="str" default="''">
-    Name a second decision model to try after transient failures exhaust the configured retries.
+    Second decision model to try when a transient failure exhausts the configured retries.
   </ParamField>
 
   <ParamField body="retry_uncertain" type="bool" default="None">
-    Let the fallback try an abstention or an answer below the cutoff. Both models use the same cutoff. Inherits the client setting, off by default.
+    Extends fallback to abstentions and predictions below the cutoff. Both models use the same cutoff. The client default is off.
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    With `details=True`, use `"record"` to keep a failed inference as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
 </OperationCard>
 
 ## How it works
 
-Supply at least two levels. Dagster AI numbers them from zero, so a three-level scale runs from 0 to 2. Use `question` to name the property you’re rating and `instructions` to explain where one level ends and the next begins.
+The scale needs at least two distinct levels in order from lowest to highest. The first scores zero and each step adds one. In the scale above, slower service scores 1 and a full outage scores 2. The `question` identifies what to rate, and `instructions` can clarify where one level ends and the next begins.
 
-A rating can fall between levels. If a model splits the probability evenly between levels 1 and 2, their weighted average is 1.5. Use [classify](/functions/classify) when you need the name of one level.
+The [default LLMs](/start/install#default-models) estimate a probability for each level. Dagster AI takes a weighted average, so an even split between slower service and a full outage scores 1.5. When a downstream step needs exactly one category, [classification](/functions/classify) returns the name of the best match.
+
+Comparing scores over time depends on keeping the same scale. Reordering the levels changes what the numbers mean.
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.score.map(tickets, levels)` applies the same scale to each ticket. Scoring the entire list in one call produces one rating for the group.
+[Mapping](/modeling/collections) with `ai.score.map(inputs, levels)` rates each input on the same scale. Scoring the list as a whole asks the model for one judgment about the group. That can differ from the average of the individual ratings.
 
 ## Configuration and compatible models
 
-The [default LLMs](/start/install#default-models) estimate a probability for each level. Dagster AI returns the probability-weighted average of the level indices. You can also configure a [specialized model](#specialized-models) with `decision_model` or register a [local adapter](/providers/custom#decision-results) that declares `score` and returns a number within the scale.
-
-Give the same level descriptions to every model you compare. Moving “Full outage” to a different position would change the meaning of stored scores.
+The `decision_model` setting can select a [specialized model](#specialized-models) in place of the default LLM. A [local adapter](/providers/custom#decision-results) that declares `score` can return a number directly. Dagster AI validates that the number falls between zero and the index of the final level.
 
 ## Score and confidence
 
@@ -89,7 +89,7 @@ Give the same level descriptions to every model you compare. Moving “Full outa
 - A **decision API** computes confidence using its own rules. [TypeSafe Jev](https://docs.typesafe.ai/confidence#score) measures how far probability spreads from the most likely level. A split between distant levels lowers confidence more than a split between neighbors.
 - A [custom adapter](/providers/custom#decision-results) can supply confidence directly.
 
-Set `min_confidence` between 0 and 1 to require a minimum. Missing or insufficient confidence then raises `Unresolved`. Pass `details=True` to inspect the confidence and resolution status before using the rating. [Check the cutoff](/dagster/testing#prediction-quality) again when switching models.
+With `min_confidence` set, missing or insufficient confidence raises `Unresolved` by default. With `details=True`, the result includes the confidence and resolution status. [Accuracy at a given cutoff](/dagster/testing#prediction-quality) can change with the model.
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -110,7 +110,7 @@ print(rating.value, rating.confidence)
 
 ## Scoring a field
 
-When a score belongs on a record, put the scale in the field definition. Annotating a `float` with `Rubric` tells [cast](/functions/cast) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
+Annotating a `float` with `Rubric` tells [cast](/functions/cast) to use a decision model to rate each row. A plain `float` asks an LLM to supply a number from the text.
 
 The field description supplies the question and `Rubric` supplies the levels. A record with only decision fields skips the open-ended generation step.
 
@@ -138,6 +138,6 @@ print(row.severity, ai.stats.generations)
 
 ## Specialized models
 
-[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. Request details and read `rating.probabilities` to distinguish a confident middle rating from a split between extremes. The keys are the level numbers as strings, starting at zero.
+[TypeSafe Jev](/providers/jev#how-jev-answers) accepts the ordered levels as one scoring question. With `details=True`, `rating.probabilities` distinguishes a confident middle rating from a split between extremes. The keys are the level numbers as strings, starting at zero.
 
-After [configuring TypeSafe access](/providers/specialists#typesafe), set `decision_model="typesafe:jev-latest"` on the client.
+With [TypeSafe access](/providers/specialists#typesafe) configured, `decision_model="typesafe:jev-latest"` selects Jev for decisions on the client.

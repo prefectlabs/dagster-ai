@@ -1,72 +1,60 @@
 ---
 title: "All operations"
-description: "Choose an operation by the result you want to pass to the next step."
 icon: "grid-2"
 ---
 
 import { MarvinLineage } from "/snippets/marvin.mdx"
 
-Start with the value your next step needs. The [five basics](/functions/basics) cover choosing, labeling and converting data. The other operations let you work with whole collections, create new content or use a model built for a particular kind of input.
+The easiest way to find an [operation](/functions/basics) is to start with the result the program needs. A single choice calls for `classify`, a list of matching choices calls for `label`, and a structured record calls for `cast`.
 
-| Family | What do you need? |
-| --- | --- |
-| [Decisions](#decisions) | An answer from a set you define |
-| [Transformations](#transformations) | Existing data in a different form or order |
-| [Prompts and generation](#prompts-and-generation) | A custom response or new examples |
-| [Specialized operations](#specialized-operations) | A result that needs a dedicated model, such as PDF pages or a prediction interval |
+Each guide shows what the operation returns by default. In the tables below, `T` stands for a Python type. For classification it’s the type of the choices. For extraction it’s the type of each match. [Mapping](/modeling/collections#result-shapes) any operation over a list gives one result per item.
 
-A configured [AI client](/operations/configuration) gives you every operation as a method. Standalone functions live in `dagster_ai.ops`, with common operations also available directly from `dagster_ai`. You can use either form inside a [Dagster asset](/dagster/assets).
-
-Read a signature from left to right. It shows the common input types and the result you can pass to the next step. For example, `list[T] → list[T]` means ranking preserves the type of the items in your list. Expand **Parameters** in a guide for accepted inputs, defaults and options that change the return type. [Mapping](/modeling/collections) gives you one result per input.
-
-When model choice changes how an operation works, see **Specialized models** in its guide. For example, [Rank](/functions/rank#specialized-models) can compare a whole list or score each item separately.
+All operations are available on the [AI client](/operations/configuration), as standalone functions in `dagster_ai.ops` and as [Dagster asset definitions](/dagster/assets#the-asset-shortcut) through `AI.asset`. Common functions are also available directly from `dagster_ai`. Each guide’s **Parameters** section covers the accepted inputs, defaults and options.
 
 ## Decisions
 
-Decisions choose among answers you define. The main distinction is whether the result should be one category, several labels, a yes-or-no answer or a rating.
+For a decision, the possible answers are known in advance. The model judges which answer best fits the input.
 
-| Operation | What it does | Returns |
+| Operation | Meaning | Returns |
 | --- | --- | --- |
-| [`classify`](/functions/classify) | Choose exactly one of the options you supply | `T` |
-| [`decide`](/functions/decide) | Answer a yes-or-no question | `bool` |
-| [`label`](/functions/label) | Keep every option that applies, in the order supplied | `list[T]` |
-| [`score`](/functions/score) | Rate an input on an ordered scale | `float` |
+| [`classify`](/functions/classify) | One of the supplied choices | `T` |
+| [`decide`](/functions/decide) | A yes-or-no answer | `bool` |
+| [`label`](/functions/label) | All applicable choices, in the order supplied | `list[T]` |
+| [`score`](/functions/score) | A rating on an ordered scale | `float` |
+| [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or a numeric score |
 
-The model makes a prediction. Your code decides when to accept it. The cutoff depends on the question you ask.
+A [confidence cutoff](/functions/classify#uncertain-choices) can keep uncertain classifications and scores out of a pipeline. By default, any valid choice or score is accepted. Yes-or-no questions have a [probability threshold](/functions/decide#decision-threshold) for both answers. [Labeling](/functions/label#uncertain-labels) applies that threshold to each label.
 
-- **Categories and ratings** accept any valid answer by default. Set `min_confidence` to require a minimum [confidence reported by the model](/functions/classify#uncertain-choices).
-- **Yes-or-no decisions** use a [probability threshold](/functions/decide#decision-threshold) for either answer. A 5% probability of yes means a 95% probability of no. [Label](/functions/label#uncertain-labels) applies that rule to each option independently.
-
-Pass `details=True` to inspect whether the result resolved and why. Check the resolution status before using the value. A confident no, an empty set of labels and a score of zero can all be valid answers.
+An uncertain answer raises `Unresolved` by default. With `details=True`, a `Decision` explains why a prediction was held back. Its `resolved` field distinguishes uncertainty from a confident `False`, an empty list of labels or a score of zero. Both `classify` and `decide` also support `nullable=True` to return `None` for unresolved answers.
 
 ## Transformations
 
-A transformation changes the representation, content or order of existing data. Consider how many results belong to each input. You might want one value for an entire document or one record per match. For existing rows, [apply an operation to a column](/recipes/dataframes).
+A transformation can turn a whole document into one value or pull out individual matches. A [cast](/functions/cast) can turn an invoice into a structured record. An [extraction](/modeling/fields) can return a list of its charges.
 
-| Operation | What it does | Returns |
+| Operation | Meaning | Returns |
 | --- | --- | --- |
-| [`cast`](/functions/cast) | Convert the input to a single typed value | `T` |
-| [`extract`](/modeling/fields) | Find every match for a type or description | `list[T]` |
-| [`summarize`](/functions/summarize) | Condense the input into one shorter text | `str` |
-| [`rank`](/functions/rank) | Order the original items by relevance or priority | `list[T]` |
-| [`redact`](/functions/redact) | Mask sensitive text in a copy | `str` or `Source` |
+| [`cast`](/functions/cast) | One typed value for the entire input | `T` |
+| [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` |
+| [`summarize`](/functions/summarize) | A shorter version of the input | `str` |
+| [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` |
+| [`redact`](/functions/redact) | A copy with sensitive text masked | `str` or `Source` |
 
-Use [sources and citations](/modeling/sources) to trace an extracted value back to the exact words in a document.
+[Sources and citations](/modeling/sources) connect extracted values to the passages that support them. For existing rows, [column enrichment](/recipes/dataframes) keeps each prediction alongside its input.
 
 ## Prompts and generation
 
-Prompt returns a single answer to an instruction. Generate returns a list of new examples with a count you specify.
+For a task outside the other operations, a prompt can describe the work in plain language and still specify a Python type for the response. Generation is useful when the goal is to produce a particular number of alternatives or sample records.
 
-| Operation | What it does | Returns |
+| Operation | Meaning | Returns |
 | --- | --- | --- |
-| [`prompt`](/functions/prompt) | Return one answer to an instruction | `str` or `T` |
-| [`generate`](/functions/generate) | Create a fixed number of new examples | `list[T]` |
+| [`prompt`](/functions/prompt) | One response, text by default | `str` or `T` |
+| [`generate`](/functions/generate) | A requested number of new examples | `list[T]` |
 
 ## Specialized operations
 
-These operations require a dedicated model. When an OpenAI key is available, the client can select a [default embedding model](/operations/configuration#default-models). Configure the other models explicitly. If no compatible model is available, Dagster AI raises `ConfigurationError` before sending a request.
+Each of these tasks needs a model with a particular capability. The [OpenAI defaults](/operations/configuration#default-models) include an embedding model. The other tasks need an explicit model selection. If no configured model supports the task, the client raises `ConfigurationError` before sending a request.
 
-| Operation | What you get | Built-in model support |
+| Operation | Result | Built-in model support |
 | --- | --- | --- |
 | [`embed`](/modeling/embeddings) | A `Vector` for similarity search | [Embedding models](/providers/generation#embeddings) |
 | [`parse`](/functions/parse) | A PDF as a `Document` with pages and text | [Mistral OCR](/providers/specialists#mistral) |
@@ -76,9 +64,7 @@ These operations require a dedicated model. When an OpenAI key is available, the
 | [`segment`](/functions/segment) | One pixel mask per object as `list[Mask]` | [SAM 3](/providers/specialists#local-models) |
 | [`track`](/functions/track) | Object identities and masks across video frames as `list[Track]` | [SAM 3](/providers/specialists#local-models) |
 
-You can also [register your own model](/providers/custom#specialized-operations) that returns the same type.
-
-For [document search](/functions/retrieval), embeddings help find candidates by similarity. Ranking puts the shortlist in order of relevance to the query.
+A [custom adapter](/providers/custom#specialized-operations) can supply the same result type for another model.
 
 *At his request, we’ve left `ai.marvin()` off this list.*
 

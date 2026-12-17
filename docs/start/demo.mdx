@@ -5,7 +5,7 @@ icon: "arrows-rotate"
 description: "Reuse saved predictions when a new input, model or business rule changes just part of a pipeline."
 ---
 
-A new input rarely invalidates every prediction in a pipeline. To decide where to put [asset boundaries](/dagster/assets), ask what could change tomorrow and which results you would still trust.
+A new input, model revision or business rule rarely invalidates every prediction in a pipeline. A useful place for an [asset boundary](/dagster/assets) is where one result can change while another remains useful. With the outputs saved, Dagster can rerun the steps that depend on the change and load the rest from storage.
 
 ## Choose what to save
 
@@ -30,18 +30,48 @@ In the demo, Acme was promised a security packet and a pricing sheet. A later me
 
 ## First run
 
-Run these commands from the repository root. The demo uses synthetic conversations and makes billable requests. Set `OPENAI_API_KEY` for both decisions and embeddings. The `seed` command includes a deliberate failure and recovery. Skip it if you already have history you want to keep.
+The example uses synthetic conversations and makes billable requests. Set `OPENAI_API_KEY` for both decisions and embeddings. Start in the repository root with a fresh demo directory. If the example has run before, [archive the previous state](#start-over) first.
 
 ```bash inline
 cd example
 source env.sh
 uv sync --locked
 uv run dg check defs
-uv run python -m customer_intelligence.demo seed
-uv run dg dev --host 127.0.0.1 --port 3137
 ```
 
-Keep the same shell for the UI and the demo commands. The demo uses `example/.state/home` as its Dagster instance. A complete `seed` run continues through the [deliberate failure](#block-incorrect-predictions) and recovery.
+The following sequence builds the queue twice to show how the cache works, then deliberately introduces a bad rule. The [blocking check](#block-incorrect-predictions) should fail on that run. After the correction, each run selects only the assets affected by the next change.
+
+```bash inline
+uv run python - <<'PY'
+from customer_intelligence.runner import run
+from customer_intelligence.storage import change
+
+print(run("acme", "build"))
+print(run("acme", "build"))
+
+change("acme", criterion="Was the task mentioned, even as a suggestion?")
+try:
+    print(run("acme", "recover", expect_failure=True))
+finally:
+    change("acme", criterion="Did the owner explicitly commit? Exclude suggestions by others.")
+print(run("acme", "recover"))
+
+change("acme", message="sent")
+print(run("acme", "messages"))
+
+change("acme", policy="overdue")
+print(run("acme", "policy"))
+change("acme", policy="friday")
+print(run("acme", "policy"))
+print(run("acme", "index"))
+PY
+```
+
+Start the UI in the same shell so it reads the run history from `example/.state/home`.
+
+```bash inline
+uv run dg dev --host 127.0.0.1 --port 3137
+```
 
 Open [reminder_queue → Events](http://127.0.0.1:3137/assets/reminder_queue?view=events) and pick the latest Acme event to see the row above.
 
@@ -80,7 +110,7 @@ The failed check stops the status and queue steps. The corrected question repeat
 
 When changes affect one account, refresh that account’s partition and load its unchanged inputs from storage. In the demo, a delivery confirmation triggers a refresh for Acme. Dagster reloads its commitments, updates the messages and task statuses, then checks the new queue.
 
-Only the two accepted tasks need new status decisions. The transcript, search vectors and a similar task for another customer, Juniper, stay untouched.
+Only the two accepted tasks need new status decisions. The refresh doesn’t read the transcript, rebuild the search index or run any asset for another account.
 
 ## Model calls by run
 
@@ -94,9 +124,12 @@ The demo saves model responses in [a local SQLite file](/operations/cache#cache-
 | Corrected question | 0 | 3 | 0 | 0 |
 | New message | 0 | 0 | 2 | 0 |
 | Overdue-only policy | 0 | 0 | 0 | 0 |
-| Index build | 0 | 0 | 0 | 3 |
+| Restore Friday cutoff | 0 | 0 | 0 | 0 |
+| Index build | 0 | 0 | 0 | 1 |
 
-The demo’s `ops.reminder_queue.config.overdue_only` setting must match the current account policy. The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. The last run restores the Friday cutoff.
+These counts assume a cold start, the predictions shown above and no retries. The index contains three vectors. [Batching](/modeling/collections#concurrency-and-retries) lets the OpenAI embedding model produce all three in a single request.
+
+The demo’s `ops.reminder_queue.config.overdue_only` setting must match the current account policy. The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. Restoring the Friday cutoff brings the open reminder back without another model call.
 
 ## Inspect the results
 
@@ -115,4 +148,4 @@ See the [Dagster assets](/dagster/assets) in `example/src/customer_intelligence/
 
 ## Start over
 
-Stop the server and run `uv run python -m customer_intelligence.demo reset` from the same shell. This archives the previous `.state` directory. Run `seed` once and restart the server. The new run IDs appear in `.state/results.json`.
+Stop the server and run `uv run python -m customer_intelligence.demo reset` from the same shell. This archives the previous `.state` directory. Repeat the [first run](#first-run) from the repository root to rebuild the history.

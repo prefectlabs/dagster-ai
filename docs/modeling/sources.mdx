@@ -1,20 +1,19 @@
 ---
 title: "Sources and citations"
-description: "Keep a result connected to the exact document, version and words that support it."
 icon: "quote-left"
 ---
 
 import { Citation } from "/snippets/data.mdx"
 
-Keep the evidence for a result when someone may need to check it later. Saving just the extracted value loses the surrounding words and makes it hard to tell which revision of a document the model read.
+A citation lets anyone reviewing an extracted value go straight to the words that support it. A **source** pairs the document’s text with an ID and a version. A **citation** locates a passage in that particular version, so a later edit can’t silently change the evidence.
 
-A **source** pairs the text you give an operation with an ID and a version. A **citation** identifies a passage in that version. You can keep a citation on each [extracted record](/modeling/fields) or use [locate](/functions/locate) to get the positions of the words themselves.
+A transcript can mention a task, an owner and a deadline without anyone agreeing to the work. The exact wording helps a reviewer distinguish a suggestion from a commitment.
 
 ## Evidence on records
 
-Add a `Citation` field to the output type. With a general-purpose LLM, Dagster AI checks that the supporting words appear exactly once in the source. A saved citation can then be verified against the original document.
+A `Citation` field on an [extracted record](/modeling/fields) keeps the quote and its location alongside the other fields. For a general-purpose LLM, Dagster AI checks that the quoted words occur exactly once in the source. [Locating text](/functions/locate) can also identify a particular occurrence of a repeated phrase by position.
 
-For an extracted task, the wording matters. A transcript can identify a proposed owner even when that person never accepted the work.
+In the transcript below, it’s possible to verify that the quote mentions Alex and Friday. Whether Alex agreed to send the report is a separate question.
 
 ```python inline {8,16,19}
 from pydantic import BaseModel
@@ -45,19 +44,21 @@ Sam: Maybe Alex could send the report by Friday?
 True
 ```
 
-Successful verification confirms that the quote occurs at the saved position in this version of the transcript. The words themselves show that Sam made a suggestion. Use a [separate decision](/modeling/fields#decision-fields) to determine whether Alex agreed.
+Verification succeeds because the words occur at the saved position in this version of the transcript. The quote shows that Sam made a suggestion. A [separate decision](/modeling/fields#decision-fields) can check for a commitment.
 
 ## Source versions
 
-For a single string, Dagster AI derives an ID from the text. Supply a `Source` when you want citations to carry an ID from your own system. When [mapping over documents](/modeling/collections#grouped-extraction), give each document a unique ID and keep each batch within one account.
+For a plain string, Dagster AI derives an ID from the text. A `Source` can carry the document’s existing ID across edits. A corrected transcript keeps its `id` and gets a new `version`. Both are strings.
 
-Keep the same `id` when you correct a transcript and change its `version`. Both are strings. A citation from version 1 fails verification against version 2 even if the quoted words are still there. Run extraction on the new version to get current citations. The [contract amendment recipe](/recipes/contracts) uses versioned citations to trace a payment term to the document that changed it.
+A citation from version 1 fails verification against version 2 even if the quoted words are still there. Running extraction on the revised text produces current citations. The [contract amendment recipe](/recipes/contracts) uses this distinction to trace a payment term to the document that changed it.
+
+When [mapping over documents](/modeling/collections#grouped-extraction), each document needs a unique ID and all the sources in the batch must belong to the same account.
 
 ## Source manifests
 
 Extraction keeps supporting quotes even for results such as numbers that have no place for a citation field. A **manifest** lists the documents the client processed and the records it found in each one.
 
-For example, the two receipts below produce just one amount. Use `ai.manifest(float)` on the same client to see which receipt it came from and confirm that the other receipt was processed. Each entry has one group of citations per match, in result order.
+For example, the two receipts below produce just one amount. Calling `ai.manifest(float)` on the same client shows which receipt it came from and confirms that the other receipt was processed. Each entry has one group of citations per match, in result order.
 
 ```python inline {8,9}
 from dagster_ai import AI, Source
@@ -81,17 +82,17 @@ b []
 
 Receipt `b` has an empty list because it had no amount. A receipt left out of the batch would have no entry at all.
 
-Each successful extraction replaces the manifest for that output type and [client scope](/operations/privacy#access-scope). An empty batch clears it and a failed extraction leaves it intact. The record IDs in `entry["records"]` can change with the facts or source version, so use your own stable key to track a record across edits.
+Each successful extraction replaces the manifest for that output type and [client scope](/operations/privacy#access-scope). An empty batch clears it and a failed extraction leaves it intact. Because the record IDs in `entry["records"]` can change with the facts or source version, tracking a record across edits calls for a stable application key.
 
-By default the manifest lives on the client. Setting [`cache_path`](/operations/cache#cache-location) saves it in a local SQLite file. If a reviewer on another machine needs the quote, keep the `Citation` field on the row you publish to shared storage. Protect both copies like the original documents.
+By default the manifest lives on the client. Setting [`cache_path`](/operations/cache#cache-location) saves it in a local SQLite file. When a reviewer on another machine needs the quote, keeping the `Citation` field on the published row carries it into shared storage. Both copies warrant the same access protections as the original documents.
 
 ## Exact quotes
 
-When you already know the passage, you can create a citation directly with `source.cite(quote)`. A missing, blank or repeated passage raises [`Unresolved`](/operations/failures). If the words occur twice, include enough surrounding text to identify one occurrence.
+When a passage is already known, `source.cite(quote)` creates a citation directly. A missing, blank or repeated passage raises [`Unresolved`](/operations/failures), so repeated words need enough surrounding text to identify one occurrence.
 
-If you already have exact positions, `source.cite_at(start, end)` identifies one occurrence even when words repeat. [Locate](/functions/locate) uses this positional check.
+When exact character positions are already available, `source.cite_at(start, end)` identifies a single occurrence even if the words repeat. [Locate](/functions/locate) uses this positional check.
 
-Use `start` and `end` to highlight the quote. They work like a Python slice, with `end` just past the final character.
+`start` and `end` work like a Python slice. The text to highlight is `source.text[start:end]`, with `end` just past the last character of the quote.
 
 <Citation />
 

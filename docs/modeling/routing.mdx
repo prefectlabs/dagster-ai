@@ -1,28 +1,27 @@
 ---
 title: "Models by field"
 icon: "code-branch"
-description: "Choose a model, question and permitted inputs for each decision field."
 ---
 
 import { Routing } from "/snippets/data.mdx"
 
-A single record can combine text from an LLM with decisions from several models. The [field type](/modeling/fields#field-types) determines the operation. Each decision follows the client's [model selection rules](/operations/configuration#selecting-models) and can read the available facts on the record by default.
+A Python record can combine answers from several models. Each [decision field](/modeling/fields#decision-fields) has its own question and can specify which inputs a model sees. A [specialized classifier](/providers/jev#per-field-selection) can fill one field while the rest of the program keeps working with the same record type.
 
-Choose the model and the evidence independently. [Assigning a model to a field](/providers/jev#per-field-selection) determines who answers. Selecting the input fields determines what that model can read. Two fields can use the same model with different evidence.
-
-## Field paths
-
-Name each decision with the output class and field, such as `Reviewed.team`. The values in `field_inputs` name fields on the record itself. For nested decisions, include the full path from the output class, such as `Report.summary.category`. If two classes share a name, qualify the path with the module, as in `my_project.models.Reviewed.team`.
-
-For example, a model can assign a team based on the task description alone. Deciding whether someone accepted that task also requires the owner’s name and the original quote.
+A task description may be enough to choose the team responsible. To tell whether someone agreed to do the work, the model may also need the exact words from the conversation.
 
 <Routing />
 
+## Field paths
+
+A field path identifies the decision to configure. `Reviewed.team` names the `team` field on the `Reviewed` record. The values in `field_inputs` name the fields the model can read for that decision. By default, it can read the available facts on the record.
+
+A nested field has a longer path, such as `Report.summary.category`. When two classes share a name, adding the module distinguishes them, as in `my_project.models.Reviewed.team`.
+
 ## Inspecting inputs
 
-Call `ai.plan(Output)` for extraction or `ai.plan(Output, casting=True)` for a cast. Each step describes an operation, its model and revision, the input fields and the question or generation schema. Planning makes no model requests.
+The execution plan shows which fields each model will see before any request goes out. `ai.plan(Output)` describes extraction and `ai.plan(Output, casting=True)` describes a cast. Each step lists the operation, model, revision, input fields and question or schema.
 
-Here the default LLM extracts tasks from a transcript and makes two decisions about each task. Inspect the plan to check which inputs each decision will receive.
+In the plan below, the default LLM finds tasks in a transcript. The two decisions about each task then draw on different fields.
 
 ```python inline {19,20,25}
 from typing import Literal
@@ -58,26 +57,28 @@ team classify ('task',)
 accepted decide ('task', 'owner', 'evidence')
 ```
 
-The first stage reads the full transcript. The projections above limit the inputs for the subsequent decisions. For [typed records you already have](/recipes/records), select the fields before mapping each operation.
+The first stage reads the full transcript. Only the decision about acceptance sees the owner and the supporting quote. For [existing typed records](/recipes/records), each mapped operation can read just the fields selected for that decision.
 
 ## Dependent decisions
 
-Include another decision field in `field_inputs` when its answer should inform the next decision. Dagster AI evaluates dependencies first and rejects cycles during planning. If you replace the first model and it gives the same answer, the second decision can [reuse its cached response](/operations/cache#cache-invalidation) when its other inputs are unchanged.
+Sometimes one decision depends on the answer to another. Listing the earlier decision in `field_inputs` tells Dagster AI to resolve it first. A cycle makes that impossible, so planning rejects it before any model runs.
+
+If a new model gives the same answer to the first question, the second decision can [reuse its cached response](/operations/cache#cache-invalidation) as long as its other inputs and settings stay the same.
 
 ## Overrides
 
-A model assigned directly to a field takes priority. Dagster AI checks the call first, then the client, then follows the [usual selection order](/operations/configuration#selecting-models). On extraction, `model` selects the writer. Set `decision_model` separately to override the decision step. You can narrow the permitted inputs on a call. Asking for additional fields fails before dispatch.
+A model assigned directly to a field takes priority. Dagster AI checks the call first, then the client, then follows the [usual selection order](/operations/configuration#selecting-models). On extraction, `model` selects the writer and `decision_model` selects the model for decisions. A call can narrow the permitted inputs. Asking for additional fields fails before dispatch.
 
-Use `questions` to override a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
+`questions` overrides a field description. Shared `instructions` accompany the question or supply it when the field has no description. Every model, including a fallback, must support the operation and be [allowed to see the data](/operations/privacy#provider-access).
 
 ## Scalar fields
 
-For a single-record [cast](/functions/cast), `field_models` can also assign a top-level text or numeric field to a specialist. For example, `field_models={"Invoice.vendor": "cloudflare:@cf/cloudflare/clairic"}` sends the vendor field to [Clairic](/providers/specialists). Each model receives the full source and only the schema for its own fields. Check the split with `ai.plan(Invoice, casting=True)`.
+For a single-record [cast](/functions/cast), `field_models` can also assign a top-level text or numeric field to a specialist. For example, `field_models={"Invoice.vendor": "cloudflare:@cf/cloudflare/clairic"}` sends the vendor field to [Clairic](/providers/specialists). Each model receives the full source and only the schema for its own fields, and `ai.plan(Invoice, casting=True)` shows the resulting split.
 
-For repeated records, the model finding the rows needs to keep related fields together. Extract each complete record first, then [map a decision](/recipes/status) over the identified rows.
+For repeated records, the model finding the rows needs to keep related fields together. Extracting each complete record first and then [mapping decisions](/recipes/status) over the identified rows preserves that grouping.
 
 ## Runtime choices
 
-A string field ordinarily accepts open-ended text. To restrict its values without changing the Python type, set `vocabularies` on the client. For example, `vocabularies={"Reviewed.team": ["billing", "security"]}` turns the team field into a choice between two categories.
+A string field ordinarily accepts open-ended text. Setting `vocabularies` on the client restricts its allowed values without changing the Python type. For example, `vocabularies={"Reviewed.team": ["billing", "security"]}` turns the team field into a choice between two categories.
 
-A list of strings with a vocabulary selects every matching label. Use a `Literal` or enum when the choices belong in the type itself.
+A list of strings with a vocabulary selects every matching label. A `Literal` or enum fits better when the choices belong in the type itself.

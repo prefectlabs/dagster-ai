@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Track />
 
-Use `ai.track` to follow the same objects across video frames. Each object gets an ID and a sequence of masks, so you can count a parcel once as it moves through the frame. The function below counts how many frames show each parcel using a [configured client](#configuration-and-compatible-models).
+`ai.track` follows objects through a sequence of video frames. A parcel that appears in ten frames can have one ID for the whole sequence, so it’s possible to count distinct parcels or measure how long each stays in view.
 
 ```python inline {7}
 from pathlib import Path
@@ -46,20 +46,20 @@ def count_frames(ai: AI, paths: list[Path]):
 
 ## How it works
 
-Supply equally sized frames in playback order. Each track has one entry per frame, either the object’s pixel mask or `None` if the object wasn’t visible. Counting the masks tells you how many frames show the object. If nothing matched in the entire sequence, the result is an empty list.
+The input is a sequence of equally sized frames in playback order. For each object, the model produces a track with one entry per frame. Each entry is a [mask](/functions/segment) showing which pixels belong to the object, or `None` if the model didn’t find it in that frame. If nothing matched in the entire sequence, the result is an empty list.
 
-An ID belongs to one sequence. Keep the frame timestamps if you need elapsed time. Two separate calls can assign the same number to different objects.
+Counting the masks gives a duration in frames. Converting that to elapsed time also requires the original timing information. Each ID belongs to one sequence, so two separate calls can assign the same ID to different objects.
 
 ## Mapping
 
-One sequence of frames belongs in a single call. [Mapping](/modeling/collections) with `ai.track.map(videos, description)` starts a separate tracking session for each video. To process frames independently, use [segment](/functions/segment).
+One sequence of frames belongs in a single call. [Mapping](/modeling/collections) with `ai.track.map(videos, description)` starts a separate tracking session for each video. For individual images, [segment](/functions/segment) finds the objects in each frame independently.
 
 ## Configuration and compatible models
 
-The [SAM 3 integration](/providers/specialists#local-models) uses a video session to associate detections across frames. That’s what lets you count distinct objects even when they appear in many frames.
+The [SAM 3 integration](/providers/specialists#local-models) uses a video session to associate detections across frames. That association makes it possible to count distinct objects even when they appear in many frames.
 
-Register a loaded `Sam3VideoModel` and processor with the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). With the name `"warehouse"` registered, use `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow and Transformers.
+A loaded `Sam3VideoModel` and processor are registered through the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). Once registered under `"warehouse"`, calls can select it with `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow and Transformers.
 
 ## Sequence size
 
-The entire encoded sequence must fit the [request limits](/operations/costs). The text redaction guard rejects binary inputs. If you split footage into several calls, treat each clip as a new tracking session when counting objects.
+The entire encoded sequence must fit within the [request limits](/operations/costs), and the text redaction guard rejects binary inputs. When footage is split across several calls, each clip runs as a separate tracking session with independent object IDs.

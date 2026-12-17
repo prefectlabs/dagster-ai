@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Segment />
 
-Use `ai.segment` to separate objects from the background of an image. Describe what to look for and you get one mask per matching object. Each mask identifies the pixels that belong to that object. The function below measures the area of each parcel using a [configured client](#configuration-and-compatible-models).
+`ai.segment` picks out the pixels that belong to each matching object in an image. The result is one mask per object, useful for measuring its area or separating it from the background.
 
 ```python inline {7}
 from pathlib import Path
@@ -46,21 +46,21 @@ def parcel_masks(ai: AI, path: Path):
 
 ## How it works
 
-A mask covers the same width and height as the image. Dagster AI stores the selected pixels as runs so you can measure an object without visiting every background pixel.
+A rectangular [bounding box](/functions/locate#image-locations) is often enough for a crop. For an irregular shape or two objects close together, a mask can trace the outline of each object much more closely.
 
-Number pixels from zero, left to right and then down the rows. Each pair in `runs` gives the first selected position and the position just past the end. For example, the pair (0, 1) selects only the first pixel.
+Each mask covers an image of the original width and height. It stores consecutive groups of selected pixels as pairs in `runs`. Positions start at zero and count from left to right, then down the rows. Each pair includes the first selected position and excludes the end position.
 
-To count the pixels in a mask, use `sum(end - start for start, end in mask.runs)`. An image with no matching objects gives you an empty list. For a rectangular crop, [locate](/functions/locate#image-locations) gives you the four edges directly.
+That makes the area in pixels `sum(end - start for start, end in mask.runs)`. An image with no matches produces an empty list.
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.segment.map(photos, description)` gives you a separate list of masks for each photo. If the images are consecutive video frames and you need to follow the same objects between them, use [track](/functions/track).
+[Mapping](/modeling/collections) with `ai.segment.map(photos, description)` returns a separate list of masks for each photo. When the images are consecutive video frames and objects need stable identities across frames, [track](/functions/track) handles the sequence as a whole.
 
 ## Configuration and compatible models
 
-Use the [local SAM 3 integration](/providers/specialists#local-models). The same model handles a single image here and sequences in [track](/functions/track). Your worker loads a Transformers `Sam3VideoModel` and its processor. Dagster AI uses them to turn the description into foreground masks.
+Segmentation uses the [local SAM 3 integration](/providers/specialists#local-models), which also handles video sequences in [track](/functions/track). The worker loads a Transformers `Sam3VideoModel` and its processor, and Dagster AI runs them to turn the description into foreground masks.
 
-Register the loaded model and processor once on the client. Choose a name you can use to select the pair in later calls. Here the registered name is `warehouse`.
+Once the client registers the model and processor under a name, later calls can use that name to select the pair. Here the registered name is `warehouse`.
 
 ```python inline {7,9}
 from dagster_ai import AI
@@ -74,4 +74,4 @@ def vision_client(model, processor):
     return WarehouseAI(models=["warehouse"])
 ```
 
-Install PyTorch, NumPy, Pillow and Transformers in the worker environment. Change `"v1"` when you change weights or processing settings so [cached results](/operations/cache) stay tied to the right model. The text redaction guard rejects binary inputs.
+The worker environment requires PyTorch, NumPy, Pillow and Transformers. Changing `"v1"` whenever weights or processing settings change keeps [cached results](/operations/cache) tied to the right model. The text redaction guard rejects binary inputs.

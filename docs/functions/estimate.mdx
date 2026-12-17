@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Estimate />
 
-Use `ai.estimate` when you need both a numerical prediction and a range of plausible values. Supply the evidence, a question with units and the allowed bounds. The result includes a median and two endpoints.
+`ai.estimate` predicts a number and gives a range of likely values. That range helps a program account for uncertainty when a single number would suggest too much precision.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -44,19 +44,19 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 
 ## How it works
 
-The bounds describe what you will accept. The model predicts three percentiles **within** those bounds. The middle value is the median. The 10th and 90th percentiles enclose the middle 80% of the model’s predicted outcomes.
+The question names the quantity and its units. The `bounds` set the lowest and highest answers the model may give. Within those bounds, the model predicts the 10th, 50th and 90th percentiles.
 
-In the invoice above, the allowed range is 0 to 120 days. The model predicts a median of 30 days and an interval of 21 to 38 days. Dagster AI checks that the values are finite, ordered and within bounds. [Check the interval](#check-the-interval) against actual outcomes before relying on its coverage.
+For the invoice above, the model could predict anywhere from 0 to 120 days. Its median prediction is 30 days, with the middle 80% of its predicted outcomes between 21 and 38 days. Dagster AI checks that the values are finite, in order and within bounds. [Comparing predictions with actual payments](#check-the-interval) shows how often the interval holds up in practice.
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.estimate.map(invoices, question, bounds=(0, 120))` uses the same question and bounds for every invoice. Each invoice gets its own median and interval.
+[Mapping](/modeling/collections) with `ai.estimate.map(invoices, question, bounds=(0, 120))` gives each invoice its own median and interval. The units and bounds stay the same across the batch.
 
 ## Configuration and compatible models
 
 [Cloudflare Clairic](/providers/specialists#cloudflare) is the only built-in model that returns all three percentiles. Without Clairic or a compatible adapter, estimation raises `ConfigurationError`.
 
-Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This configuration selects Clairic for estimation alone.
+Running Clairic requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` on the worker. This operation override selects Clairic for estimation alone.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -67,9 +67,9 @@ ai = AI(
 )
 ```
 
-You can also put Clairic in [`models`](/operations/configuration#selecting-models) or register an [adapter](/providers/custom#specialized-operations) that supplies all three percentiles. If all you need is a single predicted value, [cast](/functions/cast) can ask a language model for a number.
+Clairic can also live in [`models`](/operations/configuration#selecting-models), or a [custom adapter](/providers/custom#specialized-operations) can supply all three percentiles. When a single predicted number is enough, [cast](/functions/cast) can ask a language model directly.
 
-For a standalone call, import `estimate` from `dagster_ai.ops`. Pass the same model and access settings you would use on a client.
+For a standalone call, `estimate` from `dagster_ai.ops` accepts the same model and access settings as an `AI` client.
 
 ```python inline {5}
 from dagster_ai.ops import estimate
@@ -88,6 +88,6 @@ days = estimate(
 
 ## Check the interval
 
-Save each prediction before the invoice is paid. Once the payments arrive, count how often the actual delay fell between `p10` and `p90`. If only half of your payments fell inside the interval, planning around 80% coverage would underestimate the uncertainty.
+Saving each prediction before the invoice is paid makes it possible to test the range against real outcomes. The share of payments that fall between `p10` and `p90` should be close to 80% for a well-calibrated model. If only half fall inside, relying on that range would underestimate the uncertainty.
 
-For a contractual due date, read the date and payment terms with `cast` and apply the calendar rule in Python. For a sequence of weekly receipts, use [forecast](/functions/forecast).
+A contractual due date is a different question. `cast` can read the date and payment terms, leaving the calendar arithmetic to Python. For a series of weekly receipts, [forecast](/functions/forecast) predicts the next values from the past ones.

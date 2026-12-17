@@ -28,6 +28,7 @@ def verify_asset_factories() -> None:
     owners = AI.asset.classify.map(topics, ["support", "sales"], name="owners", model="test")
     assert_type(topics, dg.AssetsDefinition)
     assert_type(owners, dg.AssetsDefinition)
+    assert_type(AI.asset.sentiment.map(cleaned, mode="score", name="ratings"), dg.AssetsDefinition)
     assert_type(AI.asset.prompt.map("Explain", context=owners, name="notes"), dg.AssetsDefinition)
     assert_type(AI.asset.forecast("sales", horizon=3, name="prediction"), dg.AssetsDefinition)
     amounts = AI.asset.extract.map(
@@ -61,7 +62,7 @@ def verify(ai: AI, source: Source) -> None:
 
 
 def verify_operations(ai: AI, source: Source) -> None:
-    from dagster_ai import Decision, cast, extract, score, summarize
+    from dagster_ai import Decision, cast, extract, score, sentiment, summarize
 
     assert_type(ai.cast("text", int), int)
     assert_type(cast.map(["text"], int), list[int])
@@ -74,6 +75,12 @@ def verify_operations(ai: AI, source: Source) -> None:
     assert_type(decide("text", "yes?", details=True), Decision[bool])
     assert_type(ai.score("text", ["low", "high"]), float)
     assert_type(score.map(["text"], ["low", "high"], details=True), list[Decision[float]])
+    assert_type(ai.sentiment("text"), str)
+    assert_type(sentiment("text", mode="score"), float)
+    assert_type(sentiment("text", mode="binary", details=True), Decision[str])
+    assert_type(ai.sentiment.map([source], mode="score", details=True), list[Decision[float]])
+    assert_type(sentiment.map({1: "text"}, mode="binary"), dict[int, str])
+    assert_type(ai.sentiment.map({1: "text"}, mode="score"), dict[int, float])
 
 
 def verify_redaction(ai: AI, source: Source) -> None:

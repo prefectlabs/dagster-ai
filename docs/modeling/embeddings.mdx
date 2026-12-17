@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Embed />
 
-Use `ai.embed` to turn text into a vector you can compare with other vectors. This lets a search for “past invoices” find “billing history” even when the phrases share no words.
+`ai.embed` turns text into a vector that captures its meaning. That makes it useful for finding related documents even when they use different words, like a search for “past invoices” that turns up a question about billing history.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -39,9 +39,9 @@ print(vector.dimensions)  # 3072
 
 ## How it works
 
-An embedding model assigns coordinates to text so that related passages are close together. Save a vector for each document, then embed a search query and compare it with those saved vectors. The [document search recipe](/functions/retrieval) shows the lookup.
+An embedding model gives similar passages nearby coordinates. A [search index](/recipes/semantic-search) can store those coordinates once for each passage. A new search only needs a vector for the query, which [retrieval](/functions/retrieval) compares with the stored vectors.
 
-A vector contains the numbers in `values` and an identifier for the model’s coordinate system in `space`. Store both so you can tell which vectors are comparable. Embedding a [source](/modeling/sources) or chunk also records the source version and character range.
+The coordinates are in `values`. The `space` field identifies the coordinate system the model used. Different models can use the same number of coordinates and still place the same text in [entirely different locations](#model-compatibility). Embedding a [source](/modeling/sources) or chunk also records the source version and character range.
 
 ## Mapping
 
@@ -49,15 +49,15 @@ A vector contains the numbers in `values` and an identifier for the model’s co
 
 ## Configuration and compatible models
 
-With [OpenAI credentials](/providers/specialists#openai), the client defaults to `openai:text-embedding-3-large`. Otherwise, [configure an embedding model](/providers/generation#embeddings) before you start. Use the same model and revision for documents and queries.
+A client using [OpenAI defaults](/operations/configuration#default-models) selects `openai:text-embedding-3-large`. An explicit model configuration replaces all defaults, including this one. Documents and queries need the same [embedding model](/providers/generation#embeddings) and revision.
 
 The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
 
 ## Query vectors
 
-The default input type prepares documents for storage. Set `input_type="query"` for a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
+The default input type prepares documents for storage, while `input_type="query"` marks a search phrase. Some models encode queries differently from documents, so Dagster AI caches the two separately.
 
-`query.similarity(document)` computes a dot product. Its magnitude depends on vector length as well as direction. For cosine similarity, which accounts for vector length, use [`retrieve`](/functions/retrieval) or the [DuckDB recipe](/recipes/semantic-search).
+`query.similarity(document)` computes a dot product, so its magnitude depends on vector length as well as direction. [`retrieve`](/functions/retrieval) and the [DuckDB recipe](/recipes/semantic-search) compute cosine similarity instead, which accounts for vector length.
 
 ```python inline {6,8}
 from dagster_ai import AI
@@ -76,9 +76,9 @@ True
 
 ## Model compatibility
 
-Use the same model, revision and [access scope](/operations/privacy#access-scope) for documents and queries. The Python `similarity` helper checks the vector space and dimensions. In SQL, check the space before comparing rows, even when the dimensions match.
+Documents and queries must share the same model, revision and [access scope](/operations/privacy#access-scope). The Python `similarity` helper checks the vector space and dimensions automatically, while SQL queries need an explicit check on the space column even when the dimensions match.
 
-Set `embedding_model` to a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
+`embedding_model` accepts a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -89,4 +89,6 @@ ai = AI(
 )
 ```
 
-When you change models, rebuild the stored vectors. The [OpenAI default](https://developers.openai.com/api/docs/guides/embeddings) returns 3,072 coordinates. If your table has a fixed-width vector column, update its width before writing new embeddings. Pin a revision where possible. If the model behind an alias changes, invalidate the cache and rebuild the table before serving more queries.
+A new embedding model puts documents in a different coordinate space, so the stored vectors need rebuilding. The [OpenAI default](https://developers.openai.com/api/docs/guides/embeddings) returns 3,072 coordinates. A fixed-width vector column needs to match the new model’s width.
+
+Pinning a revision helps keep queries and documents in the same space. If the model behind an alias changes, old cache entries and stored vectors need replacing before the next search.

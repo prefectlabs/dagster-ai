@@ -164,22 +164,26 @@ def test_welcome_pipeline_matches_python_operations():
     exec(compile(operations["code"], str(page), "exec"), eager)
     exec(compile(pipeline["code"], str(page), "exec"), dagster)
     run = dagster["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
-    assert "sam@example.com" not in eager["clean"]
+    assert "sam@example.com" not in eager["redacted"]
     assert eager["orders"] == [4821]
     assert eager["team"] == "Billing"
     assert eager["summary"] == "Duplicate charge"
     for name, operation in (
-        ("clean", "redact"),
+        ("redact", "redact"),
         ("team", "classify"),
         ("orders", "extract"),
         ("summary", "summarize"),
     ):
-        assert run.output_for_node(name) == eager[name]
+        assert run.output_for_node(name) == eager["redacted" if name == "redact" else name]
         assert dagster[name].dependency_keys == {
-            dg.AssetKey("email" if name == "clean" else "clean")
+            dg.AssetKey("email" if name == "redact" else "redact")
         }
         event = run.asset_materializations_for_node(name)[0]
         assert event.metadata["ai/operations"].value == operation
+    assert dagster["support_ticket"].dependency_keys == {
+        dg.AssetKey(key) for key in ("team", "orders", "summary")
+    }
+    assert run.output_for_node("support_ticket") == eager["support_ticket"]
 
 
 def test_readme_python_operations():
@@ -423,9 +427,12 @@ def test_first_operations_link_to_their_guides():
         "modeling/collections",
         "Models",
     )
-    intro = OPERATION_LINK.findall((DOCS / f"{basics}.mdx").read_text())
+    # The basics table starts with the desired result and links the operation last.
+    intro = re.findall(
+        r"\| \[`(\w+)`\]\(/([^)]+)\) \|$", (DOCS / f"{basics}.mdx").read_text(), re.M
+    )
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
-    assert [name for name, _ in intro] == ["classify", "decide", "label", "cast", "extract"]
+    assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
     pipelines = {group["group"]: group["pages"] for group in groups["Pipelines"]}
     assert "dagster/testing" in pipelines["Development"]

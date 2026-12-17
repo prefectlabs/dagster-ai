@@ -4,7 +4,7 @@ sidebarTitle: "All recipes"
 description: "Combine operations with Python and Dagster to enrich data, check predictions and build search indexes."
 icon: "list"
 ---
-Each recipe explains how to fit operations into a pipeline, which intermediate results to keep and what to recompute when the inputs change. Choose a recipe by the task you need to accomplish.
+Each recipe explains how to combine operations in a pipeline, which intermediate results to keep and what to recompute when inputs change.
 
 ## Data enrichment
 
@@ -39,7 +39,7 @@ Each recipe explains how to fit operations into a pipeline, which intermediate r
 | [Rank search results](/functions/rank#rank-search-results) | Compare a shortlist against the original query. |
 | [Fit passages into a prompt](/functions/retrieval) | Pack complete quotes and citations into a byte budget. |
 | [Build a reusable search index in Python](/recipes/semantic-search) | Store document vectors in DuckDB and embed only the query at search time. |
-| [Build a filterable search index in YAML](/recipes/component-search) | Define separate Dagster Components for labels and vectors so you can refresh either. |
+| [Build a filterable search index in YAML](/recipes/component-search) | Define separate Dagster Components for labels and vectors so either branch refreshes independently. |
 
 ## Dagster
 

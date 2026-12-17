@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Rank />
 
-Use `ai.rank` to put the best matches first. Give it either the words someone is searching for (`query`) or a rule for what should come first (`instructions`). You get the original items back in the new order. Here a search for “export invoices” returns the two most relevant titles.
+`ai.rank` sorts a collection by relevance or priority and returns the original items in that order. It can bring the best search results to the top or put the most urgent requests first.
 
 ```python inline {6}
 from dagster_ai import AI
@@ -29,11 +29,11 @@ print(best)  # ['Export invoices', 'Billing help']
   </ParamField>
 
   <ParamField body="query" type="str" default="None">
-    The search text, such as “export invoices”. Items that best answer the search come first. Supply either a query or instructions, never both.
+    Search text. Items that best answer the search come first. Mutually exclusive with `instructions`.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="None">
-    An ordering rule, such as “Put requests affecting the most users first”. Use this when the order depends on a policy instead of a search.
+    Ordering rule. Required when `query` is absent.
   </ParamField>
 
   <ParamField body="k" type="int" default="None">
@@ -55,25 +55,25 @@ print(best)  # ['Export invoices', 'Billing help']
 
 ## How it works
 
-A **search query** asks which items best answer someone’s request. A search for “export invoices” favors a page that explains how to download invoices, even if it uses different words. An **ordering rule** can express a priority unrelated to search, such as putting requests that affect the most users first. Supply exactly one of the two.
+A `query` describes what someone is looking for. The best matches can use different words from the query. For a task like prioritizing urgent requests, `instructions` can describe the ordering rule instead. Each call takes one or the other.
 
-By default you get the whole list back. Set `k` to a positive integer to keep up to that many items. All candidates still participate, even when you ask for just the best match. If you need a value you can compare against a fixed threshold across lists, [score each item](/functions/score) on the same scale.
+By default the result contains all the original items. Setting `k` limits the result to the first few, but every item still takes part in the ranking. Since Dagster AI tracks each item by its original position, even two records with identical text stay distinct. An empty list needs no model call.
 
-Dagster AI uses each item’s original position to recover it, even when two items have identical text. An empty collection returns an empty list without a model call.
+An item’s place in a ranking depends on what else was in the list. A [score](/functions/score) on a common scale is more useful for comparing items across lists.
 
 ## Mapping
 
-One call ranks items **against each other**. [Mapping](/modeling/collections) ranks each group independently. For example, `ai.rank.map(queues, instructions="Most urgent first", k=5)` keeps up to five items per queue. A dictionary keyed by team gives you a ranked list under each team’s key.
+[Mapping](/modeling/collections) with `ai.rank.map(groups, query=query, k=5)` ranks each group independently. The limit applies separately to every group. A dictionary of groups keeps its keys, each paired with a ranked list.
 
 ## Configuration and compatible models
 
-Use a general-purpose LLM with structured output when the best order depends on how the candidates compare with one another. [Specialized models](#specialized-models) can score each item independently or rank passages against a search query.
+A general-purpose LLM with structured output works well when the best order depends on comparing candidates against one another. [Specialized models](#specialized-models) can score each item independently or rank passages against a search query.
 
-Pass `model` to choose a ranker for one call. To [set a default for ranking](/operations/configuration#selecting-models), use the client’s operation settings or put the ranker first in the ordered list of models. If you configure both a general LLM and a decision model by role, ranking prefers the LLM.
+`model=` selects a ranker for one call. A client-wide default comes from `operation_models` or from placing the ranker earlier in the [ordered list of models](/operations/configuration#selecting-models). When both a general LLM and a decision model are configured by role, ranking prefers the LLM.
 
 ## Rank Python objects
 
-Strings, [sources](/modeling/sources) and passages work directly. For records, supply a `key` function that returns the text to compare. Only that text goes to the model. You get the complete records back, including fields such as database IDs.
+Strings, [sources](/modeling/sources) and passages work directly. For records, a `key` function selects the text to compare. Only that text goes to the model. The result contains the original records, including fields such as database IDs.
 
 ```python inline {10}
 from dagster_ai import AI
@@ -94,11 +94,11 @@ print(queue[0]["id"])
 87
 ```
 
-Apply access controls before ranking. A key function limits what the model sees, but the caller receives the full items.
+Access checks belong before ranking because the caller receives the full records.
 
 ## Specialized models
 
-Use a scoring model when the list changes frequently and you want to reuse scores. For a search shortlist, a dedicated ranker can compare all the passages with the query in one request.
+A scoring model can reuse cached scores for unchanged items when the list changes. For a search shortlist, a dedicated ranker can compare all the passages with the query in one request.
 
 With `details=True`, each result includes the item, its original zero-based position and a score when the model provides one.
 
@@ -108,7 +108,7 @@ With `details=True`, each result includes the item, its original zero-based posi
 | [TypeSafe Jev](/providers/specialists#typesafe) or another decision model with scoring | Rates each candidate independently on five levels, from no match to excellent match. Ties keep their input order. | 0 to 4 |
 | [Cohere Rerank](/providers/specialists#cohere) | Reads the query and candidate texts together. If you supply `instructions`, they become the query. | Cohere relevance score |
 
-The scales differ. When switching models, compare the order they produce on the same examples.
+Providers use different scales. The order they produce on the same examples is a better basis for comparison than the raw scores.
 
 ### Rank search results
 

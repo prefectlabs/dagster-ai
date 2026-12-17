@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Parse />
 
-Use `ai.parse` to turn PDF bytes into a document you can search, summarize or quote. You get the text of each page in order and a single source for the entire document. The call below sends the PDF to Mistral, so choose a file you can share with that provider.
+`ai.parse` reads a PDF and returns a `Document`. Each page is available as Markdown, and other operations can read the whole document at once. A pipeline can search, summarize and quote the same PDF after reading it just once.
 
 ```python inline {8}
 from pathlib import Path
@@ -37,9 +37,9 @@ print(document.pages[0].markdown)  # Payment terms: Net 30.
 
 ## How it works
 
-Optical character recognition (OCR) turns words on a scanned page into text. Dagster AI checks that the returned pages are in order, starting at index zero. Each `Page` contains Markdown and can include the provider's layout blocks for regions such as tables.
+The call above sends the PDF to Mistral for optical character recognition (OCR). The model turns the words on each page into text and can include layout information for regions such as tables. Dagster AI checks the order of the pages, starting at index zero.
 
-The document also includes a versioned [source](/modeling/sources) that joins the pages with two newlines. Its ID identifies the file content and its version identifies the resulting text. Citations use character positions in that text. Layout blocks use page coordinates.
+A `Document` also includes a [source](/modeling/sources) that joins the pages with two newlines. Its ID identifies the file and its version identifies the resulting text. That gives citations a stable position in the text even when a passage crosses a page break. Layout blocks use coordinates on the individual pages.
 
 ## Mapping
 
@@ -47,7 +47,7 @@ Each call reads a whole file, including every page. [Mapping](/modeling/collecti
 
 ## Configuration and compatible models
 
-Use [Mistral OCR](/providers/specialists#mistral) with `MISTRAL_API_KEY` on the worker. Pin `mistral:mistral-ocr-4-1` for repeatable processing or use `mistral:mistral-ocr-latest` to follow the provider's latest version. A language model that accepts text alone needs the parsed text first.
+Built-in PDF parsing uses [Mistral OCR](/providers/specialists#mistral) with `MISTRAL_API_KEY` set on the worker. `mistral:mistral-ocr-4-1` selects a specific version. `mistral:mistral-ocr-latest` tracks the provider’s latest version.
 
 ```python inline {5}
 from dagster_ai import AI
@@ -62,9 +62,9 @@ The adapter sends the file to the provider. The [request limit](/operations/cost
 
 ## Use the text
 
-Keep the parsed document when several operations need to read the same PDF. Each operation can use the same text without repeating OCR.
+Keeping the parsed document lets several operations read the same PDF without repeating OCR.
 
-For instance, [locate](/functions/locate) can find the exact wording of payment terms while [extract](/modeling/fields) finds the line items. Verify each citation against the source before displaying it.
+For instance, [locate](/functions/locate) can find the exact wording of payment terms while [extract](/modeling/fields) finds the line items. Each citation can be verified against `document.source` before display.
 
 ```python inline {7,9}
 from pathlib import Path
@@ -84,7 +84,7 @@ print(terms[0].quote, terms[0].verify(document.source))
 Net 30 True
 ```
 
-The same two operations can be separate [Dagster assets](/dagster/assets#the-asset-shortcut). Both read the configured `ai` resource at materialization. You can change what you look for and run just the second asset against the saved document.
+Parsing the file and locating a passage can be separate [Dagster assets](/dagster/assets#the-asset-shortcut). Both use the configured `ai` resource at materialization. Once the document is saved, the second asset can look for a different passage without repeating OCR.
 
 ```python inline {5,6}
 import dagster as dg

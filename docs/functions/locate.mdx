@@ -8,7 +8,7 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 <Locate />
 
-Use `ai.locate` when you need to point to the evidence itself. Describe what to find. For text you get the character positions of every match. For an image you get a box around the object.
+`ai.locate` finds where something appears in a document or an image. It returns the positions needed to highlight a passage in text or draw a box around an object in a photo.
 
 ```python inline {7}
 from dagster_ai import AI, Source
@@ -48,24 +48,24 @@ for match in matches:
 
 ## How it works
 
-The type of input determines both the model Dagster AI selects and how to read the result.
+A description can be the exact wording to find or a phrase like “the new payment terms.” In text, each match includes the quote and its position. That makes it possible to distinguish two occurrences of the same words, as with “Net 30” above.
 
-| Input | Result | What you can do with it |
+| Input | Result | Use |
 | --- | --- | --- |
 | `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
 | `Image` | One `Box` | Crop the image using its four edges |
 
-For text, Dagster AI checks each quote at the supplied offsets, removes duplicate positions and returns matches in source order. No matches gives you an empty list. Verifying a citation confirms the words and their position. A separate [decision](/functions/decide) can check what they mean.
+Dagster AI checks each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty. The quote confirms which words appeared where. A separate [decision](/functions/decide) can judge what they mean.
 
 ## Mapping
 
-A single call across several [sources](/modeling/sources) combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. For PDFs, [parse the files](/functions/parse) first.
+A single call across several [sources](/modeling/sources) combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. PDFs need to be [parsed](/functions/parse) first.
 
 ## Configuration and compatible models
 
-[Perplexity Decider](/providers/specialists#perplexity) returns text spans. It can take a description such as “the new payment terms.” [TypeSafe Jev](/providers/specialists#typesafe) returns an image box. Set `PERPLEXITY_API_KEY` for text and install `dagster-ai[typesafe]` with `TYPESAFE_API_KEY` for images.
+[Perplexity Decider](/providers/specialists#perplexity) handles text spans with `PERPLEXITY_API_KEY` configured on the worker and accepts either exact text or a description such as “the new payment terms.” [TypeSafe Jev](/providers/specialists#typesafe) returns image boxes and requires `dagster-ai[typesafe]` with `TYPESAFE_API_KEY`.
 
-If you work with both kinds of data, put both IDs on one client. A call with text skips Jev and uses Decider. A call with an `Image` uses Jev. You can leave out the ID and credentials for a format you never use.
+Listing both model IDs on one client routes each call by input type. Text inputs skip Jev and go to Decider, while `Image` inputs go to Jev. An unused format needs neither its model ID nor its credentials.
 
 ```python inline {4,5}
 from dagster_ai import AI
@@ -77,12 +77,12 @@ models = [
 ai = AI(models=models)
 ```
 
-An explicit `model=` must support the input you pass. If you pin the text model and pass an image, the client reports the missing image capability before sending the request.
+An explicit `model=` must support the supplied input type. Pinning the text model for an `Image` input reports the missing image capability before sending any request.
 
 ## Image locations
 
-Wrap encoded image bytes in `Image`. The four edges of a box range from zero to one, measured from the top left. Multiply the left and right edges by the image width and the top and bottom edges by its height to get pixel coordinates.
+`Image` wraps encoded image bytes. The edges of the returned `Box` range from zero to one, measured from the top left. Multiplying `left` and `right` by the image width gives their pixel coordinates. The same calculation uses the height for `top` and `bottom`.
 
 <Segment />
 
-Jev predicts one rectangle. A prediction on its own does not establish that an object is present. To mark the foreground pixels of each matching object, use [segment](/functions/segment).
+Jev predicts one rectangle. The box alone doesn’t establish that the object is present. For the foreground pixels of each matching object, [segment](/functions/segment) returns individual masks.
