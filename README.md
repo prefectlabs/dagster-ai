@@ -1,5 +1,7 @@
 # Dagster AI
 
+A standard library of small AI operations for data pipelines.
+
 Dagster AI is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets you describe the result you want while Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](docs/dagster/assets.mdx) for orchestrating AI pipelines.
 
 ![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](docs/images/operations.svg)
