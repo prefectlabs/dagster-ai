@@ -4,14 +4,17 @@ icon: "chart-line"
 ---
 
 import { Forecast } from "/snippets/predictions.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Forecast />
 
 `ai.forecast` takes a series of past observations and predicts what comes next. With daily order counts and a horizon of three, the result is a list of predictions for the next three days.
 
-<CodeGroup>
-```python Python {11}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {11}
 from dagster_ai import AI
 from dagster_ai.models.local import SeasonalNaive
 
@@ -26,19 +29,26 @@ next_days = ai.forecast(orders, horizon=3)
 print(next_days)  # [43.0, 39.0, 41.0]
 ```
 
-```python Dagster asset
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
 from dagster_ai import AI
 
 next_days = AI.asset.forecast("orders", horizon=3, name="next_days")
 ```
-</CodeGroup>
 
-The `orders` asset supplies the daily counts in order. The `next_days` asset holds all three predictions. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Forecast Component.
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="list[float] → list[float]"
   model="TimesFM or SeasonalNaive"
 >
+  <PythonParameters>
+
   <ParamField body="history" type="Iterable[float]" required>
     One nonempty series of finite numbers, oldest first. Each observation should represent the same interval.
   </ParamField>
@@ -50,6 +60,9 @@ The `orders` asset supplies the daily counts in order. The `next_days` asset hol
   <ParamField body="model" type="str" default="None">
     Name of the registered forecasting model. The client must have a compatible model, such as SeasonalNaive or TimesFM.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="forecast" input="history" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

@@ -4,14 +4,18 @@ icon: "circle-check"
 ---
 
 import { Decide } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Decide />
 
-`ai.decide` answers a yes-or-no question about an input. The answer is a Python Boolean, so it can go straight into an `if` statement.
+`ai.decide` answers a yes-or-no question about an input. By default it returns `True` or `False` and raises `Unresolved` if neither answer meets the confidence threshold.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,21 @@ agreed = ai.decide(reply, "Did the sender agree to send it?")
 print(agreed)  # True
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+agreed = AI.asset.decide(
+    "reply", "Did the sender agree to send it?", name="agreed"
+)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.DecideComponent
 attributes:
   asset_key: agreements
@@ -31,27 +49,17 @@ attributes:
   output_column: agreed
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def agreements(replies, ai: AI):
-    texts = [row["text"] for row in replies]
-    results = ai.decide.map(texts, "Did the sender agree to send it?")
-    return [
-        {**row, "agreed": value}
-        for row, value in zip(replies, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Decide Component](/dagster/component-settings#decide) asks the same question about each reply and records a Boolean answer in the `agreed` column.
+## API reference
 
 <OperationCard
   signature="str, str → bool"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -91,6 +99,10 @@ The [Decide Component](/dagster/component-settings#decide) asks the same questio
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="decide" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="decide" />
 </OperationCard>
 
 ## How it works

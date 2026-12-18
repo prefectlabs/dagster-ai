@@ -4,14 +4,18 @@ icon: "play"
 ---
 
 import { PromptFigure } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <PromptFigure />
 
 `ai.prompt` takes a question or instruction and returns a string by default. When a [dedicated operation](/functions/overview) fits the task, it’s the better choice. Dagster AI can optimize the request for that task and check the result against its specific rules.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,19 @@ subject = ai.prompt("Write a subject line.", context=email)
 print(subject)  # Exports are delayed
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+subject = AI.asset.prompt("Write a subject line.", context="email", name="subject")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.PromptComponent
 attributes:
   asset_key: incident_notices
@@ -31,28 +47,18 @@ attributes:
   output_column: subject
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def incident_notices(incidents, ai: AI):
-    texts = [row["report"] for row in incidents]
-    results = ai.prompt.map("Write a subject line.", context=texts)
-    return [
-        {**row, "subject": value}
-        for row, value in zip(incidents, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Prompt Component](/dagster/component-settings#prompt) runs the same instruction for every incident. Each row supplies a different report as context and gets its own subject line.
+## API reference
 
 <OperationCard
   signature="str → str"
   alternate="str, type[T] → T"
   model="General-purpose LLM or decision model"
 >
+  <PythonParameters>
+
   <ParamField body="prompt" type="str" required>
     A question or instruction. Keep it fixed when you want to apply the same task to different data.
   </ParamField>
@@ -72,11 +78,15 @@ The [Prompt Component](/dagster/component-settings#prompt) runs the same instruc
   <ParamField body="decision_model" type="str" default="None">
     Choose the model for decisions in a structured answer. For a decision alone, specify only one model.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="prompt" input="context" optional={true} hasDescription={true} />
+  <ComponentKeys operation="prompt" />
 </OperationCard>
 
 ## How it works
 
-The prompt describes the work and `context` supplies the material. Keeping them separate makes it easy to reuse an instruction across many inputs. Context can be text, a [source](/modeling/sources) or JSON-serializable data.
+`context` accepts text, a `Source` object or JSON-serializable data.
 
 The `result_type` argument tells Dagster AI what kind of answer to expect. A list type leaves the length up to the model. For a specific number of new alternatives, [generation](/functions/generate) checks the count as well. For a list of items already in the input, [extraction](/modeling/fields) can verify a supporting quote for every match.
 

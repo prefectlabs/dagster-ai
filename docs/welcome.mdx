@@ -16,11 +16,7 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-A return type tells us what we can count on from an LLM operation, even when we can’t predict the exact answer.
-
-Given a list of teams, [`classify`](/functions/classify) always returns one of those teams. Asked to find order numbers, [`extract`](/modeling/fields) always returns a list of matches, even if it’s empty.
-
-That’s enough to write the code that builds a support ticket. It takes a team and a list of order numbers, and it works the same way if we switch to another compatible [model or provider](/operations/configuration).
+An application can ask for the Python values it already uses. If it routes email by a string enum called `Team`, [`ai.classify(email, Team)`](/functions/classify#classifying-python-objects) returns a member of that enum, such as `Team.BILLING`. We can change the instructions or switch to another compatible [model or provider](/operations/configuration) without changing the routing code.
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -28,7 +24,7 @@ That’s enough to write the code that builds a support ticket. It takes a team 
 
 ## Composing operations
 
-The results are ordinary Python values, so one call can feed several others. Here, [`redact`](/functions/redact) removes the sender’s email address once. Three operations read the same redacted message to choose a team, find the order numbers and write a summary. Python brings the results together in a support ticket.
+In this pipeline, a customer email becomes a support ticket. Running [`redact`](/functions/redact) before the pipeline branches keeps the sender’s address out of every subsequent model call.
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
@@ -36,16 +32,16 @@ The results are ordinary Python values, so one call can feed several others. Her
 
 ## Running a pipeline in Dagster
 
-As a pipeline grows, a single model call can affect several tables and reports. [Dagster](/dagster/assets) shows those connections in the same graph as the rest of the data pipeline. When a source changes, the graph shows which results depend on it and where to start a new run.
-
-Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each asset. That makes it possible to see which steps account for most of the work as the inbox grows.
+In production, [Dagster](/dagster/assets) tracks the AI operations alongside the data they read and the assets they produce. Each materialization records [model calls, elapsed time and available token counts](/dagster/metadata), so it’s possible to see which operation accounts for a jump in usage and which downstream assets depend on it.
 
 ![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
 
-In Python, `AI.asset` gives each step in the graph its own asset. A [Dagster Component](/dagster/catalog) can also apply an operation to a table. The Component tab shows just the classification step for an inbox of redacted messages.
+The Python and Dagster asset examples build the whole ticket. The [Component](/dagster/catalog) applies just the classification step to a table of redacted messages.
 
-<CodeGroup>
-```python Python {6-9}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6-9}
 from dagster_ai import AI
 
 ai = AI()
@@ -60,7 +56,10 @@ support_ticket = {"team": team, "orders": orders, "summary": summary}
 print(support_ticket)  # {'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
 ```
 
-```python Dagster assets {8-13,15-17}
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline {8-13,15-17}
 import dagster as dg
 from dagster_ai import AI
 
@@ -85,7 +84,10 @@ defs = dg.Definitions(
 )
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 # Assign a team to each redacted message in the inbox.
 type: dagster_ai.ClassifyComponent
 attributes:
@@ -95,7 +97,9 @@ attributes:
   choices: [Billing, Shipping, Other]
   output_column: team
 ```
-</CodeGroup>
+
+</Tab>
+</Tabs>
 
 <span id="where-to-start" />
 

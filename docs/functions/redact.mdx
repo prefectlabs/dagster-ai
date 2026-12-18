@@ -4,14 +4,18 @@ icon: "eraser"
 ---
 
 import { Redact } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Redact />
 
 `ai.redact` masks sensitive details like email addresses and phone numbers in a copy of the input. The built-in rules run locally, so the same cleaned text can go to search, storage and other AI operations without sending the original to a model.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,19 @@ clean = ai.redact(ticket)
 print(clean)  # Write to me at [EMAIL].
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+clean = AI.asset.redact("ticket", name="clean")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.RedactComponent
 attributes:
   asset_key: tickets
@@ -32,28 +48,20 @@ attributes:
     - id
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def tickets(inbox, ai: AI):
-    texts = [row["question"] for row in inbox]
-    results = ai.redact.map(texts)
-    return [
-        {"id": row["id"], "question": value}
-        for row, value in zip(inbox, results, strict=True)
-    ]
-```
-</CodeGroup>
+The Component keeps only the redacted text and the fields listed in `keep_columns`.
 
-The [Redact Component](/dagster/component-settings#redact) keeps only the scrubbed text and the fields named in `keep_columns`. Here the next asset receives the ticket ID and the cleaned question.
+## API reference
 
 <OperationCard
   signature="str → str"
   alternate="Source → Source"
   model="None required"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source" required>
     Text to mask. The result has the same type. A modified source gets a new version.
   </ParamField>
@@ -77,11 +85,15 @@ The [Redact Component](/dagster/component-settings#redact) keeps only the scrubb
   <ParamField body="threshold" type="float" default="None">
     Minimum probability for accepting a line decision. A line stays visible only on a confident no. Requires a question and inherits the client threshold, normally 0.9.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="redact" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="redact" />
 </OperationCard>
 
 ## How it works
 
-Each match becomes a marker for the kind of information the rules recognized. An email address becomes `[EMAIL]`, for instance. The cleaned copy has the same type as the input. For a [versioned source](#sources-and-citations), a change to the text also gives the copy a new version.
+Each match becomes a marker for the kind of information the rules recognized. An email address becomes `[EMAIL]`, for instance. The cleaned copy has the same type as the input. For a `Source`, a change to the text also gives the copy a new version.
 
 The original text is still available to the program. Where redaction happens matters because any earlier step may already have logged or saved that text. [Redaction at ingestion](#redaction-at-ingestion) lets later steps work entirely from the cleaned copy.
 
@@ -192,9 +204,9 @@ print(ai.redact("Project Quartz is ready."))
 [PRIVATE] is ready.
 ```
 
-## Sources and citations
+## Redacting documents
 
-A phone number can straddle two chunks and escape detection in both. Redacting a whole [source](/modeling/sources) before splitting it lets the rules see the complete number.
+A phone number can straddle two chunks and escape detection in both. Redacting the whole document before splitting it lets the rules see the complete number.
 
 When the text changes, the copy gets a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account and timestamp. Opaque IDs help keep private information out of that metadata. Sensitive values in identifiers or versions raise `SensitiveDataError`.
 

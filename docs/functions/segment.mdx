@@ -4,14 +4,17 @@ icon: "draw-polygon"
 ---
 
 import { Segment } from "/snippets/media.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Segment />
 
 `ai.segment` picks out the pixels that belong to each matching object in an image. The result is one mask per object, useful for measuring its area or separating it from the background.
 
-<CodeGroup>
-```python Python {7}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -24,19 +27,26 @@ def parcel_masks(ai: AI, path: Path):
         print(mask.width, mask.height, sum(end - start for start, end in mask.runs))  # 1280 720 48620
 ```
 
-```python Dagster asset
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
 from dagster_ai import AI
 
 masks = AI.asset.segment("photo", "parcel", name="masks")
 ```
-</CodeGroup>
 
-The `photo` asset supplies one `Image`. Each mask in `masks` identifies one parcel. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Segment Component.
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="Image, str → list[Mask]"
   model="SAM 3"
 >
+  <PythonParameters>
+
   <ParamField body="image" type="Image" required>
     One image built from encoded image bytes. The masks use the same dimensions as the image.
   </ParamField>
@@ -48,6 +58,9 @@ The `photo` asset supplies one `Image`. Each mask in `masks` identifies one parc
   <ParamField body="model" type="str" default="None">
     Name of a registered segmentation model, such as a local SAM 3 model and processor.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="segment" input="image" optional={false} hasDescription={false} />
 </OperationCard>
 
 ## How it works

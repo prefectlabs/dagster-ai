@@ -48,10 +48,12 @@ def test_settings_guide_matches_the_runnable_catalog():
     guide = Path(__file__).parents[2] / "docs/dagster/component-settings.mdx"
     blocks = re.findall(r"```yaml[^\n]*\n(.*?)```", guide.read_text(), re.S)
     examples = [yaml.safe_load(block) for block in blocks]
-    assert examples == sorted(
-        [{"type": f"dagster_ai.{c.__name__}", "attributes": c.example} for c in COMPONENTS],
-        key=lambda e: e["type"],
-    )
+    classes = {f"dagster_ai.{c.__name__}": c for c in COMPONENTS}
+    assert [e["type"] for e in examples] == sorted(classes)
+    for example in examples:
+        cls = classes[example["type"]]
+        # A guide may spell out a default explicitly, e.g. result_type: str.
+        assert cls.resolve_from_dict(example["attributes"]) == cls(**cls.example)
 
 
 def test_search_recipe_labels_and_embeds_the_same_tickets(run_component):
@@ -92,7 +94,9 @@ def test_operation_and_welcome_component_examples():
     seen = set()
     for operation, route in [*routes, ("classify", "welcome")]:
         text = (root / f"{route}.mdx").read_text()
-        configs = re.findall(r"```yaml Dagster Component\n(.*?)```", text, re.S)
+        configs = re.findall(
+            r'<Tab title="Dagster Component">\s*```yaml inline\n(.*?)```', text, re.S
+        )
         kind = f"dagster_ai.{operation.capitalize()}Component"
         if kind not in examples:
             assert not configs
@@ -104,56 +108,89 @@ def test_operation_and_welcome_component_examples():
         cls = examples[kind]
         assert cls.resolve_from_dict(attrs) == cls(**attrs)
         if route != "welcome":
-            assert f"def {attrs['asset_key']}(" in text
             seen.add(kind)
     assert seen == set(examples)
 
 
 @pytest.mark.parametrize(
-    ("route", "sample"),
+    ("route", "upstream", "sample", "name"),
     [
-        ("functions/classify", "I was charged twice."),
-        ("functions/decide", "I’ll send it tomorrow."),
-        ("functions/label", "Can you send pricing and security information?"),
-        ("functions/score", "Outage in all regions"),
-        ("functions/cast", "three hundred dollars"),
-        ("functions/summarize", "My export is empty. I tried it twice."),
-        ("functions/redact", "Write to me at pat@example.com."),
-        ("functions/prompt", "Exports are delayed. We expect a fix by noon."),
-        ("modeling/embeddings", "Where can I see my billing history?"),
-        ("functions/generate", None),
-        ("modeling/fields", "Alex: I’ll send the report by Friday."),
+        ("functions/classify", "ticket", "I was charged twice.", "team"),
+        ("functions/decide", "reply", "I’ll send it tomorrow.", "agreed"),
+        ("functions/label", "message", "Can you send pricing and security information?", "matches"),
+        ("functions/score", "report", "Outage in all regions", "severity"),
+        ("functions/cast", "response", "three hundred dollars", "amount"),
+        ("functions/summarize", "ticket", "My export is empty. I tried it twice.", "summary"),
+        ("functions/redact", "ticket", "Write to me at pat@example.com.", "clean"),
+        ("functions/prompt", "email", "Exports are delayed. We expect a fix by noon.", "subject"),
+        ("modeling/embeddings", "ticket", "Where can I see my billing history?", "vector"),
+        (
+            "functions/generate",
+            "email",
+            "Exports are delayed. We expect a fix by noon.",
+            "subjects",
+        ),
+        ("modeling/fields", "receipt", "Order 14 cost $300 with a $20 refund.", "amounts"),
     ],
 )
-def test_guide_component_matches_python_asset(
-    route, sample, example_provider, run_component, monkeypatch
+def test_guide_operation_tabs(
+    route, upstream, sample, name, example_provider, run_component, monkeypatch
 ):
-    """Materialize the documented Component and call the Python asset on the same data."""
+    """Materialize both Dagster examples and compare their outputs where the inputs match."""
     import re
     from types import SimpleNamespace
+
+    import dagster as dg
+    from customer_intelligence.models import Commitment
 
     from dagster_ai import AI, Source
 
     page = Path(__file__).parents[2] / f"docs/{route}.mdx"
-    group = page.read_text().split("</CodeGroup>")[0]
-    [source] = re.findall(r"```yaml Dagster Component\n(.*?)```", group, re.S)
-    [code] = re.findall(r"```python Dagster asset\n(.*?)```", group, re.S)
+    group = page.read_text().split("<Tabs sync={false}>", 1)[1].split("</Tabs>", 1)[0]
+    assert re.findall(r'<Tab title="([^"]+)">', group) == [
+        "Python",
+        "Dagster asset",
+        "Dagster Component",
+    ]
+    python, code, source = re.findall(r"```(?:python|yaml) inline[^\n]*\n(.*?)```", group, re.S)
+    standalone = {}
+    exec(compile(python, str(page), "exec"), standalone)
+    ns = {}
+    exec(compile(code, str(page), "exec"), ns)
+
+    @dg.asset(name=upstream)
+    def input_asset():
+        return sample
+
+    asset = ns[name]
+    assert asset.dependency_keys == {input_asset.key}
+    result = dg.materialize_to_memory([input_asset, asset], resources={"ai": AI()})
+    value = result.output_for_node(name)
+    assert value == standalone[name]
+
     spec = yaml.safe_load(source)
     attrs = spec["attributes"]
     cls = next(c for c in COMPONENTS if spec["type"] == f"dagster_ai.{c.__name__}")
     component = cls.resolve_from_dict(attrs)
-    ns = {"__name__": "guide"}
-    exec(compile(code, str(page), "exec"), ns)
-    asset = ns[attrs["asset_key"]]
-    rows = None
-    if "input_column" in attrs:
-        rows = [{"id": 1, attrs["input_column"]: sample}]
-    elif "output_type" in attrs:
-        name = attrs["output_type"]
-        registry = SimpleNamespace(SCHEMAS={name: ns[name]})
+    if route == "modeling/fields":
+        # The Component extracts records from versioned sources, not amounts from a receipt.
+        registry = SimpleNamespace(SCHEMAS={"Commitment": Commitment})
         monkeypatch.setattr("dagster_ai.components.base.import_module", lambda _: registry)
-        rows = [Source(id="call", version="v1", text=sample)]
-    data, _ = run_component(component, AI(), rows)
-    inputs = {} if rows is None else {attrs["upstream_asset_key"]: rows}
-    assert data
-    assert data == asset(**inputs, ai=AI())
+        call = Source(id="call", version="v1", text="Alex: I’ll send the report by Friday.")
+        records, _ = run_component(component, AI(), [call])
+        [record] = records
+        assert record.owner == "Alex" and record.evidence.verify(call)
+    elif route == "functions/generate":
+        # The Component contains the context in its instructions and has no upstream asset.
+        subjects, _ = run_component(component, AI())
+        assert len(subjects) == attrs["n"] == len(value)
+        assert all(isinstance(subject, str) and subject for subject in subjects)
+    else:
+        rows = [{"id": 1, component.input_column: sample}]
+        data, _ = run_component(component, AI(), rows)
+        [row] = data
+        if route == "modeling/embeddings":
+            assert row[component.output_column] == value.values
+            assert row[component.space_column] == value.space
+        else:
+            assert row[component.output_column] == value

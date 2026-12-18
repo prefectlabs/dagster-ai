@@ -10,8 +10,6 @@ Giving an AI operation its own Dagster asset pays off when a result is expensive
 
 An [`AI` resource](#use-ai-in-an-asset) lets a Python asset combine several calls with ordinary code. The [`AI.asset` shortcut](#the-asset-shortcut) defines an asset for a single operation. A [Component](/dagster/catalog) can define that work in YAML or the Dagster+ editor. All three use the project's `AI` resource.
 
-In this graph, `ticket_topics` and `ticket_owners` both read from `tickets` and feed one table.
-
 ![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
 
 With the outputs saved between runs, Dagster can [refresh just the affected assets](/start/demo). It can rebuild `ticket_topics` and the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.

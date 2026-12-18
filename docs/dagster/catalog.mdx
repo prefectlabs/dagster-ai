@@ -8,7 +8,7 @@ import { Components } from "/snippets/assets.mdx"
 
 A **Component** defines a Dagster asset in YAML or the Dagster+ editor. Most Dagster AI Components read a text column, run an operation on each row and add the result in a new column. Others extract records from documents or generate a batch of examples.
 
-A Component can sit anywhere in a graph of Python assets. In this pipeline, one Python asset loads the documents, a Summarize Component adds a summary to each row and a second Python asset publishes a report.
+A Component can sit anywhere in a graph of Python assets.
 
 <Components />
 
@@ -16,7 +16,7 @@ A Component can sit anywhere in a graph of Python assets. In this pipeline, one 
 
 ## Input types
 
-For **tables**, a column Component takes a list of dictionaries, one per row. It reads a text column and adds a result to each row. The [classification guide](/functions/classify) shows the same table transform as a Python asset and a Component.
+For **tables**, a column Component takes a list of dictionaries, one per row. The [classification guide](/functions/classify) shows how to assign a team to each ticket.
 
 | Result | Component |
 | --- | --- |
@@ -32,7 +32,7 @@ For **tables**, a column Component takes a list of dictionaries, one per row. It
 
 Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
 
-For **documents**, [Extract](/dagster/component-settings#extract) reads [versioned sources](/modeling/sources) and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
+For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
 
 For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 

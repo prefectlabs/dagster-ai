@@ -127,12 +127,13 @@ attributes:
 
 [Generate](/functions/generate) creates a new asset of synthetic examples for exercising a downstream pipeline before production data arrives. An **LLM** writes the open fields in one batch, and a **decision model** evaluates any choice fields on each example.
 
-`n` sets the required count and `instructions` describes the examples. The result type defaults to a string. The asset records `ai/synthetic` in its metadata and fails if the model returns a different number of examples.
+`n` sets the required count and `instructions` describes the examples. `result_type` describes each item in the list. It defaults to `str`. A [registered schema](/dagster/component-settings#record-types-and-partitions) can give each example several fields. The asset records `ai/synthetic` in its metadata and fails if the model returns a different number of examples.
 
 ```yaml defs.yaml
 type: dagster_ai.GenerateComponent
 attributes:
   asset_key: sample_questions
+  result_type: str
   instructions: Write three customer support questions.
   n: 3
 ```

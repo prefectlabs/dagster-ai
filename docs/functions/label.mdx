@@ -4,14 +4,18 @@ icon: "list-check"
 ---
 
 import { Choices } from "/snippets/choices.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Choices multiple />
 
 `ai.label` takes an input and a list of choices and returns every choice that applies. The matches keep their original order.
 
-<CodeGroup>
-```python Python {7}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
@@ -22,7 +26,20 @@ matches = ai.label(message, topics)
 print(matches)  # ['pricing', 'security']
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+topics = ["billing", "pricing", "security"]
+matches = AI.asset.label("message", topics, name="matches")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.LabelComponent
 attributes:
   asset_key: ticket_topics
@@ -35,27 +52,17 @@ attributes:
   output_column: topics
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def ticket_topics(tickets, ai: AI):
-    texts = [row["question"] for row in tickets]
-    results = ai.label.map(texts, ["billing", "pricing", "security"])
-    return [
-        {**row, "topics": value}
-        for row, value in zip(tickets, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Label Component](/dagster/component-settings#label) reads each ticket’s question and adds a list of topics to that row. A ticket can have several topics or none.
+## API reference
 
 <OperationCard
   signature="str, list[T] → list[T]"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -99,6 +106,10 @@ The [Label Component](/dagster/component-settings#label) reads each ticket’s q
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="label" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="label" />
 </OperationCard>
 
 ## How it works

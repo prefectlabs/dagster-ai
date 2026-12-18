@@ -426,6 +426,22 @@ html.dark .operation-card {
 }
 .operation-card > details > summary::marker { font-size: .8em; }
 .operation-card > details > summary + div { margin-top: 0; }
+.operation-card > details > p { margin: .8rem 0; font-size: .875rem; }
+.operation-card .op-param {
+  padding: .8rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--card-accent) 14%, transparent);
+  overflow-wrap: anywhere;
+  color: var(--card-ink);
+}
+.operation-card .op-param > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .3rem .65rem;
+  margin-bottom: .25rem;
+}
+.operation-card .op-param code { font-size: .85rem; color: var(--card-accent); }
+.operation-card .op-param span { font-size: .8rem; color: var(--card-secondary); }
 article [data-component-item="field-header"] [data-component-item="badge"],
 article [data-component-item="field-header"] [data-component-item="badge-label"] {
   max-width: 100%;

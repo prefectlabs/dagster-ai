@@ -28,8 +28,6 @@ print(ai.stats.judgments)
 {'label': 3}
 ```
 
-The first pair of numbers shows one call and zero hits. The next shows one call and one hit. The final count records three label decisions.
-
 - `stats.calls` counts adapter invocations, including retries. `stats.requests` breaks down counts by model, and `stats.generations` counts generation calls.
 - `stats.judgments` counts attempted evaluations by field.
 - `stats.elapsed_ms` adds the time spent on attempts and cache lookups. Concurrent attempts can overlap, so the sum can exceed the run’s wall time. The [asset event](/dagster/metadata) measures elapsed time for each public operation instead.

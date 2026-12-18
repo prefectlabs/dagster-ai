@@ -35,7 +35,7 @@ A saved answer is reusable when the same client scope and model settings apply t
 | Embedding input type | Query and document embeddings have separate entries |
 | Embedding model | Stored vectors need to be rebuilt in the new [embedding space](/modeling/embeddings#model-compatibility) |
 
-A new `cache_epoch` on the [client](/operations/configuration#data-access-and-storage) prevents reuse of earlier predictions. Old entries stay on disk. The file can also contain [extracted quotes](/modeling/sources#source-manifests) and [model traces](/operations/provenance), so the same [retention policy](/operations/privacy#deletion) applies to all three.
+A new `cache_epoch` on the [client](/operations/configuration#data-access-and-storage) prevents reuse of earlier predictions. Old entries stay on disk. The file can also contain [extracted quotes](/modeling/fields#structured-records) and [model traces](/operations/provenance), so the same [retention policy](/operations/privacy#deletion) applies to all three.
 
 ## Local reruns
 

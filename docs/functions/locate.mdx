@@ -4,40 +4,50 @@ icon: "location-crosshairs"
 ---
 
 import { Locate, Segment } from "/snippets/media.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Locate />
 
 `ai.locate` finds where something appears in a document or an image. It returns the positions needed to highlight a passage in text or draw a box around an object in a photo.
 
-<CodeGroup>
-```python Python {7}
-from dagster_ai import AI, Source
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
+from dagster_ai import AI
 
 models = ["perplexity:pplx-decider-v1.3"]
 ai = AI(models=models)
-terms = Source(id="a7", version="2", text="Old terms: Net 30. New terms: Net 30.")
+terms = "Old terms: Net 30. New terms: Net 30."
 
 matches = ai.locate(terms, "Net 30")
 
-offsets = [(m.start, m.end) for m in matches if m.verify(terms)]
+offsets = [(m.start, m.end) for m in matches]
 print(offsets)  # [(11, 17), (30, 36)]
 ```
 
-```python Dagster asset
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
 from dagster_ai import AI
 
 matches = AI.asset.locate("terms", "Net 30", name="matches")
 ```
-</CodeGroup>
 
-The `terms` asset supplies a versioned source. Each citation in `matches` points to that version of the terms. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Locate Component.
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="str, str → list[Citation]"
   alternate="Image, str → Box"
   model="Perplexity Decider for text or TypeSafe Jev for images"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document | Image" required>
     Text or versioned sources return a list of citations. An image returns a single bounding box. Parse PDFs before locating text.
   </ParamField>
@@ -49,22 +59,25 @@ The `terms` asset supplies a versioned source. Each citation in `matches` points
   <ParamField body="model" type="str" default="None">
     Choose a model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="locate" input="inputs" optional={false} hasDescription={false} />
 </OperationCard>
 
 ## How it works
 
-A description can be the exact wording to find or a phrase like “the new payment terms.” In text, each match includes the quote and its position. That makes it possible to distinguish two occurrences of the same words, as with “Net 30” above.
+A description can be the exact wording to find or a phrase like “the new payment terms.” Repeated phrases produce separate matches with different start and end positions.
 
 | Input | Result | Use |
 | --- | --- | --- |
 | `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
 | `Image` | One `Box` | Crop the image using its four edges |
 
-Dagster AI checks each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty. The quote confirms which words appeared where. A separate [decision](/functions/decide) can judge what they mean.
+Dagster AI checks each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty.
 
 ## Mapping
 
-A single call across several [sources](/modeling/sources) combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. PDFs need to be [parsed](/functions/parse) first.
+A single call across several documents combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. PDFs need to be [parsed](/functions/parse) first.
 
 ## Configuration and compatible models
 

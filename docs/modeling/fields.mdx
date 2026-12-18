@@ -4,14 +4,18 @@ icon: "magnifying-glass"
 ---
 
 import { Cities } from "/snippets/records.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Cities />
 
 `ai.extract` finds items of a given type in an input and returns a list of matches. A receipt can become a single record with [casting](/functions/cast), or a list of individual charges with extraction.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -23,7 +27,21 @@ amounts = ai.extract(
 print(amounts)  # [300.0, 20.0]
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+amounts = AI.asset.extract(
+    "receipt", float, instructions="Monetary values", name="amounts"
+)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.ExtractComponent
 attributes:
   asset_key: promises
@@ -31,29 +49,19 @@ attributes:
   output_type: Commitment
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI, Citation
-from pydantic import BaseModel
+</Tab>
+</Tabs>
 
-class Commitment(BaseModel):
-    owner: str
-    task: str
-    due: str | None
-    evidence: Citation
+The Component works with a [registered record type](/dagster/component-settings#record-types-and-partitions) and a list of `Source` objects. Its example extracts commitments from call notes.
 
-@dg.asset
-def promises(call_notes, ai: AI):
-    return ai.extract(call_notes, Commitment)
-```
-</CodeGroup>
-
-The [Extract Component](/dagster/component-settings#extract) reads versioned [sources](/modeling/sources) from `call_notes`. Its [schema registry](/dagster/component-settings#record-types-and-partitions) defines the `Commitment` record to return for each match.
+## API reference
 
 <OperationCard
   signature="str, type[T] → list[T]"
   model="General-purpose LLM, GLiNER2 or CalOn"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document" required>
     Text or documents to search. A collection of versioned sources preserves the location of each match.
   </ParamField>
@@ -89,6 +97,10 @@ The [Extract Component](/dagster/component-settings#extract) reads versioned [so
   <ParamField body="questions" type="dict" default="None">
     Override the question for a decision field using its field path.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="extract" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="extract" />
 </OperationCard>
 
 ## How it works
@@ -97,7 +109,7 @@ The output type describes a single match. A receipt can contain several numbers,
 
 For text matches, the instructions alone can describe what to look for. For more structure, a [record type](#structured-records) can keep related details together, such as an amount and the item it paid for.
 
-Dagster AI checks each match against the requested type and verifies the supporting quote in the source. A [`Citation` field](/modeling/sources) keeps that passage with the result. For the positions of the words alone, [`locate`](/functions/locate) returns the citations directly.
+The result can differ from the wording in the document. In the receipt above, `"$300"` becomes the number `300.0`. [`locate`](/functions/locate) returns the positions of matching text.
 
 ## Mapping
 
@@ -113,7 +125,7 @@ A [decision model](/providers/generation#decision-models) handles Boolean answer
 
 A Pydantic model or dataclass defines the shape of one match. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-A general-purpose LLM supplies an exact quote for each record. Dagster AI checks that the quote occurs only once in the input. Even without a `Citation` field on the record, the quote remains available in [`ai.manifest`](/modeling/sources#source-manifests) on the client that ran the extraction.
+An optional `Citation` field keeps the supporting passage alongside each record. For general-purpose LLMs, Dagster AI verifies that the quote appears exactly once in the input. The client also keeps these passages in `ai.manifest(Task)`.
 
 ```python inline {8,13,16}
 from pydantic import BaseModel

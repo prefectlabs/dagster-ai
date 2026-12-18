@@ -4,14 +4,17 @@ icon: "film"
 ---
 
 import { Track } from "/snippets/media.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Track />
 
 `ai.track` follows objects through a sequence of video frames. A parcel that appears in ten frames can have one ID for the whole sequence, so it’s possible to count distinct parcels or measure how long each stays in view.
 
-<CodeGroup>
-```python Python {7}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -24,19 +27,26 @@ def count_frames(ai: AI, paths: list[Path]):
         print(item.id, sum(mask is not None for mask in item.frames))  # 1 2
 ```
 
-```python Dagster asset
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
 from dagster_ai import AI
 
 tracks = AI.asset.track("frames", "parcel", name="tracks")
 ```
-</CodeGroup>
 
-The `frames` asset supplies one ordered sequence of images. Downstream assets can count parcels or measure their time in view from the same `tracks`. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Track Component.
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="list[Image], str → list[Track]"
   model="SAM 3"
 >
+  <PythonParameters>
+
   <ParamField body="frames" type="Iterable[Image]" required>
     One sequence of equally sized frames in playback order. Object IDs are local to that sequence.
   </ParamField>
@@ -48,6 +58,9 @@ The `frames` asset supplies one ordered sequence of images. Downstream assets ca
   <ParamField body="model" type="str" default="None">
     Name of a registered tracking model, such as a local SAM 3 model and processor.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="track" input="frames" optional={false} hasDescription={false} />
 </OperationCard>
 
 ## How it works

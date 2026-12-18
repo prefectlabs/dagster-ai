@@ -39,8 +39,6 @@ A transformation can turn a whole document into one value or pull out individual
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` |
 | [`redact`](/functions/redact) | A copy with sensitive text masked | `str` or `Source` |
 
-[Sources and citations](/modeling/sources) connect extracted values to the passages that support them. For existing rows, [column enrichment](/recipes/dataframes) keeps each prediction alongside its input.
-
 ## Prompts and generation
 
 For a task outside the other operations, a prompt can describe the work in plain language and still specify a Python type for the response. Generation is useful when the goal is to produce a particular number of alternatives or sample records.

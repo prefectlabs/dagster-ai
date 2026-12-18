@@ -5,14 +5,18 @@ icon: "tags"
 
 import { Choices } from "/snippets/choices.mdx"
 import { Confidence } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Choices />
 
 `ai.classify` takes an input and a list of choices and returns the choice that best matches the input.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -22,7 +26,20 @@ team = ai.classify("I was charged twice.", teams)
 print(team)  # Billing
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+teams = ["Billing", "Shipping", "Other"]
+team = AI.asset.classify("ticket", teams, name="team")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.ClassifyComponent
 attributes:
   asset_key: assigned_tickets
@@ -35,27 +52,17 @@ attributes:
   output_column: team
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def assigned_tickets(tickets, ai: AI):
-    texts = [row["question"] for row in tickets]
-    results = ai.classify.map(texts, ["Billing", "Shipping", "Other"])
-    return [
-        {**row, "team": value}
-        for row, value in zip(tickets, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-In Dagster, the [Classify Component](/dagster/component-settings#classify) assigns one team to each ticket. It reads `question` and adds a `team` column to the rows from `tickets`. The Python asset assumes every ticket has a question. The [Component](/dagster/catalog#define-an-asset) also handles missing text by leaving the team empty.
+## API reference
 
 <OperationCard
   signature="str, list[T] → T"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -107,6 +114,10 @@ In Dagster, the [Classify Component](/dagster/component-settings#classify) assig
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="classify" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="classify" />
 </OperationCard>
 
 ## How it works

@@ -4,14 +4,18 @@ icon: "vector-square"
 ---
 
 import { Embed } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Embed />
 
 `ai.embed` turns text into a vector that captures its meaning. That makes it useful for finding related documents even when they use different words, like a search for “past invoices” that turns up a question about billing history.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,19 @@ vector = ai.embed(ticket)
 print(vector.dimensions)  # 3072
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+vector = AI.asset.embed("ticket", name="vector")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.EmbedComponent
 attributes:
   asset_key: searchable_tickets
@@ -30,27 +46,17 @@ attributes:
   space_column: space
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def searchable_tickets(tickets, ai: AI):
-    texts = [row["question"] for row in tickets]
-    results = ai.embed.map(texts)
-    return [
-        {**row, "embedding": value.values, "space": value.space}
-        for row, value in zip(tickets, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Embed Component](/dagster/component-settings#embed) adds a vector to each ticket. The `space` column identifies which [query vectors](#model-compatibility) can be compared with it.
+## API reference
 
 <OperationCard
   signature="str → Vector"
   model="Embedding model"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Chunk" required>
     Text to represent as one vector. A source or chunk keeps its document ID, version and character range on the result.
   </ParamField>
@@ -62,13 +68,17 @@ The [Embed Component](/dagster/component-settings#embed) adds a vector to each t
   <ParamField body="model" type="str" default="None">
     Embedding model for this call. Use the same model and revision for stored documents and queries.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="embed" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="embed" />
 </OperationCard>
 
 ## How it works
 
 An embedding model gives similar passages nearby coordinates. A [search index](/recipes/semantic-search) can store those coordinates once for each passage. A new search only needs a vector for the query, which [retrieval](/functions/retrieval) compares with the stored vectors.
 
-The coordinates are in `values`. The `space` field identifies the coordinate system the model used. Different models can use the same number of coordinates and still place the same text in [entirely different locations](#model-compatibility). Embedding a [source](/modeling/sources) or chunk also records the source version and character range.
+The coordinates are in `values`. The `space` field identifies the coordinate system the model used. Different models can use the same number of coordinates and still place the same text in [entirely different locations](#model-compatibility). Embedding a `Source` or chunk also records the source version and character range.
 
 ## Mapping
 

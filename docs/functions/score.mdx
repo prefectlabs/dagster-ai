@@ -4,14 +4,18 @@ icon: "gauge"
 ---
 
 import { Score } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Score />
 
-`ai.score` rates an input on a scale described in words and returns a number. That makes it possible to compare incident severity across services or track how it changes over time.
+`ai.score` rates an input on a scale described in words and returns a number. The first level scores zero, and a rating can fall between two levels.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,20 @@ severity = ai.score("Outage in all regions", levels)
 print(severity)  # 2.0
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+levels = ["No disruption", "Slower service", "Full outage"]
+severity = AI.asset.score("report", levels, name="severity")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.ScoreComponent
 attributes:
   asset_key: incident_severity
@@ -34,27 +51,17 @@ attributes:
   output_column: severity
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def incident_severity(incidents, ai: AI):
-    texts = [row["report"] for row in incidents]
-    results = ai.score.map(texts, ["No disruption", "Slower service", "Full outage"])
-    return [
-        {**row, "severity": value}
-        for row, value in zip(incidents, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Score Component](/dagster/component-settings#score) uses the same scale for each incident report and adds the rating to the `severity` column.
+## API reference
 
 <OperationCard
   signature="str, list[str] → float"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -94,6 +101,10 @@ The [Score Component](/dagster/component-settings#score) uses the same scale for
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="score" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="score" />
 </OperationCard>
 
 ## How it works

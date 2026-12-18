@@ -283,9 +283,6 @@ def test_operation_families_match_sidebar_and_readme():
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
-        if title == "Transformations":
-            assert "](/modeling/sources)" in section
-            assert "modeling/sources" in sidebar()["Core concepts"]
         if title == "Specialized operations":
             from dagster_ai.routing import SPECIALISTS
 
@@ -312,27 +309,36 @@ def test_operation_guide_layout(name, page):
     intro = guide.split("## How it works")[0]
     example = EXAMPLES.search(intro)
     assert example and expected_output(example)
-    assert example["meta"].strip().startswith("Python ")
+    assert example["meta"].strip().startswith("inline ")
     illustration = re.search(r'import \{ (\w+).*? \} from "/(snippets/[\w-]+.mdx)"', intro)
     assert illustration
     assert f"export const {illustration[1]} " in (DOCS / illustration[2]).read_text()
     content = re.sub(r"^import .*", "", intro.split("---", 2)[2], flags=re.M).strip()
     assert content.startswith(f"<{illustration[1]}")
-    explanation = (
-        content.split("/>", 1)[1].split("```python")[0].removesuffix("<CodeGroup>\n").strip()
-    )
+    explanation = content.split("/>", 1)[1].split("<Tabs", 1)[0].strip()
     assert f"`ai.{name}`" in explanation and "\n\n" not in explanation
 
-    assert 'import { OperationCard } from "/snippets/operation.mdx"' in intro
-    details = intro[example.end() :]
-    assert "<CodeGroup>" in intro and "```python Dagster asset" in details
-    if "```yaml Dagster Component" in details:
-        assert f"](/dagster/component-settings#{name})" in details
+    assert 'import { OperationCard, PythonParameters } from "/snippets/operation.mdx"' in intro
+    assert "<Tabs sync={false}>" in intro
+    tabs = re.findall(r'<Tab title="([^"]+)">', intro)
+    assert tabs[:2] == ["Python", "Dagster asset"]
+    assert f"AI.asset.{name}(" in intro
+    if "Dagster Component" in tabs:
+        assert tabs == ["Python", "Dagster asset", "Dagster Component"]
+        assert f'<ComponentKeys operation="{name}" />' in intro
     else:
-        assert f"AI.asset.{name}(" in details
-        assert "](/dagster/assets#the-asset-shortcut)" in details
-    details = details.split("</CodeGroup>", 1)[1]
-    card = details[details.index("<OperationCard") :].strip()
+        assert len(tabs) == 2 and "<ComponentKeys" not in intro
+
+    card = intro.split("## API reference", 1)[1].strip()
+    assert "<PythonParameters>" in card
+    input_key = vars(AI)[name].over
+    factory = inspect.signature(getattr(AI.asset, name))
+    optional = factory.parameters[input_key].default is None
+    has_description = "description" not in inspect.signature(getattr(AI, name)).parameters
+    assert (
+        f'<AssetParameters operation="{name}" input="{input_key}" '
+        f"optional={{{str(optional).lower()}}} hasDescription={{{str(has_description).lower()}}} />"
+    ) in card
     assert card.startswith("<OperationCard") and card.endswith("</OperationCard>")
     assert re.search(r'model="[^"]+"', card)
     signatures = re.findall(r'(?:signature|alternate)="([^"]+) → ([^"]+)"', card)
@@ -347,7 +353,8 @@ def test_operation_guide_layout(name, page):
     assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
     assert str(call + 1) in re.findall(r"\d+", example["meta"])
     sections = re.findall(r"^## (.*)$", guide, re.M)
-    assert sections[:3] == [
+    assert sections[:4] == [
+        "API reference",
         "How it works",
         "Mapping",
         "Configuration and compatible models",
@@ -406,7 +413,13 @@ def test_operation_card():
     card = (DOCS / "snippets/operation.mdx").read_text()
     assert re.findall(r"<dt>(.*?)</dt>", card) == ["Signature", "Model"]
     assert 'href="#configuration-and-compatible-models"' in card
-    assert "<summary>Parameters</summary>" in card and "{children}" in card
+    assert "<summary>Python parameters</summary>" in card and "{children}" in card
+    from dagster_ai.asset_factories import _Options
+
+    assets = (DOCS / "snippets/asset-parameters.mdx").read_text()
+    assert "<summary>Dagster asset parameters</summary>" in assets
+    assert 'href="/dagster/assets#the-asset-shortcut"' in assets
+    assert set(re.findall(r'\["(\w+)",', assets)) == {"name", *_Options.__annotations__}
 
 
 def test_illustrations_repeat_without_user_input():
@@ -431,7 +444,7 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
-    basics, mapping, _, models = groups["Core concepts"]
+    basics, mapping, models = groups["Core concepts"]
     assert (basics, mapping, models["group"]) == (
         "functions/basics",
         "modeling/collections",

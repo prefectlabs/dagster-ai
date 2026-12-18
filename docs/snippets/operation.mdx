@@ -11,9 +11,13 @@ export const OperationCard = ({ signature, alternate, model, children }) => (
       <dt>Model</dt>
       <dd><a href="#configuration-and-compatible-models">{model}</a></dd>
     </dl>
-    <details>
-      <summary>Parameters</summary>
-      {children}
-    </details>
+    {children}
   </div>
+);
+
+export const PythonParameters = ({ children }) => (
+  <details>
+    <summary>Python parameters</summary>
+    {children}
+  </details>
 );

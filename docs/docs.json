@@ -24,7 +24,6 @@
         "pages": [
           "functions/basics",
           "modeling/collections",
-          "modeling/sources",
           {
             "group": "Models and providers",
             "icon": "microchip",
@@ -182,6 +181,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/modeling/sources",
+      "destination": "/modeling/fields#structured-records"
+    },
     {
       "source": "/providers/decisions",
       "destination": "/functions/classify#uncertain-choices"

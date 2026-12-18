@@ -6,7 +6,7 @@ Dagster AI is a standalone Python library of typed, composable LLM operations fo
 
 ![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](docs/images/operations.svg)
 
-A return type tells you what you can count on from a model call, even when you can’t predict the exact answer. [`sentiment`](docs/functions/sentiment.mdx) returns `"negative"`, `"neutral"` or `"positive"` by default, and [`extract`](docs/modeling/fields.mdx) returns a list of every match for your instructions, even when the list is empty. Because operations are typed and provider-agnostic, you can reason about downstream code and switch to another compatible [model or provider](docs/operations/configuration.mdx) while keeping the same return type.
+[`sentiment`](docs/functions/sentiment.mdx) returns a label by default. [`extract`](docs/modeling/fields.mdx) returns a list of matches of the requested type. The Python interface stays the same across compatible [models and providers](docs/operations/configuration.mdx).
 
 To run this example, follow the [installation guide](docs/start/install.mdx) and set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` so `AI()` can call a default hosted model. Hosted requests may incur charges.
 

@@ -4,14 +4,18 @@ icon: "compress"
 ---
 
 import { Summarize } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Summarize />
 
 `ai.summarize` produces a string summary of its input. It can condense a long conversation into a few sentences or pull the main issue out of a support request.
 
-<CodeGroup>
-```python Python {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,7 +25,21 @@ summary = ai.summarize(ticket, instructions="Keep the main problem.")
 print(summary)  # My export is empty.
 ```
 
-```yaml Dagster Component
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
+from dagster_ai import AI
+
+summary = AI.asset.summarize(
+    "ticket", instructions="Keep the main problem.", name="summary"
+)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
 type: dagster_ai.SummarizeComponent
 attributes:
   asset_key: ticket_summaries
@@ -30,27 +48,17 @@ attributes:
   instructions: Keep the main problem.
 ```
 
-```python Dagster asset
-import dagster as dg
-from dagster_ai import AI
+</Tab>
+</Tabs>
 
-@dg.asset
-def ticket_summaries(tickets, ai: AI):
-    texts = [row["message"] for row in tickets]
-    results = ai.summarize.map(texts, instructions="Keep the main problem.")
-    return [
-        {**row, "summary": value}
-        for row, value in zip(tickets, results, strict=True)
-    ]
-```
-</CodeGroup>
-
-The [Summarize Component](/dagster/component-settings#summarize) keeps the ticket’s message alongside its summary, so the two can be reviewed together.
+## API reference
 
 <OperationCard
   signature="str → str"
   model="General-purpose LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document" required>
     Text to condense. If you supply several documents, their text is joined in order and summarized together.
   </ParamField>
@@ -62,6 +70,10 @@ The [Summarize Component](/dagster/component-settings#summarize) keeps the ticke
   <ParamField body="model" type="str" default="None">
     Select a language model for this summary. Omit it to use the configured writing model.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="summarize" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="summarize" />
 </OperationCard>
 
 ## How it works

@@ -4,14 +4,17 @@ icon: "file-lines"
 ---
 
 import { Parse } from "/snippets/media.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Parse />
 
 `ai.parse` reads a PDF and returns a `Document`. Each page is available as Markdown, and other operations can read the whole document at once. A pipeline can search, summarize and quote the same PDF after reading it just once.
 
-<CodeGroup>
-```python Python {8}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {8}
 from pathlib import Path
 from dagster_ai import AI
 
@@ -23,19 +26,26 @@ document = ai.parse(pdf)
 print(document.pages[0].markdown)  # Payment terms: Net 30.
 ```
 
-```python Dagster asset
+</Tab>
+<Tab title="Dagster asset">
+
+```python inline
 from dagster_ai import AI
 
 document = AI.asset.parse("pdf", name="document")
 ```
-</CodeGroup>
 
-The `pdf` asset supplies the file as bytes. Several downstream assets can read the same parsed `document`. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Parse Component.
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="bytes → Document"
   model="Mistral OCR"
 >
+  <PythonParameters>
+
   <ParamField body="pdf" type="bytes" required>
     Contents of one PDF. Read the file as bytes before calling the operation. The selected provider receives the document.
   </ParamField>
@@ -43,13 +53,16 @@ The `pdf` asset supplies the file as bytes. Several downstream assets can read t
   <ParamField body="model" type="str" default="None">
     Choose a Mistral OCR model or a registered PDF adapter. A compatible model must be configured.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="parse" input="pdf" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works
 
 The call above sends the PDF to Mistral for optical character recognition (OCR). The model turns the words on each page into text and can include layout information for regions such as tables. Dagster AI checks the order of the pages, starting at index zero.
 
-A `Document` also includes a [source](/modeling/sources) that joins the pages with two newlines. Its ID identifies the file and its version identifies the resulting text. That gives citations a stable position in the text even when a passage crosses a page break. Layout blocks use coordinates on the individual pages.
+`document.source.text` joins pages with two newlines. Text offsets apply to the entire document, even when a passage crosses a page break. Layout blocks use coordinates on the individual pages.
 
 ## Mapping
 
