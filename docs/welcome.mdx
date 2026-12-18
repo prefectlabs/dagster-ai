@@ -18,7 +18,9 @@ sidebarTitle: "Welcome"
 
 An [operation](/functions/basics) is a Python function that handles one AI task. The outcome we ask for determines the Python type we get back.
 
-The [sentiment](/functions/sentiment) label above is a string, while a [sentiment score](/functions/sentiment#choosing-a-mode) is a `float`. Because that type stays fixed, we can write the next step even when the answer varies or we switch to another compatible [model or provider](/operations/configuration).
+If the support teams are Billing, Shipping and Other, which one should handle a customer’s email? With a typed operation, the model [chooses a team](/functions/classify). Dagster AI checks the answer and returns one of the supplied teams.
+
+Knowing the possible answers lets us write the routing code before the first model call. We can still use that code if we switch to another compatible [model or provider](/operations/configuration).
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -28,7 +30,7 @@ The [sentiment](/functions/sentiment) label above is a string, while a [sentimen
 
 Composition means connecting operations in Python so the output of one feeds later steps.
 
-For an incoming email, the first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message to [choose a support team](/functions/classify), [summarize the problem](/functions/summarize) and [extract all order numbers](/modeling/fields). Ordinary Python then combines those results into a support ticket.
+Here, a support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
@@ -61,9 +63,9 @@ The team and summary are strings. The order numbers are a list of integers, so t
 
 ## Running a pipeline in Dagster
 
-[Dagster](/dagster/assets) lets us inspect, schedule and rerun these steps alongside other production assets. When a source changes, the graph shows which results depend on it and where to start a new run.
+[Dagster](/dagster/assets) lets us inspect, schedule and rerun each step alongside other production assets. When a source changes, the graph shows which results depend on it and where to start a new run.
 
-Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset.
+Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset. The **Events** tab makes it easy to compare runs.
 
 ![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
 
