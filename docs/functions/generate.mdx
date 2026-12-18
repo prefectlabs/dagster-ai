@@ -34,6 +34,8 @@ print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix ex
 from dagster_ai import AI
 
 instruction = "Write an email subject line."
+
+# The upstream asset "email" supplies the email body used as context.
 subjects = AI.asset.generate(
     n=3, instructions=instruction, context="email", name="subjects"
 )
@@ -158,7 +160,7 @@ A fair comparison between classifiers starts with the same inputs. Generating th
 
 Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
 
-```python inline {4,7}
+```python inline
 from dagster_ai import AI
 
 teams = ["billing", "security", "other"]

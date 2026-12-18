@@ -31,6 +31,7 @@ print(clean)  # Write to me at [EMAIL].
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "ticket" supplies the original ticket text.
 clean = AI.asset.redact("ticket", name="clean")
 ```
 

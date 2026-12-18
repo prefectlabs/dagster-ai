@@ -160,6 +160,7 @@ def test_guide_operation_tabs(
     def input_asset():
         return sample
 
+    assert standalone[upstream] == sample
     value = standalone[name]
     for code in (shortcut, direct):
         ns = {}

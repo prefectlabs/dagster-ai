@@ -21,9 +21,7 @@ from dagster_ai import AI
 ai = AI()
 receipt = "Order 14 cost $300 with a $20 refund."
 
-amounts = ai.extract(
-    receipt, float, instructions="Monetary values"
-)
+amounts = ai.extract(receipt, float, instructions="Monetary values")
 print(amounts)  # [300.0, 20.0]
 ```
 
@@ -33,6 +31,7 @@ print(amounts)  # [300.0, 20.0]
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "receipt" supplies the text of one receipt.
 amounts = AI.asset.extract(
     "receipt", float, instructions="Monetary values", name="amounts"
 )

@@ -35,6 +35,7 @@ print(next_days)  # [43.0, 39.0, 41.0]
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "orders" supplies a series of daily order counts.
 next_days = AI.asset.forecast("orders", horizon=3, name="next_days")
 ```
 

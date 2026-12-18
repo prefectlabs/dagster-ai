@@ -20,8 +20,8 @@ from dagster_ai import AI
 ai = AI()
 titles = ["Billing help", "Export invoices", "Invite a user"]
 
-best = ai.rank(titles, query="export invoices", k=2)
-print(best)  # ['Export invoices', 'Billing help']
+best_matches = ai.rank(titles, query="export invoices", k=2)
+print(best_matches)  # ['Export invoices', 'Billing help']
 ```
 
 </Tab>
@@ -30,7 +30,10 @@ print(best)  # ['Export invoices', 'Billing help']
 ```python The asset shortcut
 from dagster_ai import AI
 
-best_matches = AI.asset.rank("titles", query="export invoices", k=2, name="best_matches")
+# The upstream asset "titles" supplies a list of help article titles.
+best_matches = AI.asset.rank(
+    "titles", query="export invoices", k=2, name="best_matches"
+)
 ```
 
 ```python Using the AI resource directly

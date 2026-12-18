@@ -31,6 +31,7 @@ print(agreed)  # True
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "reply" supplies the sender's reply.
 agreed = AI.asset.decide(
     "reply", "Did the sender agree to send it?", name="agreed"
 )

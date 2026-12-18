@@ -33,6 +33,8 @@ print(matches)  # ['pricing', 'security']
 from dagster_ai import AI
 
 topics = ["billing", "pricing", "security"]
+
+# The upstream asset "message" supplies the customer's message.
 matches = AI.asset.label("message", topics, name="matches")
 ```
 

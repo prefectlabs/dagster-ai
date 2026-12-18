@@ -32,6 +32,7 @@ print(document.pages[0].markdown)  # Payment terms: Net 30.
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "pdf" supplies the raw contents of a PDF file.
 document = AI.asset.parse("pdf", name="document")
 ```
 

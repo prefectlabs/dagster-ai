@@ -216,7 +216,7 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
         expected = [getattr(ai, operation)(sample, "parcel")]
     else:
         ai, sample = ns["ai"], ns[input_name]
-        expected = [ns["best" if operation == "rank" else key] for key in outputs]
+        expected = [ns[key] for key in outputs]
 
     @dg.asset(name=input_name)
     def upstream():
@@ -409,9 +409,22 @@ def test_operation_guide_layout(name, page):
         ast.parse(inputs, mode="eval")
         ast.parse(result, mode="eval")
     lines = example["code"].splitlines()
-    call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
-    assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
-    assert str(call + 1) in re.findall(r"\d+", example["meta"])
+    calls = [
+        node
+        for node in ast.walk(ast.parse(example["code"]))
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == f"ai.{name}"
+    ]
+    assert calls
+    first = min(call.lineno for call in calls)
+    assert first > 1 and not lines[first - 2].strip(), "Set the operation apart from setup"
+    highlighted = {
+        i
+        for start, end in re.findall(r"(\d+)(?:-(\d+))?", example["meta"])
+        for i in range(int(start), int(end or start) + 1)
+    }
+    assert highlighted == {i for call in calls for i in range(call.lineno, call.end_lineno + 1)}, (
+        "Highlight each complete operation call"
+    )
     sections = re.findall(r"^## (.*)$", guide, re.M)
     assert sections[:4] == [
         "API reference",

@@ -31,6 +31,7 @@ print(vector.dimensions)  # 3072
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "ticket" supplies the support question.
 vector = AI.asset.embed("ticket", name="vector")
 ```
 

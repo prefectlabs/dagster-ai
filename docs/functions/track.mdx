@@ -33,6 +33,7 @@ def count_frames(ai: AI, paths: list[Path]):
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "frames" supplies an ordered list of video frames.
 tracks = AI.asset.track("frames", "parcel", name="tracks")
 ```
 

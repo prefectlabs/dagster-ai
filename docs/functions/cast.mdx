@@ -15,12 +15,13 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {5}
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
+response = "three hundred dollars"
 
-amount = ai.cast("three hundred dollars", float)
+amount = ai.cast(response, float)
 print(amount)  # 300.0
 ```
 
@@ -30,6 +31,7 @@ print(amount)  # 300.0
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "response" supplies an amount written in words.
 amount = AI.asset.cast("response", float, name="amount")
 ```
 

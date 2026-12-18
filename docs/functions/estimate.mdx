@@ -31,6 +31,7 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "invoice" supplies a description of payment terms.
 days = AI.asset.estimate(
     "invoice", "Days until payment", bounds=(0, 120), name="days"
 )

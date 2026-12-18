@@ -33,6 +33,7 @@ def parcel_masks(ai: AI, path: Path):
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "photo" supplies a single image.
 masks = AI.asset.segment("photo", "parcel", name="masks")
 ```
 

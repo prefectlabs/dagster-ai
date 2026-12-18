@@ -31,7 +31,10 @@ print(subject)  # Exports are delayed
 ```python The asset shortcut
 from dagster_ai import AI
 
-subject = AI.asset.prompt("Write a subject line.", context="email", name="subject")
+# The upstream asset "email" supplies the email body used as context.
+subject = AI.asset.prompt(
+    "Write a subject line.", context="email", name="subject"
+)
 ```
 
 ```python Using the AI resource directly
@@ -115,7 +118,7 @@ Passing a Pydantic model or dataclass as `result_type` returns one validated rec
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python inline {13}
+```python inline {13-17}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -161,7 +164,7 @@ The result type determines which model runs. A prompt that asks only for a decis
 
 An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
-```python inline {5}
+```python inline {5-9}
 from dagster_ai import AI
 
 ai = AI()

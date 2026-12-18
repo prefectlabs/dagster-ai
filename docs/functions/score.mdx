@@ -15,13 +15,14 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {6}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
+report = "Outage in all regions"
 levels = ["No disruption", "Slower service", "Full outage"]
 
-severity = ai.score("Outage in all regions", levels)
+severity = ai.score(report, levels)
 print(severity)  # 2.0
 ```
 
@@ -32,6 +33,8 @@ print(severity)  # 2.0
 from dagster_ai import AI
 
 levels = ["No disruption", "Slower service", "Full outage"]
+
+# The upstream asset "report" supplies a service outage report.
 severity = AI.asset.score("report", levels, name="severity")
 ```
 
@@ -146,7 +149,7 @@ The `decision_model` setting can select a [specialized model](#specialized-model
 
 With `min_confidence` set, missing or insufficient confidence raises `Unresolved` by default. With `details=True`, the result includes the confidence and resolution status. [Accuracy at a given cutoff](/dagster/testing#prediction-quality) can change with the model.
 
-```python inline {6,7}
+```python inline {6-8}
 from dagster_ai import AI
 
 ai = AI()

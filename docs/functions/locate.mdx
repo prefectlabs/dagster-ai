@@ -33,6 +33,7 @@ print(offsets)  # [(11, 17), (30, 36)]
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "terms" supplies the contract text.
 matches = AI.asset.locate("terms", "Net 30", name="matches")
 ```
 

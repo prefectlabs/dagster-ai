@@ -16,13 +16,14 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {6}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
+ticket = "I was charged twice."
 teams = ["Billing", "Shipping", "Other"]
 
-team = ai.classify("I was charged twice.", teams)
+team = ai.classify(ticket, teams)
 print(team)  # Billing
 ```
 
@@ -33,6 +34,8 @@ print(team)  # Billing
 from dagster_ai import AI
 
 teams = ["Billing", "Shipping", "Other"]
+
+# The upstream asset "ticket" supplies customer support request text.
 team = AI.asset.classify("ticket", teams, name="team")
 ```
 
@@ -214,7 +217,7 @@ The choices can be the objects the application already uses. For a string-valued
 
 For other Python objects, `key` gives each choice a distinct, nonempty name. The model sees only those names and picks one. Dagster AI looks up the original object, so even fields the model never saw are available to the application.
 
-```python inline {10}
+```python inline {10-14}
 from dagster_ai import AI
 
 ai = AI()

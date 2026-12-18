@@ -31,6 +31,7 @@ print(summary)  # My export is empty.
 ```python The asset shortcut
 from dagster_ai import AI
 
+# The upstream asset "ticket" supplies the support ticket text.
 summary = AI.asset.summarize(
     "ticket", instructions="Keep the main problem.", name="summary"
 )
@@ -97,7 +98,7 @@ A requested length guides the model. A strict character limit needs a check on t
 
 A single call summarizes the whole collection. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` returns one summary per ticket in the original order.
 
-```python inline {9}
+```python inline {9-11}
 from dagster_ai import AI
 
 ai = AI()
