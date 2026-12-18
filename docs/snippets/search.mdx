@@ -1,7 +1,7 @@
 export const Rank = () => (
   <div className="ai-figure">
-    <svg viewBox="0 0 460 193" role="img" aria-label="For the query export invoices, Export invoices moves ahead of Billing help. Invite a user stays third.">
-      <text className="caption" x="230" y="21">Query “export invoices”</text>
+    <svg viewBox="0 0 460 193" role="img" aria-label="For the query export invoices, Export invoices moves ahead of Billing help. k=2.">
+      <text className="caption" x="230" y="21">Query “export invoices” (k=2)</text>
       {["Billing help", "Export invoices", "Invite a user"].map((title,i) => {
         const y = 57+i*48;
         const to = [105,57,153][i];
@@ -9,11 +9,13 @@ export const Rank = () => (
           <g key={title}>
             <rect className="sheet" x="8" y={y-18} width="158" height="36" rx="8"/>
             <text x="87" y={y+5} textAnchor="middle">{title}</text>
-            <path className="route draw" pathLength="1" style={{stroke: i===1 ? "var(--accent)" : "var(--line)"}} d={`M168 ${y} C231 ${y} 228 ${to} 292 ${to}`} />
-            <g className="reveal" style={{"--delay":(to-57)/300+"s"}}>
-              <rect className={i===1 ? "result" : "sheet"} x="294" y={to-18} width="158" height="36" rx="8"/>
-              <text x="373" y={to+5} textAnchor="middle" className={i===1 ? "accent" : ""}>{title}</text>
-            </g>
+            {i < 2 && <g>
+              <path className="route draw" pathLength="1" style={{stroke: i===1 ? "var(--accent)" : "var(--line)"}} d={`M168 ${y} C231 ${y} 228 ${to} 292 ${to}`} />
+              <g className="reveal" style={{"--delay":(to-57)/300+"s"}}>
+                <rect className={i===1 ? "result" : "sheet"} x="294" y={to-18} width="158" height="36" rx="8"/>
+                <text x="373" y={to+5} textAnchor="middle" className={i===1 ? "accent" : ""}>{title}</text>
+              </g>
+            </g>}
           </g>
         );
       })}

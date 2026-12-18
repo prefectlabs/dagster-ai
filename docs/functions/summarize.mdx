@@ -4,11 +4,16 @@ icon: "compress"
 ---
 
 import { Summarize } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Summarize />
 
 `ai.summarize` produces a string summary of its input. It can condense a long conversation into a few sentences or pull the main issue out of a support request.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {6}
 from dagster_ai import AI
@@ -20,10 +25,50 @@ summary = ai.summarize(ticket, instructions="Keep the main problem.")
 print(summary)  # My export is empty.
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "ticket" supplies the support ticket text.
+summary = AI.asset.summarize(
+    "ticket", instructions="Keep the main problem.", name="summary"
+)
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def summary(ticket: str, ai: AI):
+    return ai.summarize(ticket, instructions="Keep the main problem.")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.SummarizeComponent
+attributes:
+  asset_key: ticket_summaries
+  upstream_asset_key: tickets
+  input_column: message
+  instructions: Keep the main problem.
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="str → str"
   model="General-purpose LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document" required>
     Text to condense. If you supply several documents, their text is joined in order and summarized together.
   </ParamField>
@@ -35,19 +80,25 @@ print(summary)  # My export is empty.
   <ParamField body="model" type="str" default="None">
     Select a language model for this summary. Omit it to use the configured writing model.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="summarize" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="summarize" />
 </OperationCard>
 
 ## How it works
 
 By default the model aims for a concise summary that preserves the key facts. The same conversation might need a short title for a queue and a more detailed account for the person handling it. The `instructions` argument can describe the audience, length and details that matter.
 
-A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields) keeps the evidence with each result.
+A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields#structured-records) keeps the evidence with each result.
 
 ## Mapping
 
+<Summarize mapped />
+
 A single call summarizes the whole collection. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` returns one summary per ticket in the original order.
 
-```python inline {9}
+```python inline {9-11}
 from dagster_ai import AI
 
 ai = AI()

@@ -4,25 +4,70 @@ icon: "right-to-bracket"
 ---
 
 import { Cast } from "/snippets/records.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Cast />
 
 `ai.cast` turns an input into a value of the requested Python type. It can turn “a dozen” into the integer `12` or a paragraph into a structured record.
 
-```python inline {5}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {6}
 from dagster_ai import AI
 
 ai = AI()
+response = "three hundred dollars"
 
-amount = ai.cast("three hundred dollars", float)
+amount = ai.cast(response, float)
 print(amount)  # 300.0
 ```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "response" supplies an amount written in words.
+amount = AI.asset.cast("response", float, name="amount")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def amount(response: str, ai: AI):
+    return ai.cast(response, float)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.CastComponent
+attributes:
+  asset_key: survey_amounts
+  upstream_asset_key: survey
+  input_column: response
+  output_column: amount
+  result_type: float
+```
+
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="str, type[T] → T"
   model="General-purpose LLM, decision model or Clairic"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document" required>
     Text to convert. Several documents supplied together produce a single value.
   </ParamField>
@@ -58,6 +103,10 @@ print(amount)  # 300.0
   <ParamField body="questions" type="dict" default="None">
     Override the question for a decision field using its field path.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="cast" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="cast" />
 </OperationCard>
 
 ## How it works

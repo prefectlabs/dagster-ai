@@ -4,11 +4,15 @@ icon: "chart-column"
 ---
 
 import { Estimate } from "/snippets/predictions.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Estimate />
 
 `ai.estimate` predicts a number and gives a range of likely values. That range helps a program account for uncertainty when a single number would suggest too much precision.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {7}
 from dagster_ai import AI
@@ -21,10 +25,38 @@ days = ai.estimate(invoice, "Days until payment", bounds=(0, 120))
 print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "invoice" supplies a description of payment terms.
+days = AI.asset.estimate(
+    "invoice", "Days until payment", bounds=(0, 120), name="days"
+)
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def days(invoice: str, ai: AI):
+    return ai.estimate(invoice, "Days until payment", bounds=(0, 120))
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="str, str → Estimate"
   model="Cloudflare Clairic"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | Source | Document" required>
     The evidence for a single numerical prediction. If you supply several documents, the model considers them together.
   </ParamField>
@@ -40,6 +72,9 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
   <ParamField body="model" type="str" default="None">
     Select Cloudflare Clairic or a registered model that returns the 10th, 50th and 90th percentiles. A compatible model must be configured.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="estimate" input="inputs" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

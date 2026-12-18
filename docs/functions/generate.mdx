@@ -4,11 +4,16 @@ icon: "sparkles"
 ---
 
 import { SubjectLines } from "/snippets/text.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
 `ai.generate` creates a list of new items of a given type. It’s useful for drafting several alternatives to choose from or generating a set of [test inputs](#reusable-test-inputs) to run through a pipeline.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {7}
 from dagster_ai import AI
@@ -19,17 +24,59 @@ instruction = "Write an email subject line."
 
 subjects = ai.generate(n=3, instructions=instruction, context=email)
 
-print(subjects)
+print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
 ```
 
-```text Output
-['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+instruction = "Write an email subject line."
+
+# The upstream asset "email" supplies the email body used as context.
+subjects = AI.asset.generate(
+    n=3, instructions=instruction, context="email", name="subjects"
+)
 ```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+instruction = "Write an email subject line."
+
+@dg.asset
+def subjects(email: str, ai: AI):
+    return ai.generate(n=3, instructions=instruction, context=email)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.GenerateComponent
+attributes:
+  asset_key: subject_lines
+  result_type: str
+  instructions: Write email subject lines about an export delay and a fix expected by noon.
+  n: 3
+```
+
+The Component turns the instructions into a standalone asset. `n` chooses the count, and `result_type` sets the individual item type (`str` by default). The Component includes any context in `instructions` and does not load an upstream email.
+
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="type[T], int → list[T]"
   model="General-purpose LLM"
 >
+  <PythonParameters>
+
   <ParamField body="target" type="type[T]" default="str">
     Python type of each new item. Use a scalar or a record with at least one field the language model can write.
   </ParamField>
@@ -53,6 +100,10 @@ print(subjects)
   <ParamField body="decision_model" type="str" default="None">
     Choose the model that evaluates categories, booleans and ratings on each generated record.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="generate" input="context" optional={true} hasDescription={true} />
+  <ComponentKeys operation="generate" />
 </OperationCard>
 
 ## How it works
@@ -109,7 +160,7 @@ A fair comparison between classifiers starts with the same inputs. Generating th
 
 Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
 
-```python inline {4,7}
+```python inline
 from dagster_ai import AI
 
 teams = ["billing", "security", "other"]

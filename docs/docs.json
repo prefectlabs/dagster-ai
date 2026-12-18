@@ -20,25 +20,26 @@
         ]
       },
       {
-        "group": "AI operations",
+        "group": "Core concepts",
         "pages": [
           "functions/basics",
           "modeling/collections",
           {
-            "group": "Models",
+            "group": "Models and providers",
+            "icon": "microchip",
+            "expanded": false,
             "pages": [
               "providers/generation",
+              "operations/configuration",
               "providers/specialists",
               "modeling/routing",
-              "providers/custom",
-              "operations/configuration"
-            ],
-            "icon": "microchip"
+              "providers/custom"
+            ]
           }
         ]
       },
       {
-        "group": "Operation guides",
+        "group": "Operations",
         "pages": [
           "functions/overview",
           {
@@ -59,8 +60,7 @@
               "modeling/fields",
               "functions/summarize",
               "functions/rank",
-              "functions/redact",
-              "modeling/sources"
+              "functions/redact"
             ],
             "icon": "shuffle"
           },
@@ -88,27 +88,26 @@
         ]
       },
       {
-        "group": "Pipelines",
+        "group": "Dagster",
         "pages": [
+          "dagster/assets",
+          "dagster/catalog",
+          "dagster/metadata",
+          "dagster/component-settings",
           {
-            "group": "Dagster",
+            "group": "Partitions and reruns",
+            "icon": "arrows-rotate",
+            "expanded": false,
             "pages": [
-              "dagster/assets",
-              "dagster/catalog",
-              "dagster/metadata",
-              "dagster/component-settings"
-            ],
-            "icon": "cubes"
-          },
-          {
-            "group": "Development",
-            "pages": [
-              "dagster/testing",
-              "operations/provenance",
-              "reference/troubleshooting"
-            ],
-            "icon": "code"
-          },
+              "dagster/component",
+              "start/demo"
+            ]
+          }
+        ]
+      },
+      {
+        "group": "Production",
+        "pages": [
           {
             "group": "Execution",
             "pages": [
@@ -118,6 +117,15 @@
               "operations/privacy"
             ],
             "icon": "gears"
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "dagster/testing",
+              "operations/provenance",
+              "reference/troubleshooting"
+            ],
+            "icon": "code"
           }
         ]
       },
@@ -161,11 +169,10 @@
             ]
           },
           {
-            "group": "Dagster",
-            "icon": "cubes",
+            "group": "Pipeline patterns",
+            "icon": "diagram-project",
+            "expanded": false,
             "pages": [
-              "dagster/component",
-              "start/demo",
               "recipes/agent"
             ]
           }
@@ -174,6 +181,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/modeling/sources",
+      "destination": "/modeling/fields#structured-records"
+    },
     {
       "source": "/providers/decisions",
       "destination": "/functions/classify#uncertain-choices"

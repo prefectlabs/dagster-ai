@@ -7,7 +7,7 @@ sidebarTitle: "Welcome"
 
 **Dagster AI** is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets us describe the result we want. Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](/dagster/assets) for orchestrating AI pipelines.
 
-![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](/images/operations.svg)
+![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](/images/operations.svg)
 
 <span id="choose-an-operation" />
 <span id="operation-results" />
@@ -16,11 +16,9 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-A return type tells us what we can count on from an LLM operation, even when we can’t predict the exact answer.
+Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. Even when the model’s answer varies, we know what type of result to expect and how we can use it in the next step.
 
-Given a list of teams, [`classify`](/functions/classify) always returns one of those teams. Asked to find order numbers, [`extract`](/modeling/fields) always returns a list of matches, even if it’s empty.
-
-That’s enough to write the code that builds a support ticket. It takes a team and a list of order numbers, and it works the same way if we switch to another compatible [model or provider](/operations/configuration).
+That makes it easy to combine small operations into complex AI workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and switch between compatible models without rewriting the steps.
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -28,7 +26,7 @@ That’s enough to write the code that builds a support ticket. It takes a team 
 
 ## Composing operations
 
-The results are ordinary Python values, so one call can feed several others. Here, [`redact`](/functions/redact) removes the sender’s email address once. Three operations read the same redacted message to choose a team, find the order numbers and write a summary. Python brings the results together in a support ticket.
+A support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
@@ -53,15 +51,17 @@ print(support_ticket)
 {'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
 ```
 
+The team and summary are strings. The order numbers are a list of integers, so the same code works for emails that mention several orders.
+
 </Accordion>
 
 <span id="in-dagster" />
 
 ## Running a pipeline in Dagster
 
-As a pipeline grows, a single model call can affect several tables and reports. [Dagster](/dagster/assets) shows those connections in the same graph as the rest of the data pipeline. When a source changes, the graph shows which results depend on it and where to start a new run.
+[Dagster](/dagster/assets) lets us inspect, schedule and rerun each step alongside other production assets. When a source changes, the graph shows which results depend on it and where to start a new run.
 
-Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each asset. That makes it possible to see which steps account for most of the work as the inbox grows.
+Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset. The **Events** tab makes it easy to compare runs.
 
 ![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
 
@@ -98,4 +98,4 @@ defs = dg.Definitions(
 
 <span id="where-to-start" />
 
-The [installation guide](/start/install) covers setup, the [operation directory](/functions/overview) lists every built-in operation, and the [extraction quickstart](/start/extraction) walks through a small pipeline in Python.
+The [quickstart](/start/extraction) redacts and labels support tickets in Dagster. [Installation](/start/install) covers setup, and the [operation directory](/functions/overview) lists the available operations by the results they return.

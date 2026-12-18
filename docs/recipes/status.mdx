@@ -9,7 +9,7 @@ Save the original facts and their evidence in one [asset](/dagster/assets). Comp
 
 ## Eligible records
 
-Keep the original record and its [citation](/modeling/sources). Pass both the saved records and the new evidence to a downstream asset. Match evidence by account or record ID and reject versions that predate the original observation.
+Keep the original record and its [citation](/modeling/fields#structured-records). Pass both the saved records and the new evidence to a downstream asset. Match evidence by account or record ID and reject versions that predate the original observation.
 
 For a fixed set of states, give each eligible record a [decision input](/functions/decide#different-questions). Use the record key as its identity and include both source versions in the revision. These values identify the [cached decision](/operations/cache#cache-invalidation). Keep the model’s evidence limited to the facts needed to judge the new state.
 

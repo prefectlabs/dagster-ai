@@ -47,7 +47,7 @@ Both attempts have `hit=False`, confirming that both models ran. The trace also 
 
 The asset’s **Events** tab shows totals and a list of references under `ai/provenance`. The worker keeps detailed traces in memory by default. Setting [`cache_path`](/operations/cache#cache-location) **before the run** saves them in a local SQLite file.
 
-If a container exits and its disk disappears, only the totals and references remain in Dagster’s event log. A review workflow can keep the [evidence](/modeling/sources) or [confidence scores](/functions/classify#inspecting-a-decision) it needs with the asset output.
+If a container exits and its disk disappears, only the totals and references remain in Dagster’s event log. A review workflow can keep the [evidence](/modeling/fields#structured-records) or [confidence scores](/functions/classify#inspecting-a-decision) it needs with the asset output.
 
 `ai.provenance(reference)` looks up the attempts for a reference on any client sharing the same SQLite file and [access scope](/operations/privacy#access-scope). Here a second client reads the trace for a single labeling operation with access to the file and no model credentials.
 
@@ -79,4 +79,4 @@ with TemporaryDirectory() as folder:
 label False
 ```
 
-A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. An extracted record’s [citation](/modeling/sources) leads back to the words in the original document.
+A lookup returns `None` if the trace is unavailable in that file and scope. The trace identifies the input by a hash. An extracted record’s [citation](/modeling/fields#structured-records) leads back to the words in the original document.

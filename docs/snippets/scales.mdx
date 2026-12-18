@@ -52,11 +52,13 @@ export const Sentiment = () => (
   </div>
 );
 
-export const Decide = () => (
+export const Decide = ({ nullable = false }) => (
   <div className="ai-figure">
     <svg viewBox="0 0 460 154" role="img"
-      aria-label="With nullable enabled and a threshold of 0.90, a yes probability at or below 0.10 gives False, at or above 0.90 gives True, and in between gives None.">
-      <text className="caption" x="230" y="22">Probability of yes</text>
+      aria-label={nullable
+        ? "With nullable enabled and a threshold of 0.90, a yes probability at or below 0.10 gives False, at or above 0.90 gives True, and in between gives None."
+        : "Probability of yes ≤ 0.10 → False, ≥ 0.90 → True, otherwise Unresolved."}>
+      <text className="caption" x="230" y="22">{nullable ? "Probability of yes (nullable=True)" : "Probability of yes"}</text>
       <g transform="translate(30 58)">
         <rect x="0" y="-9" width="400" height="18" rx="9" fill="var(--paper)" stroke="var(--line)" />
         <path d="M40 -9 H9 A9 9 0 0 0 9 9 H40 Z" fill="var(--rose)" />
@@ -68,11 +70,11 @@ export const Decide = () => (
           <text x="-14" y="5">0</text>
           <text x="414" y="5">1</text>
         </g>
-        {["False", "None", "True"].map((value, i) => (
+        {["False", nullable ? "None" : "Unresolved", "True"].map((value, i) => (
           <g key={value} transform={`translate(${20+i*180} 0)`} style={{"--accent": ["var(--berry)", "var(--ink)", "var(--violet)"][i]}}>
             <path d="M0 15 V41" pathLength="1" className="rule draw" />
             <g className="reveal">
-              <rect className={["negative", "sheet", "result"][i]} x="-39" y="41" width="78" height="36" rx="10" />
+              <rect className={["negative", "sheet", "result"][i]} x={i === 1 && !nullable ? -59 : -39} y="41" width={i === 1 && !nullable ? 118 : 78} height="36" rx="10" />
               <text y="65" className="value">{value}</text>
             </g>
           </g>

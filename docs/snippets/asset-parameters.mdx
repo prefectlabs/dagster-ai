@@ -1,0 +1,32 @@
+export const AssetParameters = ({ operation, input, optional, hasDescription }) => {
+  const fields = [
+    [input, "asset or key", optional ? "default None" : "required", optional
+      ? "Upstream asset whose value supplies the context. Omit it to run from the instruction alone."
+      : "The upstream asset or its key. Dagster passes its value to the operation when this asset runs."],
+    ["name", "str", "required · keyword only", "Name of the asset that stores the result."],
+    ["group_name", "str", "optional", "Group for this asset in the Dagster catalog."],
+    ...(hasDescription ? [["description", "str", "optional", "Description of the asset in Dagster."]] : []),
+    ["partitions_def", "PartitionsDefinition", "optional", "Defines the partitions that Dagster can materialize separately."],
+    ["io_manager_key", "str", "optional", "Resource key of the I/O manager that stores the result and loads it for downstream assets."],
+    ["tags", "Mapping[str, str]", "optional", "Key-value labels for filtering and organizing the asset in Dagster."],
+    ["kinds", "set[str]", "optional", "Technology labels on the asset. Dagster allows up to three kinds. The shortcut adds AI when there is room."]
+  ];
+  return (
+    <details>
+      <summary>Dagster asset parameters</summary>
+      <p>
+        <a href="/dagster/assets#the-asset-shortcut"><code>AI.asset.{operation}</code></a> returns a Dagster <code>AssetsDefinition</code>.
+        Here, <code>{input}</code> identifies an upstream asset. Dagster loads its value when the asset runs. The remaining operation parameters match the Python call above.
+        The project’s <a href="/dagster/assets#resources">AI resource</a> runs the operation.
+      </p>
+      <div className="op-params">
+        {fields.map(([key, kind, setting, description]) => (
+          <div className="op-param" key={key}>
+            <div><code>{key}</code><span>{kind} · {setting}</span></div>
+            <div>{description}</div>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+};

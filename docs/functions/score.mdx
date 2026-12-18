@@ -4,26 +4,78 @@ icon: "gauge"
 ---
 
 import { Score } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Score />
 
-`ai.score` rates an input on a scale described in words and returns a number. That makes it possible to compare incident severity across services or track how it changes over time.
+`ai.score` rates an input on a scale described in words and returns a number. The first level scores zero, and a rating can fall between two levels.
 
-```python inline {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
+report = "Outage in all regions"
 levels = ["No disruption", "Slower service", "Full outage"]
 
-severity = ai.score("Outage in all regions", levels)
+severity = ai.score(report, levels)
 print(severity)  # 2.0
 ```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+levels = ["No disruption", "Slower service", "Full outage"]
+
+# The upstream asset "report" supplies a service outage report.
+severity = AI.asset.score("report", levels, name="severity")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+levels = ["No disruption", "Slower service", "Full outage"]
+
+@dg.asset
+def severity(report: str, ai: AI):
+    return ai.score(report, levels)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.ScoreComponent
+attributes:
+  asset_key: incident_severity
+  upstream_asset_key: incidents
+  input_column: report
+  levels:
+    - No disruption
+    - Slower service
+    - Full outage
+  output_column: severity
+```
+
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="str, list[str] → float"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -63,6 +115,10 @@ print(severity)  # 2.0
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="score" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="score" />
 </OperationCard>
 
 ## How it works
@@ -76,6 +132,8 @@ Comparing scores over time depends on keeping the same scale. Reordering the lev
 ## Mapping
 
 [Mapping](/modeling/collections) with `ai.score.map(inputs, levels)` rates each input on the same scale. Scoring the list as a whole asks the model for one judgment about the group. That can differ from the average of the individual ratings.
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 
@@ -91,7 +149,7 @@ The `decision_model` setting can select a [specialized model](#specialized-model
 
 With `min_confidence` set, missing or insufficient confidence raises `Unresolved` by default. With `details=True`, the result includes the confidence and resolution status. [Accuracy at a given cutoff](/dagster/testing#prediction-quality) can change with the model.
 
-```python inline {6,7}
+```python inline {6-8}
 from dagster_ai import AI
 
 ai = AI()

@@ -4,11 +4,16 @@ icon: "circle-check"
 ---
 
 import { Decide } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Decide />
 
-`ai.decide` answers a yes-or-no question about an input. The answer is a Python Boolean, so it can go straight into an `if` statement.
+`ai.decide` answers a yes-or-no question about an input. By default it returns `True` or `False` and raises `Unresolved` if neither answer meets the confidence threshold.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {6}
 from dagster_ai import AI
@@ -20,10 +25,51 @@ agreed = ai.decide(reply, "Did the sender agree to send it?")
 print(agreed)  # True
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "reply" supplies the sender's reply.
+agreed = AI.asset.decide(
+    "reply", "Did the sender agree to send it?", name="agreed"
+)
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def agreed(reply: str, ai: AI):
+    return ai.decide(reply, "Did the sender agree to send it?")
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.DecideComponent
+attributes:
+  asset_key: agreements
+  upstream_asset_key: replies
+  input_column: text
+  question: Did the sender agree to send it?
+  output_column: agreed
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="str, str → bool"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -63,6 +109,10 @@ print(agreed)  # True
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="decide" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="decide" />
 </OperationCard>
 
 ## How it works
@@ -74,6 +124,8 @@ The model estimates the probability of yes. Dagster AI uses the remaining probab
 ## Mapping
 
 One call can consider an entire conversation when a later reply clarifies an earlier one. [Mapping](/modeling/collections) with `ai.decide.map(replies, question)` asks the question about each reply in isolation. With `nullable=True`, a reply that leaves the answer unclear keeps its place in the list as `None`.
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 
@@ -110,6 +162,8 @@ Text and sources travel in a field called `text`, individual numbers and boolean
 ## Decision threshold
 
 The default threshold is 90%. A probability of yes at or above 90% gives a yes. A probability at or below 10% gives a no. Everything between those bounds is unresolved. Raising `threshold` widens that uncertain range.
+
+<Decide nullable />
 
 With `nullable=True`, `answer is None` identifies just the decisions that need [review](/recipes/human-review). A truth test alone would group a confident no with an uncertain answer.
 

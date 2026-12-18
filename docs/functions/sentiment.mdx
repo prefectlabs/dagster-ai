@@ -4,11 +4,15 @@ icon: "face-smile"
 ---
 
 import { Sentiment } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Sentiment />
 
 `ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`, so it’s easy to group responses. When the strength of the feeling matters, `mode="score"` asks the model for a separate rating on a scale from −1 to 1.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {6,7}
 from dagster_ai import AI
@@ -21,11 +25,42 @@ rating = ai.sentiment(review, mode="score")
 print(tone, rating)  # positive 0.75
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "review" supplies the text of a review.
+tone = AI.asset.sentiment("review", name="tone")
+rating = AI.asset.sentiment("review", mode="score", name="rating")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def tone(review: str, ai: AI):
+    return ai.sentiment(review)
+
+@dg.asset
+def rating(review: str, ai: AI):
+    return ai.sentiment(review, mode="score")
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="str → str"
   alternate="str → float"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The evidence for one judgment. [Record inputs](/functions/decide#record-inputs) can include context alongside the text.
   </ParamField>
@@ -61,6 +96,9 @@ print(tone, rating)  # positive 0.75
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and keeps an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="sentiment" input="inputs" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works
@@ -84,6 +122,8 @@ The numeric [scale](/functions/score) has five levels, from very negative to ver
 ## Mapping
 
 `ai.sentiment(reviews, mode="score")` asks for one assessment of the reviews together. [`ai.sentiment.map(reviews, mode="score")`](/modeling/collections) gives each review its own score. Taking the mean of those scores gives each review equal weight.
+
+`ai.sentiment(reviews, mode="score")` requires configuring `AI(field_inputs={"sentiment": ["items"]})` before sending the whole `reviews` list as one decision to an external model. Mapping over strings individually does not need that permission.
 
 ## Configuration and compatible models
 

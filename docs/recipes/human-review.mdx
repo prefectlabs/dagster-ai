@@ -5,7 +5,7 @@ icon: "user-check"
 description: "Publish the answers you trust and pick up human decisions on a later run."
 ---
 
-A pipeline can publish the predictions it trusts while a person reviews the uncertain ones. The key is to save the predictions in one asset and publish the resolved records in another. The reviewer can answer between runs, and only the publishing asset needs to run again.
+Saving predictions and publishing approved results in separate assets lets a reviewer respond between runs. Once a decision comes in, Dagster can publish it without calling the model again.
 
 Dagster runs the assets and records the number of assignments and reviews. In this recipe, the application keeps the review queue in SQLite and provides a command for recording a decision. If your team already has a review tool, a [Dagster sensor](https://dagster.io/docs/guides/automate/sensors) can watch for completed reviews and launch a run to publish them.
 

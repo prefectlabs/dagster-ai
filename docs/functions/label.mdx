@@ -4,11 +4,16 @@ icon: "list-check"
 ---
 
 import { Choices } from "/snippets/choices.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Choices multiple />
 
 `ai.label` takes an input and a list of choices and returns every choice that applies. The matches keep their original order.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {7}
 from dagster_ai import AI
@@ -21,10 +26,56 @@ matches = ai.label(message, topics)
 print(matches)  # ['pricing', 'security']
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+topics = ["billing", "pricing", "security"]
+
+# The upstream asset "message" supplies the customer's message.
+matches = AI.asset.label("message", topics, name="matches")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+topics = ["billing", "pricing", "security"]
+
+@dg.asset
+def matches(message: str, ai: AI):
+    return ai.label(message, topics)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+    - billing
+    - pricing
+    - security
+  output_column: topics
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="str, list[T] → list[T]"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -68,6 +119,10 @@ print(matches)  # ['pricing', 'security']
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="label" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="label" />
 </OperationCard>
 
 ## How it works
@@ -81,6 +136,8 @@ Labels can be strings, a string `Literal`, members of a string-valued enum or [P
 ## Mapping
 
 `ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list.
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 

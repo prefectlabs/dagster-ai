@@ -20,11 +20,13 @@ Even when some messages take longer to classify than others, the list of teams s
 
 Mapped results also feed straight into another mapped operation. After `redacted = ai.redact.map(messages)`, a call to `ai.label.map(redacted, topics)` produces one list of topics per original message. If the second message has no matching topics, the second result is an empty list. The rest of the results stay in place.
 
+`ai.classify(messages, teams)` requires configuring `AI(field_inputs={"classify": ["items"]})` before sending the whole `messages` list as one decision to an external model. Mapping over strings individually does not need that permission.
+
 ## Grouped extraction
 
-[Extraction](/modeling/fields) is especially useful when the number of results varies. A receipt might have one charge or twenty. With `ai.extract.map(receipts, Charge)`, each receipt gets its own list of charges, including an empty list for any receipt where the model found none.
+With [`ai.extract.map(receipts, Charge)`](/modeling/fields), each receipt gets its own list of charges, including an empty list for any receipt where the model found none.
 
-When the goal is one combined list, `ai.extract(receipts, Charge)` searches the whole collection. A list of strings becomes one document with newlines between the strings. A collection of [versioned sources](/modeling/sources#source-versions) keeps the origin of each match in the [source manifest](/modeling/sources#source-manifests).
+When the goal is one combined list, `ai.extract(receipts, Charge)` searches the whole collection. A list of strings becomes one document with newlines between the strings.
 
 <span id="one-collection-one-task" />
 

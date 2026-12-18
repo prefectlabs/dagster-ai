@@ -10,7 +10,7 @@ A correction to one document rarely calls for reprocessing the whole archive. Pa
 
 Use the same partitions on the upstream documents and the extracted records. That lets Dagster load just one group of sources, write the result under the same key and retry that group independently.
 
-The [Extract Component](/dagster/component-settings#extract) uses the partition key as the [account](/dagster/catalog#account-partitions) for model calls. Each upstream partition should return a list of [`Source` objects](/modeling/sources) belonging to that account. Choose the output type that describes one record. A single document can produce several records or none.
+The [Extract Component](/dagster/component-settings#extract) uses the partition key as the [account](/dagster/catalog#account-partitions) for model calls. Each upstream partition should return a list of `Source` objects belonging to that account. Choose the output type that describes one record. A single document can produce several records or none.
 
 For partitions that mean something else, such as dates, you can use the [Python shortcut](/dagster/assets#the-asset-shortcut) with `partitions_def`. Dagster selects the inputs, and the shortcut uses the configured `ai` resource. If you need custom account selection, use a regular `@dg.asset` and call `ai.for_partition(account)` inside it.
 

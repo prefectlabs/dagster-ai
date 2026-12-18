@@ -1,17 +1,16 @@
 ---
-title: "How operations work"
-sidebarTitle: "The basics"
+title: "Typed operations"
 icon: "puzzle-piece"
 ---
 
-An [operation](/functions/overview) is a Python function that asks a model to do one job and returns a value of a known type. Dagster AI prepares the request and checks the answer before passing it back to the program.
+An [operation](/functions/overview) is a Python function that handles one AI task. The operation and its arguments together determine the type of the result, so it stays stable across compatible [models and providers](/operations/configuration).
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />
 
 ## Choosing an operation
 
-The easiest way to choose an operation is to work backward from the result.
+[`classify`](/functions/classify) and [`label`](/functions/label) can take exactly the same text and the same list of choices. When only one category can apply, `classify` returns the best match. When several can apply, `label` returns a list of all the matches, which may be empty.
 
 | Intended result | Operation |
 | --- | --- |
@@ -25,7 +24,7 @@ The easiest way to choose an operation is to work backward from the result.
 
 The results can go straight into ordinary Python code. When the choices for `classify` are [Python objects](/functions/classify#classifying-python-objects), the model can choose by name and the application gets the matching object back.
 
-One operation can also prepare input for several others. Once [redaction](/functions/redact) has masked sensitive details, the same text can go to a classifier and a summarizer.
+The output of one operation can feed several others. Once [redaction](/functions/redact) has masked sensitive details, the same text can go to a classifier and a summarizer.
 
 Even a single [typed record](/modeling/fields#structured-records) can combine the work of several models. A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles the answers and validates the record, so [changing the model for one field](/modeling/routing) leaves the Python code that reads the record intact.
 

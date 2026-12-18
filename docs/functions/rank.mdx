@@ -4,11 +4,15 @@ icon: "arrow-down-wide-short"
 ---
 
 import { Rank } from "/snippets/search.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Rank />
 
 `ai.rank` sorts a collection by relevance or priority and returns the original items in that order. It can bring the best search results to the top or put the most urgent requests first.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {6}
 from dagster_ai import AI
@@ -16,14 +20,42 @@ from dagster_ai import AI
 ai = AI()
 titles = ["Billing help", "Export invoices", "Invite a user"]
 
-best = ai.rank(titles, query="export invoices", k=2)
-print(best)  # ['Export invoices', 'Billing help']
+best_matches = ai.rank(titles, query="export invoices", k=2)
+print(best_matches)  # ['Export invoices', 'Billing help']
 ```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "titles" supplies a list of help article titles.
+best_matches = AI.asset.rank(
+    "titles", query="export invoices", k=2, name="best_matches"
+)
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def best_matches(titles: list[str], ai: AI):
+    return ai.rank(titles, query="export invoices", k=2)
+```
+
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="list[T] → list[T]"
   model="General-purpose LLM, scoring model or ranker"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="Iterable[T]" required>
     Items to compare. Strings, sources and passages work directly. For other objects, supply a key function.
   </ParamField>
@@ -51,6 +83,9 @@ print(best)  # ['Export invoices', 'Billing help']
   <ParamField body="model" type="str" default="None">
     Choose a model for this call. [How the models rank](#specialized-models) determines which scores are available.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="rank" input="inputs" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works
@@ -73,7 +108,7 @@ A general-purpose LLM with structured output works well when the best order depe
 
 ## Rank Python objects
 
-Strings, [sources](/modeling/sources) and passages work directly. For records, a `key` function selects the text to compare. Only that text goes to the model. The result contains the original records, including fields such as database IDs.
+Strings, `Source` objects and passages work directly. For records, a `key` function selects the text to compare. Only that text goes to the model. The result contains the original records, including fields such as database IDs.
 
 ```python inline {10}
 from dagster_ai import AI

@@ -35,7 +35,7 @@ def expected_output(match):
     """Short examples show the result alongside print(). Longer ones use an Output block."""
     if match["output"] is not None:
         return match["output"]
-    inline = re.search(r"^print\(.*\)  # (.+)$", match["code"], re.M)
+    inline = re.search(r"^ *print\(.*\)  # (.+)$", match["code"], re.M)
     return inline[1] if inline else None
 
 
@@ -159,6 +159,7 @@ def test_quickstart_matches_file():
 
 def test_welcome_pipeline_matches_python_operations():
     page = DOCS / "welcome.mdx"
+    assert "Component" not in page.read_text()
     operations, pipeline = EXAMPLES.finditer(page.read_text())
     eager, dagster = {}, {}
     exec(compile(operations["code"], str(page), "exec"), eager)
@@ -186,6 +187,50 @@ def test_welcome_pipeline_matches_python_operations():
     assert run.output_for_node("support_ticket") == eager["support_ticket"]
 
 
+@pytest.mark.parametrize(
+    ("operation", "input_name", "outputs"),
+    [
+        ("sentiment", "review", ["tone", "rating"]),
+        ("rank", "titles", ["best_matches"]),
+        ("estimate", "invoice", ["days"]),
+        ("forecast", "orders", ["next_days"]),
+        ("locate", "terms", ["matches"]),
+        ("parse", "pdf", ["document"]),
+        ("segment", "photo", ["masks"]),
+        ("track", "frames", ["tracks"]),
+    ],
+)
+def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monkeypatch):
+    """Exercise both asset forms for the guides without a Component example."""
+    from dagster_ai import Image
+
+    monkeypatch.chdir(tmp_path)
+    page = DOCS / f"functions/{operation}.mdx"
+    standalone, shortcut, direct = EXAMPLES.finditer(page.read_text().split("</Tabs>", 1)[0])
+    ns = {}
+    exec(compile(standalone["code"], str(page), "exec"), ns)
+    if operation in {"segment", "track"}:
+        ai = AI(models=["fixture:specialists-v1"])
+        photo = Image(b"encoded photo")
+        sample = photo if operation == "segment" else [photo, photo]
+        expected = [getattr(ai, operation)(sample, "parcel")]
+    else:
+        ai, sample = ns["ai"], ns[input_name]
+        expected = [ns[key] for key in outputs]
+
+    @dg.asset(name=input_name)
+    def upstream():
+        return sample
+
+    for example in (shortcut, direct):
+        definitions = {}
+        exec(compile(example["code"], str(page), "exec"), definitions)
+        assets = [definitions[key] for key in outputs]
+        assert all(asset.dependency_keys == {upstream.key} for asset in assets)
+        run = dg.materialize_to_memory([upstream, *assets], resources={"ai": ai})
+        assert [run.output_for_node(key) for key in outputs] == expected
+
+
 def test_readme_python_operations():
     page = ROOT / "README.md"
     example = EXAMPLES.search(page.read_text())
@@ -204,6 +249,14 @@ def test_asset_guide_standalone_examples(filename):
     run = namespace["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
     assert run.output_for_node("ticket_owner") == "billing"
     assert namespace["ticket_owner"].dependency_keys == {dg.AssetKey("ticket")}
+    events = run.get_asset_materialization_events()
+    assert [event.asset_key for event in events] == [
+        dg.AssetKey("ticket"),
+        dg.AssetKey("ticket_owner"),
+    ]
+    event = run.asset_materializations_for_node("ticket_owner")[0]
+    expected = "classify" if filename == "shortcut.py" else "classify, redact"
+    assert event.metadata["ai/operations"].value == expected
     kinds = next(iter(namespace["ticket_owner"].specs)).kinds
     assert kinds == ({"AI"} if filename == "shortcut.py" else set())
 
@@ -276,16 +329,13 @@ def test_operation_families_match_sidebar_and_readme():
     overview = (DOCS / "functions/overview.mdx").read_text()
     readme = (ROOT / "README.md").read_text()
     seen = []
-    index, *families = sidebar()["Operation guides"]
+    index, *families = sidebar()["Operations"]
     assert index == "functions/overview"
     for family in families:
         title = family["group"]
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
-        if title == "Transformations":
-            assert "](/modeling/sources)" in section
-            pages.append("modeling/sources")
         if title == "Specialized operations":
             from dagster_ai.routing import SPECIALISTS
 
@@ -318,11 +368,37 @@ def test_operation_guide_layout(name, page):
     assert f"export const {illustration[1]} " in (DOCS / illustration[2]).read_text()
     content = re.sub(r"^import .*", "", intro.split("---", 2)[2], flags=re.M).strip()
     assert content.startswith(f"<{illustration[1]}")
-    explanation = content.split("/>", 1)[1].split("```python")[0].strip()
+    explanation = content.split("/>", 1)[1].split("<Tabs", 1)[0].strip()
     assert f"`ai.{name}`" in explanation and "\n\n" not in explanation
 
-    assert 'import { OperationCard } from "/snippets/operation.mdx"' in intro
-    card = intro[example.end() :].strip()
+    assert 'import { OperationCard, PythonParameters } from "/snippets/operation.mdx"' in intro
+    assert "<Tabs sync={false}>" in intro
+    tabs = re.findall(r'<Tab title="([^"]+)">', intro)
+    assert tabs[:2] == ["Python", "Dagster asset"]
+    asset_tab = intro.split('<Tab title="Dagster asset">', 1)[1].split("</Tab>", 1)[0]
+    assert "<Accordion" not in asset_tab
+    shortcut, direct = EXAMPLES.finditer(asset_tab)
+    assert shortcut["meta"].strip() == "The asset shortcut"
+    assert direct["meta"].strip() == "Using the AI resource directly"
+    assert f"AI.asset.{name}(" in shortcut["code"]
+    assert "@dg.asset" in direct["code"] and "ai: AI" in direct["code"]
+    assert f"ai.{name}(" in direct["code"]
+    if "Dagster Component" in tabs:
+        assert tabs == ["Python", "Dagster asset", "Dagster Component"]
+        assert f'<ComponentKeys operation="{name}" />' in intro
+    else:
+        assert len(tabs) == 2 and "<ComponentKeys" not in intro
+
+    card = intro.split("## API reference", 1)[1].strip()
+    assert "<PythonParameters>" in card
+    input_key = vars(AI)[name].over
+    factory = inspect.signature(getattr(AI.asset, name))
+    optional = factory.parameters[input_key].default is None
+    has_description = "description" not in inspect.signature(getattr(AI, name)).parameters
+    assert (
+        f'<AssetParameters operation="{name}" input="{input_key}" '
+        f"optional={{{str(optional).lower()}}} hasDescription={{{str(has_description).lower()}}} />"
+    ) in card
     assert card.startswith("<OperationCard") and card.endswith("</OperationCard>")
     assert re.search(r'model="[^"]+"', card)
     signatures = re.findall(r'(?:signature|alternate)="([^"]+) → ([^"]+)"', card)
@@ -333,11 +409,25 @@ def test_operation_guide_layout(name, page):
         ast.parse(inputs, mode="eval")
         ast.parse(result, mode="eval")
     lines = example["code"].splitlines()
-    call = next(i for i, line in enumerate(lines) if re.search(rf"ai\.{name}\(", line))
-    assert call > 0 and not lines[call - 1].strip(), "Set the operation apart from setup"
-    assert str(call + 1) in re.findall(r"\d+", example["meta"])
+    calls = [
+        node
+        for node in ast.walk(ast.parse(example["code"]))
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == f"ai.{name}"
+    ]
+    assert calls
+    first = min(call.lineno for call in calls)
+    assert first > 1 and not lines[first - 2].strip(), "Set the operation apart from setup"
+    highlighted = {
+        i
+        for start, end in re.findall(r"(\d+)(?:-(\d+))?", example["meta"])
+        for i in range(int(start), int(end or start) + 1)
+    }
+    assert highlighted == {i for call in calls for i in range(call.lineno, call.end_lineno + 1)}, (
+        "Highlight each complete operation call"
+    )
     sections = re.findall(r"^## (.*)$", guide, re.M)
-    assert sections[:3] == [
+    assert sections[:4] == [
+        "API reference",
         "How it works",
         "Mapping",
         "Configuration and compatible models",
@@ -396,7 +486,13 @@ def test_operation_card():
     card = (DOCS / "snippets/operation.mdx").read_text()
     assert re.findall(r"<dt>(.*?)</dt>", card) == ["Signature", "Model"]
     assert 'href="#configuration-and-compatible-models"' in card
-    assert "<summary>Parameters</summary>" in card and "{children}" in card
+    assert "<summary>Python parameters</summary>" in card and "{children}" in card
+    from dagster_ai.asset_factories import _Options
+
+    assets = (DOCS / "snippets/asset-parameters.mdx").read_text()
+    assert "<summary>Dagster asset parameters</summary>" in assets
+    assert 'href="/dagster/assets#the-asset-shortcut"' in assets
+    assert set(re.findall(r'\["(\w+)",', assets)) == {"name", *_Options.__annotations__}
 
 
 def test_illustrations_repeat_without_user_input():
@@ -421,11 +517,11 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
-    basics, mapping, models = groups["AI operations"]
+    basics, mapping, models = groups["Core concepts"]
     assert (basics, mapping, models["group"]) == (
         "functions/basics",
         "modeling/collections",
-        "Models",
+        "Models and providers",
     )
     # The basics table starts with the desired result and links the operation last.
     intro = re.findall(
@@ -434,9 +530,9 @@ def test_first_operations_link_to_their_guides():
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
     assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
-    pipelines = {group["group"]: group["pages"] for group in groups["Pipelines"]}
+    pipelines = {group["group"]: group["pages"] for group in groups["Production"]}
     assert "dagster/testing" in pipelines["Development"]
-    assert "dagster/component-settings" in pipelines["Dagster"]
+    assert "dagster/component-settings" in groups["Dagster"]
 
 
 def test_every_recipe_is_discoverable_from_the_index():

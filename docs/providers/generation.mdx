@@ -4,9 +4,7 @@ icon: "microchip"
 description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-The operation determines what kind of value comes back. The model determines how to produce it. That separation makes it possible to try a faster model or a more accurate classifier without changing the Python code that uses the result.
-
-For instance, [ranking](/functions/rank#specialized-models) returns the original items in order of relevance by default. An LLM can compare the entire list at once. A scoring model rates each item independently, so the client can reuse cached scores when the list changes.
+The choice of model can affect how much work a pipeline repeats when the input changes. For example, two models can [rank the same candidates](/functions/rank#specialized-models) in different ways. An LLM can compare the entire list at once. A scoring model rates each item independently, so the client can reuse cached scores when the list changes.
 
 ## Find a compatible model
 

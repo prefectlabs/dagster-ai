@@ -3,17 +3,19 @@ export const OperationCard = ({ signature, alternate, model, children }) => (
     <dl>
       <dt>Signature</dt>
       <dd>
-        {[signature, alternate].filter(Boolean).map((line) => {
-          const [inputs, result] = line.split(" → ");
-          return <samp key={line}>{inputs} <b>→ {result}</b></samp>;
-        })}
+        <samp>{signature.split(" → ")[0]} <b>→ {signature.split(" → ")[1]}</b></samp>
+        {alternate && <samp>{alternate.split(" → ")[0]} <b>→ {alternate.split(" → ")[1]}</b></samp>}
       </dd>
       <dt>Model</dt>
       <dd><a href="#configuration-and-compatible-models">{model}</a></dd>
     </dl>
-    <details>
-      <summary>Parameters</summary>
-      {children}
-    </details>
+    {children}
   </div>
+);
+
+export const PythonParameters = ({ children }) => (
+  <details>
+    <summary>Python parameters</summary>
+    {children}
+  </details>
 );

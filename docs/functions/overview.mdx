@@ -7,9 +7,9 @@ import { MarvinLineage } from "/snippets/marvin.mdx"
 
 The easiest way to find an [operation](/functions/basics) is to start with the result the program needs. A single choice calls for `classify`, a list of matching choices calls for `label`, and a structured record calls for `cast`.
 
-Each guide shows what the operation returns by default. In the tables below, `T` stands for a Python type. For classification it’s the type of the choices. For extraction it’s the type of each match. [Mapping](/modeling/collections#result-shapes) any operation over a list gives one result per item.
+Each guide shows the Python call, a [Dagster asset](/dagster/assets) and, where available, a [Dagster Component](/dagster/catalog). Every operation is available through `ai`, `dagster_ai.ops` and the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut). Common functions can also be imported directly from `dagster_ai`.
 
-All operations are available on the [AI client](/operations/configuration), as standalone functions in `dagster_ai.ops` and as [Dagster asset definitions](/dagster/assets#the-asset-shortcut) through `AI.asset`. Common functions are also available directly from `dagster_ai`. Each guide’s **Parameters** section covers the accepted inputs, defaults and options.
+The tables show the default return types. `T` stands for the type of a choice or an extracted item. [Mapping](/modeling/collections#result-shapes) an operation over a list gives one result per item.
 
 ## Decisions
 
@@ -38,8 +38,6 @@ A transformation can turn a whole document into one value or pull out individual
 | [`summarize`](/functions/summarize) | A shorter version of the input | `str` |
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` |
 | [`redact`](/functions/redact) | A copy with sensitive text masked | `str` or `Source` |
-
-[Sources and citations](/modeling/sources) connect extracted values to the passages that support them. For existing rows, [column enrichment](/recipes/dataframes) keeps each prediction alongside its input.
 
 ## Prompts and generation
 

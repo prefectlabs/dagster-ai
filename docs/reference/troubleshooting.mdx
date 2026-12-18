@@ -20,7 +20,7 @@ Decisions require a language model that supports structured output or a native d
 
 Check the class name, field path, type and description. A list of strings needs a fixed vocabulary to produce label decisions. For ambiguous decisions, supply an explicit question. For optional fields, pair a concrete type with `None`.
 
-An extraction record also needs a field that identifies the match, such as a task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/sources#source-manifests) automatically and reserves `dc_evidence` for that internal field.
+An extraction record also needs a field that identifies the match, such as a task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/fields#structured-records) automatically and reserves `dc_evidence` for that internal field.
 
 ## A rerun made unexpected model calls
 

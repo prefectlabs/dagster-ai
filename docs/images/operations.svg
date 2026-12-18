@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 704 210" width="1408" height="420" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="title desc" stroke-linejoin="round" stroke-linecap="round">
   <title id="title">One message, three AI operations</title>
-  <desc id="desc">Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.</desc>
+  <desc id="desc">Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.</desc>
   <style>
     svg {
       --paper: #fff;
@@ -80,8 +80,11 @@
     </linearGradient>
     <clipPath id="tile"><rect x="-50" y="-49" width="100" height="98" rx="18"/></clipPath>
     <g id="quote">
-      <path fill="var(--paper)" stroke="var(--outline)" stroke-width="1.3" d="M-43 -26H43Q60 -26 60 -9V9Q60 26 43 26H-22L-38 39V26H-43Q-60 26 -60 9V-9Q-60 -26 -43 -26Z"/>
-      <text x="0" y="6" text-anchor="middle" font-size="18">I 💖 data</text>
+      <path fill="var(--paper)" stroke="var(--outline)" stroke-width="1.3" d="M-59 -33H59Q76 -33 76 -16V16Q76 33 59 33H-31L-47 46V33H-59Q-76 33 -76 16V-16Q-76 -33 -59 -33Z"/>
+      <text text-anchor="middle">
+        <tspan x="0" y="-5">My agent</tspan>
+        <tspan x="0" y="16">actually worked!</tspan>
+      </text>
     </g>
     <g id="operation">
       <rect x="-50" y="-45" width="100" height="98" rx="18" fill="var(--shadow)"/>
@@ -124,12 +127,12 @@
     </g>
     <g id="output-topics" class="label" transform="translate(-453 -97)">
       <g class="tint" fill="var(--blush)">
-        <rect x="453" y="81" width="58" height="32" rx="8"/>
-        <rect x="517" y="81" width="112" height="32" rx="8"/>
+        <rect x="453" y="81" width="78" height="32" rx="8"/>
+        <rect x="537" y="81" width="64" height="32" rx="8"/>
       </g>
       <g class="answer" text-anchor="middle">
-        <text x="482" y="102.5">tech</text>
-        <text x="573" y="102.5">enthusiasm</text>
+        <text x="492" y="102.5">agents</text>
+        <text x="569" y="102.5">relief</text>
       </g>
     </g>
     <g id="output-vector" class="embed" transform="translate(-453 -155)">
@@ -143,7 +146,7 @@
   </defs>
   <g class="wide" transform="translate(18 8)">
     <g class="input">
-      <g class="wire"><path id="incoming" pathLength="1" d="M135 97H176"/></g>
+      <g class="wire"><path id="incoming" pathLength="1" d="M151 97H176"/></g>
       <use href="#incoming" class="pulse"/>
     </g>
     <g class="tone">
@@ -172,7 +175,7 @@
   </g>
   <g class="compact" transform="translate(213.4 1) scale(.77)">
     <g class="input">
-      <g class="wire"><path id="incoming-mobile" pathLength="1" d="M157 53H221"/></g>
+      <g class="wire"><path id="incoming-mobile" pathLength="1" d="M173 53H221"/></g>
       <use href="#incoming-mobile" class="pulse"/>
     </g>
     <g class="trunk">

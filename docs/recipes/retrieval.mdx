@@ -11,7 +11,7 @@ Index a long document in passages so a search can take a reader straight to the 
 
 Keep enough context to understand a result on its own. A short answer might need its question. A speaker’s name belongs with their words. Try a few representative searches and read each hit without the surrounding document.
 
-Give the [source](/modeling/sources) a stable ID and version. The `chunk` helper splits the text at line breaks and divides long lines into pieces of at most 512 characters by default. Adjust the size to suit your documents.
+Give the `Source` a stable ID and version. The `chunk` helper splits the text at line breaks and divides long lines into pieces of at most 512 characters by default. Adjust the size to suit your documents.
 
 [Embed each passage](/modeling/embeddings#mapping) and store the vectors. At search time, embed the question as a query. Pass the query vector, stored vectors and authorized sources to [retrieve](/functions/retrieval#passage-selection) to find the closest passages.
 

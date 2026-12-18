@@ -4,11 +4,15 @@ icon: "chart-line"
 ---
 
 import { Forecast } from "/snippets/predictions.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Forecast />
 
 `ai.forecast` takes a series of past observations and predicts what comes next. With daily order counts and a horizon of three, the result is a list of predictions for the next three days.
+
+<Tabs sync={false}>
+<Tab title="Python">
 
 ```python inline {11}
 from dagster_ai import AI
@@ -25,10 +29,36 @@ next_days = ai.forecast(orders, horizon=3)
 print(next_days)  # [43.0, 39.0, 41.0]
 ```
 
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# The upstream asset "orders" supplies a series of daily order counts.
+next_days = AI.asset.forecast("orders", horizon=3, name="next_days")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def next_days(orders: list[int], ai: AI):
+    return ai.forecast(orders, horizon=3)
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
 <OperationCard
   signature="list[float] → list[float]"
   model="TimesFM or SeasonalNaive"
 >
+  <PythonParameters>
+
   <ParamField body="history" type="Iterable[float]" required>
     One nonempty series of finite numbers, oldest first. Each observation should represent the same interval.
   </ParamField>
@@ -40,6 +70,9 @@ print(next_days)  # [43.0, 39.0, 41.0]
   <ParamField body="model" type="str" default="None">
     Name of the registered forecasting model. The client must have a compatible model, such as SeasonalNaive or TimesFM.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="forecast" input="history" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

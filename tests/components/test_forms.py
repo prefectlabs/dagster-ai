@@ -48,10 +48,12 @@ def test_settings_guide_matches_the_runnable_catalog():
     guide = Path(__file__).parents[2] / "docs/dagster/component-settings.mdx"
     blocks = re.findall(r"```yaml[^\n]*\n(.*?)```", guide.read_text(), re.S)
     examples = [yaml.safe_load(block) for block in blocks]
-    assert examples == sorted(
-        [{"type": f"dagster_ai.{c.__name__}", "attributes": c.example} for c in COMPONENTS],
-        key=lambda e: e["type"],
-    )
+    classes = {f"dagster_ai.{c.__name__}": c for c in COMPONENTS}
+    assert [e["type"] for e in examples] == sorted(classes)
+    for example in examples:
+        cls = classes[example["type"]]
+        # A guide may spell out a default explicitly, e.g. result_type: str.
+        assert cls.resolve_from_dict(example["attributes"]) == cls(**cls.example)
 
 
 def test_search_recipe_labels_and_embeds_the_same_tickets(run_component):
@@ -79,3 +81,119 @@ def test_search_recipe_labels_and_embeds_the_same_tickets(run_component):
         sum(a * b for a, b in zip(query.values, row["embedding"], strict=True)) for row in rows
     ]
     assert scores[1] > scores[0]
+
+
+def test_operation_component_examples():
+    """Resolve the YAML readers can copy from the first example on each guide."""
+    import re
+
+    root = Path(__file__).parents[2] / "docs"
+    examples = {f"dagster_ai.{c.__name__}": c for c in COMPONENTS}
+    overview = (root / "functions/overview.mdx").read_text()
+    routes = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
+    seen = set()
+    for operation, route in routes:
+        text = (root / f"{route}.mdx").read_text()
+        configs = re.findall(
+            r'<Tab title="Dagster Component">\s*```yaml inline\n(.*?)```', text, re.S
+        )
+        kind = f"dagster_ai.{operation.capitalize()}Component"
+        if kind not in examples:
+            assert not configs
+            continue
+        [source] = configs
+        data = yaml.safe_load(source)
+        assert data["type"] == kind
+        attrs = data["attributes"]
+        cls = examples[kind]
+        assert cls.resolve_from_dict(attrs) == cls(**attrs)
+        seen.add(kind)
+    assert seen == set(examples)
+
+
+@pytest.mark.parametrize(
+    ("route", "upstream", "sample", "name"),
+    [
+        ("functions/classify", "ticket", "I was charged twice.", "team"),
+        ("functions/decide", "reply", "I’ll send it tomorrow.", "agreed"),
+        ("functions/label", "message", "Can you send pricing and security information?", "matches"),
+        ("functions/score", "report", "Outage in all regions", "severity"),
+        ("functions/cast", "response", "three hundred dollars", "amount"),
+        ("functions/summarize", "ticket", "My export is empty. I tried it twice.", "summary"),
+        ("functions/redact", "ticket", "Write to me at pat@example.com.", "clean"),
+        ("functions/prompt", "email", "Exports are delayed. We expect a fix by noon.", "subject"),
+        ("modeling/embeddings", "ticket", "Where can I see my billing history?", "vector"),
+        (
+            "functions/generate",
+            "email",
+            "Exports are delayed. We expect a fix by noon.",
+            "subjects",
+        ),
+        ("modeling/fields", "receipt", "Order 14 cost $300 with a $20 refund.", "amounts"),
+    ],
+)
+def test_guide_operation_tabs(
+    route, upstream, sample, name, example_provider, run_component, monkeypatch
+):
+    """Compare both asset definitions and the Component with the standalone Python call."""
+    import re
+    from types import SimpleNamespace
+
+    import dagster as dg
+
+    from dagster_ai import AI, Source
+
+    page = Path(__file__).parents[2] / f"docs/{route}.mdx"
+    group = page.read_text().split("<Tabs sync={false}>", 1)[1].split("</Tabs>", 1)[0]
+    assert re.findall(r'<Tab title="([^"]+)">', group) == [
+        "Python",
+        "Dagster asset",
+        "Dagster Component",
+    ]
+    python, shortcut, direct, source, *setup = re.findall(
+        r"```(?:python|yaml)[^\n]*\n(.*?)```", group, re.S
+    )
+    standalone = {}
+    exec(compile(python, str(page), "exec"), standalone)
+
+    @dg.asset(name=upstream)
+    def input_asset():
+        return sample
+
+    assert standalone[upstream] == sample
+    value = standalone[name]
+    for code in (shortcut, direct):
+        ns = {}
+        exec(compile(code, str(page), "exec"), ns)
+        asset = ns[name]
+        assert asset.dependency_keys == {input_asset.key}
+        result = dg.materialize_to_memory([input_asset, asset], resources={"ai": AI()})
+        assert result.output_for_node(name) == value
+
+    spec = yaml.safe_load(source)
+    attrs = spec["attributes"]
+    cls = next(c for c in COMPONENTS if spec["type"] == f"dagster_ai.{c.__name__}")
+    component = cls.resolve_from_dict(attrs)
+    if route == "modeling/fields":
+        [registry_code] = setup
+        module = {}
+        exec(compile(registry_code, str(page), "exec"), module)
+        registry = SimpleNamespace(SCHEMAS=module["SCHEMAS"])
+        monkeypatch.setattr("dagster_ai.components.base.import_module", lambda _: registry)
+        receipt = Source(id="order-14", version="v1", text=sample)
+        records, _ = run_component(component, AI(), [receipt])
+        assert [record.value for record in records] == value
+    elif route == "functions/generate":
+        # The Component contains the context in its instructions and has no upstream asset.
+        subjects, _ = run_component(component, AI())
+        assert len(subjects) == attrs["n"] == len(value)
+        assert all(isinstance(subject, str) and subject for subject in subjects)
+    else:
+        rows = [{"id": 1, component.input_column: sample}]
+        data, _ = run_component(component, AI(), rows)
+        [row] = data
+        if route == "modeling/embeddings":
+            assert row[component.output_column] == value.values
+            assert row[component.space_column] == value.space
+        else:
+            assert row[component.output_column] == value

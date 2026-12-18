@@ -5,26 +5,78 @@ icon: "tags"
 
 import { Choices } from "/snippets/choices.mdx"
 import { Confidence } from "/snippets/scales.mdx"
-import { OperationCard } from "/snippets/operation.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Choices />
 
 `ai.classify` takes an input and a list of choices and returns the choice that best matches the input.
 
-```python inline {6}
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()
+ticket = "I was charged twice."
 teams = ["Billing", "Shipping", "Other"]
 
-team = ai.classify("I was charged twice.", teams)
+team = ai.classify(ticket, teams)
 print(team)  # Billing
 ```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+teams = ["Billing", "Shipping", "Other"]
+
+# The upstream asset "ticket" supplies customer support request text.
+team = AI.asset.classify("ticket", teams, name="team")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+teams = ["Billing", "Shipping", "Other"]
+
+@dg.asset
+def team(ticket: str, ai: AI):
+    return ai.classify(ticket, teams)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  choices:
+    - Billing
+    - Shipping
+    - Other
+  output_column: team
+```
+
+</Tab>
+</Tabs>
+
+## API reference
 
 <OperationCard
   signature="str, list[T] → T"
   model="Decision model or LLM"
 >
+  <PythonParameters>
+
   <ParamField body="inputs" type="str | number | record | sequence" required>
     The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
   </ParamField>
@@ -76,6 +128,10 @@ print(team)  # Billing
   <ParamField body="on_error" type="str" default="'raise'">
     `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
   </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="classify" input="inputs" optional={false} hasDescription={true} />
+  <ComponentKeys operation="classify" />
 </OperationCard>
 
 ## How it works
@@ -87,6 +143,8 @@ Classification works when the program needs one answer, even if more than one ca
 ## Mapping
 
 Classifying a whole conversation picks one team to handle the thread. For a queue of unrelated tickets, [mapping](/modeling/collections) with `ai.classify.map(tickets, teams)` picks a team for each ticket, in order. The same method works on a [collection from a Dagster asset](/dagster/assets#working-with-a-collection).
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 
@@ -149,13 +207,17 @@ A confidence of 0.8 carries no guarantee of 80% accuracy. [Comparison with revie
 
 `ai.classify(inputs, bool, question=...)` delegates to [`decide`](/functions/decide). The [probability threshold](/functions/decide#decision-threshold) applies to either answer. Boolean classification rejects `key` and `min_confidence`, while categorical classification rejects `threshold`.
 
+<Warning>
+For `bool` record classification, [`ai.decide`](/functions/decide#record-inputs) works best as a direct call with its own model and `field_inputs`. Calling `ai.classify(record, bool, question=...)` can pick the classify model while applying the field permissions of decide.
+</Warning>
+
 ## Classifying Python objects
 
 The choices can be the objects the application already uses. For a string-valued enum, the result is the selected member. For a string `Literal`, it’s one of the allowed strings.
 
 For other Python objects, `key` gives each choice a distinct, nonempty name. The model sees only those names and picks one. Dagster AI looks up the original object, so even fields the model never saw are available to the application.
 
-```python inline {10}
+```python inline {10-14}
 from dagster_ai import AI
 
 ai = AI()
