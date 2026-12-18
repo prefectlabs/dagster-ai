@@ -4,31 +4,38 @@ A standard library of small AI operations for data pipelines.
 
 Dagster AI is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets you describe the result you want while Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](docs/dagster/assets.mdx) for orchestrating AI pipelines.
 
-![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](docs/images/operations.svg)
+![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](docs/images/operations.gif)
 
-[`sentiment`](docs/functions/sentiment.mdx) returns a label by default. [`extract`](docs/modeling/fields.mdx) returns a list of matches of the requested type. The Python interface stays the same across compatible [models and providers](docs/operations/configuration.mdx).
+Every [operation](docs/functions/basics.mdx) has a clear Python signature. Even when a model’s answer varies, we know what type of result to expect and how we can use it in the next step. That makes it easy to combine small operations into larger workflows and switch between compatible [models and providers](docs/operations/configuration.mdx) without rewriting the steps.
 
-To run this example, follow the [installation guide](docs/start/install.mdx) and set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` so `AI()` can call a default hosted model. Hosted requests may incur charges.
+## Composable operations
+
+A support ticket needs [an assigned team](docs/functions/classify.mdx), [a short summary](docs/functions/summarize.mdx) and [every order number](docs/modeling/fields.mdx) from the same email. Once [`redact`](docs/functions/redact.mdx) masks the sender’s address, all three operations can work from the same message.
+
+![A redacted email feeds classify, summarize and extract. Their results form a ticket for Billing with the summary “Duplicate charge” and order number 4821.](docs/images/overview.gif)
+
+To run this example, follow the [installation guide](docs/start/install.mdx) and set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. Hosted model calls may incur charges.
 
 ```python
 from dagster_ai import AI
 
 ai = AI()
+email = "I was charged twice for order #4821. Reach me at sam@example.com"
 
-sentiment = ai.sentiment("Excellent service!")
-# "positive"
+redacted = ai.redact(email)
+team = ai.classify(redacted, ["Billing", "Shipping", "Other"])
+orders = ai.extract(redacted, int, instructions="Order numbers")
+summary = ai.summarize(redacted, instructions="Use a short issue title")
 
-emails = ai.extract("To: sam@example.com", instructions="Email addresses")
-# ["sam@example.com"]
+support_ticket = {"team": team, "orders": orders, "summary": summary}
+print(support_ticket)
 ```
 
-## Composable operations
+```text
+{'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
+```
 
-Because every operation returns an ordinary Python value, one call can feed several others or flow straight into application logic and data tables. In this support ticket flow, [`redact`](docs/functions/redact.mdx) removes a sender’s email address once. [`classify`](docs/functions/classify.mdx), [`extract`](docs/modeling/fields.mdx) and [`summarize`](docs/functions/summarize.mdx) read that same redacted message to choose a team, find order numbers and write a short summary that Python combines into one support ticket.
-
-![Redact masks the email address once. Classify, extract and summarize read the redacted message to supply the team, order numbers and summary for a combined support ticket.](docs/images/overview.svg)
-
-Other core operations include [`cast`](docs/functions/cast.mdx) to convert an input into a Python type you specify, [`label`](docs/functions/label.mdx) to tag every matching topic and [`embed`](docs/modeling/embeddings.mdx) to turn text into a vector for similarity search. Browse the full set of [available operations](#choose-an-ai-operation).
+The order numbers come back as a list of integers, so the same code handles emails that mention several orders. [Browse all operations](#choose-an-ai-operation) by the kind of result each one returns.
 
 ## Built-in batch support
 
@@ -36,11 +43,11 @@ Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a ba
 
 ## Native Dagster support
 
-Use any AI operation inside a [Dagster asset](docs/dagster/assets.mdx#use-ai-in-an-asset) and get [LLM observability](docs/dagster/metadata.mdx) as part of your pipeline. Each materialization shows which models ran, how long the operations took and how many tokens the models reported.
-
-You can also turn any operation into a Dagster asset with the [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut). In the [welcome pipeline](docs/welcome.mdx#running-a-pipeline-in-dagster), `AI.asset.redact(email, name="redact")` defines an asset that masks the address. Three downstream assets use the cleaned email to choose a team, extract order numbers and summarize the issue. A final Python asset assembles the support ticket.
+The [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut) turns one operation into a Dagster asset. In the [support ticket pipeline](docs/welcome.mdx#running-a-pipeline-in-dagster), `AI.asset.redact(email, name="redact")` creates the asset that supplies the redacted email to all three branches. A final Python asset assembles the ticket.
 
 ![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](docs/images/email-lineage.png)
+
+When several operations belong in one materialization, a [Python asset](docs/dagster/assets.mdx#use-ai-in-an-asset) can call the `AI` resource directly and combine the results with custom logic. In either case, the asset’s **Events** tab shows [model calls, elapsed time and available token counts](docs/dagster/metadata.mdx).
 
 ### Build a pipeline in Python
 
@@ -61,7 +68,7 @@ When the topic list changes, you can refresh `ticket_topics` without calling the
 
 ### Dagster Components
 
-The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read its `question` column. Label adds a `topics` column, and Embed adds the vector and its vector space ID. The [Component catalog](COMPONENTS.md) includes the YAML definitions and Dagster+ editor settings.
+For operations with a [Dagster Component](docs/dagster/catalog.mdx), the asset can also be defined in YAML or the Dagster+ editor. The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read its `question` column. Label adds a `topics` column, and Embed adds the vector and its vector space ID. The [Component catalog](COMPONENTS.md) includes the YAML definitions and Dagster+ editor settings.
 
 ## Run the full pipeline locally
 
