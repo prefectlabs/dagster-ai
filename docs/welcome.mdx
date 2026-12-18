@@ -7,7 +7,7 @@ sidebarTitle: "Welcome"
 
 **Dagster AI** is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets us describe the result we want. Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](/dagster/assets) for orchestrating AI pipelines.
 
-![Dagster AI turns "I 💖 data" into positive sentiment, the labels tech and enthusiasm, and an embedding vector.](/images/operations.svg)
+![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](/images/operations.svg)
 
 <span id="choose-an-operation" />
 <span id="operation-results" />
@@ -16,11 +16,9 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-An [operation](/functions/basics) is a Python function that handles one AI task. The outcome we ask for determines the Python type we get back.
+Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. Even when the model’s answer varies, we know what type of result to expect and how we can use it in the next step.
 
-If the support teams are Billing, Shipping and Other, which one should handle a customer’s email? With a typed operation, the model [chooses a team](/functions/classify). Dagster AI checks the answer and returns one of the supplied teams.
-
-Knowing the possible answers lets us write the routing code before the first model call. We can still use that code if we switch to another compatible [model or provider](/operations/configuration).
+That makes it easy to combine small operations into complex AI workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and switch between compatible models without rewriting the steps.
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -28,9 +26,7 @@ Knowing the possible answers lets us write the routing code before the first mod
 
 ## Composing operations
 
-Composition means connecting operations in Python so the output of one feeds later steps.
-
-Here, a support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
+A support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
