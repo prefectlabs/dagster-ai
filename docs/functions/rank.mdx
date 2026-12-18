@@ -27,10 +27,19 @@ print(best)  # ['Export invoices', 'Billing help']
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 best_matches = AI.asset.rank("titles", query="export invoices", k=2, name="best_matches")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def best_matches(titles: list[str], ai: AI):
+    return ai.rank(titles, query="export invoices", k=2)
 ```
 
 </Tab>

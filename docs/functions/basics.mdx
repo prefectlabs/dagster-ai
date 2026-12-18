@@ -3,12 +3,14 @@ title: "Typed operations"
 icon: "puzzle-piece"
 ---
 
-In Dagster AI, the [operation](/functions/overview) and its arguments together determine the type of the result. For instance, `classify` and `label` can take exactly the same text and the same list of choices. When only one category can apply, `classify` returns the best match. When several can apply, `label` returns a list of all the matches, which may be empty.
+An [operation](/functions/overview) is a Python function that handles one AI task. The operation and its arguments together determine the type of the result, so it stays stable across compatible [models and providers](/operations/configuration).
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />
 
 ## Choosing an operation
+
+[`classify`](/functions/classify) and [`label`](/functions/label) can take exactly the same text and the same list of choices. When only one category can apply, `classify` returns the best match. When several can apply, `label` returns a list of all the matches, which may be empty.
 
 | Intended result | Operation |
 | --- | --- |
@@ -19,6 +21,8 @@ In Dagster AI, the [operation](/functions/overview) and its arguments together d
 | A list of typed matches found in the input | [`extract`](/modeling/fields) |
 
 ## Combining operations
+
+The results can go straight into ordinary Python code. When the choices for `classify` are [Python objects](/functions/classify#classifying-python-objects), the model can choose by name and the application gets the matching object back.
 
 The output of one operation can feed several others. Once [redaction](/functions/redact) has masked sensitive details, the same text can go to a classifier and a summarizer.
 

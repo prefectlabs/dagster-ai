@@ -30,10 +30,19 @@ print(offsets)  # [(11, 17), (30, 36)]
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 matches = AI.asset.locate("terms", "Net 30", name="matches")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def matches(terms: str, ai: AI):
+    return ai.locate(terms, "Net 30")
 ```
 
 </Tab>

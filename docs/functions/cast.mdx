@@ -27,10 +27,19 @@ print(amount)  # 300.0
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 amount = AI.asset.cast("response", float, name="amount")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def amount(response: str, ai: AI):
+    return ai.cast(response, float)
 ```
 
 </Tab>

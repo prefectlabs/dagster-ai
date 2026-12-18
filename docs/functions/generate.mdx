@@ -30,13 +30,24 @@ print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix ex
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 instruction = "Write an email subject line."
 subjects = AI.asset.generate(
     n=3, instructions=instruction, context="email", name="subjects"
 )
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+instruction = "Write an email subject line."
+
+@dg.asset
+def subjects(email: str, ai: AI):
+    return ai.generate(n=3, instructions=instruction, context=email)
 ```
 
 </Tab>
@@ -51,10 +62,10 @@ attributes:
   n: 3
 ```
 
+The Component turns the instructions into a standalone asset. `n` chooses the count, and `result_type` sets the individual item type (`str` by default). The Component includes any context in `instructions` and does not load an upstream email.
+
 </Tab>
 </Tabs>
-
-`GenerateComponent` creates a list of `n` items. Here, `result_type: str` makes each subject line a string. The Component takes the email details in `instructions`, while the Python call and Dagster asset can take the email separately as `context`.
 
 ## API reference
 

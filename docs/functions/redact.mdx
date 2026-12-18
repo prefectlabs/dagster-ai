@@ -28,10 +28,19 @@ print(clean)  # Write to me at [EMAIL].
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 clean = AI.asset.redact("ticket", name="clean")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def clean(ticket: str, ai: AI):
+    return ai.redact(ticket)
 ```
 
 </Tab>
@@ -48,10 +57,10 @@ attributes:
     - id
 ```
 
+The Component keeps only the redacted text and the fields listed in `keep_columns`.
+
 </Tab>
 </Tabs>
-
-The Component keeps only the redacted text and the fields listed in `keep_columns`.
 
 ## API reference
 
@@ -154,6 +163,10 @@ print(redact(message, terms=["Pat Lee", "Project Quartz"]))
 ```text Output
 Send the [PRIVATE] report to [PRIVATE].
 ```
+
+<Warning>
+When defining `AI.asset.redact` or `AI.asset.redact.map`, terms should be passed as a list or tuple to protect privacy. A generator can be exhausted on the first run, leaving terms unmasked on later materializations.
+</Warning>
 
 ## Protect model calls
 

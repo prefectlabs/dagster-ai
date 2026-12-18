@@ -28,12 +28,21 @@ print(summary)  # My export is empty.
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 summary = AI.asset.summarize(
     "ticket", instructions="Keep the main problem.", name="summary"
 )
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def summary(ticket: str, ai: AI):
+    return ai.summarize(ticket, instructions="Keep the main problem.")
 ```
 
 </Tab>
@@ -80,9 +89,11 @@ attributes:
 
 By default the model aims for a concise summary that preserves the key facts. The same conversation might need a short title for a queue and a more detailed account for the person handling it. The `instructions` argument can describe the audience, length and details that matter.
 
-A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields) keeps the evidence with each result.
+A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields#structured-records) keeps the evidence with each result.
 
 ## Mapping
+
+<Summarize mapped />
 
 A single call summarizes the whole collection. [Mapping](/modeling/collections) with `ai.summarize.map(tickets)` returns one summary per ticket in the original order.
 

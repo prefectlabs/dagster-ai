@@ -28,11 +28,22 @@ print(severity)  # 2.0
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 levels = ["No disruption", "Slower service", "Full outage"]
 severity = AI.asset.score("report", levels, name="severity")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+levels = ["No disruption", "Slower service", "Full outage"]
+
+@dg.asset
+def severity(report: str, ai: AI):
+    return ai.score(report, levels)
 ```
 
 </Tab>
@@ -118,6 +129,8 @@ Comparing scores over time depends on keeping the same scale. Reordering the lev
 ## Mapping
 
 [Mapping](/modeling/collections) with `ai.score.map(inputs, levels)` rates each input on the same scale. Scoring the list as a whole asks the model for one judgment about the group. That can differ from the average of the individual ratings.
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 

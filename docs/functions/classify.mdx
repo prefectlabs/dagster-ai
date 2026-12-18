@@ -29,11 +29,22 @@ print(team)  # Billing
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 teams = ["Billing", "Shipping", "Other"]
 team = AI.asset.classify("ticket", teams, name="team")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+teams = ["Billing", "Shipping", "Other"]
+
+@dg.asset
+def team(ticket: str, ai: AI):
+    return ai.classify(ticket, teams)
 ```
 
 </Tab>
@@ -130,6 +141,8 @@ Classification works when the program needs one answer, even if more than one ca
 
 Classifying a whole conversation picks one team to handle the thread. For a queue of unrelated tickets, [mapping](/modeling/collections) with `ai.classify.map(tickets, teams)` picks a team for each ticket, in order. The same method works on a [collection from a Dagster asset](/dagster/assets#working-with-a-collection).
 
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+
 ## Configuration and compatible models
 
 Both a [general-purpose LLM](/start/install#default-models) and a [specialized decision model](#specialized-models) can choose from the same list. They can [report confidence](#uncertain-choices) differently, so switching models can change how many choices meet a cutoff.
@@ -190,6 +203,10 @@ A confidence of 0.8 carries no guarantee of 80% accuracy. [Comparison with revie
 ## Boolean classification
 
 `ai.classify(inputs, bool, question=...)` delegates to [`decide`](/functions/decide). The [probability threshold](/functions/decide#decision-threshold) applies to either answer. Boolean classification rejects `key` and `min_confidence`, while categorical classification rejects `threshold`.
+
+<Warning>
+For `bool` record classification, [`ai.decide`](/functions/decide#record-inputs) works best as a direct call with its own model and `field_inputs`. Calling `ai.classify(record, bool, question=...)` can pick the classify model while applying the field permissions of decide.
+</Warning>
 
 ## Classifying Python objects
 

@@ -6,7 +6,7 @@ icon: "chart-column"
 
 An asset can produce the same result twice and do far less work the second time. Dagster AI records model calls, cache hits and elapsed time on each materialization of the asset. The **Events** tab makes it easy to compare runs, including token counts and cost estimates when available.
 
-The number of Python calls alone can be misleading. One [operation](/functions/overview) can take several requests, a single request can answer several questions, and a [cache hit](/operations/cache) can avoid a request altogether.
+The number of Python calls alone can be misleading. One [operation](/functions/basics) can take several requests, a single request can answer several questions, and a [cache hit](/operations/cache) can avoid a request altogether.
 
 In this simulated event, the same client requested a summary twice. The first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 

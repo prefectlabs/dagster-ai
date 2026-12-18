@@ -28,11 +28,24 @@ print(tone, rating)  # positive 0.75
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 tone = AI.asset.sentiment("review", name="tone")
 rating = AI.asset.sentiment("review", mode="score", name="rating")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def tone(review: str, ai: AI):
+    return ai.sentiment(review)
+
+@dg.asset
+def rating(review: str, ai: AI):
+    return ai.sentiment(review, mode="score")
 ```
 
 </Tab>
@@ -108,6 +121,8 @@ The numeric [scale](/functions/score) has five levels, from very negative to ver
 ## Mapping
 
 `ai.sentiment(reviews, mode="score")` asks for one assessment of the reviews together. [`ai.sentiment.map(reviews, mode="score")`](/modeling/collections) gives each review its own score. Taking the mean of those scores gives each review equal weight.
+
+`ai.sentiment(reviews, mode="score")` requires configuring `AI(field_inputs={"sentiment": ["items"]})` before sending the whole `reviews` list as one decision to an external model. Mapping over strings individually does not need that permission.
 
 ## Configuration and compatible models
 

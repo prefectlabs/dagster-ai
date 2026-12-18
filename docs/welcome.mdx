@@ -16,7 +16,9 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-An application can ask for the Python values it already uses. If it routes email by a string enum called `Team`, [`ai.classify(email, Team)`](/functions/classify#classifying-python-objects) returns a member of that enum, such as `Team.BILLING`. We can change the instructions or switch to another compatible [model or provider](/operations/configuration) without changing the routing code.
+An [operation](/functions/basics) is a Python function that handles one AI task. The outcome we ask for determines the Python type we get back.
+
+The [sentiment](/functions/sentiment) label above is a string, while a [sentiment score](/functions/sentiment#choosing-a-mode) is a `float`. Because that type stays fixed, we can write the next step even when the answer varies or we switch to another compatible [model or provider](/operations/configuration).
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -24,22 +26,13 @@ An application can ask for the Python values it already uses. If it routes email
 
 ## Composing operations
 
-In this pipeline, a customer email becomes a support ticket. Running [`redact`](/functions/redact) before the pipeline branches keeps the sender’s address out of every subsequent model call.
+Composition means connecting operations in Python so the output of one feeds later steps.
+
+For an incoming email, the first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message to [choose a support team](/functions/classify), [summarize the problem](/functions/summarize) and [extract all order numbers](/modeling/fields). Ordinary Python then combines those results into a support ticket.
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
-<span id="in-dagster" />
-
-## Running a pipeline in Dagster
-
-In production, [Dagster](/dagster/assets) tracks the AI operations alongside the data they read and the assets they produce. Each materialization records [model calls, elapsed time and available token counts](/dagster/metadata), so it’s possible to see which operation accounts for a jump in usage and which downstream assets depend on it.
-
-![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
-
-The Python and Dagster asset examples build the whole ticket. The [Component](/dagster/catalog) applies just the classification step to a table of redacted messages.
-
-<Tabs sync={false}>
-<Tab title="Python">
+<Accordion title="See Python code">
 
 ```python inline {6-9}
 from dagster_ai import AI
@@ -53,11 +46,30 @@ orders = ai.extract(redacted, int, instructions="Order numbers")
 summary = ai.summarize(redacted, instructions="Use a short issue title")
 
 support_ticket = {"team": team, "orders": orders, "summary": summary}
-print(support_ticket)  # {'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
+print(support_ticket)
 ```
 
-</Tab>
-<Tab title="Dagster asset">
+```text Output
+{'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
+```
+
+The team and summary are strings. The order numbers are a list of integers, so the same code works for emails that mention several orders.
+
+</Accordion>
+
+<span id="in-dagster" />
+
+## Running a pipeline in Dagster
+
+[Dagster](/dagster/assets) lets us inspect, schedule and rerun these steps alongside other production assets. When a source changes, the graph shows which results depend on it and where to start a new run.
+
+Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset.
+
+![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
+
+<Accordion title="See Dagster code">
+
+`AI.asset` defines an asset for a single operation. The last asset is a regular Python function that combines the three results.
 
 ```python inline {8-13,15-17}
 import dagster as dg
@@ -84,22 +96,7 @@ defs = dg.Definitions(
 )
 ```
 
-</Tab>
-<Tab title="Dagster Component">
-
-```yaml inline
-# Assign a team to each redacted message in the inbox.
-type: dagster_ai.ClassifyComponent
-attributes:
-  asset_key: assigned_tickets
-  upstream_asset_key: redacted_messages
-  input_column: message
-  choices: [Billing, Shipping, Other]
-  output_column: team
-```
-
-</Tab>
-</Tabs>
+</Accordion>
 
 <span id="where-to-start" />
 

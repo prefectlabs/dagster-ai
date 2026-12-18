@@ -30,10 +30,19 @@ def count_frames(ai: AI, paths: list[Path]):
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 tracks = AI.asset.track("frames", "parcel", name="tracks")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI, Image
+
+@dg.asset
+def tracks(frames: list[Image], ai: AI):
+    return ai.track(frames, "parcel")
 ```
 
 </Tab>

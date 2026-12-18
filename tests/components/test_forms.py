@@ -83,7 +83,7 @@ def test_search_recipe_labels_and_embeds_the_same_tickets(run_component):
     assert scores[1] > scores[0]
 
 
-def test_operation_and_welcome_component_examples():
+def test_operation_component_examples():
     """Resolve the YAML readers can copy from the first example on each guide."""
     import re
 
@@ -92,7 +92,7 @@ def test_operation_and_welcome_component_examples():
     overview = (root / "functions/overview.mdx").read_text()
     routes = re.findall(r"^\| \[`(\w+)`\]\(/([^)]+)\)", overview, re.M)
     seen = set()
-    for operation, route in [*routes, ("classify", "welcome")]:
+    for operation, route in routes:
         text = (root / f"{route}.mdx").read_text()
         configs = re.findall(
             r'<Tab title="Dagster Component">\s*```yaml inline\n(.*?)```', text, re.S
@@ -107,8 +107,7 @@ def test_operation_and_welcome_component_examples():
         attrs = data["attributes"]
         cls = examples[kind]
         assert cls.resolve_from_dict(attrs) == cls(**attrs)
-        if route != "welcome":
-            seen.add(kind)
+        seen.add(kind)
     assert seen == set(examples)
 
 
@@ -136,12 +135,11 @@ def test_operation_and_welcome_component_examples():
 def test_guide_operation_tabs(
     route, upstream, sample, name, example_provider, run_component, monkeypatch
 ):
-    """Materialize both Dagster examples and compare their outputs where the inputs match."""
+    """Compare both asset definitions and the Component with the standalone Python call."""
     import re
     from types import SimpleNamespace
 
     import dagster as dg
-    from customer_intelligence.models import Commitment
 
     from dagster_ai import AI, Source
 
@@ -152,34 +150,38 @@ def test_guide_operation_tabs(
         "Dagster asset",
         "Dagster Component",
     ]
-    python, code, source = re.findall(r"```(?:python|yaml) inline[^\n]*\n(.*?)```", group, re.S)
+    python, shortcut, direct, source, *setup = re.findall(
+        r"```(?:python|yaml)[^\n]*\n(.*?)```", group, re.S
+    )
     standalone = {}
     exec(compile(python, str(page), "exec"), standalone)
-    ns = {}
-    exec(compile(code, str(page), "exec"), ns)
 
     @dg.asset(name=upstream)
     def input_asset():
         return sample
 
-    asset = ns[name]
-    assert asset.dependency_keys == {input_asset.key}
-    result = dg.materialize_to_memory([input_asset, asset], resources={"ai": AI()})
-    value = result.output_for_node(name)
-    assert value == standalone[name]
+    value = standalone[name]
+    for code in (shortcut, direct):
+        ns = {}
+        exec(compile(code, str(page), "exec"), ns)
+        asset = ns[name]
+        assert asset.dependency_keys == {input_asset.key}
+        result = dg.materialize_to_memory([input_asset, asset], resources={"ai": AI()})
+        assert result.output_for_node(name) == value
 
     spec = yaml.safe_load(source)
     attrs = spec["attributes"]
     cls = next(c for c in COMPONENTS if spec["type"] == f"dagster_ai.{c.__name__}")
     component = cls.resolve_from_dict(attrs)
     if route == "modeling/fields":
-        # The Component extracts records from versioned sources, not amounts from a receipt.
-        registry = SimpleNamespace(SCHEMAS={"Commitment": Commitment})
+        [registry_code] = setup
+        module = {}
+        exec(compile(registry_code, str(page), "exec"), module)
+        registry = SimpleNamespace(SCHEMAS=module["SCHEMAS"])
         monkeypatch.setattr("dagster_ai.components.base.import_module", lambda _: registry)
-        call = Source(id="call", version="v1", text="Alex: I’ll send the report by Friday.")
-        records, _ = run_component(component, AI(), [call])
-        [record] = records
-        assert record.owner == "Alex" and record.evidence.verify(call)
+        receipt = Source(id="order-14", version="v1", text=sample)
+        records, _ = run_component(component, AI(), [receipt])
+        assert [record.value for record in records] == value
     elif route == "functions/generate":
         # The Component contains the context in its instructions and has no upstream asset.
         subjects, _ = run_component(component, AI())

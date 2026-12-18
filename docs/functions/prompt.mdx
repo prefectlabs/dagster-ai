@@ -28,10 +28,19 @@ print(subject)  # Exports are delayed
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 subject = AI.asset.prompt("Write a subject line.", context="email", name="subject")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def subject(email: str, ai: AI):
+    return ai.prompt("Write a subject line.", context=email)
 ```
 
 </Tab>

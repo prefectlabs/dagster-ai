@@ -70,13 +70,15 @@ export const Redact = () => (
   </div>
 );
 
-export const Summarize = () => (
+export const Summarize = ({ mapped = false }) => (
   <div className="ai-figure">
-    <svg viewBox="0 0 460 156" role="img"
-      aria-label="Two documents become two shorter summaries. The main ideas of each document stay together and the order stays the same.">
-      <text className="caption" x="128" y="20">Documents</text>
-      <text className="caption" x="351" y="20">Summaries</text>
-      {["var(--accent)", "var(--rose)"].map((color, i) => (
+    <svg viewBox={mapped ? "0 0 460 156" : "0 0 460 96"} role="img"
+      aria-label={mapped
+        ? "Two documents become two shorter summaries. The main ideas of each document stay together and the order stays the same."
+        : "My export is empty. I tried it twice. → My export is empty."}>
+      <text className="caption" x="128" y="20">{mapped ? "Documents" : "Ticket"}</text>
+      <text className="caption" x="351" y="20">{mapped ? "Summaries" : "Summary"}</text>
+      {(mapped ? ["var(--accent)", "var(--rose)"] : ["var(--accent)"]).map((color, i) => (
         <g key={color} transform={`translate(0 ${60 + i*60})`} style={{"--delay": `${i*0.2}s`}}>
           <rect className="sheet" x="35" y="-24" width="186" height="48" rx="8" />
           <path className="lines" d={i

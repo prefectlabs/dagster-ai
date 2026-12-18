@@ -8,19 +8,13 @@ import { Resource } from "/snippets/assets.mdx"
 
 Giving an AI operation its own Dagster asset pays off when a result is expensive to compute, shared downstream, or refreshed on its own schedule. The output then sits on the lineage graph beside the tables that use it, with [model calls and usage](/dagster/metadata) recorded in the asset's **Events** tab.
 
-An [`AI` resource](#use-ai-in-an-asset) lets a Python asset combine several calls with ordinary code. The [`AI.asset` shortcut](#the-asset-shortcut) defines an asset for a single operation. A [Component](/dagster/catalog) can define that work in YAML or the Dagster+ editor. All three use the project's `AI` resource.
+## The asset shortcut
 
-![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
+`AI.asset` is a convenient one-liner when one operation returns the value you want Dagster to materialize. The arguments look much like the Python call. The upstream asset takes the place of the ticket text, and `name` gives the new asset its key.
 
-With the outputs saved between runs, Dagster can [refresh just the affected assets](/start/demo). It can rebuild `ticket_topics` and the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.
+The team that [classification](/functions/classify) chooses becomes the output of `ticket_owner`.
 
-## Use AI in an asset
-
-An `AI` client is a Dagster resource. An asset that takes `ai: AI` as an argument can call any of its operations alongside ordinary Python code. This is a convenient place to prepare the input, combine predictions or decide what to do with an uncertain answer.
-
-Here’s the simplest version of the ownership step, with just one ticket. Dagster supplies the text from the upstream `ticket` asset and the client registered in `resources`. The team that [classification](/functions/classify) chooses becomes the output of `ticket_owner`.
-
-```python ticket.py {11,12,17}
+```python shortcut.py {10,14}
 import dagster as dg
 from dagster_ai import AI
 
@@ -30,58 +24,55 @@ teams = ["billing", "security", "support"]
 def ticket() -> str:
     return "Where can I find my billing history?"
 
-@dg.asset
-def ticket_owner(ticket: str, ai: AI) -> str:
-    return ai.classify(ticket, teams)
+ticket_owner = AI.asset.classify(ticket, teams, name="ticket_owner")
 
 defs = dg.Definitions(
     assets=[ticket, ticket_owner],
-    resources={
-        "ai": AI(),
-    },
+    resources={"ai": AI()},
+)
+```
+
+![Dagster Lineage shows the ticket dependency and an AI kind tag on ticket_owner.](/images/ticket-shortcut-lineage.png)
+
+The shortcut creates an ordinary Dagster `AssetsDefinition` and adds the **AI** kind shown under `ticket_owner`.
+
+<Accordion title="Run shortcut.py">
+Save this complete example as `shortcut.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f shortcut.py` and choose **Lineage → Materialize all**.
+</Accordion>
+
+## Use AI in an asset
+
+When we want to combine operations and custom Python in one materialization, we can write an asset function decorated with `@dg.asset`.
+
+Dagster supplies the upstream ticket text and the same configured resource that `AI.asset` uses, passed in through an `ai: AI` parameter. The example below redacts the ticket and passes the intermediate text into classification, so the team assignment becomes the asset for downstream consumers and the redacted text stays local to the function that needs it.
+
+```python ticket.py {11-13,17}
+import dagster as dg
+from dagster_ai import AI
+
+teams = ["billing", "security", "support"]
+
+@dg.asset
+def ticket() -> str:
+    return "Where can I find my billing history? Contact me at sam@example.com."
+
+@dg.asset
+def ticket_owner(ticket: str, ai: AI) -> str:
+    redacted = ai.redact(ticket)
+    return ai.classify(redacted, teams)
+
+defs = dg.Definitions(
+    assets=[ticket, ticket_owner],
+    resources={"ai": AI()},
 )
 ```
 
 ![Dagster Lineage shows ticket feeding ticket_owner, with both assets materialized.](/images/ticket-python-lineage.png)
 
+Both versions run the model at materialization time and record available [model usage](/dagster/metadata) on the asset’s **Events** tab.
+
 <Accordion title="Run ticket.py">
-Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model.
-</Accordion>
-
-## The asset shortcut
-
-When the asset simply returns the result of one operation, `AI.asset` can define it directly. The arguments look much like the Python call. The upstream asset takes the place of the ticket text, and `name` gives the new asset its key.
-
-For instance, `ai.classify(ticket, teams)` chooses a team right away. `AI.asset.classify(ticket, teams, name="ticket_owner")` defines the same ownership asset as the function above. Dagster loads the ticket and runs the classifier when it materializes `ticket_owner`.
-
-```python shortcut.py {10,11,12}
-import dagster as dg
-from dagster_ai import AI
-
-teams = ["billing", "security", "support"]
-
-@dg.asset
-def ticket() -> str:
-    return "Where can I find my billing history?"
-
-ticket_owner = AI.asset.classify(
-    ticket, teams, name="ticket_owner"
-)
-
-defs = dg.Definitions(
-    assets=[ticket, ticket_owner],
-    resources={
-        "ai": AI(),
-    },
-)
-```
-
-![Dagster Lineage shows the same ticket dependency and an AI kind tag on ticket_owner.](/images/ticket-shortcut-lineage.png)
-
-The shortcut creates an ordinary Dagster `AssetsDefinition` and adds the **AI** kind shown under `ticket_owner`. Both versions run the model at materialization time and record available [model usage](/dagster/metadata) on the asset’s **Events** tab.
-
-<Accordion title="Run shortcut.py">
-Save this complete example as `shortcut.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f shortcut.py` and choose **Lineage → Materialize all**. Each file defines the same asset keys, so load one file at a time.
+Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model. Each file defines the same asset keys, so load one file at a time.
 </Accordion>
 
 ## Resources
@@ -96,7 +87,11 @@ The shortcut accepts [operation arguments](/functions/overview) alongside Dagste
 
 ## Working with a collection
 
-The pipeline at the top of this page processes a whole inbox at once. [Mapping](/modeling/collections) a classifier over the messages gives each ticket one owner. Mapping [labeling](/functions/label) over the same messages gives each ticket a list of topics. Each operation still defines just one asset.
+![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
+
+With the outputs saved between runs, Dagster can [refresh just the affected assets](/start/demo). It can rebuild `ticket_topics` and the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.
+
+[Mapping](/modeling/collections) a classifier over the messages gives each ticket one owner. Mapping [labeling](/functions/label) over the same messages gives each ticket a list of topics. Each operation still defines just one asset.
 
 The two assets can run at different times, so their results need to be easy to join. Both read a dictionary keyed by ticket ID and revision. The models read the messages and Dagster AI puts the results under the original keys.
 

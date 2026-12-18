@@ -28,12 +28,21 @@ print(agreed)  # True
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 agreed = AI.asset.decide(
     "reply", "Did the sender agree to send it?", name="agreed"
 )
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def agreed(reply: str, ai: AI):
+    return ai.decide(reply, "Did the sender agree to send it?")
 ```
 
 </Tab>
@@ -115,6 +124,8 @@ The model estimates the probability of yes. Dagster AI uses the remaining probab
 
 One call can consider an entire conversation when a later reply clarifies an earlier one. [Mapping](/modeling/collections) with `ai.decide.map(replies, question)` asks the question about each reply in isolation. With `nullable=True`, a reply that leaves the answer unclear keeps its place in the list as `None`.
 
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+
 ## Configuration and compatible models
 
 The [default LLMs](/start/install#default-models) estimate the probability of yes. A [specialized decision model](#specialized-models) can answer the question directly. A [local adapter](/providers/custom) can also return a Boolean or a probability of yes.
@@ -150,6 +161,8 @@ Text and sources travel in a field called `text`, individual numbers and boolean
 ## Decision threshold
 
 The default threshold is 90%. A probability of yes at or above 90% gives a yes. A probability at or below 10% gives a no. Everything between those bounds is unresolved. Raising `threshold` widens that uncertain range.
+
+<Decide nullable />
 
 With `nullable=True`, `answer is None` identifies just the decisions that need [review](/recipes/human-review). A truth test alone would group a confident no with an uncertain answer.
 

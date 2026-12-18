@@ -159,6 +159,7 @@ def test_quickstart_matches_file():
 
 def test_welcome_pipeline_matches_python_operations():
     page = DOCS / "welcome.mdx"
+    assert "Component" not in page.read_text()
     operations, pipeline = EXAMPLES.finditer(page.read_text())
     eager, dagster = {}, {}
     exec(compile(operations["code"], str(page), "exec"), eager)
@@ -186,6 +187,50 @@ def test_welcome_pipeline_matches_python_operations():
     assert run.output_for_node("support_ticket") == eager["support_ticket"]
 
 
+@pytest.mark.parametrize(
+    ("operation", "input_name", "outputs"),
+    [
+        ("sentiment", "review", ["tone", "rating"]),
+        ("rank", "titles", ["best_matches"]),
+        ("estimate", "invoice", ["days"]),
+        ("forecast", "orders", ["next_days"]),
+        ("locate", "terms", ["matches"]),
+        ("parse", "pdf", ["document"]),
+        ("segment", "photo", ["masks"]),
+        ("track", "frames", ["tracks"]),
+    ],
+)
+def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monkeypatch):
+    """Exercise both asset forms for the guides without a Component example."""
+    from dagster_ai import Image
+
+    monkeypatch.chdir(tmp_path)
+    page = DOCS / f"functions/{operation}.mdx"
+    standalone, shortcut, direct = EXAMPLES.finditer(page.read_text().split("</Tabs>", 1)[0])
+    ns = {}
+    exec(compile(standalone["code"], str(page), "exec"), ns)
+    if operation in {"segment", "track"}:
+        ai = AI(models=["fixture:specialists-v1"])
+        photo = Image(b"encoded photo")
+        sample = photo if operation == "segment" else [photo, photo]
+        expected = [getattr(ai, operation)(sample, "parcel")]
+    else:
+        ai, sample = ns["ai"], ns[input_name]
+        expected = [ns["best" if operation == "rank" else key] for key in outputs]
+
+    @dg.asset(name=input_name)
+    def upstream():
+        return sample
+
+    for example in (shortcut, direct):
+        definitions = {}
+        exec(compile(example["code"], str(page), "exec"), definitions)
+        assets = [definitions[key] for key in outputs]
+        assert all(asset.dependency_keys == {upstream.key} for asset in assets)
+        run = dg.materialize_to_memory([upstream, *assets], resources={"ai": ai})
+        assert [run.output_for_node(key) for key in outputs] == expected
+
+
 def test_readme_python_operations():
     page = ROOT / "README.md"
     example = EXAMPLES.search(page.read_text())
@@ -204,6 +249,14 @@ def test_asset_guide_standalone_examples(filename):
     run = namespace["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
     assert run.output_for_node("ticket_owner") == "billing"
     assert namespace["ticket_owner"].dependency_keys == {dg.AssetKey("ticket")}
+    events = run.get_asset_materialization_events()
+    assert [event.asset_key for event in events] == [
+        dg.AssetKey("ticket"),
+        dg.AssetKey("ticket_owner"),
+    ]
+    event = run.asset_materializations_for_node("ticket_owner")[0]
+    expected = "classify" if filename == "shortcut.py" else "classify, redact"
+    assert event.metadata["ai/operations"].value == expected
     kinds = next(iter(namespace["ticket_owner"].specs)).kinds
     assert kinds == ({"AI"} if filename == "shortcut.py" else set())
 
@@ -322,7 +375,14 @@ def test_operation_guide_layout(name, page):
     assert "<Tabs sync={false}>" in intro
     tabs = re.findall(r'<Tab title="([^"]+)">', intro)
     assert tabs[:2] == ["Python", "Dagster asset"]
-    assert f"AI.asset.{name}(" in intro
+    asset_tab = intro.split('<Tab title="Dagster asset">', 1)[1].split("</Tab>", 1)[0]
+    assert "<Accordion" not in asset_tab
+    shortcut, direct = EXAMPLES.finditer(asset_tab)
+    assert shortcut["meta"].strip() == "The asset shortcut"
+    assert direct["meta"].strip() == "Using the AI resource directly"
+    assert f"AI.asset.{name}(" in shortcut["code"]
+    assert "@dg.asset" in direct["code"] and "ai: AI" in direct["code"]
+    assert f"ai.{name}(" in direct["code"]
     if "Dagster Component" in tabs:
         assert tabs == ["Python", "Dagster asset", "Dagster Component"]
         assert f'<ComponentKeys operation="{name}" />' in intro

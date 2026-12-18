@@ -28,12 +28,21 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 days = AI.asset.estimate(
     "invoice", "Days until payment", bounds=(0, 120), name="days"
 )
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def days(invoice: str, ai: AI):
+    return ai.estimate(invoice, "Days until payment", bounds=(0, 120))
 ```
 
 </Tab>

@@ -28,10 +28,19 @@ print(vector.dimensions)  # 3072
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 vector = AI.asset.embed("ticket", name="vector")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def vector(ticket: str, ai: AI):
+    return ai.embed(ticket)
 ```
 
 </Tab>
@@ -45,6 +54,8 @@ attributes:
   input_column: question
   space_column: space
 ```
+
+The scalar Python example returns a `Vector`. The Component writes one row per input text with numeric values in `output_column` and, if configured, the embedding space in `space_column`.
 
 </Tab>
 </Tabs>

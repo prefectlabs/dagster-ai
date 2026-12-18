@@ -32,10 +32,19 @@ print(next_days)  # [43.0, 39.0, 41.0]
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 next_days = AI.asset.forecast("orders", horizon=3, name="next_days")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def next_days(orders: list[int], ai: AI):
+    return ai.forecast(orders, horizon=3)
 ```
 
 </Tab>

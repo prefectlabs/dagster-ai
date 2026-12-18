@@ -30,10 +30,19 @@ def parcel_masks(ai: AI, path: Path):
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 masks = AI.asset.segment("photo", "parcel", name="masks")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI, Image
+
+@dg.asset
+def masks(photo: Image, ai: AI):
+    return ai.segment(photo, "parcel")
 ```
 
 </Tab>

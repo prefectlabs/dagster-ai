@@ -3,12 +3,12 @@ title: "Extract"
 icon: "magnifying-glass"
 ---
 
-import { Cities } from "/snippets/records.mdx"
+import { Amounts } from "/snippets/records.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
 import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
-<Cities />
+<Amounts />
 
 `ai.extract` finds items of a given type in an input and returns a list of matches. A receipt can become a single record with [casting](/functions/cast), or a list of individual charges with extraction.
 
@@ -30,12 +30,21 @@ print(amounts)  # [300.0, 20.0]
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 amounts = AI.asset.extract(
     "receipt", float, instructions="Monetary values", name="amounts"
 )
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def amounts(receipt: str, ai: AI):
+    return ai.extract(receipt, float, instructions="Monetary values")
 ```
 
 </Tab>
@@ -44,15 +53,25 @@ amounts = AI.asset.extract(
 ```yaml inline
 type: dagster_ai.ExtractComponent
 attributes:
-  asset_key: promises
-  upstream_asset_key: call_notes
-  output_type: Commitment
+  asset_key: amounts
+  upstream_asset_key: receipts
+  output_type: Amount
+  instructions: Monetary values
+```
+
+The Python example finds monetary amounts in one receipt as floats. The Component processes a list of versioned `Source` objects representing receipts and produces one [`Amount` record](/dagster/component-settings#record-types-and-partitions) with a `float` field named `value` per monetary amount.
+
+```python dagster_ai_registry.py
+from pydantic import BaseModel
+
+class Amount(BaseModel):
+    value: float
+
+SCHEMAS = {"Amount": Amount}
 ```
 
 </Tab>
 </Tabs>
-
-The Component works with a [registered record type](/dagster/component-settings#record-types-and-partitions) and a list of `Source` objects. Its example extracts commitments from call notes.
 
 ## API reference
 
@@ -127,9 +146,9 @@ A Pydantic model or dataclass defines the shape of one match. Required fields mu
 
 An optional `Citation` field keeps the supporting passage alongside each record. For general-purpose LLMs, Dagster AI verifies that the quote appears exactly once in the input. The client also keeps these passages in `ai.manifest(Task)`.
 
-```python inline {8,13,16}
+```python inline {8,14,17}
 from pydantic import BaseModel
-from dagster_ai import Citation, extract
+from dagster_ai import AI, Citation
 
 class Task(BaseModel):
     owner: str
@@ -140,7 +159,8 @@ class Task(BaseModel):
 notes = """Alex: I’ll prepare the report by Monday.
 Sam: I’ll review the draft."""
 
-tasks = extract(notes, Task)
+ai = AI()
+tasks = ai.extract(notes, Task)
 
 for task in tasks:
     print(task.owner, task.due, task.evidence.quote, sep=" | ")

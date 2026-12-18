@@ -29,11 +29,22 @@ print(matches)  # ['pricing', 'security']
 </Tab>
 <Tab title="Dagster asset">
 
-```python inline
+```python The asset shortcut
 from dagster_ai import AI
 
 topics = ["billing", "pricing", "security"]
 matches = AI.asset.label("message", topics, name="matches")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+topics = ["billing", "pricing", "security"]
+
+@dg.asset
+def matches(message: str, ai: AI):
+    return ai.label(message, topics)
 ```
 
 </Tab>
@@ -123,6 +134,8 @@ Labels can be strings, a string `Literal`, members of a string-valued enum or [P
 ## Mapping
 
 `ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list.
+
+External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
 
 ## Configuration and compatible models
 
