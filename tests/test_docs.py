@@ -231,13 +231,19 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
         assert [run.output_for_node(key) for key in outputs] == expected
 
 
-def test_readme_python_operations():
+def test_readme_python_operations(capsys):
     page = ROOT / "README.md"
-    example = EXAMPLES.search(page.read_text())
+    text = page.read_text()
+    example = EXAMPLES.search(text)
     namespace = {}
     exec(compile(example["code"], str(page), "exec"), namespace)
-    assert namespace["sentiment"] == "positive"
-    assert namespace["emails"] == ["sam@example.com"]
+    assert "sam@example.com" not in namespace["redacted"]
+    assert namespace["support_ticket"] == {
+        "team": "Billing",
+        "orders": [4821],
+        "summary": "Duplicate charge",
+    }
+    assert f"```text\n{capsys.readouterr().out}```" in text
 
 
 @pytest.mark.parametrize("filename", ["ticket.py", "shortcut.py"])
