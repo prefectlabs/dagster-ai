@@ -11,7 +11,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.classify` takes an input and a list of choices and returns the choice that best matches the input.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -20,6 +21,36 @@ teams = ["Billing", "Shipping", "Other"]
 team = ai.classify("I was charged twice.", teams)
 print(team)  # Billing
 ```
+
+```yaml Dagster Component
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  choices:
+    - Billing
+    - Shipping
+    - Other
+  output_column: team
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def assigned_tickets(tickets, ai: AI):
+    texts = [row["question"] for row in tickets]
+    results = ai.classify.map(texts, ["Billing", "Shipping", "Other"])
+    return [
+        {**row, "team": value}
+        for row, value in zip(tickets, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+In Dagster, the [Classify Component](/dagster/component-settings#classify) assigns one team to each ticket. It reads `question` and adds a `team` column to the rows from `tickets`. The Python asset assumes every ticket has a question. The [Component](/dagster/catalog#define-an-asset) also handles missing text by leaving the team empty.
 
 <OperationCard
   signature="str, list[T] → T"

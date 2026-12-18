@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.generate` creates a list of new items of a given type. It’s useful for drafting several alternatives to choose from or generating a set of [test inputs](#reusable-test-inputs) to run through a pipeline.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,12 +20,31 @@ instruction = "Write an email subject line."
 
 subjects = ai.generate(n=3, instructions=instruction, context=email)
 
-print(subjects)
+print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
 ```
 
-```text Output
-['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
+```yaml Dagster Component
+type: dagster_ai.GenerateComponent
+attributes:
+  asset_key: subject_lines
+  instructions: Write email subject lines about an export delay and a fix expected by noon.
+  n: 3
 ```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def subject_lines(ai: AI):
+    return ai.generate(
+        n=3,
+        instructions="Write email subject lines about an export delay and a fix expected by noon.",
+    )
+```
+</CodeGroup>
+
+The [Generate Component](/dagster/component-settings#generate) creates all three subject lines in one asset. It takes the facts in `instructions` and needs no upstream asset. The Python call can also take an email as separate `context`.
 
 <OperationCard
   signature="type[T], int → list[T]"

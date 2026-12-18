@@ -32,9 +32,20 @@ The results are ordinary Python values, so one call can feed several others. Her
 
 ![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
 
-<Accordion title="See Python code">
+<span id="in-dagster" />
 
-```python inline {6-9}
+## Running a pipeline in Dagster
+
+As a pipeline grows, a single model call can affect several tables and reports. [Dagster](/dagster/assets) shows those connections in the same graph as the rest of the data pipeline. When a source changes, the graph shows which results depend on it and where to start a new run.
+
+Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each asset. That makes it possible to see which steps account for most of the work as the inbox grows.
+
+![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
+
+In Python, `AI.asset` gives each step in the graph its own asset. A [Dagster Component](/dagster/catalog) can also apply an operation to a table. The Component tab shows just the classification step for an inbox of redacted messages.
+
+<CodeGroup>
+```python Python {6-9}
 from dagster_ai import AI
 
 ai = AI()
@@ -46,30 +57,10 @@ orders = ai.extract(redacted, int, instructions="Order numbers")
 summary = ai.summarize(redacted, instructions="Use a short issue title")
 
 support_ticket = {"team": team, "orders": orders, "summary": summary}
-print(support_ticket)
+print(support_ticket)  # {'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
 ```
 
-```text Output
-{'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
-```
-
-</Accordion>
-
-<span id="in-dagster" />
-
-## Running a pipeline in Dagster
-
-As a pipeline grows, a single model call can affect several tables and reports. [Dagster](/dagster/assets) shows those connections in the same graph as the rest of the data pipeline. When a source changes, the graph shows which results depend on it and where to start a new run.
-
-Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each asset. That makes it possible to see which steps account for most of the work as the inbox grows.
-
-![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
-
-<Accordion title="See Dagster code">
-
-`AI.asset` defines an asset for a single operation. The last asset is a regular Python function that combines the three results.
-
-```python inline {8-13,15-17}
+```python Dagster assets {8-13,15-17}
 import dagster as dg
 from dagster_ai import AI
 
@@ -94,8 +85,18 @@ defs = dg.Definitions(
 )
 ```
 
-</Accordion>
+```yaml Dagster Component
+# Assign a team to each redacted message in the inbox.
+type: dagster_ai.ClassifyComponent
+attributes:
+  asset_key: assigned_tickets
+  upstream_asset_key: redacted_messages
+  input_column: message
+  choices: [Billing, Shipping, Other]
+  output_column: team
+```
+</CodeGroup>
 
 <span id="where-to-start" />
 
-The [installation guide](/start/install) covers setup, the [operation directory](/functions/overview) lists every built-in operation, and the [extraction quickstart](/start/extraction) walks through a small pipeline in Python.
+The [quickstart](/start/extraction) redacts and labels support tickets in Dagster. [Installation](/start/install) covers setup, and the [operation directory](/functions/overview) lists the available operations by the results they return.

@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.extract` finds items of a given type in an input and returns a list of matches. A receipt can become a single record with [casting](/functions/cast), or a list of individual charges with extraction.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -21,6 +22,33 @@ amounts = ai.extract(
 )
 print(amounts)  # [300.0, 20.0]
 ```
+
+```yaml Dagster Component
+type: dagster_ai.ExtractComponent
+attributes:
+  asset_key: promises
+  upstream_asset_key: call_notes
+  output_type: Commitment
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI, Citation
+from pydantic import BaseModel
+
+class Commitment(BaseModel):
+    owner: str
+    task: str
+    due: str | None
+    evidence: Citation
+
+@dg.asset
+def promises(call_notes, ai: AI):
+    return ai.extract(call_notes, Commitment)
+```
+</CodeGroup>
+
+The [Extract Component](/dagster/component-settings#extract) reads versioned [sources](/modeling/sources) from `call_notes`. Its [schema registry](/dagster/component-settings#record-types-and-partitions) defines the `Commitment` record to return for each match.
 
 <OperationCard
   signature="str, type[T] → list[T]"

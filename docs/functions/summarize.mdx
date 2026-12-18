@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.summarize` produces a string summary of its input. It can condense a long conversation into a few sentences or pull the main issue out of a support request.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,32 @@ ticket = "My export is empty. I tried it twice."
 summary = ai.summarize(ticket, instructions="Keep the main problem.")
 print(summary)  # My export is empty.
 ```
+
+```yaml Dagster Component
+type: dagster_ai.SummarizeComponent
+attributes:
+  asset_key: ticket_summaries
+  upstream_asset_key: tickets
+  input_column: message
+  instructions: Keep the main problem.
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def ticket_summaries(tickets, ai: AI):
+    texts = [row["message"] for row in tickets]
+    results = ai.summarize.map(texts, instructions="Keep the main problem.")
+    return [
+        {**row, "summary": value}
+        for row, value in zip(tickets, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Summarize Component](/dagster/component-settings#summarize) keeps the ticket’s message alongside its summary, so the two can be reviewed together.
 
 <OperationCard
   signature="str → str"

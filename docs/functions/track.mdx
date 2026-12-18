@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.track` follows objects through a sequence of video frames. A parcel that appears in ten frames can have one ID for the whole sequence, so it’s possible to count distinct parcels or measure how long each stays in view.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -20,12 +21,17 @@ def count_frames(ai: AI, paths: list[Path]):
     tracks = ai.track(frames, "parcel")
 
     for item in tracks:
-        print(item.id, sum(mask is not None for mask in item.frames))
+        print(item.id, sum(mask is not None for mask in item.frames))  # 1 2
 ```
 
-```text Output
-1 2
+```python Dagster asset
+from dagster_ai import AI
+
+tracks = AI.asset.track("frames", "parcel", name="tracks")
 ```
+</CodeGroup>
+
+The `frames` asset supplies one ordered sequence of images. Downstream assets can count parcels or measure their time in view from the same `tracks`. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Track Component.
 
 <OperationCard
   signature="list[Image], str → list[Track]"

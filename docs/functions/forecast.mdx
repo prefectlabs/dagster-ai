@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.forecast` takes a series of past observations and predicts what comes next. With daily order counts and a horizon of three, the result is a list of predictions for the next three days.
 
-```python inline {11}
+<CodeGroup>
+```python Python {11}
 from dagster_ai import AI
 from dagster_ai.models.local import SeasonalNaive
 
@@ -24,6 +25,15 @@ orders = [43, 39, 41, 40, 45, 18, 15]
 next_days = ai.forecast(orders, horizon=3)
 print(next_days)  # [43.0, 39.0, 41.0]
 ```
+
+```python Dagster asset
+from dagster_ai import AI
+
+next_days = AI.asset.forecast("orders", horizon=3, name="next_days")
+```
+</CodeGroup>
+
+The `orders` asset supplies the daily counts in order. The `next_days` asset holds all three predictions. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Forecast Component.
 
 <OperationCard
   signature="list[float] → list[float]"

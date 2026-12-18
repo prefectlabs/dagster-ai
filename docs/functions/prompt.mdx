@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.prompt` takes a question or instruction and returns a string by default. When a [dedicated operation](/functions/overview) fits the task, it’s the better choice. Dagster AI can optimize the request for that task and check the result against its specific rules.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,33 @@ email = "Exports are delayed. We expect a fix by noon."
 subject = ai.prompt("Write a subject line.", context=email)
 print(subject)  # Exports are delayed
 ```
+
+```yaml Dagster Component
+type: dagster_ai.PromptComponent
+attributes:
+  asset_key: incident_notices
+  upstream_asset_key: incidents
+  input_column: report
+  prompt: Write a subject line.
+  output_column: subject
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def incident_notices(incidents, ai: AI):
+    texts = [row["report"] for row in incidents]
+    results = ai.prompt.map("Write a subject line.", context=texts)
+    return [
+        {**row, "subject": value}
+        for row, value in zip(incidents, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Prompt Component](/dagster/component-settings#prompt) runs the same instruction for every incident. Each row supplies a different report as context and gets its own subject line.
 
 <OperationCard
   signature="str → str"

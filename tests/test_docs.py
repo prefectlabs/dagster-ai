@@ -35,7 +35,7 @@ def expected_output(match):
     """Short examples show the result alongside print(). Longer ones use an Output block."""
     if match["output"] is not None:
         return match["output"]
-    inline = re.search(r"^print\(.*\)  # (.+)$", match["code"], re.M)
+    inline = re.search(r"^ *print\(.*\)  # (.+)$", match["code"], re.M)
     return inline[1] if inline else None
 
 
@@ -276,7 +276,7 @@ def test_operation_families_match_sidebar_and_readme():
     overview = (DOCS / "functions/overview.mdx").read_text()
     readme = (ROOT / "README.md").read_text()
     seen = []
-    index, *families = sidebar()["Operation guides"]
+    index, *families = sidebar()["Operations"]
     assert index == "functions/overview"
     for family in families:
         title = family["group"]
@@ -285,7 +285,7 @@ def test_operation_families_match_sidebar_and_readme():
         pages = [path for _, path in links]
         if title == "Transformations":
             assert "](/modeling/sources)" in section
-            pages.append("modeling/sources")
+            assert "modeling/sources" in sidebar()["Core concepts"]
         if title == "Specialized operations":
             from dagster_ai.routing import SPECIALISTS
 
@@ -312,17 +312,27 @@ def test_operation_guide_layout(name, page):
     intro = guide.split("## How it works")[0]
     example = EXAMPLES.search(intro)
     assert example and expected_output(example)
-    assert example["meta"].strip().startswith("inline ")
+    assert example["meta"].strip().startswith("Python ")
     illustration = re.search(r'import \{ (\w+).*? \} from "/(snippets/[\w-]+.mdx)"', intro)
     assert illustration
     assert f"export const {illustration[1]} " in (DOCS / illustration[2]).read_text()
     content = re.sub(r"^import .*", "", intro.split("---", 2)[2], flags=re.M).strip()
     assert content.startswith(f"<{illustration[1]}")
-    explanation = content.split("/>", 1)[1].split("```python")[0].strip()
+    explanation = (
+        content.split("/>", 1)[1].split("```python")[0].removesuffix("<CodeGroup>\n").strip()
+    )
     assert f"`ai.{name}`" in explanation and "\n\n" not in explanation
 
     assert 'import { OperationCard } from "/snippets/operation.mdx"' in intro
-    card = intro[example.end() :].strip()
+    details = intro[example.end() :]
+    assert "<CodeGroup>" in intro and "```python Dagster asset" in details
+    if "```yaml Dagster Component" in details:
+        assert f"](/dagster/component-settings#{name})" in details
+    else:
+        assert f"AI.asset.{name}(" in details
+        assert "](/dagster/assets#the-asset-shortcut)" in details
+    details = details.split("</CodeGroup>", 1)[1]
+    card = details[details.index("<OperationCard") :].strip()
     assert card.startswith("<OperationCard") and card.endswith("</OperationCard>")
     assert re.search(r'model="[^"]+"', card)
     signatures = re.findall(r'(?:signature|alternate)="([^"]+) → ([^"]+)"', card)
@@ -421,11 +431,11 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
-    basics, mapping, models = groups["AI operations"]
+    basics, mapping, _, models = groups["Core concepts"]
     assert (basics, mapping, models["group"]) == (
         "functions/basics",
         "modeling/collections",
-        "Models",
+        "Models and providers",
     )
     # The basics table starts with the desired result and links the operation last.
     intro = re.findall(
@@ -434,9 +444,9 @@ def test_first_operations_link_to_their_guides():
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
     assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
-    pipelines = {group["group"]: group["pages"] for group in groups["Pipelines"]}
+    pipelines = {group["group"]: group["pages"] for group in groups["Production"]}
     assert "dagster/testing" in pipelines["Development"]
-    assert "dagster/component-settings" in pipelines["Dagster"]
+    assert "dagster/component-settings" in groups["Dagster"]
 
 
 def test_every_recipe_is_discoverable_from_the_index():

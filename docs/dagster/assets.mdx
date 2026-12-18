@@ -1,17 +1,20 @@
 ---
 title: "Dagster assets"
+sidebarTitle: "Assets"
 icon: "python"
 ---
 
 import { Resource } from "/snippets/assets.mdx"
 
-Dagster puts model predictions on the same lineage graph as the data they come from and the tables that depend on them. When an upstream step fails, the graph shows which predictions and downstream tables are affected.
+Giving an AI operation its own Dagster asset pays off when a result is expensive to compute, shared downstream, or refreshed on its own schedule. The output then sits on the lineage graph beside the tables that use it, with [model calls and usage](/dagster/metadata) recorded in the asset's **Events** tab.
 
-An operation can run inside any Python asset. Giving it an asset of its own makes sense when the result is expensive to produce, useful in several places, or worth refreshing on a different schedule. In this graph, `ticket_topics` and `ticket_owners` both read from `tickets` and feed one table.
+An [`AI` resource](#use-ai-in-an-asset) lets a Python asset combine several calls with ordinary code. The [`AI.asset` shortcut](#the-asset-shortcut) defines an asset for a single operation. A [Component](/dagster/catalog) can define that work in YAML or the Dagster+ editor. All three use the project's `AI` resource.
+
+In this graph, `ticket_topics` and `ticket_owners` both read from `tickets` and feed one table.
 
 ![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
 
-With the outputs saved between runs, Dagster can refresh `ticket_topics` and rebuild the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.
+With the outputs saved between runs, Dagster can [refresh just the affected assets](/start/demo). It can rebuild `ticket_topics` and the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.
 
 ## Use AI in an asset
 

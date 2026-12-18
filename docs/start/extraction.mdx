@@ -1,5 +1,6 @@
 ---
-title: "Quickstart"
+title: "Label support tickets in Dagster"
+sidebarTitle: "Quickstart"
 icon: "play"
 description: "Apply an operation to every row and inspect the results in Dagster."
 ---
@@ -88,7 +89,7 @@ The model checks three topics for each of two tickets. That’s **six decisions 
 | `ai/decisions` | 6 |
 | `ai/tokens` | Total reported by the provider |
 
-The quickstart uses `materialize_to_memory`, so the results disappear when the script exits. To inspect this event in the UI, [run the persistent version](/recipes/semantic-search#inspect-the-run).
+The quickstart runs with `materialize_to_memory`, so its outputs and usage events disappear when the script exits. The [persistent walkthrough](/recipes/semantic-search#inspect-the-run) saves the run so the model calls and cache hits appear in the asset’s **Events** tab.
 
 ## Make the tickets searchable
 

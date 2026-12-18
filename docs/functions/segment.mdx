@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.segment` picks out the pixels that belong to each matching object in an image. The result is one mask per object, useful for measuring its area or separating it from the background.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from pathlib import Path
 from dagster_ai import AI, Image
 
@@ -20,12 +21,17 @@ def parcel_masks(ai: AI, path: Path):
     masks = ai.segment(photo, "parcel")
 
     for mask in masks:
-        print(mask.width, mask.height, sum(end - start for start, end in mask.runs))
+        print(mask.width, mask.height, sum(end - start for start, end in mask.runs))  # 1280 720 48620
 ```
 
-```text Output
-1280 720 48620
+```python Dagster asset
+from dagster_ai import AI
+
+masks = AI.asset.segment("photo", "parcel", name="masks")
 ```
+</CodeGroup>
+
+The `photo` asset supplies one `Image`. Each mask in `masks` identifies one parcel. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Segment Component.
 
 <OperationCard
   signature="Image, str → list[Mask]"

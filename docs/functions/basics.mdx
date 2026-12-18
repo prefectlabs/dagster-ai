@@ -1,10 +1,11 @@
 ---
 title: "How operations work"
-sidebarTitle: "The basics"
 icon: "puzzle-piece"
 ---
 
-An [operation](/functions/overview) is a Python function that asks a model to do one job and returns a value of a known type. Dagster AI prepares the request and checks the answer before passing it back to the program.
+An [operation](/functions/overview) asks a model to do one job and returns a Python value of a known type. We may not know which team a model will choose for a ticket, but as long as it returns one of the teams we supplied, the rest of the pipeline knows how to route it.
+
+That makes an operation a useful building block. The code that uses the result can stay the same when we change the instructions or switch to another compatible [model or provider](/operations/configuration).
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />

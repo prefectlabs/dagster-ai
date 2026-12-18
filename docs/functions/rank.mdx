@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.rank` sorts a collection by relevance or priority and returns the original items in that order. It can bring the best search results to the top or put the most urgent requests first.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,15 @@ titles = ["Billing help", "Export invoices", "Invite a user"]
 best = ai.rank(titles, query="export invoices", k=2)
 print(best)  # ['Export invoices', 'Billing help']
 ```
+
+```python Dagster asset
+from dagster_ai import AI
+
+best_matches = AI.asset.rank("titles", query="export invoices", k=2, name="best_matches")
+```
+</CodeGroup>
+
+The `titles` asset supplies the full list of candidates. Dagster stores the two best matches together in `best_matches`. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Rank Component.
 
 <OperationCard
   signature="list[T] → list[T]"

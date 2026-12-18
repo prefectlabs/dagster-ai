@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.score` rates an input on a scale described in words and returns a number. That makes it possible to compare incident severity across services or track how it changes over time.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,36 @@ levels = ["No disruption", "Slower service", "Full outage"]
 severity = ai.score("Outage in all regions", levels)
 print(severity)  # 2.0
 ```
+
+```yaml Dagster Component
+type: dagster_ai.ScoreComponent
+attributes:
+  asset_key: incident_severity
+  upstream_asset_key: incidents
+  input_column: report
+  levels:
+    - No disruption
+    - Slower service
+    - Full outage
+  output_column: severity
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def incident_severity(incidents, ai: AI):
+    texts = [row["report"] for row in incidents]
+    results = ai.score.map(texts, ["No disruption", "Slower service", "Full outage"])
+    return [
+        {**row, "severity": value}
+        for row, value in zip(incidents, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Score Component](/dagster/component-settings#score) uses the same scale for each incident report and adds the rating to the `severity` column.
 
 <OperationCard
   signature="str, list[str] → float"

@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.estimate` predicts a number and gives a range of likely values. That range helps a program account for uncertainty when a single number would suggest too much precision.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from dagster_ai import AI
 
 models = ["cloudflare:@cf/cloudflare/clairic"]
@@ -20,6 +21,17 @@ invoice = "Net 30. This customer usually pays close to the due date."
 days = ai.estimate(invoice, "Days until payment", bounds=(0, 120))
 print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 ```
+
+```python Dagster asset
+from dagster_ai import AI
+
+days = AI.asset.estimate(
+    "invoice", "Days until payment", bounds=(0, 120), name="days"
+)
+```
+</CodeGroup>
+
+The `invoice` asset supplies the payment terms. The `days` asset keeps the full estimate, including its lower and upper predictions. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Estimate Component.
 
 <OperationCard
   signature="str, str → Estimate"

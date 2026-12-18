@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.embed` turns text into a vector that captures its meaning. That makes it useful for finding related documents even when they use different words, like a search for “past invoices” that turns up a question about billing history.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,32 @@ ticket = "Where can I see my billing history?"
 vector = ai.embed(ticket)
 print(vector.dimensions)  # 3072
 ```
+
+```yaml Dagster Component
+type: dagster_ai.EmbedComponent
+attributes:
+  asset_key: searchable_tickets
+  upstream_asset_key: tickets
+  input_column: question
+  space_column: space
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def searchable_tickets(tickets, ai: AI):
+    texts = [row["question"] for row in tickets]
+    results = ai.embed.map(texts)
+    return [
+        {**row, "embedding": value.values, "space": value.space}
+        for row, value in zip(tickets, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Embed Component](/dagster/component-settings#embed) adds a vector to each ticket. The `space` column identifies which [query vectors](#model-compatibility) can be compared with it.
 
 <OperationCard
   signature="str → Vector"

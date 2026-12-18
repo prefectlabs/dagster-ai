@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.label` takes an input and a list of choices and returns every choice that applies. The matches keep their original order.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from dagster_ai import AI
 
 ai = AI()
@@ -20,6 +21,36 @@ topics = ["billing", "pricing", "security"]
 matches = ai.label(message, topics)
 print(matches)  # ['pricing', 'security']
 ```
+
+```yaml Dagster Component
+type: dagster_ai.LabelComponent
+attributes:
+  asset_key: ticket_topics
+  upstream_asset_key: tickets
+  input_column: question
+  labels:
+    - billing
+    - pricing
+    - security
+  output_column: topics
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def ticket_topics(tickets, ai: AI):
+    texts = [row["question"] for row in tickets]
+    results = ai.label.map(texts, ["billing", "pricing", "security"])
+    return [
+        {**row, "topics": value}
+        for row, value in zip(tickets, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Label Component](/dagster/component-settings#label) reads each ticket’s question and adds a list of topics to that row. A ticket can have several topics or none.
 
 <OperationCard
   signature="str, list[T] → list[T]"

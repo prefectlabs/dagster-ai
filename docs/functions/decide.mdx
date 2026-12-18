@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.decide` answers a yes-or-no question about an input. The answer is a Python Boolean, so it can go straight into an `if` statement.
 
-```python inline {6}
+<CodeGroup>
+```python Python {6}
 from dagster_ai import AI
 
 ai = AI()
@@ -19,6 +20,33 @@ reply = "I’ll send it tomorrow."
 agreed = ai.decide(reply, "Did the sender agree to send it?")
 print(agreed)  # True
 ```
+
+```yaml Dagster Component
+type: dagster_ai.DecideComponent
+attributes:
+  asset_key: agreements
+  upstream_asset_key: replies
+  input_column: text
+  question: Did the sender agree to send it?
+  output_column: agreed
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def agreements(replies, ai: AI):
+    texts = [row["text"] for row in replies]
+    results = ai.decide.map(texts, "Did the sender agree to send it?")
+    return [
+        {**row, "agreed": value}
+        for row, value in zip(replies, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Decide Component](/dagster/component-settings#decide) asks the same question about each reply and records a Boolean answer in the `agreed` column.
 
 <OperationCard
   signature="str, str → bool"

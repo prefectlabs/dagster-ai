@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`, so it’s easy to group responses. When the strength of the feeling matters, `mode="score"` asks the model for a separate rating on a scale from −1 to 1.
 
-```python inline {6,7}
+<CodeGroup>
+```python Python {6,7}
 from dagster_ai import AI
 
 ai = AI()
@@ -20,6 +21,16 @@ tone = ai.sentiment(review)
 rating = ai.sentiment(review, mode="score")
 print(tone, rating)  # positive 0.75
 ```
+
+```python Dagster asset
+from dagster_ai import AI
+
+tone = AI.asset.sentiment("review", name="tone")
+rating = AI.asset.sentiment("review", mode="score", name="rating")
+```
+</CodeGroup>
+
+Both assets read the same `review`. The label in `tone` groups similar reviews, while the number in `rating` can be averaged across reviews. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Sentiment Component.
 
 <OperationCard
   signature="str → str"

@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.locate` finds where something appears in a document or an image. It returns the positions needed to highlight a passage in text or draw a box around an object in a photo.
 
-```python inline {7}
+<CodeGroup>
+```python Python {7}
 from dagster_ai import AI, Source
 
 models = ["perplexity:pplx-decider-v1.3"]
@@ -19,14 +20,18 @@ terms = Source(id="a7", version="2", text="Old terms: Net 30. New terms: Net 30.
 
 matches = ai.locate(terms, "Net 30")
 
-for match in matches:
-    print(match.start, match.end, match.quote, match.verify(terms))
+offsets = [(m.start, m.end) for m in matches if m.verify(terms)]
+print(offsets)  # [(11, 17), (30, 36)]
 ```
 
-```text Output
-11 17 Net 30 True
-30 36 Net 30 True
+```python Dagster asset
+from dagster_ai import AI
+
+matches = AI.asset.locate("terms", "Net 30", name="matches")
 ```
+</CodeGroup>
+
+The `terms` asset supplies a versioned source. Each citation in `matches` points to that version of the terms. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Locate Component.
 
 <OperationCard
   signature="str, str → list[Citation]"

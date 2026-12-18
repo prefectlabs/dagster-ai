@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.parse` reads a PDF and returns a `Document`. Each page is available as Markdown, and other operations can read the whole document at once. A pipeline can search, summarize and quote the same PDF after reading it just once.
 
-```python inline {8}
+<CodeGroup>
+```python Python {8}
 from pathlib import Path
 from dagster_ai import AI
 
@@ -21,6 +22,15 @@ pdf = Path("invoice.pdf").read_bytes()
 document = ai.parse(pdf)
 print(document.pages[0].markdown)  # Payment terms: Net 30.
 ```
+
+```python Dagster asset
+from dagster_ai import AI
+
+document = AI.asset.parse("pdf", name="document")
+```
+</CodeGroup>
+
+The `pdf` asset supplies the file as bytes. Several downstream assets can read the same parsed `document`. The [asset shortcut](/dagster/assets#the-asset-shortcut) uses the project’s [`AI` resource](/dagster/assets#resources). There’s no dedicated Parse Component.
 
 <OperationCard
   signature="bytes → Document"

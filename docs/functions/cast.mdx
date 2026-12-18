@@ -10,7 +10,8 @@ import { OperationCard } from "/snippets/operation.mdx"
 
 `ai.cast` turns an input into a value of the requested Python type. It can turn “a dozen” into the integer `12` or a paragraph into a structured record.
 
-```python inline {5}
+<CodeGroup>
+```python Python {5}
 from dagster_ai import AI
 
 ai = AI()
@@ -18,6 +19,33 @@ ai = AI()
 amount = ai.cast("three hundred dollars", float)
 print(amount)  # 300.0
 ```
+
+```yaml Dagster Component
+type: dagster_ai.CastComponent
+attributes:
+  asset_key: survey_amounts
+  upstream_asset_key: survey
+  input_column: response
+  output_column: amount
+  result_type: float
+```
+
+```python Dagster asset
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def survey_amounts(survey, ai: AI):
+    texts = [row["response"] for row in survey]
+    results = ai.cast.map(texts, float)
+    return [
+        {**row, "amount": value}
+        for row, value in zip(survey, results, strict=True)
+    ]
+```
+</CodeGroup>
+
+The [Cast Component](/dagster/component-settings#cast) converts each survey response to a number. The `amount` column sits alongside the original text, so the two can be reviewed together.
 
 <OperationCard
   signature="str, type[T] → T"
