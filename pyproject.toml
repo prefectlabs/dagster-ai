@@ -1,7 +1,7 @@
 [project]
 name = "dagster-ai"
 dynamic = ["version"]
-description = "AI operations for data pipelines in Dagster"
+description = "A standard library of small AI operations for data pipelines."
 authors = [{ name = "Jeremiah Lowin" }]
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
