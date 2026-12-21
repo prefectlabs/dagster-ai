@@ -562,7 +562,6 @@ wheels = [
 
 [[package]]
 name = "dagster-ai"
-version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "dagster" },
@@ -609,7 +608,7 @@ requires-dist = [
     { name = "typesafe-sdk", marker = "extra == 'typesafe'", specifier = ">=0.7.6,<1" },
     { name = "typing-extensions", specifier = ">=4.15" },
 ]
-provides-extras = ["gliner2", "calon", "typesafe"]
+provides-extras = ["calon", "gliner2", "typesafe"]
 
 [package.metadata.requires-dev]
 dev = [

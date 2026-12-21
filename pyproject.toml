@@ -1,6 +1,6 @@
 [project]
 name = "dagster-ai"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "AI operations for data pipelines in Dagster"
 requires-python = ">=3.11,<3.14"
 dependencies = [
@@ -21,8 +21,17 @@ typesafe = ["pydantic-ai-slim[typesafe]>=2.81,<3", "typesafe-sdk>=0.7.6,<1"]
 dagster_ai = "dagster_ai"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "uv-dynamic-versioning>=0.7.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
+vcs = "git"
+style = "pep440"
+bump = true
+fallback-version = "0.0.0"
 
 [tool.hatch.metadata]
 # CalOn distributes its package directly from its repository.
