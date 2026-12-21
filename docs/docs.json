@@ -120,6 +120,7 @@
             "pages": [
               "dagster/testing",
               "operations/provenance",
+              "reference/discovery",
               "reference/troubleshooting"
             ],
             "icon": "code"

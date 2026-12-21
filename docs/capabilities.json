@@ -1,0 +1,543 @@
+{
+  "schema_version": 1,
+  "library": "dagster-ai",
+  "capabilities": {
+    "cast": {
+      "kind": "operation",
+      "aliases": [
+        "AI.cast",
+        "dagster_ai.ops.cast",
+        "dagster_ai.cast"
+      ],
+      "signature": "ai.cast(inputs, target=str, *, instructions='', model=None, **kwargs)",
+      "summary": "ai.cast converts an input to a Python type.",
+      "unit": "str | Source | Document",
+      "result": "T",
+      "model": "General-purpose LLM, decision model or Clairic",
+      "map_over": "inputs",
+      "asset": "AI.asset.cast",
+      "docs": "/functions/cast",
+      "component": {
+        "type": "dagster_ai.CastComponent",
+        "mode": "column",
+        "summary": "Convert text to a typed value.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "decision_model",
+          "instructions",
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "result_type"
+        ],
+        "docs": "/dagster/component-settings#cast"
+      }
+    },
+    "classify": {
+      "kind": "operation",
+      "aliases": [
+        "AI.classify",
+        "dagster_ai.ops.classify",
+        "dagster_ai.classify"
+      ],
+      "signature": "ai.classify(inputs, choices, *, instructions='', key=None, question=None, threshold=None, details=False, nullable=False, model=None, fallback='', min_confidence=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.classify takes an input and a list of choices and returns the choice that best matches the input.",
+      "unit": "str | number | record | sequence",
+      "result": "T",
+      "model": "Decision model or LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.classify",
+      "docs": "/functions/classify",
+      "component": {
+        "type": "dagster_ai.ClassifyComponent",
+        "mode": "column",
+        "summary": "Choose one category per row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "choices"
+        ],
+        "optional": [
+          "confidence_column",
+          "fallback",
+          "instructions",
+          "min_confidence",
+          "model_id",
+          "nullable",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "retry_uncertain"
+        ],
+        "docs": "/dagster/component-settings#classify"
+      }
+    },
+    "decide": {
+      "kind": "operation",
+      "aliases": [
+        "AI.decide",
+        "dagster_ai.ops.decide",
+        "dagster_ai.decide"
+      ],
+      "signature": "ai.decide(inputs, question=None, *, instructions='', details=False, nullable=False, model=None, fallback='', threshold=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.decide answers a yes-or-no question about an input.",
+      "unit": "str | number | record | sequence | DecisionInput",
+      "result": "bool",
+      "model": "Decision model or LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.decide",
+      "docs": "/functions/decide",
+      "component": {
+        "type": "dagster_ai.DecideComponent",
+        "mode": "column",
+        "summary": "Answer a yes-or-no question per row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "question"
+        ],
+        "optional": [
+          "fallback",
+          "instructions",
+          "model_id",
+          "nullable",
+          "output_column",
+          "partitions",
+          "probability_column",
+          "resource_key",
+          "retry_uncertain",
+          "threshold"
+        ],
+        "docs": "/dagster/component-settings#decide"
+      }
+    },
+    "embed": {
+      "kind": "operation",
+      "aliases": [
+        "AI.embed",
+        "dagster_ai.ops.embed",
+        "dagster_ai.embed"
+      ],
+      "signature": "ai.embed(inputs, *, model=None, input_type='document')",
+      "summary": "ai.embed turns text into a vector that represents its meaning.",
+      "unit": "str | Source | Chunk",
+      "result": "Vector",
+      "model": "Embedding model",
+      "map_over": "inputs",
+      "asset": "AI.asset.embed",
+      "docs": "/modeling/embeddings",
+      "component": {
+        "type": "dagster_ai.EmbedComponent",
+        "mode": "column",
+        "summary": "Add a vector column for similarity search.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "space_column"
+        ],
+        "docs": "/dagster/component-settings#embed"
+      }
+    },
+    "estimate": {
+      "kind": "operation",
+      "aliases": [
+        "AI.estimate",
+        "dagster_ai.ops.estimate"
+      ],
+      "signature": "ai.estimate(inputs, question, *, bounds, model=None)",
+      "summary": "ai.estimate predicts a number and gives a range of likely values around it.",
+      "unit": "str | Source | Document",
+      "result": "Estimate",
+      "model": "Cloudflare Clairic",
+      "map_over": "inputs",
+      "asset": "AI.asset.estimate",
+      "docs": "/functions/estimate",
+      "component": null
+    },
+    "extract": {
+      "kind": "operation",
+      "aliases": [
+        "AI.extract",
+        "dagster_ai.ops.extract",
+        "dagster_ai.extract"
+      ],
+      "signature": "ai.extract(inputs, output=str, *, instructions='', model=None, **kwargs)",
+      "summary": "ai.extract finds items of a given type in an input and returns a list of matches.",
+      "unit": "str | Source | Document",
+      "result": "list[T]",
+      "model": "General-purpose LLM, GLiNER2 or CalOn",
+      "map_over": "inputs",
+      "asset": "AI.asset.extract",
+      "docs": "/modeling/fields",
+      "component": {
+        "type": "dagster_ai.ExtractComponent",
+        "mode": "versioned sources",
+        "summary": "Find typed records in versioned sources and verify the supporting text.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "output_type"
+        ],
+        "optional": [
+          "decision_model",
+          "instructions",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#extract"
+      }
+    },
+    "forecast": {
+      "kind": "operation",
+      "aliases": [
+        "AI.forecast",
+        "dagster_ai.ops.forecast"
+      ],
+      "signature": "ai.forecast(history, *, horizon, model=None)",
+      "summary": "ai.forecast predicts the next values in a series of evenly spaced observations.",
+      "unit": "Iterable[float]",
+      "result": "list[float]",
+      "model": "TimesFM or SeasonalNaive",
+      "map_over": "history",
+      "asset": "AI.asset.forecast",
+      "docs": "/functions/forecast",
+      "component": null
+    },
+    "generate": {
+      "kind": "operation",
+      "aliases": [
+        "AI.generate",
+        "dagster_ai.ops.generate",
+        "dagster_ai.generate"
+      ],
+      "signature": "ai.generate(target=str, n=1, instructions='', *, context=None, model=None, decision_model=None)",
+      "summary": "ai.generate creates a list of new items of a given type.",
+      "unit": "object",
+      "result": "list[T]",
+      "model": "General-purpose LLM",
+      "map_over": "context",
+      "asset": "AI.asset.generate",
+      "docs": "/functions/generate",
+      "component": {
+        "type": "dagster_ai.GenerateComponent",
+        "mode": "batch without an upstream asset",
+        "summary": "Create synthetic examples.",
+        "required": [
+          "asset_key",
+          "instructions"
+        ],
+        "optional": [
+          "decision_model",
+          "model_id",
+          "n",
+          "partitions",
+          "resource_key",
+          "result_type"
+        ],
+        "docs": "/dagster/component-settings#generate"
+      }
+    },
+    "label": {
+      "kind": "operation",
+      "aliases": [
+        "AI.label",
+        "dagster_ai.ops.label",
+        "dagster_ai.label"
+      ],
+      "signature": "ai.label(inputs, labels, *, instructions='', key=None, question=None, details=False, model=None, fallback='', threshold=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.label returns all the choices that apply to an input, in the order they were supplied.",
+      "unit": "str | number | record | sequence",
+      "result": "list[T]",
+      "model": "Decision model or LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.label",
+      "docs": "/functions/label",
+      "component": {
+        "type": "dagster_ai.LabelComponent",
+        "mode": "column",
+        "summary": "Add all matching labels to each row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "labels"
+        ],
+        "optional": [
+          "fallback",
+          "instructions",
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "retry_uncertain",
+          "threshold"
+        ],
+        "docs": "/dagster/component-settings#label"
+      }
+    },
+    "locate": {
+      "kind": "operation",
+      "aliases": [
+        "AI.locate",
+        "dagster_ai.ops.locate"
+      ],
+      "signature": "ai.locate(inputs, description, *, model=None)",
+      "summary": "ai.locate finds where something appears in a document or an image.",
+      "unit": "str | Source | Document | Image",
+      "result": "list[Citation]",
+      "model": "Perplexity Decider for text or TypeSafe Jev for images",
+      "map_over": "inputs",
+      "asset": "AI.asset.locate",
+      "docs": "/functions/locate",
+      "component": null,
+      "alternate": "Image, str → Box"
+    },
+    "parse": {
+      "kind": "operation",
+      "aliases": [
+        "AI.parse",
+        "dagster_ai.ops.parse"
+      ],
+      "signature": "ai.parse(pdf, *, model=None)",
+      "summary": "ai.parse turns a PDF into a Document with Markdown for every page.",
+      "unit": "bytes",
+      "result": "Document",
+      "model": "Mistral OCR",
+      "map_over": "pdf",
+      "asset": "AI.asset.parse",
+      "docs": "/functions/parse",
+      "component": null
+    },
+    "prompt": {
+      "kind": "operation",
+      "aliases": [
+        "AI.prompt",
+        "dagster_ai.ops.prompt",
+        "dagster_ai.prompt"
+      ],
+      "signature": "ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None)",
+      "summary": "ai.prompt takes a question or instruction and returns a string by default.",
+      "unit": "object",
+      "result": "str",
+      "model": "General-purpose LLM or decision model",
+      "map_over": "context",
+      "asset": "AI.asset.prompt",
+      "docs": "/functions/prompt",
+      "component": {
+        "type": "dagster_ai.PromptComponent",
+        "mode": "column",
+        "summary": "Run one instruction per row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "prompt"
+        ],
+        "optional": [
+          "decision_model",
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "result_type"
+        ],
+        "docs": "/dagster/component-settings#prompt"
+      },
+      "alternate": "str, type[T] → T"
+    },
+    "rank": {
+      "kind": "operation",
+      "aliases": [
+        "AI.rank",
+        "dagster_ai.ops.rank",
+        "dagster_ai.rank"
+      ],
+      "signature": "ai.rank(inputs, *, instructions=None, query=None, key=None, k=None, details=False, model=None)",
+      "summary": "ai.rank orders a collection by relevance to a query or by a priority described in words.",
+      "unit": "Iterable[T]",
+      "result": "list[T]",
+      "model": "General-purpose LLM, scoring model or ranker",
+      "map_over": "inputs",
+      "asset": "AI.asset.rank",
+      "docs": "/functions/rank",
+      "component": null
+    },
+    "redact": {
+      "kind": "operation",
+      "aliases": [
+        "AI.redact",
+        "dagster_ai.ops.redact",
+        "dagster_ai.redact"
+      ],
+      "signature": "ai.redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)",
+      "summary": "ai.redact makes a copy of the input with sensitive details like email addresses and phone numbers masked.",
+      "unit": "str | Source",
+      "result": "str",
+      "model": "None required",
+      "map_over": "inputs",
+      "asset": "AI.asset.redact",
+      "docs": "/functions/redact",
+      "component": {
+        "type": "dagster_ai.RedactComponent",
+        "mode": "column",
+        "summary": "Mask sensitive text in each row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "detector",
+          "keep_columns",
+          "model_id",
+          "output_column",
+          "partitions",
+          "question",
+          "resource_key",
+          "threshold"
+        ],
+        "docs": "/dagster/component-settings#redact"
+      },
+      "alternate": "Source → Source"
+    },
+    "score": {
+      "kind": "operation",
+      "aliases": [
+        "AI.score",
+        "dagster_ai.ops.score",
+        "dagster_ai.score"
+      ],
+      "signature": "ai.score(inputs, levels, *, instructions='', question=None, details=False, model=None, fallback='', min_confidence=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.score rates an input on a scale described in words and returns a number.",
+      "unit": "str | number | record | sequence",
+      "result": "float",
+      "model": "Decision model or LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.score",
+      "docs": "/functions/score",
+      "component": {
+        "type": "dagster_ai.ScoreComponent",
+        "mode": "column",
+        "summary": "Rate each row on an ordered scale.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "levels"
+        ],
+        "optional": [
+          "confidence_column",
+          "fallback",
+          "instructions",
+          "min_confidence",
+          "model_id",
+          "nullable",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "retry_uncertain"
+        ],
+        "docs": "/dagster/component-settings#score"
+      }
+    },
+    "segment": {
+      "kind": "operation",
+      "aliases": [
+        "AI.segment",
+        "dagster_ai.ops.segment"
+      ],
+      "signature": "ai.segment(image, description, *, model=None)",
+      "summary": "ai.segment identifies the pixels that belong to each matching object in an image.",
+      "unit": "Image",
+      "result": "list[Mask]",
+      "model": "SAM 3",
+      "map_over": "image",
+      "asset": "AI.asset.segment",
+      "docs": "/functions/segment",
+      "component": null
+    },
+    "sentiment": {
+      "kind": "operation",
+      "aliases": [
+        "AI.sentiment",
+        "dagster_ai.ops.sentiment",
+        "dagster_ai.sentiment"
+      ],
+      "signature": "ai.sentiment(inputs, *, mode='label', instructions='', details=False, model=None, fallback='', min_confidence=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.sentiment measures how positive or negative a message sounds.",
+      "unit": "str | number | record | sequence",
+      "result": "str",
+      "model": "Decision model or LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.sentiment",
+      "docs": "/functions/sentiment",
+      "component": null,
+      "alternate": "str → float"
+    },
+    "summarize": {
+      "kind": "operation",
+      "aliases": [
+        "AI.summarize",
+        "dagster_ai.ops.summarize",
+        "dagster_ai.summarize"
+      ],
+      "signature": "ai.summarize(inputs, *, instructions='', model=None)",
+      "summary": "ai.summarize produces a string summary of its input.",
+      "unit": "str | Source | Document",
+      "result": "str",
+      "model": "General-purpose LLM",
+      "map_over": "inputs",
+      "asset": "AI.asset.summarize",
+      "docs": "/functions/summarize",
+      "component": {
+        "type": "dagster_ai.SummarizeComponent",
+        "mode": "column",
+        "summary": "Write one summary per row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "instructions",
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#summarize"
+      }
+    },
+    "track": {
+      "kind": "operation",
+      "aliases": [
+        "AI.track",
+        "dagster_ai.ops.track"
+      ],
+      "signature": "ai.track(frames, description, *, model=None)",
+      "summary": "ai.track follows objects through a sequence of video frames.",
+      "unit": "Iterable[Image]",
+      "result": "list[Track]",
+      "model": "SAM 3",
+      "map_over": "frames",
+      "asset": "AI.asset.track",
+      "docs": "/functions/track",
+      "component": null
+    }
+  }
+}

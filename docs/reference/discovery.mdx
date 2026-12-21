@@ -1,0 +1,35 @@
+---
+title: "Operation discovery"
+sidebarTitle: "Operation discovery"
+icon: "magnifying-glass"
+---
+
+An editor or coding agent can look up an [operation](/functions/overview), its Python signature and the ways it can run in Dagster.
+
+For example, [`classify`](/functions/classify) can make one decision in Python or add a choice to each row through a [Component](/dagster/component-settings#classify). [`rank`](/functions/rank) compares a collection as a whole. A project can use its [asset shortcut](/dagster/assets#the-asset-shortcut) directly, even though there’s no dedicated ranking Component.
+
+## The operation index
+
+The repository contains a versioned JSON index at `docs/capabilities.json`. Each entry in `capabilities` names the operation, the argument that [`.map()`](/modeling/collections) varies and the type of result. A `component` entry gives the class, input form and configuration keys. When `component` is `null`, both the Python function and the Dagster asset shortcut are still available.
+
+The index comes from the public API, the operation guides and the Component schemas. A tool that only needs those definitions can read the file directly.
+
+## Local MCP server
+
+The repository includes an optional, experimental Model Context Protocol server. It runs locally over standard input and output. The tools work with operation definitions and candidate configurations, so they need no provider credentials or access to materialized data.
+
+After [installing the project](/start/install#run-the-examples), the MCP client can start the server from the repository root with this command. `uv` supplies the MCP dependency just for this process.
+
+```bash wrap
+uv run --no-sync --with 'mcp>=2.3,<3' python -m scripts.discovery.server
+```
+
+| Tool | Result |
+| --- | --- |
+| `discover(query)` | Matches by name, alias or keywords. An empty query lists the operations. |
+| `describe(name)` | The full entry for a name returned by `discover`, including links to the reference. |
+| `validate_component(component)` | Whether a parsed `defs.yaml` object with `type` and `attributes` satisfies the Component’s static requirements. |
+
+Validation checks the supplied fields without loading a Dagster project. Whether an upstream asset supplies the right columns or a [record type](/dagster/component-settings#record-types-and-partitions) exists in the project registry still depends on the project. The [testing guide](/dagster/testing) covers running an asset with controlled inputs.
+
+Access to the [results of a pipeline](/recipes/agent) is a separate decision for the application that owns the data.

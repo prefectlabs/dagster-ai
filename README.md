@@ -136,6 +136,8 @@ Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob
 
 The [operation directory](docs/functions/overview.mdx) lists return types and available Components. The guides cover [batch labeling](docs/start/extraction.mdx), [privacy](docs/operations/privacy.mdx) and [troubleshooting](docs/reference/troubleshooting.mdx).
 
+Editors and coding agents can search the [operation index](docs/capabilities.json) and validate Component settings through an [optional local MCP server](docs/reference/discovery.mdx).
+
 <details>
 <summary>Preview the Mintlify docs</summary>
 
