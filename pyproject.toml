@@ -3,6 +3,7 @@ name = "dagster-ai"
 dynamic = ["version"]
 description = "A standard library of small AI operations for data pipelines."
 authors = [{ name = "Jeremiah Lowin" }]
+license = "Apache-2.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
