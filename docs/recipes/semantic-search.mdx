@@ -5,19 +5,19 @@ icon: "python"
 description: "Save embeddings in DuckDB so each new search needs just one query embedding."
 ---
 
-When people search the same collection repeatedly, most of the work stays the same. Build an index when the documents change. A search then needs just one new embedding for the query, even if the collection contains thousands of documents.
+A search index lets many queries share the work of reading and embedding a collection. When a document changes, its vector needs updating. When someone searches, the only new text to embed is the query.
 
 ## Indexing and search
 
-1. Decide what a search result should contain. Use a whole record for short text or [individual passages](/recipes/retrieval) for long documents. [Redact](/recipes/private-notes) sensitive details before saving or embedding the text.
-2. Use [`AI.asset.embed.map`](/dagster/assets#working-with-a-collection) to compute a vector per item. Store the text, vector and [vector space](/modeling/embeddings#model-compatibility) together. Keep a stable ID and revision if you’ll update individual rows.
-3. At query time, call `ai.embed(phrase, input_type="query")`. Check that the query and the stored vectors share a space, filter to the rows the caller can read and rank them by cosine similarity.
+The unit of retrieval determines what goes into the index. Short records often work well as individual results. For a long document, [indexing passages](/recipes/retrieval) gives the reader a closer match and a way back to its source.
 
-If you also want filters, compute labels in a separate branch. You can change the labels without rebuilding the vectors. The [Components recipe](/recipes/component-search) shows how to set up both branches in YAML.
+Each result needs the text, its vector and the [vector space](/modeling/embeddings#model-compatibility) the model used. A stable ID and revision let the index keep track of edits. [Redacting sensitive fields](/recipes/private-notes) before embedding keeps those details out of both the saved text and the model request.
+
+At query time, `ai.embed(phrase, input_type="query")` produces a vector to compare with the stored vectors in the same space. The search ranks the records the caller can read by cosine similarity.
 
 ## DuckDB storage
 
-Keep the embedding asset independent of the topic labels. Both can read the cleaned text, so a change to the labels leaves the vectors valid. This definition refers to the [quickstart’s](/start/extraction) cleaned tickets by asset key.
+Topic filters and similarity search can share the same cleaned text. Keeping them in separate assets lets the topic list change without paying to embed the collection again. The [Component version](/recipes/component-search) configures both branches in YAML. In Python, the embedding asset can refer to the [cleaned tickets](/start/extraction) by their asset key.
 
 ```python inline {4,5,6}
 import dagster as dg

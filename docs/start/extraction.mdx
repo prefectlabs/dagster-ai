@@ -1,42 +1,51 @@
 ---
-title: "Label support tickets in Dagster"
-sidebarTitle: "Quickstart"
-icon: "play"
-description: "Apply an operation to every row and inspect the results in Dagster."
+title: "Labeling a batch of messages"
+sidebarTitle: "Batch labeling"
+icon: "tags"
 ---
 
-A pipeline can separate the work that prepares data from the work that calls a model. Keep the prepared data in one asset and [map an operation](/modeling/collections) over it in a second asset. You can then change the model or its instructions without changing how you read the data.
+[Labeling](/functions/label) a message gives us all the topics that apply to it. [Mapping](/modeling/collections) that operation over a batch keeps a separate list of topics for each message, in the same order as the input. We can count how often a topic comes up and still trace it back to the individual messages.
 
-This quickstart uses that pattern to count support tickets by topic. The first asset masks contact details locally. The second [labels](/functions/label) each cleaned message. A message can contribute to several counts when it covers more than one topic.
+In Dagster, `AI.asset.label.map` creates one asset for the whole batch. The model evaluates each message independently.
 
-## Run the example
+<span id="run-the-example" />
 
-Run these commands from the repository root with [Python and uv](/start/install). The script redacts two synthetic tickets locally, then sends the cleaned text to the selected provider.
+## Topic counts
+
+The script counts topics across two synthetic support tickets. It masks contact details locally, then sends the cleaned text to the model. Hosted requests may incur charges.
+
+The commands below run from the repository root with [a provider key](/start/install#default-models) set in the terminal.
 
 ```bash inline
 uv sync --locked --all-packages --no-editable
 uv run --no-editable example/quickstart.py
 ```
 
-After the Dagster logs, you’ll see the cleaned messages and the counts. Here’s how each message contributes to the report.
+```text Output
+Where can I see my billing history? [EMAIL]
+Does pricing include a security review? [PHONE]
+{'billing': 1, 'pricing': 1, 'security': 1}
+```
 
-| Ticket after redaction | Topics |
-| --- | --- |
-| Where can I see my billing history? [EMAIL] | billing |
-| Does pricing include a security review? [PHONE] | pricing, security |
+The labels come back as `[["billing"], ["pricing", "security"]]`. The second ticket covers two topics, so two messages account for three matches.
 
-## How the pipeline works
+<span id="how-the-pipeline-works" />
 
-The first asset redacts messages while reading the inbox, so Dagster only stores cleaned text. The second uses the [asset shortcut](/dagster/assets#the-asset-shortcut) to apply the same labels to every message. Mapping keeps a separate list of topics for each ticket, which lets Python count each topic once per ticket.
+## Mapped assets
 
-Both assets use the same [AI resource](/dagster/assets#resources). It configures the decision model and [checks for remaining sensitive data](/functions/redact#protect-model-calls) before sending a request.
+The `tickets` asset [redacts](/functions/redact) each message as it reads the inbox, so only the cleaned text reaches the next asset. The `ticket_topics` asset returns one list of labels per ticket. Python’s `Counter` adds up the matches across those lists.
 
-```python example/quickstart.py {14,16} wrap
+Both assets share an [AI resource](/dagster/assets#resources). Its [redaction guard](/functions/redact#protect-model-calls) checks for sensitive details that might remain in the text before a request goes out.
+
+<Accordion title="Python source">
+
+```python example/quickstart.py {15,18} wrap
 from collections import Counter
 
 import dagster as dg
 
 from dagster_ai import AI
+
 
 @dg.asset(kinds={"python", "redact", "AI"})
 def tickets(ai: AI):
@@ -47,6 +56,7 @@ def tickets(ai: AI):
     ]
     return ai.redact.map(inbox)
 
+
 ticket_topics = AI.asset.label.map(
     tickets,
     ["billing", "pricing", "security"],
@@ -55,42 +65,39 @@ ticket_topics = AI.asset.label.map(
     description="Label tickets by topic.",
 )
 
+
 if __name__ == "__main__":
     result = dg.materialize_to_memory(
         [tickets, ticket_topics],
-        resources={"ai": AI(
-            require_redaction=True,
-        )},
+        resources={"ai": AI(require_redaction=True)},
     )
-
     for ticket in result.output_for_node("tickets"):
         print(ticket)
     topics = result.output_for_node("ticket_topics")
     counts = Counter(topic for labels in topics for topic in labels)
-
     print(dict(counts))
 ```
 
-```text Output
-Where can I see my billing history? [EMAIL]
-Does pricing include a security review? [PHONE]
-{'billing': 1, 'pricing': 1, 'security': 1}
-```
+</Accordion>
 
-## Inspect model usage
+<span id="inspect-model-usage" />
 
-The model checks three topics for each of two tickets. That’s **six decisions in two calls**. Dagster AI attaches call and decision counts to the asset automatically, along with token usage when the provider reports it.
+## Model usage
 
-| Event field | Value on the first run |
+Each request asks the model about all three topics for one ticket. With the default provider and no retries, the `ticket_topics` materialization records **six decisions in two calls**.
+
+| [Event field](/dagster/metadata) | Value on this run |
 | --- | --- |
 | `ai/model_calls` | 2 |
 | `ai/decisions` | 6 |
 | `ai/tokens` | Total reported by the provider |
 
-The quickstart runs with `materialize_to_memory`, so its outputs and usage events disappear when the script exits. The [persistent walkthrough](/recipes/semantic-search#inspect-the-run) saves the run so the model calls and cache hits appear in the asset’s **Events** tab.
+The script uses `materialize_to_memory`, so the [events are available in Python](/dagster/metadata#event-metadata) until the process exits. A [persistent Dagster instance](/start/pipeline#the-same-pipeline-in-dagster) keeps that history between runs.
 
-## Make the tickets searchable
+<span id="make-the-tickets-searchable" />
 
-The [semantic search recipe](/recipes/semantic-search) adds a second branch to embed the cleaned messages. The `ticket_index` asset saves text, topics and vectors together in DuckDB. You can update the topics without computing new embeddings.
+## Searchable tickets
+
+The [semantic search recipe](/recipes/semantic-search) adds a second branch to embed the cleaned messages. The `ticket_index` asset saves text, topics and vectors together in DuckDB. A change to the list of topics can reuse the existing embeddings.
 
 ![The ticket graph shows both branches feeding the DuckDB index](/images/ticketgraph.png)

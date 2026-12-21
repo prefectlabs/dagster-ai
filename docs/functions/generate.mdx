@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
-`ai.generate` creates a list of new items of a given type. It’s useful for drafting several alternatives to choose from or generating a set of [test inputs](#reusable-test-inputs) to run through a pipeline.
+`ai.generate` creates a list of new items of a given type. The `n` argument sets the exact number of items, whether the goal is a few alternatives to choose from or a batch of [test inputs](#reusable-test-inputs).
+
+A Python call or asset can draw on a `context` that changes from one run to the next. The [Dagster Component](/dagster/component-settings#generate) creates a standalone asset from its instructions alone.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -64,7 +66,7 @@ attributes:
   n: 3
 ```
 
-The Component turns the instructions into a standalone asset. `n` chooses the count, and `result_type` sets the individual item type (`str` by default). The Component includes any context in `instructions` and does not load an upstream email.
+`result_type` describes one item in the list. Here it’s `str`, the default. A [registered schema](/dagster/component-settings#record-types-and-partitions) can describe a whole record instead.
 
 </Tab>
 </Tabs>
@@ -78,27 +80,27 @@ The Component turns the instructions into a standalone asset. `n` chooses the co
   <PythonParameters>
 
   <ParamField body="target" type="type[T]" default="str">
-    Python type of each new item. Use a scalar or a record with at least one field the language model can write.
+    Type of each new item. For a structured record, the language model needs at least one field it can write.
   </ParamField>
 
   <ParamField body="n" type="int" default="1">
-    How many items to create per input. Must be positive. Returning a different count raises an error.
+    Positive number of items to create per input. A response with a different count raises `InvalidResponse`.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
-    What the examples should contain. Required when you ask for strings, including when you omit the target type.
+    What to generate. Required for a string result, including when `target` takes its default value.
   </ParamField>
 
   <ParamField body="context" type="object" default="None">
-    Optional reference material. Supply text, a source or JSON-serializable data. Mapping creates a separate list of examples for each context.
+    Optional text, `Source` or JSON-serializable data. Mapping creates a separate list of examples for each context.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Choose the language model that creates the examples.
+    Language model that creates the examples.
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Choose the model that evaluates categories, booleans and ratings on each generated record.
+    Model that evaluates categories, Booleans and ratings on each generated record.
   </ParamField>
 
   </PythonParameters>
@@ -108,9 +110,9 @@ The Component turns the instructions into a standalone asset. `n` chooses the co
 
 ## How it works
 
-The type describes one item, and `n` sets how many to create. With a single email as `context`, the model can write three different subject lines based on the same message. With a record type, it can create whole rows of synthetic data.
+One set of instructions applies to the whole batch. With an email as `context`, for instance, the model draws on the same message for every subject line it drafts. A record type can describe a whole row of synthetic data.
 
-Dagster AI requests the items together and checks both the type of each item and the number returned. A different count raises `InvalidResponse`. Even with `n=1` the result is a list. For a single answer, [`prompt`](/functions/prompt) returns the value directly.
+Dagster AI requests the items together and checks both the type of each item and the number returned. Even with `n=1` the result is a list. For a single answer, [`prompt`](/functions/prompt) returns the value directly.
 
 Generated items can come from the [cache](/operations/cache#cache-invalidation) when the request is identical. For items that already appear in a source, [extraction](/modeling/fields) finds as many matches as the source contains.
 

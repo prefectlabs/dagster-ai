@@ -2,7 +2,7 @@
 
 A standard library of small AI operations for data pipelines.
 
-Dagster AI is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets you describe the result you want while Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](docs/dagster/assets.mdx) for orchestrating AI pipelines.
+Dagster AI is a standalone Python library for building applications and data pipelines with LLMs. It packages common AI tasks as small, typed operations that work across compatible models and providers. Its [first-class integration with Dagster](docs/dagster/assets.mdx) lets each operation run as an asset alongside the rest of the pipeline.
 
 ![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](docs/images/operations.gif)
 
@@ -35,7 +35,7 @@ print(support_ticket)
 {'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
 ```
 
-The order numbers come back as a list of integers, so the same code handles emails that mention several orders. [Browse all operations](#choose-an-ai-operation) by the kind of result each one returns.
+The order numbers come back as a list of integers, so the same code handles emails that mention several orders. The [first pipeline guide](docs/start/pipeline.mdx) runs this [Python function](example/support_ticket.py) and the [Dagster version](example/support_ticket_assets.py) on the same message.
 
 ## Built-in batch support
 
@@ -47,9 +47,11 @@ The [`AI.asset` shortcut](docs/dagster/assets.mdx#the-asset-shortcut) turns one 
 
 ![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](docs/images/email-lineage.png)
 
+Dagster stores the outputs of these assets. A change to the summary instructions only needs a new summary and an updated ticket. Dagster can reuse the saved team and order numbers.
+
 When several operations belong in one materialization, a [Python asset](docs/dagster/assets.mdx#use-ai-in-an-asset) can call the `AI` resource directly and combine the results with custom logic. In either case, the asset’s **Events** tab shows [model calls, elapsed time and available token counts](docs/dagster/metadata.mdx).
 
-### Build a pipeline in Python
+### Labeling and embedding a batch
 
 For a collection of tickets, `.map()` applies an operation to each ticket independently. Here [`label`](docs/functions/label.mdx) picks every matching topic and [`embed`](docs/modeling/embeddings.mdx) creates a vector for search. Both assets read the same cleaned messages.
 
@@ -70,9 +72,9 @@ When the topic list changes, you can refresh `ticket_topics` without calling the
 
 For operations with a [Dagster Component](docs/dagster/catalog.mdx), the asset can also be defined in YAML or the Dagster+ editor. The [Label and Embed Components](docs/recipes/component-search.mdx) apply the same operations to a table. Both read its `question` column. Label adds a `topics` column, and Embed adds the vector and its vector space ID. The [Component catalog](COMPONENTS.md) includes the YAML definitions and Dagster+ editor settings.
 
-## Run the full pipeline locally
+### Searching the batch in DuckDB
 
-From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [support ticket pipeline](example/ticket_search.py). Set `OPENAI_API_KEY` for the embedding model. The pipeline redacts the synthetic tickets locally before sending them to OpenAI.
+From the repository root, use Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) to run the [search pipeline](example/ticket_search.py). Set `OPENAI_API_KEY` for the embedding model. The pipeline redacts the synthetic tickets locally before sending them to OpenAI.
 
 ```bash
 uv sync --locked --all-packages --no-editable
@@ -89,7 +91,7 @@ Where can I see my billing history? [EMAIL]
 
 Try `"audit cost"` to find the question about pricing and security. The [search recipe](docs/recipes/semantic-search.mdx) shows the SQL and explains how to use a trained embedding model.
 
-## Inspect a run in Dagster
+### Cache hits in Dagster
 
 Start Dagster in the same terminal and open [Lineage](http://127.0.0.1:3138/asset-groups).
 
@@ -132,7 +134,7 @@ A model override can apply to one call or [one field](docs/modeling/routing.mdx)
 
 Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.
 
-Start with the [two-asset quickstart](docs/start/extraction.mdx), [privacy guide](docs/operations/privacy.mdx), or [troubleshooting guide](docs/reference/troubleshooting.mdx).
+The [operation directory](docs/functions/overview.mdx) lists return types and available Components. The guides cover [batch labeling](docs/start/extraction.mdx), [privacy](docs/operations/privacy.mdx) and [troubleshooting](docs/reference/troubleshooting.mdx).
 
 <details>
 <summary>Preview the Mintlify docs</summary>

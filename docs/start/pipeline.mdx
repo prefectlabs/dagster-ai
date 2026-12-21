@@ -1,0 +1,94 @@
+---
+title: "Your first AI pipeline"
+sidebarTitle: "Your first pipeline"
+icon: "play"
+---
+
+The [support ticket](/welcome#composing-operations) gets its team, order numbers and summary from a single email. As we refine the wording of the summary, we can keep the team assignment and order numbers from the first run.
+
+In Python we can keep the results in variables. In Dagster we can save them as assets and pick up where we left off in a later run.
+
+## A ticket in Python
+
+The two programs in the [example project](/start/install#run-the-examples) start with this message.
+
+> I was charged twice for order #4821. Reach me at sam@example.com
+
+[`ai.redact`](/functions/redact) masks the sender’s address locally. Three operations then read the same text. [Classification](/functions/classify) picks a team from the supplied names, [extraction](/modeling/fields) finds the order numbers and [summarization](/functions/summarize) gives the ticket a title.
+
+```python The ticket function {6-9}
+from dagster_ai import AI
+
+
+def build_ticket(email: str):
+    ai = AI()
+    redacted = ai.redact(email)
+    team = ai.classify(redacted, ["Billing", "Shipping", "Other"])
+    orders = ai.extract(redacted, int, instructions="Order numbers")
+    summary = ai.summarize(redacted, instructions="Use a short issue title")
+    return {"team": team, "orders": orders, "summary": summary}
+```
+
+The full program in `example/support_ticket.py` calls this function with the synthetic email above. It makes billable requests to the [configured provider](/start/install#default-models). With `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` set in the terminal, it runs from the repository root.
+
+```bash inline
+uv sync --locked --all-packages --no-editable
+uv run --no-editable example/support_ticket.py
+```
+
+```text Output
+{'team': 'Billing', 'orders': [4821], 'summary': 'Duplicate charge'}
+```
+
+The model might word the summary differently. An email can mention several orders, so `ai.extract` returns a list of integers. If it finds no order numbers, the list is empty.
+
+## The same pipeline in Dagster
+
+The Python call `ai.summarize` takes the redacted text. The [asset shortcut](/dagster/assets#the-asset-shortcut) takes the `redact` asset, which tells Dagster where to load that text. The instructions stay the same.
+
+```python The summary branch {11-13}
+import dagster as dg
+from dagster_ai import AI
+
+
+@dg.asset
+def email() -> str:
+    return "I was charged twice for order #4821. Reach me at sam@example.com"
+
+
+redact = AI.asset.redact(email, name="redact")
+summary = AI.asset.summarize(
+    redact, instructions="Use a short issue title", name="summary"
+)
+```
+
+The complete pipeline in `example/support_ticket_assets.py` defines all six assets and provides the [`AI` resource](/dagster/assets#resources) they share. As in Python, the three branches read the same redacted email.
+
+![The email feeds redact. Team, orders and summary each depend on redact and supply one field of support_ticket.](/images/email-lineage.png)
+
+Each branch makes a model request on the first run. A local Dagster instance keeps the run history and asset outputs in `example/.state-support`. That includes the original synthetic email. For [private messages](/operations/privacy), redaction can happen inside the first asset, before Dagster saves any text.
+
+```bash inline
+mkdir -p example/.state-support
+DAGSTER_HOME="$PWD/example/.state-support" \
+  uv run --no-editable dagster dev -f example/support_ticket_assets.py
+```
+
+At the local URL printed in the terminal, **Lineage → Materialize all** runs the six assets in the graph. Each asset has its own event history.
+
+- **support_ticket → Events** shows the assembled ticket under **Ticket**. This example adds the preview explicitly.
+- **summary → Events** shows the [usage Dagster AI records automatically](/dagster/metadata), including the number of model calls, elapsed time and available token counts.
+
+## A different summary
+
+Only `support_ticket` reads the result of `summary`. To compare a short title with a complete sentence in the finished ticket, we can rerun just those two assets.
+
+1. In `example/support_ticket_assets.py`, replace `"Use a short issue title"` with `"Write one sentence that includes the order number."`
+2. In **Lineage**, choose **Reload definitions**. Click `summary`, then Shift-click `support_ticket`.
+3. Choose **Materialize selected (2)**.
+
+The **Events** tab on `support_ticket` now shows both versions. Dagster read the redacted email from storage, generated a new summary and assembled the ticket with the original team and order numbers. Only `summary` called a model.
+
+![The Events tab for support_ticket shows two runs. In the second ticket, the summary is a sentence and the team and order number are unchanged.](/images/ticket-events.png)
+
+If the email itself changes, [all three branches need to run again](/start/demo) because they all read the redacted message.

@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Locate />
 
-`ai.locate` finds where something appears in a document or an image. It returns the positions needed to highlight a passage in text or draw a box around an object in a photo.
+`ai.locate` finds where something appears in a document or an image. In text, the result is a list of passages with their positions. In an image, it’s a single bounding box.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -30,10 +30,12 @@ print(offsets)  # [(11, 17), (30, 36)]
 </Tab>
 <Tab title="Dagster asset">
 
+The upstream asset supplies the contract text. The [AI resource](/dagster/assets#resources) needs a [model that locates passages](#configuration-and-compatible-models), such as Perplexity Decider.
+
 ```python The asset shortcut
 from dagster_ai import AI
 
-# The upstream asset "terms" supplies the contract text.
+# "terms" is the upstream asset key. "Net 30" is the phrase to find.
 matches = AI.asset.locate("terms", "Net 30", name="matches")
 ```
 
@@ -59,7 +61,7 @@ def matches(terms: str, ai: AI):
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document | Image" required>
-    Text or versioned sources return a list of citations. An image returns a single bounding box. Parse PDFs before locating text.
+    Text, a collection of versioned sources or an image. PDF content comes from a [parsed document](/functions/parse).
   </ParamField>
 
   <ParamField body="description" type="str" required>
@@ -67,7 +69,7 @@ def matches(terms: str, ai: AI):
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Choose a model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
+    Model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
   </ParamField>
 
   </PythonParameters>
@@ -76,14 +78,14 @@ def matches(terms: str, ai: AI):
 
 ## How it works
 
-A description can be the exact wording to find or a phrase like “the new payment terms.” Repeated phrases produce separate matches with different start and end positions.
+A description can be the exact wording to find or a phrase like “the new payment terms.” If the same words appear twice, their start and end positions tell the occurrences apart.
 
 | Input | Result | Use |
 | --- | --- | --- |
 | `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
 | `Image` | One `Box` | Crop the image using its four edges |
 
-Dagster AI checks each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty.
+For text, Dagster AI verifies each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty.
 
 ## Mapping
 

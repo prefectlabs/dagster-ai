@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Sentiment />
 
-`ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`, so it’s easy to group responses. When the strength of the feeling matters, `mode="score"` asks the model for a separate rating on a scale from −1 to 1.
+`ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`. When the strength of the feeling matters, `mode="score"` returns a rating from −1 to 1.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -31,7 +31,7 @@ print(tone, rating)  # positive 0.75
 ```python The asset shortcut
 from dagster_ai import AI
 
-# The upstream asset "review" supplies the text of a review.
+# Both assets read the same upstream review.
 tone = AI.asset.sentiment("review", name="tone")
 rating = AI.asset.sentiment("review", mode="score", name="rating")
 ```
@@ -105,7 +105,7 @@ def rating(review: str, ai: AI):
 
 ### Why use sentiment instead of classify?
 
-[`ai.classify`](/functions/classify) can choose among the same three labels. `ai.sentiment` also tells the model what those labels mean. They describe how someone feels about the subject.
+[`ai.classify`](/functions/classify) can choose among the same three labels. `ai.sentiment` also supplies a specific interpretation of those labels. The model judges how the writer feels about the subject.
 
 A \$20 increase might delight someone getting a raise or frustrate someone paying a higher bill. In both messages the amount went up. The instructions ask the model to judge the reaction and, in label and score modes, to treat a bare `+20` as neutral.
 
@@ -117,13 +117,15 @@ For a two-way split, `mode="binary"` asks which label comes closer, negative or 
 
 The numeric [scale](/functions/score) has five levels, from very negative to very positive. Dagster AI centers the scale on zero and preserves ratings between levels. The score of `0.75` above falls halfway between positive (`0.5`) and very positive (`1.0`).
 
-**A score of zero is a valid result.** The model can be quite confident that the tone is neutral. In every mode, the [confidence cutoff](/functions/classify#uncertain-choices) applies to the model’s certainty in its answer. An unresolved answer raises `Unresolved` by default. With `details=True`, the decision has `value=None` and a reason. When the model reports probabilities, `decision.probabilities` gives the probability for each named label or level.
+Zero is the midpoint of the scale. A model can be quite confident that a message has a neutral tone. In every mode, the [confidence cutoff](/functions/classify#uncertain-choices) applies to the model’s certainty in its answer.
+
+An unresolved answer raises `Unresolved` by default. With `details=True`, the decision has `value=None` and a reason. When the model reports probabilities, `decision.probabilities` gives the probability for each named label or level.
 
 ## Mapping
 
 `ai.sentiment(reviews, mode="score")` asks for one assessment of the reviews together. [`ai.sentiment.map(reviews, mode="score")`](/modeling/collections) gives each review its own score. Taking the mean of those scores gives each review equal weight.
 
-`ai.sentiment(reviews, mode="score")` requires configuring `AI(field_inputs={"sentiment": ["items"]})` before sending the whole `reviews` list as one decision to an external model. Mapping over strings individually does not need that permission.
+An external model needs [permission to read the reviews together](/functions/decide#record-inputs) through `AI(field_inputs={"sentiment": ["items"]})`. Individual text reviews need no field mapping.
 
 ## Configuration and compatible models
 

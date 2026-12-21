@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Segment />
 
-`ai.segment` picks out the pixels that belong to each matching object in an image. The result is one mask per object, useful for measuring its area or separating it from the background.
+`ai.segment` identifies the pixels that belong to each matching object in an image. It returns one mask per object, useful for measuring its area or separating it from the background.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -24,16 +24,19 @@ def parcel_masks(ai: AI, path: Path):
     masks = ai.segment(photo, "parcel")
 
     for mask in masks:
-        print(mask.width, mask.height, sum(end - start for start, end in mask.runs))  # 1280 720 48620
+        area = sum(end - start for start, end in mask.runs)
+        print(mask.width, mask.height, area)  # 1280 720 48620
 ```
 
 </Tab>
 <Tab title="Dagster asset">
 
+The `masks` asset contains all the masks for one photo. Both definitions use the [segmentation model](#configuration-and-compatible-models) registered on the project’s [AI resource](/dagster/assets#resources).
+
 ```python The asset shortcut
 from dagster_ai import AI
 
-# The upstream asset "photo" supplies a single image.
+# "photo" is the upstream asset key for one Image.
 masks = AI.asset.segment("photo", "parcel", name="masks")
 ```
 
@@ -62,7 +65,7 @@ def masks(photo: Image, ai: AI):
   </ParamField>
 
   <ParamField body="description" type="str" required>
-    Objects whose pixels you want to select. Each matching object gets its own mask.
+    A description of the objects to find. Each match gets its own mask.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">

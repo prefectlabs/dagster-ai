@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Cast />
 
-`ai.cast` turns an input into a value of the requested Python type. It can turn “a dozen” into the integer `12` or a paragraph into a structured record.
+`ai.cast` converts an input to a Python type. It can turn “a dozen” into the integer `12` or a paragraph into a structured record.
+
+For a table of responses, the [Dagster Component](/dagster/component-settings#cast) keeps the original text alongside the converted value in each row.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -69,11 +71,11 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document" required>
-    Text to convert. Several documents supplied together produce a single value.
+    Text to convert. A list of documents produces one value for the whole collection.
   </ParamField>
 
   <ParamField body="target" type="type[T]" default="str">
-    Type of the result. Supply a scalar, list, supported choice type, dataclass or Pydantic model.
+    Python type of the result. This can be a scalar, list, [choice type](#decisions), dataclass or Pydantic model.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
@@ -81,27 +83,27 @@ attributes:
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select a model for the whole value. For a direct decision choose one model here or through the decision model setting.
+    Model for the whole value. A choice or Boolean takes a single model, specified here or with `decision_model`.
   </ParamField>
 
   <ParamField body="llm" type="str" default="None">
-    Select the writer by role. This is an alternative to the model argument for generation. The older name `generator` is also supported.
+    Alternative to `model` for choosing the language model. The older name `generator` is also supported.
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Choose the model for decision fields, such as booleans, categories and ratings. For direct decisions, pass the options for [decide](/functions/decide), [classify](/functions/classify) or [label](/functions/label) as appropriate. To request details, call that operation directly.
+    Model for Booleans, categories and ratings. For a decision on its own, `cast` accepts the applicable options from [decide](/functions/decide), [classify](/functions/classify) or [label](/functions/label). Those operations also offer `details=True`.
   </ParamField>
 
   <ParamField body="field_models" type="dict" default="None">
-    Select a model for an individual [field path](/modeling/routing#field-paths). Field settings take priority over shared defaults.
+    Model overrides keyed by [field path](/modeling/routing#field-paths). A field’s model takes priority over shared defaults.
   </ParamField>
 
   <ParamField body="field_inputs" type="dict" default="None">
-    Limit the facts available to each decision. A call can narrow the fields allowed by the client.
+    Fields each decision can draw on. A call can narrow the set allowed by the client.
   </ParamField>
 
   <ParamField body="questions" type="dict" default="None">
-    Override the question for a decision field using its field path.
+    Questions for individual decision fields, keyed by field path.
   </ParamField>
 
   </PythonParameters>
@@ -111,11 +113,11 @@ attributes:
 
 ## How it works
 
-The target type describes what the whole input represents. A number written in words can become an `int` or a `float`. For a document with several related fields, a dataclass or Pydantic model describes how they fit together. Dagster AI checks the result against that type before returning it.
+The target type describes the whole input. For a document with several related fields, a dataclass or Pydantic model describes how those fields fit together. Dagster AI checks the result against that type before returning it.
 
-The type alone may leave a choice of units or formats. That’s what `instructions` are for. With the default target of `str`, instructions are required to describe how the text should change.
+A type tells us what a value looks like, but it can leave the units or format open to interpretation. The `instructions` argument can specify dollars or cents, for instance. With the default target of `str`, instructions are required to describe how the text should change.
 
-Casting a receipt to a record can capture the merchant, date and total together. For a list of individual charges, [extraction](/modeling/fields) finds each match and can keep the passage it came from. For a quantity that needs to be predicted, [estimation](/functions/estimate) includes a range of likely values.
+Casting a receipt to a record can capture the merchant, date and total together. For a list of individual charges, [extraction](/modeling/fields) finds each match. For a quantity that needs to be predicted, [estimation](/functions/estimate) includes a range of likely values.
 
 ## Mapping
 

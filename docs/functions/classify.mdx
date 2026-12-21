@@ -13,6 +13,8 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 `ai.classify` takes an input and a list of choices and returns the choice that best matches the input.
 
+The [Dagster Component](/dagster/component-settings#classify) classifies each row of a table independently. For example, it can add a `team` column to a table of tickets, with one assignment per ticket.
+
 <Tabs sync={false}>
 <Tab title="Python">
 
@@ -35,7 +37,7 @@ from dagster_ai import AI
 
 teams = ["Billing", "Shipping", "Other"]
 
-# The upstream asset "ticket" supplies customer support request text.
+# "ticket" is the upstream asset key for one customer message.
 team = AI.asset.classify("ticket", teams, name="team")
 ```
 
@@ -78,7 +80,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="str | number | record | sequence" required>
-    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
   </ParamField>
 
   <ParamField body="choices" type="Sequence[T] | type[T]" required>
@@ -98,7 +100,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Return a `Decision[T]` with the choice, confidence, model and reason for any unresolved answer. Its value is `None` when unresolved.
+    Returns a `Decision[T]` with the choice, confidence, model and reason for any unresolved answer. Its value is `None` when unresolved.
   </ParamField>
 
   <ParamField body="min_confidence" type="float" default="None">
@@ -136,15 +138,15 @@ attributes:
 
 ## How it works
 
-The list of choices fixes the possible answers. A `question` can tell the model which aspect of the input matters, and `instructions` can explain how to choose between categories that overlap. In a list of support teams, for instance, the team that received a request might be different from the one best placed to resolve it.
+The choices define the possible answers. A `question` tells the model how to choose among them. For instance, “Who received this request?” and “Who can resolve it?” can lead to different answers for the same ticket. The optional `instructions` can explain how to handle overlapping responsibilities.
 
-Classification works when the program needs one answer, even if more than one category seems plausible. When several choices can apply together, [labeling](/functions/label) keeps all the matches. For positive, neutral and negative feedback, [sentiment](/functions/sentiment) supplies the categories and dedicated instructions for judging the attitude expressed.
+When several categories can apply together, [labeling](/functions/label) keeps all the matches. For the tone of a message, [sentiment](/functions/sentiment) supplies both the categories and the criteria for judging them.
 
 ## Mapping
 
 Classifying a whole conversation picks one team to handle the thread. For a queue of unrelated tickets, [mapping](/modeling/collections) with `ai.classify.map(tickets, teams)` picks a team for each ticket, in order. The same method works on a [collection from a Dagster asset](/dagster/assets#working-with-a-collection).
 
-External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+Classifying a whole list with an external model requires [permission to send the collection](/functions/decide#record-inputs) through `AI(field_inputs={"classify": ["items"]})`. Mapping over individual strings needs no such setting.
 
 ## Configuration and compatible models
 
@@ -217,7 +219,7 @@ The choices can be the objects the application already uses. For a string-valued
 
 For other Python objects, `key` gives each choice a distinct, nonempty name. The model sees only those names and picks one. Dagster AI looks up the original object, so even fields the model never saw are available to the application.
 
-```python inline {10-14}
+```python inline {13}
 from dagster_ai import AI
 
 ai = AI()

@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <PromptFigure />
 
-`ai.prompt` takes a question or instruction and returns a string by default. When a [dedicated operation](/functions/overview) fits the task, it’s the better choice. Dagster AI can optimize the request for that task and check the result against its specific rules.
+`ai.prompt` takes a question or instruction and returns a string by default. When a [dedicated operation](/functions/overview) fits the task, it’s usually a better choice. Dagster AI can tailor the request to that task and check the result against its specific rules.
+
+The [Dagster Component](/dagster/component-settings#prompt) applies the same prompt to each row of a table. The input column supplies the context and a new column holds the answers.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -72,23 +74,23 @@ attributes:
   <PythonParameters>
 
   <ParamField body="prompt" type="str" required>
-    A question or instruction. Keep it fixed when you want to apply the same task to different data.
+    The task the model performs. The same prompt applies to every item in a mapped call.
   </ParamField>
 
   <ParamField body="result_type" type="type[T]" default="str">
-    Python type for the answer. By default you get text. A record type returns a validated record, and a fixed set of choices routes the task to a decision model.
+    Python type of the answer. The default is text. A record type returns a validated record, and a fixed set of choices routes the task to a decision model.
   </ParamField>
 
   <ParamField body="context" type="object" default="None">
-    Material for the model to read. Supply text, a source or JSON-serializable data. Mapping varies this argument while keeping the prompt fixed.
+    Text, a `Source` or JSON-serializable data for the model to read.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Choose the model for this call. For a result consisting only of a decision, this can select the decision model.
+    Model for the response. For a simple yes-or-no question or a fixed set of choices, this can be a decision model.
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Choose the model for decisions in a structured answer. For a decision alone, specify only one model.
+    Model for decision fields in a structured answer. For a decision alone, only one of `model` or `decision_model` can be set.
   </ParamField>
 
   </PythonParameters>
@@ -98,9 +100,9 @@ attributes:
 
 ## How it works
 
-`context` accepts text, a `Source` object or JSON-serializable data.
+Keeping the task in `prompt` and the material to read in `context` makes it possible to apply an instruction to many different inputs. In the email example, the request for a subject line stays the same as the message changes.
 
-The `result_type` argument tells Dagster AI what kind of answer to expect. A list type leaves the length up to the model. For a specific number of new alternatives, [generation](/functions/generate) checks the count as well. For a list of items already in the input, [extraction](/modeling/fields) can verify a supporting quote for every match.
+The `result_type` argument tells Dagster AI what kind of answer to expect. A list type leaves the length up to the model. [Generation](/functions/generate) can produce a specific number of alternatives, while [extraction](/modeling/fields) finds items already in the input.
 
 ## Mapping
 
@@ -114,11 +116,11 @@ Each selected model needs [provider access](/providers/specialists) on the worke
 
 ## Typed results
 
-Passing a Pydantic model or dataclass as `result_type` returns one validated record, while a list of that type lets the model determine the number of records. When results need verified supporting quotes, [extract](/modeling/fields) tracks those citations.
+A Pydantic model or dataclass as `result_type` gives the application one validated record. A list of that type allows several records, all with the same fields.
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
-```python inline {13-17}
+```python inline {15,16}
 from typing import Literal
 from pydantic import BaseModel, Field
 from dagster_ai import AI
@@ -164,7 +166,7 @@ The result type determines which model runs. A prompt that asks only for a decis
 
 An optional Boolean preserves uncertainty as `None`. The client can answer this prompt with only a decision model configured.
 
-```python inline {5-9}
+```python inline {7}
 from dagster_ai import AI
 
 ai = AI()

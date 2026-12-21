@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Redact />
 
-`ai.redact` masks sensitive details like email addresses and phone numbers in a copy of the input. The built-in rules run locally, so the same cleaned text can go to search, storage and other AI operations without sending the original to a model.
+`ai.redact` makes a copy of the input with sensitive details like email addresses and phone numbers masked. The built-in rules run locally, so other operations can work with the masked text without sending the original to a model.
+
+The [Dagster Component](/dagster/component-settings#redact) masks a text column and keeps only the additional columns named in `keep_columns`.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -58,7 +60,7 @@ attributes:
     - id
 ```
 
-The Component keeps only the redacted text and the fields listed in `keep_columns`.
+Here the output contains the ticket ID and the masked question. Any other fields in `inbox` stay out of the `tickets` asset.
 
 </Tab>
 </Tabs>
@@ -85,7 +87,7 @@ The Component keeps only the redacted text and the fields listed in `keep_column
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
-    Yes-or-no question about each line. A yes or an uncertain answer masks the entire line. Omit it to skip line decisions.
+    Optional yes-or-no question about each line. A yes or an uncertain answer masks the entire line.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -145,7 +147,7 @@ The [materialization event](/dagster/metadata) shows which categories matched an
 | `[SSN]` | US Social Security number patterns with spaces or hyphens |
 | `[CARD]` | 13–19 digits with optional spaces or hyphens that pass a Luhn checksum, excluding repeated identical digits |
 | `[SECRET]` | Bearer credentials and common assignments such as `password=` or `api_key=` |
-| `[PRIVATE]` | Literal terms you supply, matched case-insensitively |
+| `[PRIVATE]` | Additional private terms, matched case-insensitively |
 
 The rules can miss sensitive text and mask harmless numbers. Representative samples help reveal gaps, especially around names, addresses, medical history and indirect identifiers. People can still be identifiable after masking, so the results still need access controls and a [disclosure risk assessment](https://csrc.nist.gov/pubs/sp/800/188/final).
 
@@ -166,7 +168,7 @@ Send the [PRIVATE] report to [PRIVATE].
 ```
 
 <Warning>
-When defining `AI.asset.redact` or `AI.asset.redact.map`, terms should be passed as a list or tuple to protect privacy. A generator can be exhausted on the first run, leaving terms unmasked on later materializations.
+A list or tuple keeps `terms` available on every materialization of `AI.asset.redact` or `AI.asset.redact.map`. A generator can be exhausted on the first run, leaving those terms unmasked on later runs.
 </Warning>
 
 ## Protect model calls
@@ -175,7 +177,7 @@ Setting `require_redaction=True` blocks model calls whenever the client detects 
 
 Here the guard blocks the first request. After redaction replaces the email address with a marker, the same check passes.
 
-```python inline {5}
+```python inline {4}
 from dagster_ai import AI, SensitiveDataError
 
 ai = AI(

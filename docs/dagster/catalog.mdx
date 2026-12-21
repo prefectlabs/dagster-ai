@@ -6,13 +6,13 @@ icon: "cubes"
 
 import { Components } from "/snippets/assets.mdx"
 
-A **Component** defines a Dagster asset in YAML or the Dagster+ editor. Most Dagster AI Components read a text column, run an operation on each row and add the result in a new column. Others extract records from documents or generate a batch of examples.
+A Dagster AI **Component** defines an asset by configuring an [operation](/functions/overview) in YAML or the Dagster+ editor. The configuration names the work to do and the asset that will hold the result.
 
-A Component can sit anywhere in a graph of Python assets.
+Most Components apply the operation to one text column and add the result to each row. The [search pipeline](/recipes/component-search) uses two of them side by side. Both read the same questions. One adds topic labels and the other adds embeddings, so Dagster can refresh them independently.
 
 <Components />
 
-[Dagster AI Components](/dagster/component-settings) use the project’s `AI` resource and record the same [metadata](/dagster/metadata) as a Python asset. [Python assets](/dagster/assets) support the full set of [operations](/functions/overview).
+Component assets and [Python assets](/dagster/assets) can depend on each other. They share the project’s `AI` resource and record the same [usage metadata](/dagster/metadata). When a step needs several operations or custom logic, a Python asset can use the resource directly.
 
 ## Input types
 
@@ -30,7 +30,7 @@ For **tables**, a column Component takes a list of dictionaries, one per row. Th
 | A vector for semantic search | [Embed](/dagster/component-settings#embed) |
 | A copy with sensitive text masked | [Redact](/dagster/component-settings#redact) |
 
-Redact keeps only the cleaned text and explicitly selected fields. In the [search recipe](/recipes/component-search), the Label and Embed Components both read that cleaned table.
+Most column Components keep the input fields. [Redact](/dagster/component-settings#redact) keeps only the cleaned text and explicitly selected fields.
 
 For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
 

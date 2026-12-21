@@ -483,3 +483,43 @@ article:has(> .operation-card) > header + .ai-figure + p + div:has(pre) { margin
   article:has(> .operation-card) > header + .ai-figure + p { margin-block: 1rem; }
   .operation-card { margin-block: 1rem; padding-block: .75rem; }
 }
+
+/* Keep the Component link in view alongside the Python result on narrow screens. */
+@media screen and (max-width: 36rem) {
+  article[data-page-href="/functions/overview"] table {
+    display: block;
+    width: 100%;
+    margin: 0;
+  }
+  article[data-page-href="/functions/overview"] thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  article[data-page-href="/functions/overview"] tbody { display: block; }
+  article[data-page-href="/functions/overview"] tbody tr {
+    display: grid;
+    grid-template-columns: 6.75rem minmax(0, 1fr);
+    padding: 0.75rem 0;
+    gap: 0.2rem;
+    border-top: 1px solid var(--stroke-main-strong);
+  }
+  article[data-page-href="/functions/overview"] td {
+    width: auto;
+    border: 0;
+    padding: 0;
+  }
+  article[data-page-href="/functions/overview"] td:nth-child(n+3) {
+    grid-column: 1 / -1;
+    position: relative;
+    padding-inline-start: 6.95rem;
+  }
+  article[data-page-href="/functions/overview"] td:nth-child(n+3)::before {
+    position: absolute;
+    inset-inline-start: 0;
+  }
+  article[data-page-href="/functions/overview"] td:nth-child(3)::before { content: "Returns"; }
+  article[data-page-href="/functions/overview"] td:nth-child(4)::before { content: "Component"; }
+}

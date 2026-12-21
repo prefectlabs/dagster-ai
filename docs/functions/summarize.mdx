@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Summarize />
 
-`ai.summarize` produces a string summary of its input. It can condense a long conversation into a few sentences or pull the main issue out of a support request.
+`ai.summarize` produces a string summary of its input. A single call can condense an entire conversation or turn a long message into a short title.
+
+For a table of support tickets, the [Dagster Component](/dagster/component-settings#summarize) summarizes each message separately and adds a `summary` column.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -70,15 +72,15 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document" required>
-    Text to condense. If you supply several documents, their text is joined in order and summarized together.
+    Text to condense. Dagster AI joins multiple documents in order and summarizes them together.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
-    What to preserve or emphasize. You can name an audience, request a particular length or describe the format.
+    What to preserve or emphasize, who the summary is for, and any preferences for length or format.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select a language model for this summary. Omit it to use the configured writing model.
+    Language model for this summary. Defaults to the configured writing model.
   </ParamField>
 
   </PythonParameters>
@@ -90,7 +92,7 @@ attributes:
 
 By default the model aims for a concise summary that preserves the key facts. The same conversation might need a short title for a queue and a more detailed account for the person handling it. The `instructions` argument can describe the audience, length and details that matter.
 
-A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can also paraphrase or omit details. For facts that need a supporting quote, [extraction](/modeling/fields#structured-records) keeps the evidence with each result.
+A requested length guides the model. A strict character limit needs a check on the returned string. Summaries can paraphrase or omit details. When a result needs a supporting quote, [extraction with a citation field](/modeling/fields#structured-records) keeps the evidence with each match.
 
 ## Mapping
 
@@ -122,4 +124,4 @@ print(summaries)
 
 Summarization requires a [general-purpose LLM](/providers/generation) that can write text. Setting `llm` on the client applies one model across all writing tasks, while [operation overrides](/operations/configuration#selecting-models) can assign a dedicated model to `summarize`.
 
-With [provider access configured](/providers/specialists) on the worker, `model=` overrides the writer for a single call. Comparing the result against the original text verifies whether names, dates and commitments carried through.
+A `model` argument overrides the writer for a single call. The worker needs [access to the selected provider](/providers/specialists).
