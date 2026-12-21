@@ -10,14 +10,14 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Redact />
 
-`ai.redact` makes a copy of the input with sensitive details like email addresses and phone numbers masked. The built-in rules run locally, so other operations can work with the masked text without sending the original to a model.
+`ai.redact` masks sensitive text locally with regular expressions. By default, it looks for email addresses, phone numbers, US Social Security numbers, payment card numbers and common credentials. No model is required.
 
-The [Dagster Component](/dagster/component-settings#redact) masks a text column and keeps only the additional columns named in `keep_columns`.
+All five [built-in rules](#built-in-rules) run together in Python, in a Dagster asset and in the [Dagster Component](/dagster/component-settings#redact). There’s no setting to mask just the phone number in a message and leave the email address visible.
 
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {6}
+```python inline {6} wrap
 from dagster_ai import AI
 
 ai = AI()
@@ -60,7 +60,7 @@ attributes:
     - id
 ```
 
-Here the output contains the ticket ID and the masked question. Any other fields in `inbox` stay out of the `tickets` asset.
+The Component masks the `question` column and copies `id` unchanged. Only those two columns appear in `tickets`. Additional private terms come from the [AI resource](#shared-private-terms).
 
 </Tab>
 </Tabs>
@@ -87,7 +87,7 @@ Here the output contains the ticket ID and the masked question. Any other fields
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
-    Optional yes-or-no question about each line. A yes or an uncertain answer masks the entire line.
+    A local decision model answers this yes-or-no question for each nonblank line after the rules run. A yes or an uncertain answer masks the whole line.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -105,9 +105,23 @@ Here the output contains the ticket ID and the masked question. Any other fields
 
 ## How it works
 
-Each match becomes a marker for the kind of information the rules recognized. An email address becomes `[EMAIL]`, for instance. The cleaned copy has the same type as the input. For a `Source`, a change to the text also gives the copy a new version.
+Redaction leaves the original text intact. In the copy, each match becomes a marker such as `[EMAIL]`. The email rule recognizes an address by its format. If the sender signs the message “Pat Lee,” the name stays visible by default.
 
-The original text is still available to the program. Where redaction happens matters because any earlier step may already have logged or saved that text. [Redaction at ingestion](#redaction-at-ingestion) lets later steps work entirely from the cleaned copy.
+### Built-in rules
+
+| Marker | Recognized text |
+| --- | --- |
+| `[EMAIL]` | Common email addresses with a dotted domain |
+| `[PHONE]` | Ten-digit North American formats and many international numbers starting with `+` |
+| `[SSN]` | US Social Security number patterns with spaces or hyphens |
+| `[CARD]` | 13–19 digits passing a Luhn checksum, with optional spaces or hyphens. Repetitions of a single digit are excluded. |
+| `[SECRET]` | Bearer credentials and common assignments such as `password=` or `api_key=` |
+
+The patterns can miss unusual formats and mask harmless numbers. A ten-digit order number, for instance, can look like a phone number. The masked text may still identify someone, so [access controls](/operations/privacy) and [disclosure risk assessment](https://csrc.nist.gov/pubs/sp/800/188/final) still matter.
+
+### Additional redactions
+
+`redact` has no `instructions` argument. For a known name or phrase, [`terms`](#private-terms) adds a literal match. When the wording varies, an optional [local detector](#specialized-models) can find more details to mask, or a local model can use `question` to decide which whole lines to remove. Both see the text after the built-in rules have run.
 
 ## Mapping
 
@@ -115,7 +129,7 @@ The original text is still available to the program. Where redaction happens mat
 
 ## Configuration and compatible models
 
-The [built-in rules](#built-in-rules) run locally without credentials. `terms` adds known names or phrases. A [redaction guard](/operations/privacy) can check model requests for recognized patterns. A [local model](#specialized-models) can identify sensitive details from context or remove whole lines.
+The built-in rules and `terms` work without credentials. The optional [second pass](#specialized-models) requires a registered [local adapter](/providers/custom). Setting `require_redaction=True` separately [checks what reaches a model](#protect-model-calls).
 
 ## Redaction at ingestion
 
@@ -138,38 +152,48 @@ The [materialization event](/dagster/metadata) shows which categories matched an
 
 ![Dagster counts one email and one phone number removed with zero model calls](/images/redaction.png)
 
-## Built-in rules
-
-| Marker | Recognized text |
-| --- | --- |
-| `[EMAIL]` | Common email addresses with a dotted domain |
-| `[PHONE]` | Ten-digit North American formats and many international numbers starting with `+` |
-| `[SSN]` | US Social Security number patterns with spaces or hyphens |
-| `[CARD]` | 13–19 digits with optional spaces or hyphens that pass a Luhn checksum, excluding repeated identical digits |
-| `[SECRET]` | Bearer credentials and common assignments such as `password=` or `api_key=` |
-| `[PRIVATE]` | Additional private terms, matched case-insensitively |
-
-The rules can miss sensitive text and mask harmless numbers. Representative samples help reveal gaps, especially around names, addresses, medical history and indirect identifiers. People can still be identifiable after masking, so the results still need access controls and a [disclosure risk assessment](https://csrc.nist.gov/pubs/sp/800/188/final).
-
 ## Private terms
 
-`terms` masks known names or identifiers. Matching ignores case and includes matches inside longer words. Overlapping matches produce one marker.
+`terms` adds literal matches for one call. Here the only extra term is the sender’s name. The built-in rules still mask the email address and phone number.
 
-```python inline {5}
+```python inline {6} wrap
 from dagster_ai import redact
 
-message = "Send the Project Quartz report to Pat Lee."
+contact = "Pat Lee, pat@example.com, 202-555-0148"
+names = ["Pat Lee"]
 
-print(redact(message, terms=["Pat Lee", "Project Quartz"]))
+print(redact(contact, terms=names))
 ```
 
 ```text Output
-Send the [PRIVATE] report to [PRIVATE].
+[PRIVATE], [EMAIL], [PHONE]
 ```
+
+Matching ignores case and can include part of a longer word. Overlapping matches produce one marker.
 
 <Warning>
 A list or tuple keeps `terms` available on every materialization of `AI.asset.redact` or `AI.asset.redact.map`. A generator can be exhausted on the first run, leaving those terms unmasked on later runs.
 </Warning>
+
+### Shared private terms
+
+`AI.sensitive_terms()` supplies the private terms shared by redaction and the [request guard](#protect-model-calls). A [Dagster Component](/dagster/component-settings#redact) uses the terms from its AI resource. It has no `terms` key in YAML.
+
+```python inline {4}
+from dagster_ai import AI
+
+class SupportAI(AI):
+    def sensitive_terms(self):
+        return ["Project Quartz"]
+
+ai = SupportAI(require_redaction=True)
+
+print(ai.redact("Project Quartz is ready."))
+```
+
+```text Output
+[PRIVATE] is ready.
+```
 
 ## Protect model calls
 
@@ -202,29 +226,11 @@ Blocked 0
 
 The guard checks text, source identifiers, fields sent to the model, questions, options and the schema before dispatching a batch stage. It also checks responses before caching or reuse. A rejected response may still cost money.
 
-`AI.sensitive_terms()` supplies a shared list of private terms locally. Both redaction and the guard use that list, while terms passed directly to a redaction call apply only to that call.
-
-```python inline {4}
-from dagster_ai import AI
-
-class SupportAI(AI):
-    def sensitive_terms(self):
-        return ["Project Quartz"]
-
-ai = SupportAI(require_redaction=True)
-
-print(ai.redact("Project Quartz is ready."))
-```
-
-```text Output
-[PRIVATE] is ready.
-```
-
 ## Redacting documents
 
 A phone number can straddle two chunks and escape detection in both. Redacting the whole document before splitting it lets the rules see the complete number.
 
-When the text changes, the copy gets a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account and timestamp. Opaque IDs help keep private information out of that metadata. Sensitive values in identifiers or versions raise `SensitiveDataError`.
+When the input is a [`Source`](/recipes/contracts), changing the text gives the copy a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account and timestamp. Opaque IDs help keep private information out of that metadata. Sensitive values in identifiers or versions raise `SensitiveDataError`.
 
 The guard covers model calls. The application controls [storage and logs](/operations/privacy). For instance, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. A table saved immediately after `assign` can still contain the raw text.
 

@@ -297,7 +297,7 @@
         "dagster_ai.ops.locate"
       ],
       "signature": "ai.locate(inputs, description, *, model=None)",
-      "summary": "ai.locate finds where something appears in a document or an image.",
+      "summary": "ai.locate finds passages in text or predicts the position of an object in an image.",
       "unit": "str | Source | Document | Image",
       "result": "list[Citation]",
       "model": "Perplexity Decider for text or TypeSafe Jev for images",
@@ -385,7 +385,7 @@
         "dagster_ai.redact"
       ],
       "signature": "ai.redact(inputs, *, terms=(), detector=None, question=None, model=None, threshold=None)",
-      "summary": "ai.redact makes a copy of the input with sensitive details like email addresses and phone numbers masked.",
+      "summary": "ai.redact masks sensitive text locally with regular expressions.",
       "unit": "str | Source",
       "result": "str",
       "model": "None required",

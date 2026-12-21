@@ -14,7 +14,7 @@ The two programs in the [example project](/start/install#run-the-examples) start
 
 > I was charged twice for order #4821. Reach me at sam@example.com
 
-[`ai.redact`](/functions/redact) masks the sender’s address locally. Three operations then read the same text. [Classification](/functions/classify) picks a team from the supplied names, [extraction](/modeling/fields) finds the order numbers and [summarization](/functions/summarize) gives the ticket a title.
+[`ai.redact`](/functions/redact) recognizes the sender’s email address with a [local regular expression](/functions/redact#built-in-rules) and replaces it with `[EMAIL]`. Three operations then read the same text. [Classification](/functions/classify) picks a team from the supplied names, [extraction](/modeling/fields) finds the order numbers and [summarization](/functions/summarize) gives the ticket a title.
 
 ```python The ticket function {6-9}
 from dagster_ai import AI

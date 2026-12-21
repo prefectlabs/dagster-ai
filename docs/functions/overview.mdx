@@ -33,7 +33,7 @@ A transformation can turn a whole document into one value or pull out individual
 | [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` | [Documents](/dagster/component-settings#extract) |
 | [`summarize`](/functions/summarize) | A shorter version of the input | `str` | [Per row](/dagster/component-settings#summarize) |
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
-| [`redact`](/functions/redact) | A copy with sensitive text masked | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
+| [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
 
 ## Prompts and generation
 
@@ -52,7 +52,7 @@ Each of these tasks needs a model with a particular capability. The [OpenAI defa
 | --- | --- | --- | --- |
 | [`embed`](/modeling/embeddings) | A vector for similarity search from an [embedding model](/providers/generation#embeddings) | `Vector` | [Per row](/dagster/component-settings#embed) |
 | [`parse`](/functions/parse) | Pages and text from a PDF with [Mistral OCR](/providers/specialists#mistral) | `Document` | — |
-| [`locate`](/functions/locate) | Text positions with [Perplexity Decider](/providers/specialists#perplexity) or an image region with [TypeSafe Jev 1.14.0](/providers/specialists#typesafe) | `list[Citation]` or `Box` | — |
+| [`locate`](/functions/locate) | [Passages and their positions](/functions/locate#text-passages) in a document or [one bounding box](/functions/locate#image-locations) in a photo | `list[Citation]` or `Box` | — |
 | [`estimate`](/functions/estimate) | A median and prediction interval from [Cloudflare Clairic](/providers/specialists#cloudflare) | `Estimate` | — |
 | [`forecast`](/functions/forecast) | A prediction for each future period with [SeasonalNaive or TimesFM](/providers/specialists#local-models) | `list[float]` | — |
 | [`segment`](/functions/segment) | One pixel mask per object with [SAM 3](/providers/specialists#local-models) | `list[Mask]` | — |

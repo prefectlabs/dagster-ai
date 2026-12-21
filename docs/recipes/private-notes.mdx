@@ -9,15 +9,15 @@ A search result can reveal private information in its snippet even if the search
 
 ## Choose what to remove
 
-Start with [local redaction rules](/functions/redact#built-in-rules) and a list of known private terms. Choose how much surrounding text to remove based on the information that might still be visible. You can combine both local models when you need both kinds of protection.
+Every call applies the same [built-in regular expressions](/functions/redact#built-in-rules). A note with a phone number and an email address will have both masked if both match. The choice here is what else to hide, and how much of the surrounding text to keep.
 
 | What you need to hide | What to use | What stays visible |
 | --- | --- | --- |
-| A known pattern or an internal name | Built-in rules or `terms` | The text around each match |
+| A known name or phrase | `terms` | The text around each match |
 | A name or identifier whose position varies | A span detector | The text outside the detected spans |
 | A statement that violates a policy | A yes-or-no question for each nonblank line | Lines the model confidently allows |
 
-The two models both see the text after the initial rules. Each can still see details the other detects. Review the local adapters and their logs before processing sensitive inputs.
+The built-in rules and `terms` run without a model. When a detector and a line model run together, both see the same masked copy. Each can still see details the other detects. That matters if either adapter logs its inputs.
 
 ## Known private terms
 
