@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Decide />
 
-`ai.decide` answers a yes-or-no question about an input. By default it returns `True` or `False` and raises `Unresolved` if neither answer meets the confidence threshold.
+`ai.decide` answers a yes-or-no question about an input. By default, it returns `True` or `False` and raises `Unresolved` when neither answer meets the [probability threshold](#decision-threshold).
+
+The [Dagster Component](/dagster/component-settings#decide) asks the same question about each row in a table. It can save the probability of a yes alongside each answer.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -31,7 +33,7 @@ print(agreed)  # True
 ```python The asset shortcut
 from dagster_ai import AI
 
-# The upstream asset "reply" supplies the sender's reply.
+# "reply" is the upstream asset key for one message.
 agreed = AI.asset.decide(
     "reply", "Did the sender agree to send it?", name="agreed"
 )
@@ -57,6 +59,7 @@ attributes:
   input_column: text
   question: Did the sender agree to send it?
   output_column: agreed
+  probability_column: p_yes
 ```
 
 </Tab>
@@ -70,8 +73,8 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | number | record | sequence" required>
-    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+  <ParamField body="inputs" type="str | number | record | sequence | DecisionInput" required>
+    One input to evaluate, or a [DecisionInput](#different-questions) with its own question. External models need [field permissions](#record-inputs) for numbers, records and whole collections.
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
@@ -91,7 +94,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Return a `Decision[bool]` with the answer, model, probability of yes and reason for any unresolved answer.
+    Returns a `Decision[bool]` with the answer, model, probability of yes and reason for any unresolved answer.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -117,15 +120,15 @@ attributes:
 
 ## How it works
 
-A promise to do something and an offer to consider it might mention exactly the same task. The `question` tells the model what to look for, and `instructions` can spell out what counts as a yes.
+The question establishes what counts as a yes. The optional `instructions` can clarify borderline cases, like whether an offer to consider a request counts as an agreement.
 
-The model estimates the probability of yes. Dagster AI uses the remaining probability for no. A confident yes returns `True` and a confident no returns `False`. If neither answer meets the [threshold](#decision-threshold) or the model abstains, the call raises `Unresolved` by default. With `nullable=True`, the result is `None` instead.
+The model estimates the probability of yes. Dagster AI uses the remaining probability for no and applies the same threshold to both. With `nullable=True`, an uncertain answer or an abstention returns `None`. That lets an application handle uncertainty separately from a confident `False`.
 
 ## Mapping
 
 One call can consider an entire conversation when a later reply clarifies an earlier one. [Mapping](/modeling/collections) with `ai.decide.map(replies, question)` asks the question about each reply in isolation. With `nullable=True`, a reply that leaves the answer unclear keeps its place in the list as `None`.
 
-External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+For a whole conversation, `AI(field_inputs={"decide": ["items"]})` gives an external model [permission to read the list](#record-inputs). Individual text replies need no field mapping.
 
 ## Configuration and compatible models
 
@@ -135,7 +138,7 @@ The [client’s `decision_model`](/operations/configuration#selecting-models) ap
 
 ## Record inputs
 
-A dictionary, Pydantic model or dataclass gives the model one record with named fields. The following decision uses both the speaker and the wording of a reply.
+A dictionary, Pydantic model or dataclass lets a decision draw on several fields together. For an external model, `field_inputs` names the fields it may read. Here the decision depends on both the speaker and the wording of a reply.
 
 ```python inline {7,8}
 from dagster_ai import AI
@@ -155,9 +158,16 @@ True
 
 Dictionaries take string keys and JSON values. Pydantic models send declared fields by name and respect serialization exclusions. A root model must wrap a dictionary with the same key and value constraints. Dataclasses send public constructor fields included in their representation.
 
-External models require [approval for the fields](/operations/privacy) they may read, including nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, even for an account field excluded from the evidence.
+[Permission for a field](/operations/privacy) includes its nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, even when the account field is excluded from the evidence.
 
-Text and sources travel in a field called `text`, individual numbers and booleans in `value`, and whole collections in `items`. The approval applies to the corresponding field for each operation. [Classify](/functions/classify), [label](/functions/label) and [score](/functions/score) accept the same inputs.
+The same permissions apply to [classification](/functions/classify), [labeling](/functions/label), [scoring](/functions/score) and [sentiment](/functions/sentiment). Each operation has its own entry in `field_inputs`.
+
+| Input | Permission for an external model |
+| --- | --- |
+| A string or `Source` | No field permission needed |
+| A number or Boolean | `value` |
+| A list or tuple considered as a whole | `items` |
+| A record | Each field sent to the model |
 
 ## Decision threshold
 
@@ -245,9 +255,9 @@ The result follows input order. The details identify the model and revision that
 
 An abstention includes a reason. With `on_error="record"`, an inference failure includes an error code and omits the provider message. Both leave the value unset. Configuration, redaction and budget failures always raise.
 
-A stable identity identifies the row within its dataset and partition. A new revision distinguishes an updated rule. The [cache key](/operations/cache#cache-invalidation) includes both, along with the field, question, evidence and client scope. Only the question and evidence go to the provider. `item.evidence` contains the reusable evidence. Nesting the whole decision input would expose local metadata and raises a configuration error.
+The [cache key](/operations/cache#cache-invalidation) includes the row identity, revision, field, question, evidence and client scope. Changing the revision lets the application ask the question again even if the row is unchanged. Only the question and evidence go to the provider. A `DecisionInput` can supply its `evidence` to another question, but nesting the entire object inside a record raises a configuration error.
 
-[Field paths](/modeling/routing) control models, fallbacks and allowed inputs. A fully qualified path takes precedence over a shorter match. Each external route needs approval for all supplied fields, including fallback routes and cache hits. A wider grant never adds evidence. Conflicting questions are rejected before dispatch.
+[Field paths](/modeling/routing) control models, fallbacks and allowed inputs. A fully qualified path takes precedence over a shorter match. The client checks every field in `item.evidence` before calling an external model, using a fallback or reading a cached answer. A wider permission never adds data to the request. Conflicting questions are rejected before dispatch.
 
 ## Specialized models
 

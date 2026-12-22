@@ -5,64 +5,66 @@ icon: "grid-2"
 
 import { MarvinLineage } from "/snippets/marvin.mdx"
 
-The easiest way to find an [operation](/functions/basics) is to start with the result the program needs. A single choice calls for `classify`, a list of matching choices calls for `label`, and a structured record calls for `cast`.
+The tables group [operations](/functions/basics) by the result of a single Python call. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
 
-Each guide shows the Python call, a [Dagster asset](/dagster/assets) and, where available, a [Dagster Component](/dagster/catalog). Every operation is available through `ai`, `dagster_ai.ops` and the [`AI.asset` shortcut](/dagster/assets#the-asset-shortcut). Common functions can also be imported directly from `dagster_ai`.
-
-The tables show the default return types. `T` stands for the type of a choice or an extracted item. [Mapping](/modeling/collections#result-shapes) an operation over a list gives one result per item.
+Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut). The **Component** column shows which inputs a [Dagster Component](/dagster/catalog) accepts. A dash means the operation has no dedicated Component.
 
 ## Decisions
 
-For a decision, the possible answers are known in advance. The model judges which answer best fits the input.
+A decision asks a model to choose from a set of answers or place a value on a scale.
 
-| Operation | Meaning | Returns |
-| --- | --- | --- |
-| [`classify`](/functions/classify) | One of the supplied choices | `T` |
-| [`decide`](/functions/decide) | A yes-or-no answer | `bool` |
-| [`label`](/functions/label) | All applicable choices, in the order supplied | `list[T]` |
-| [`score`](/functions/score) | A rating on an ordered scale | `float` |
-| [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or a numeric score |
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`classify`](/functions/classify) | One of the supplied choices | `T` | [Per row](/dagster/component-settings#classify) |
+| [`decide`](/functions/decide) | A yes-or-no answer | `bool` | [Per row](/dagster/component-settings#decide) |
+| [`label`](/functions/label) | All applicable choices, in the order supplied | `list[T]` | [Per row](/dagster/component-settings#label) |
+| [`score`](/functions/score) | A rating on an ordered scale | `float` | [Per row](/dagster/component-settings#score) |
+| [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or `float` with `mode="score"` | — |
 
-A [confidence cutoff](/functions/classify#uncertain-choices) can keep uncertain classifications and scores out of a pipeline. By default, any valid choice or score is accepted. Yes-or-no questions have a [probability threshold](/functions/decide#decision-threshold) for both answers. [Labeling](/functions/label#uncertain-labels) applies that threshold to each label.
-
-An uncertain answer raises `Unresolved` by default. With `details=True`, a `Decision` explains why a prediction was held back. Its `resolved` field distinguishes uncertainty from a confident `False`, an empty list of labels or a score of zero. Both `classify` and `decide` also support `nullable=True` to return `None` for unresolved answers.
+[Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero and an empty list of labels are all valid results. For operations that support `details=True`, `Decision.resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
 
 ## Transformations
 
 A transformation can turn a whole document into one value or pull out individual matches. A [cast](/functions/cast) can turn an invoice into a structured record. An [extraction](/modeling/fields) can return a list of its charges.
 
-| Operation | Meaning | Returns |
-| --- | --- | --- |
-| [`cast`](/functions/cast) | One typed value for the entire input | `T` |
-| [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` |
-| [`summarize`](/functions/summarize) | A shorter version of the input | `str` |
-| [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` |
-| [`redact`](/functions/redact) | A copy with sensitive text masked | `str` or `Source` |
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`cast`](/functions/cast) | One typed value for the entire input | `T` | [Per row](/dagster/component-settings#cast) |
+| [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` | [Documents](/dagster/component-settings#extract) |
+| [`summarize`](/functions/summarize) | A shorter version of the input | `str` | [Per row](/dagster/component-settings#summarize) |
+| [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
+| [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
 
 ## Prompts and generation
 
 For a task outside the other operations, a prompt can describe the work in plain language and still specify a Python type for the response. Generation is useful when the goal is to produce a particular number of alternatives or sample records.
 
-| Operation | Meaning | Returns |
-| --- | --- | --- |
-| [`prompt`](/functions/prompt) | One response, text by default | `str` or `T` |
-| [`generate`](/functions/generate) | A requested number of new examples | `list[T]` |
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`prompt`](/functions/prompt) | One response, text by default | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
+| [`generate`](/functions/generate) | A requested number of new examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
 
 ## Specialized operations
 
 Each of these tasks needs a model with a particular capability. The [OpenAI defaults](/operations/configuration#default-models) include an embedding model. The other tasks need an explicit model selection. If no configured model supports the task, the client raises `ConfigurationError` before sending a request.
 
-| Operation | Result | Built-in model support |
-| --- | --- | --- |
-| [`embed`](/modeling/embeddings) | A `Vector` for similarity search | [Embedding models](/providers/generation#embeddings) |
-| [`parse`](/functions/parse) | A PDF as a `Document` with pages and text | [Mistral OCR](/providers/specialists#mistral) |
-| [`locate`](/functions/locate) | Exact text positions as `list[Citation]` or one image `Box` | [Perplexity Decider](/providers/specialists#perplexity) for text, [TypeSafe Jev 1.14.0](/providers/specialists#typesafe) for images |
-| [`estimate`](/functions/estimate) | An `Estimate` with a median and prediction interval | [Cloudflare Clairic](/providers/specialists#cloudflare) |
-| [`forecast`](/functions/forecast) | One number for each future period as `list[float]` | [SeasonalNaive or TimesFM](/providers/specialists#local-models) |
-| [`segment`](/functions/segment) | One pixel mask per object as `list[Mask]` | [SAM 3](/providers/specialists#local-models) |
-| [`track`](/functions/track) | Object identities and masks across video frames as `list[Track]` | [SAM 3](/providers/specialists#local-models) |
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`embed`](/modeling/embeddings) | A vector for similarity search from an [embedding model](/providers/generation#embeddings) | `Vector` | [Per row](/dagster/component-settings#embed) |
+| [`parse`](/functions/parse) | Pages and text from a PDF with [Mistral OCR](/providers/specialists#mistral) | `Document` | — |
+| [`locate`](/functions/locate) | [Passages and their positions](/functions/locate#text-passages) in a document or [one bounding box](/functions/locate#image-locations) in a photo | `list[Citation]` or `Box` | — |
+| [`estimate`](/functions/estimate) | A median and prediction interval from [Cloudflare Clairic](/providers/specialists#cloudflare) | `Estimate` | — |
+| [`forecast`](/functions/forecast) | A prediction for each future period with [SeasonalNaive or TimesFM](/providers/specialists#local-models) | `list[float]` | — |
+| [`segment`](/functions/segment) | One pixel mask per object with [SAM 3](/providers/specialists#local-models) | `list[Mask]` | — |
+| [`track`](/functions/track) | Identities and masks across video frames with [SAM 3](/providers/specialists#local-models) | `list[Track]` | — |
 
 A [custom adapter](/providers/custom#specialized-operations) can supply the same result type for another model.
+
+## Python imports
+
+The full set of operations is available on an `AI` client and in `dagster_ai.ops`. Common functions can also be imported directly from `dagster_ai`. A client shares [configuration](/operations/configuration) and a prediction cache across calls. A standalone function creates a fresh client for each call.
+
+The [machine-readable directory](/reference/discovery) lists the import paths, signatures and available Components for tools that work with this library.
 
 *At his request, we’ve left `ai.marvin()` off this list.*
 

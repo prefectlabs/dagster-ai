@@ -1,10 +1,11 @@
 ---
-title: "Choose a model"
+title: "Choosing a model"
 icon: "microchip"
-description: "Match the result you need to a model, then reuse that choice across operations."
 ---
 
-The choice of model can affect how much work a pipeline repeats when the input changes. For example, two models can [rank the same candidates](/functions/rank#specialized-models) in different ways. An LLM can compare the entire list at once. A scoring model rates each item independently, so the client can reuse cached scores when the list changes.
+Dagster AI lets a pipeline choose its operations and its models separately. A general-purpose language model can handle many operations, so one [default](/operations/configuration#default-models) is often enough to get started. A more specialized model can take over a single task while the rest of the pipeline keeps using that default.
+
+Even models that return the same type of result can do different amounts of work. For example, an LLM can [rank candidates](/functions/rank#specialized-models) by comparing the whole list at once. A scoring model rates each item independently, so adding a candidate leaves the scores of the other items available for reuse.
 
 ## Find a compatible model
 

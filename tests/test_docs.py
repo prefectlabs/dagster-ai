@@ -271,7 +271,7 @@ def test_readme_with_an_existing_asset():
     """Run the published example exactly as a reader adding assets to a project would."""
     page = ROOT / "README.md"
     namespace = {}
-    code = EXAMPLES.search(page.read_text().split("### Build a pipeline in Python")[1])["code"]
+    code = EXAMPLES.search(page.read_text().split("### Labeling and embedding a batch")[1])["code"]
     exec(compile(code, str(page), "exec"), namespace)
 
     @dg.asset
@@ -375,7 +375,7 @@ def test_operation_guide_layout(name, page):
     content = re.sub(r"^import .*", "", intro.split("---", 2)[2], flags=re.M).strip()
     assert content.startswith(f"<{illustration[1]}")
     explanation = content.split("/>", 1)[1].split("<Tabs", 1)[0].strip()
-    assert f"`ai.{name}`" in explanation and "\n\n" not in explanation
+    assert explanation.startswith(f"`ai.{name}`")
 
     assert 'import { OperationCard, PythonParameters } from "/snippets/operation.mdx"' in intro
     assert "<Tabs sync={false}>" in intro
@@ -390,6 +390,7 @@ def test_operation_guide_layout(name, page):
     assert "@dg.asset" in direct["code"] and "ai: AI" in direct["code"]
     assert f"ai.{name}(" in direct["code"]
     if "Dagster Component" in tabs:
+        assert "Component" in explanation
         assert tabs == ["Python", "Dagster asset", "Dagster Component"]
         assert f'<ComponentKeys operation="{name}" />' in intro
     else:
@@ -523,12 +524,13 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
-    basics, mapping, models = groups["Core concepts"]
-    assert (basics, mapping, models["group"]) == (
-        "functions/basics",
-        "modeling/collections",
-        "Models and providers",
-    )
+    assert list(groups)[:3] == ["Get started", "Dagster", "Operations"]
+    assert groups["Get started"][:3] == ["welcome", "start/install", "start/pipeline"]
+    basics, mapping = groups["Get started"][3:]
+    assert (basics, mapping) == ("functions/basics", "modeling/collections")
+    assert "operations/configuration" in groups["Models and providers"]
+    assert "/start/pipeline" in (DOCS / "welcome.mdx").read_text()
+    assert groups["Dagster"][:2] == ["dagster/assets", "dagster/catalog"]
     # The basics table starts with the desired result and links the operation last.
     intro = re.findall(
         r"\| \[`(\w+)`\]\(/([^)]+)\) \|$", (DOCS / f"{basics}.mdx").read_text(), re.M
@@ -537,7 +539,7 @@ def test_first_operations_link_to_their_guides():
     assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
     assert set(intro) <= set(directory)
     pipelines = {group["group"]: group["pages"] for group in groups["Production"]}
-    assert "dagster/testing" in pipelines["Development"]
+    assert "dagster/testing" in pipelines["Testing and debugging"]
     assert "dagster/component-settings" in groups["Dagster"]
 
 

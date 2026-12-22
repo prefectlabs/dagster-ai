@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Track />
 
-`ai.track` follows objects through a sequence of video frames. A parcel that appears in ten frames can have one ID for the whole sequence, so it’s possible to count distinct parcels or measure how long each stays in view.
+`ai.track` follows objects through a sequence of video frames. Each object gets a track with an ID that stays the same across frames. That makes it possible to count distinct objects or measure how long each stays in view.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -29,6 +29,8 @@ def count_frames(ai: AI, paths: list[Path]):
 
 </Tab>
 <Tab title="Dagster asset">
+
+The upstream `frames` asset supplies a complete video. Both definitions use the [tracking model](#configuration-and-compatible-models) registered on the [AI resource](/dagster/assets#resources).
 
 ```python The asset shortcut
 from dagster_ai import AI
@@ -85,7 +87,7 @@ One sequence of frames belongs in a single call. [Mapping](/modeling/collections
 
 ## Configuration and compatible models
 
-The [SAM 3 integration](/providers/specialists#local-models) uses a video session to associate detections across frames. That association makes it possible to count distinct objects even when they appear in many frames.
+The [SAM 3 integration](/providers/specialists#local-models) opens a tracking session for each video. A single `ai.track` call keeps all its frames in that session.
 
 A loaded `Sam3VideoModel` and processor are registered through the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). Once registered under `"warehouse"`, calls can select it with `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow and Transformers.
 

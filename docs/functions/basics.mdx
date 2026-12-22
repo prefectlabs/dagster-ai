@@ -3,14 +3,18 @@ title: "Typed operations"
 icon: "puzzle-piece"
 ---
 
-An [operation](/functions/overview) is a Python function that handles one AI task. The operation and its arguments together determine the type of the result, so it stays stable across compatible [models and providers](/operations/configuration).
+The return type of an [operation](/functions/overview) describes what the next step in a program can count on. With a list of possible answers, the program can decide in advance how to handle each one. With a record type, it can work directly with the fields of the record.
+
+For operations that call a language model, Dagster AI translates those requirements into instructions for the model and checks the response. The application can change [which model does the work](/operations/configuration) without changing the code that uses the result.
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />
 
 ## Choosing an operation
 
-[`classify`](/functions/classify) and [`label`](/functions/label) can take exactly the same text and the same list of choices. When only one category can apply, `classify` returns the best match. When several can apply, `label` returns a list of all the matches, which may be empty.
+The same input and list of choices can support two different decisions. If only one choice belongs in the result, [`classify`](/functions/classify) returns the best match. If several can apply, [`label`](/functions/label) returns all the matches, including an empty list when none apply.
+
+For a structured result, the question is whether the type describes the entire input or something to find within it. [`cast`](/functions/cast) interprets the input as one value of the requested type. [`extract`](/modeling/fields) looks for every match and returns a list.
 
 | Intended result | Operation |
 | --- | --- |
@@ -22,11 +26,9 @@ An [operation](/functions/overview) is a Python function that handles one AI tas
 
 ## Combining operations
 
-The results can go straight into ordinary Python code. When the choices for `classify` are [Python objects](/functions/classify#classifying-python-objects), the model can choose by name and the application gets the matching object back.
+Operations return ordinary Python values. A result can go into another operation, a calculation or a decision in application code. It can also be shared. In the [support ticket pipeline](/start/pipeline), redaction happens once, and three operations independently read the cleaned message.
 
-The output of one operation can feed several others. Once [redaction](/functions/redact) has masked sensitive details, the same text can go to a classifier and a summarizer.
-
-Even a single [typed record](/modeling/fields#structured-records) can combine the work of several models. A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles the answers and validates the record, so [changing the model for one field](/modeling/routing) leaves the Python code that reads the record intact.
+This also works inside a [structured record](/modeling/fields#structured-records). A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles and validates one record. A change to the [model for one field](/modeling/routing) leaves the code that reads the record intact.
 
 <span id="validity-and-uncertainty" />
 
@@ -40,4 +42,6 @@ For a [yes-or-no question](/functions/decide#decision-threshold), a confident `F
 
 ## Working with lists
 
-By default, an operation evaluates its entire input as one unit, even when that input is a list. When each item in a list or dictionary needs its own prediction, [`.map()`](/modeling/collections) runs the operation independently on every item and preserves the original order or keys. A single call can evaluate a list of messages as one conversation, while `.map()` evaluates each message in a batch separately. In a [Dagster pipeline](/dagster/assets), a mapped operation produces one asset containing all the results.
+An operation normally treats the whole input as one task. A conversation made up of twelve messages can have a single summary. For twelve separate summaries, [`.map()`](/modeling/collections) applies the operation to each message independently and preserves their order.
+
+The number of results is a separate choice from the number of [Dagster assets](/dagster/assets#working-with-a-collection). A mapped operation can materialize the entire collection of results as one asset.

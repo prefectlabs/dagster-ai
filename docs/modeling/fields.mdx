@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Amounts />
 
-`ai.extract` finds items of a given type in an input and returns a list of matches. A receipt can become a single record with [casting](/functions/cast), or a list of individual charges with extraction.
+`ai.extract` finds items of a given type in an input and returns a list of matches. Where a [cast](/functions/cast) turns a receipt into one record, extraction can pick out every charge on it.
+
+In Python, a match can be as simple as a number. The [Dagster Component](/dagster/component-settings#extract) reads a collection of versioned documents and returns a list of records, one per match.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -58,7 +60,7 @@ attributes:
   instructions: Monetary values
 ```
 
-The Python example finds monetary amounts in one receipt as floats. The Component processes a list of versioned `Source` objects representing receipts and produces one [`Amount` record](/dagster/component-settings#record-types-and-partitions) with a `float` field named `value` per monetary amount.
+The `receipts` asset supplies a list of `Source` objects. The [project registry](/dagster/component-settings#record-types-and-partitions) defines `Amount`, so each charge or refund has a `value` field of type `float`.
 
 ```python dagster_ai_registry.py
 from pydantic import BaseModel
@@ -81,11 +83,11 @@ SCHEMAS = {"Amount": Amount}
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document" required>
-    Text or documents to search. A collection of versioned sources preserves the location of each match.
+    Text or documents to search. A list of strings is joined with newlines. A collection of versioned sources keeps the documents separate.
   </ParamField>
 
   <ParamField body="output" type="type[T]" default="str">
-    The type of one match. Use a scalar, dataclass or Pydantic model. Each match becomes one element of the returned list.
+    Type of one match. Each element of the list is a scalar, a dataclass instance or a Pydantic model.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
@@ -93,27 +95,27 @@ SCHEMAS = {"Amount": Amount}
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select the model that finds the records. This may be a language model or an extractor registered for your output type.
+    Language model or specialized extractor registered for the requested record type.
   </ParamField>
 
   <ParamField body="llm" type="str" default="None">
-    Select the writer by role. This is an alternative to the model argument for generation. The older name `generator` is also supported.
+    Alternative to `model` for choosing the language model. The older name `generator` is also supported.
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Choose the model for decision fields, such as booleans, categories and ratings.
+    Model for decision fields, such as Booleans, categories and ratings.
   </ParamField>
 
   <ParamField body="field_models" type="dict" default="None">
-    Select a model for an individual [field path](/modeling/routing#field-paths). Field settings take priority over shared defaults.
+    Model overrides keyed by [field path](/modeling/routing#field-paths). A field’s model takes priority over shared defaults.
   </ParamField>
 
   <ParamField body="field_inputs" type="dict" default="None">
-    Limit the facts available to each decision. A call can narrow the fields allowed by the client.
+    Fields each decision can draw on. A call can narrow the set allowed by the client.
   </ParamField>
 
   <ParamField body="questions" type="dict" default="None">
-    Override the question for a decision field using its field path.
+    Questions for individual decision fields, keyed by field path.
   </ParamField>
 
   </PythonParameters>
@@ -125,7 +127,7 @@ SCHEMAS = {"Amount": Amount}
 
 The output type describes a single match. A receipt can contain several numbers, and `float` alone leaves room for the order number as well as the prices. Asking for “Monetary values” narrows the search to the charge and the refund. If neither appears, the result is an empty list.
 
-For text matches, the instructions alone can describe what to look for. For more structure, a [record type](#structured-records) can keep related details together, such as an amount and the item it paid for.
+With the default `str` output, the instructions describe what to look for. A [record type](#structured-records) can keep related details together, such as an amount and the item it paid for.
 
 The result can differ from the wording in the document. In the receipt above, `"$300"` becomes the number `300.0`. [`locate`](/functions/locate) returns the positions of matching text.
 
@@ -143,7 +145,7 @@ A [decision model](/providers/generation#decision-models) handles Boolean answer
 
 A Pydantic model or dataclass defines the shape of one match. Required fields must have a value on every result. A field such as `due: str | None` lets a record represent a task with no stated deadline.
 
-An optional `Citation` field keeps the supporting passage alongside each record. For general-purpose LLMs, Dagster AI verifies that the quote appears exactly once in the input. The client also keeps these passages in `ai.manifest(Task)`.
+A record can also include a `Citation` field for the supporting passage. For general-purpose LLMs, Dagster AI verifies that the quote appears exactly once in the input. The client also keeps these passages in `ai.manifest(Task)`.
 
 ```python inline {8,14,17}
 from pydantic import BaseModel

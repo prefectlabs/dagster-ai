@@ -9,12 +9,14 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Locate />
 
-`ai.locate` finds where something appears in a document or an image. It returns the positions needed to highlight a passage in text or draw a box around an object in a photo.
+`ai.locate` finds passages in text or predicts the position of an object in an image. Both calls take a description of what to find.
+
+In [text](#text-passages), the model can find any number of passages. Each match includes the words and their position so a reader can see them in context. For an [image](#image-locations), a different model returns one rectangle suitable for cropping.
 
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {7}
+```python inline {7} wrap
 from dagster_ai import AI
 
 models = ["perplexity:pplx-decider-v1.3"]
@@ -30,10 +32,12 @@ print(offsets)  # [(11, 17), (30, 36)]
 </Tab>
 <Tab title="Dagster asset">
 
+The upstream asset supplies the contract text. The [AI resource](/dagster/assets#resources) needs a [model that locates passages](#configuration-and-compatible-models), such as Perplexity Decider.
+
 ```python The asset shortcut
 from dagster_ai import AI
 
-# The upstream asset "terms" supplies the contract text.
+# "terms" is the upstream asset key. "Net 30" is the phrase to find.
 matches = AI.asset.locate("terms", "Net 30", name="matches")
 ```
 
@@ -59,7 +63,7 @@ def matches(terms: str, ai: AI):
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document | Image" required>
-    Text or versioned sources return a list of citations. An image returns a single bounding box. Parse PDFs before locating text.
+    A string, a versioned `Source`, a [parsed document](/functions/parse) or an `Image` containing encoded bytes. The text form also accepts a collection of sources with distinct IDs.
   </ParamField>
 
   <ParamField body="description" type="str" required>
@@ -67,7 +71,7 @@ def matches(terms: str, ai: AI):
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Choose a model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
+    Model for the input format. Perplexity Decider locates text and TypeSafe Jev 1.14 locates an object in an image.
   </ParamField>
 
   </PythonParameters>
@@ -76,24 +80,51 @@ def matches(terms: str, ai: AI):
 
 ## How it works
 
-A description can be the exact wording to find or a phrase like “the new payment terms.” Repeated phrases produce separate matches with different start and end positions.
+### Text passages
 
-| Input | Result | Use |
-| --- | --- | --- |
-| `str`, `Source` or parsed `Document` | A list of `Citation` objects | Highlight each match with `text[start:end]` |
-| `Image` | One `Box` | Crop the image using its four edges |
+A search for “the new payment terms” can find “Net 30” even when the document never uses the word “payment.” The model decides which passages fit the description. Dagster AI checks each quote against the original text.
 
-Dagster AI checks each quote against the source, removes duplicate positions and returns the matches in order. If nothing matches, the list is empty.
+Each match is a `Citation` with Python string offsets. Both occurrences of “Net 30” above have the same `quote`, but their `start` and `end` positions tell them apart. For each match, `text[match.start:match.end]` reproduces the quote.
+
+The list follows the order of the text, with duplicate positions removed. If the model finds no matches, the result is an empty list.
+
+When a passage needs to stay tied to a particular document revision, a [versioned `Source`](/recipes/contracts) lets the application verify the citation later. For a [parsed PDF](/functions/parse), the positions refer to `document.source.text` across all pages.
+
+### Image locations
+
+To crop a photo around a parcel, the application needs the four edges of a rectangle. `Image` tells Dagster AI to look for the parcel in the encoded photo. A string such as `"parcel.jpg"` would be treated as text.
+
+```python inline {8} wrap
+from dagster_ai import AI, Image
+
+model = "typesafe:jev-1.14.0"
+ai = AI(models=[model])
+
+def parcel_box(photo: bytes):
+    image = Image(photo)
+    return ai.locate(image, "parcel")
+```
+
+A successful call returns one `Box`. There’s no empty result to signal that the parcel is missing, so the box alone can’t confirm that the parcel is in the photo.
+
+Coordinates run from zero to one, starting at the top left. Multiplying `left` and `right` by the image width gives their positions in pixels. The same calculation uses the height for `top` and `bottom`.
+
+<Segment />
+
+A crop includes the background in the corners. [`ai.segment`](/functions/segment) can trace the outline of each parcel instead.
 
 ## Mapping
 
-A single call across several documents combines their citations. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps one list per source, including empty lists. Mapping over images returns one box per image. PDFs need to be [parsed](/functions/parse) first.
+A single call on a collection of `Source` objects combines the citations into one list. [Mapping](/modeling/collections) with `ai.locate.map(sources, description)` keeps a separate list for each source, including empty lists. Mapping over images returns one box per image.
 
 ## Configuration and compatible models
 
-[Perplexity Decider](/providers/specialists#perplexity) handles text spans with `PERPLEXITY_API_KEY` configured on the worker and accepts either exact text or a description such as “the new payment terms.” [TypeSafe Jev](/providers/specialists#typesafe) returns image boxes and requires `dagster-ai[typesafe]` with `TYPESAFE_API_KEY`.
+| Input | Built-in model | Worker requirements |
+| --- | --- | --- |
+| Text | [Perplexity Decider](/providers/specialists#perplexity) | `PERPLEXITY_API_KEY` |
+| Image | [TypeSafe Jev](/providers/specialists#typesafe) | `dagster-ai[typesafe]` and `TYPESAFE_API_KEY` |
 
-Listing both model IDs on one client routes each call by input type. Text inputs skip Jev and go to Decider, while `Image` inputs go to Jev. An unused format needs neither its model ID nor its credentials.
+A pipeline that works with both formats can list both models on one client. Each call uses the model for its input type. A text-only pipeline needs just Decider and its credentials.
 
 ```python inline {4,5}
 from dagster_ai import AI
@@ -106,11 +137,3 @@ ai = AI(models=models)
 ```
 
 An explicit `model=` must support the supplied input type. Pinning the text model for an `Image` input reports the missing image capability before sending any request.
-
-## Image locations
-
-`Image` wraps encoded image bytes. The edges of the returned `Box` range from zero to one, measured from the top left. Multiplying `left` and `right` by the image width gives their pixel coordinates. The same calculation uses the height for `top` and `bottom`.
-
-<Segment />
-
-Jev predicts one rectangle. The box alone doesn’t establish that the object is present. For the foreground pixels of each matching object, [segment](/functions/segment) returns individual masks.

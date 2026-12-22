@@ -175,7 +175,7 @@ attributes:
 
 ## Redact
 
-[Redact](/functions/redact) uses **local rules** to mask sensitive text. It writes the cleaned text and only the extra columns listed in `keep_columns`, so every retained column needs to be safe to store. The input and output text column can share a name, leaving the original value out of the result.
+[Redact](/functions/redact) runs all five [built-in patterns](/functions/redact#built-in-rules) locally without a model. The Component masks `input_column` and writes the result to `output_column`. The two can share a name. Only the columns in `keep_columns` come through unchanged.
 
 For a second pass, `detector` selects a local span detector and `question` describes which lines a local **decision model** should mask, including uncertain lines. When raw inputs must stay out of storage altogether, [redaction belongs at ingestion](/functions/redact#redaction-at-ingestion).
 

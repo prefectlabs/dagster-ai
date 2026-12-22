@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Estimate />
 
-`ai.estimate` predicts a number and gives a range of likely values. That range helps a program account for uncertainty when a single number would suggest too much precision.
+`ai.estimate` predicts a number and gives a range of likely values around it. Two estimates can have the same median but very different ranges, so the result helps a program account for uncertainty.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -27,6 +27,8 @@ print(days.p10, days.median, days.p90)  # 21.0 30.0 38.0
 
 </Tab>
 <Tab title="Dagster asset">
+
+The [AI resource](/dagster/assets#resources) supplies a [model that predicts percentiles](#configuration-and-compatible-models). The `days` asset keeps the interval and median together in one `Estimate`.
 
 ```python The asset shortcut
 from dagster_ai import AI
@@ -58,7 +60,7 @@ def days(invoice: str, ai: AI):
   <PythonParameters>
 
   <ParamField body="inputs" type="str | Source | Document" required>
-    The evidence for a single numerical prediction. If you supply several documents, the model considers them together.
+    Text or documents to base the prediction on. The model considers multiple documents together.
   </ParamField>
 
   <ParamField body="question" type="str" required>
@@ -66,11 +68,11 @@ def days(invoice: str, ai: AI):
   </ParamField>
 
   <ParamField body="bounds" type="tuple[float, float]" required>
-    Lowest and highest permitted values, in increasing order. Both must be finite. Pass this pair by keyword. The model predicts the interval inside these bounds.
+    A pair of finite numbers in increasing order, supplied by keyword. All three predicted values must fall within these bounds.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Select Cloudflare Clairic or a registered model that returns the 10th, 50th and 90th percentiles. A compatible model must be configured.
+    Cloudflare Clairic or a registered model that predicts the 10th, 50th and 90th percentiles.
   </ParamField>
 
   </PythonParameters>
@@ -81,7 +83,7 @@ def days(invoice: str, ai: AI):
 
 The question names the quantity and its units. The `bounds` set the lowest and highest answers the model may give. Within those bounds, the model predicts the 10th, 50th and 90th percentiles.
 
-For the invoice above, the model could predict anywhere from 0 to 120 days. Its median prediction is 30 days, with the middle 80% of its predicted outcomes between 21 and 38 days. Dagster AI checks that the values are finite, in order and within bounds. [Comparing predictions with actual payments](#check-the-interval) shows how often the interval holds up in practice.
+For the invoice above, the model could predict anywhere from 0 to 120 days. Its median prediction is 30 days, with the middle 80% of its predicted outcomes between 21 and 38 days. Dagster AI checks that the values are finite, in order and within bounds. [Comparing predictions with actual payments](#interval-accuracy) shows how often the interval holds up in practice.
 
 ## Mapping
 
@@ -102,11 +104,11 @@ ai = AI(
 )
 ```
 
-Clairic can also live in [`models`](/operations/configuration#selecting-models), or a [custom adapter](/providers/custom#specialized-operations) can supply all three percentiles. When a single predicted number is enough, [cast](/functions/cast) can ask a language model directly.
+The client can also select Clairic from its [model list](/operations/configuration#selecting-models) or use a [custom adapter](/providers/custom#specialized-operations) that supplies all three percentiles.
 
 For a standalone call, `estimate` from `dagster_ai.ops` accepts the same model and access settings as an `AI` client.
 
-```python inline {5}
+```python inline {8,9}
 from dagster_ai.ops import estimate
 
 clairic = "cloudflare:@cf/cloudflare/clairic"
@@ -121,7 +123,9 @@ days = estimate(
 )
 ```
 
-## Check the interval
+<span id="check-the-interval" />
+
+## Interval accuracy
 
 Saving each prediction before the invoice is paid makes it possible to test the range against real outcomes. The share of payments that fall between `p10` and `p90` should be close to 80% for a well-calibrated model. If only half fall inside, relying on that range would underestimate the uncertainty.
 

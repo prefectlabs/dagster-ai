@@ -3,7 +3,7 @@
   "theme": "almond",
   "version": 2,
   "name": "Dagster AI",
-  "description": "AI operations for data pipelines. Extract, classify, redact, and embed data in Dagster assets.",
+  "description": "A standard library of small AI operations for data pipelines.",
   "colors": {
     "primary": "#4F46DB",
     "light": "#7DD3FC",
@@ -16,75 +16,9 @@
         "pages": [
           "welcome",
           "start/install",
-          "start/extraction"
-        ]
-      },
-      {
-        "group": "Core concepts",
-        "pages": [
+          "start/pipeline",
           "functions/basics",
-          "modeling/collections",
-          {
-            "group": "Models and providers",
-            "icon": "microchip",
-            "expanded": false,
-            "pages": [
-              "providers/generation",
-              "operations/configuration",
-              "providers/specialists",
-              "modeling/routing",
-              "providers/custom"
-            ]
-          }
-        ]
-      },
-      {
-        "group": "Operations",
-        "pages": [
-          "functions/overview",
-          {
-            "group": "Decisions",
-            "pages": [
-              "functions/classify",
-              "functions/decide",
-              "functions/label",
-              "functions/score",
-              "functions/sentiment"
-            ],
-            "icon": "code-branch"
-          },
-          {
-            "group": "Transformations",
-            "pages": [
-              "functions/cast",
-              "modeling/fields",
-              "functions/summarize",
-              "functions/rank",
-              "functions/redact"
-            ],
-            "icon": "shuffle"
-          },
-          {
-            "group": "Prompts and generation",
-            "pages": [
-              "functions/prompt",
-              "functions/generate"
-            ],
-            "icon": "wand-magic-sparkles"
-          },
-          {
-            "group": "Specialized operations",
-            "pages": [
-              "modeling/embeddings",
-              "functions/parse",
-              "functions/locate",
-              "functions/estimate",
-              "functions/forecast",
-              "functions/segment",
-              "functions/track"
-            ],
-            "icon": "puzzle-piece"
-          }
+          "modeling/collections"
         ]
       },
       {
@@ -106,6 +40,69 @@
         ]
       },
       {
+        "group": "Operations",
+        "pages": [
+          "functions/overview",
+          {
+            "group": "Decisions",
+            "pages": [
+              "functions/classify",
+              "functions/decide",
+              "functions/label",
+              "functions/score",
+              "functions/sentiment"
+            ],
+            "icon": "code-branch",
+            "expanded": false
+          },
+          {
+            "group": "Transformations",
+            "pages": [
+              "functions/cast",
+              "modeling/fields",
+              "functions/summarize",
+              "functions/rank",
+              "functions/redact"
+            ],
+            "icon": "shuffle",
+            "expanded": false
+          },
+          {
+            "group": "Prompts and generation",
+            "pages": [
+              "functions/prompt",
+              "functions/generate"
+            ],
+            "icon": "wand-magic-sparkles",
+            "expanded": false
+          },
+          {
+            "group": "Specialized operations",
+            "pages": [
+              "modeling/embeddings",
+              "functions/parse",
+              "functions/locate",
+              "functions/estimate",
+              "functions/forecast",
+              "functions/segment",
+              "functions/track"
+            ],
+            "icon": "puzzle-piece",
+            "expanded": false
+          }
+        ]
+      },
+      {
+        "group": "Models and providers",
+        "pages": [
+          "providers/generation",
+          "operations/configuration",
+          "modeling/routing",
+          "providers/specialists",
+          "providers/custom"
+        ]
+      },
+      {
         "group": "Production",
         "pages": [
           {
@@ -119,10 +116,11 @@
             "icon": "gears"
           },
           {
-            "group": "Development",
+            "group": "Testing and debugging",
             "pages": [
               "dagster/testing",
               "operations/provenance",
+              "reference/discovery",
               "reference/troubleshooting"
             ],
             "icon": "code"
@@ -131,12 +129,14 @@
       },
       {
         "group": "Recipes",
+        "expanded": false,
         "pages": [
           "recipes",
           {
             "group": "Data enrichment",
             "icon": "table",
             "pages": [
+              "start/extraction",
               "recipes/dataframes",
               "recipes/records",
               "recipes/status"

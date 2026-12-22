@@ -6,13 +6,15 @@ icon: "python"
 
 import { Resource } from "/snippets/assets.mdx"
 
-Giving an AI operation its own Dagster asset pays off when a result is expensive to compute, shared downstream, or refreshed on its own schedule. The output then sits on the lineage graph beside the tables that use it, with [model calls and usage](/dagster/metadata) recorded in the asset's **Events** tab.
+When an AI operation produces a result that several steps need, a Dagster asset lets them share the work. Dagster saves the result and tracks which assets depend on it. In the [first pipeline](/start/pipeline), that means a new summary can use the email Dagster already redacted.
+
+The choice of what to materialize follows from how the result will be used. An operation that produces a useful dataset of its own is a good fit for `AI.asset`. When several operations contribute to one result, a [Python asset](#use-ai-in-an-asset) can call them together. Either way, Dagster records [model usage](/dagster/metadata) on the materialization.
 
 ## The asset shortcut
 
-`AI.asset` is a convenient one-liner when one operation returns the value you want Dagster to materialize. The arguments look much like the Python call. The upstream asset takes the place of the ticket text, and `name` gives the new asset its key.
+`AI.asset` defines an asset for a single operation. The call looks much like its Python counterpart, with an upstream asset in place of the input value. Dagster loads that value when it materializes the new asset.
 
-The team that [classification](/functions/classify) chooses becomes the output of `ticket_owner`.
+Here `ticket` supplies the text. [Classification](/functions/classify) chooses the team, and `name="ticket_owner"` gives that result its own key in Dagster.
 
 ```python shortcut.py {10,14}
 import dagster as dg
@@ -42,9 +44,9 @@ Save this complete example as `shortcut.py` in your [local checkout](/start/inst
 
 ## Use AI in an asset
 
-When we want to combine operations and custom Python in one materialization, we can write an asset function decorated with `@dg.asset`.
+A Python asset can use several operations, branch on their results or run other Python code in between. Dagster supplies the configured [AI resource](#resources) through the `ai: AI` parameter. The function decides which result to return.
 
-Dagster supplies the upstream ticket text and the same configured resource that `AI.asset` uses, passed in through an `ai: AI` parameter. The example below redacts the ticket and passes the intermediate text into classification, so the team assignment becomes the asset for downstream consumers and the redacted text stays local to the function that needs it.
+Here only the team assignment matters downstream. The asset redacts the message before classifying it, so both operations contribute to `ticket_owner` and the redacted text stays inside the function.
 
 ```python ticket.py {11-13,17}
 import dagster as dg
@@ -69,7 +71,7 @@ defs = dg.Definitions(
 
 ![Dagster Lineage shows ticket feeding ticket_owner, with both assets materialized.](/images/ticket-python-lineage.png)
 
-Both versions run the model at materialization time and record available [model usage](/dagster/metadata) on the asset’s **Events** tab.
+The **Events** tab for `ticket_owner` now includes the work of both operations. If another asset also needs the redacted text, [materializing it separately](/start/pipeline#the-same-pipeline-in-dagster) makes that text available to both consumers.
 
 <Accordion title="Run ticket.py">
 Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model. Each file defines the same asset keys, so load one file at a time.
@@ -87,11 +89,11 @@ The shortcut accepts [operation arguments](/functions/overview) alongside Dagste
 
 ## Working with a collection
 
+A single asset can hold a prediction for every item in a collection. [Mapping](/modeling/collections) a classifier over the messages gives each ticket one owner. Mapping [`label`](/functions/label) over the same messages gives each ticket a list of topics.
+
 ![Dagster Lineage shows two assets marked AI, ticket_topics and ticket_owners, reading from tickets and feeding a single downstream table.](/images/ticket-triage-lineage.png)
 
-With the outputs saved between runs, Dagster can [refresh just the affected assets](/start/demo). It can rebuild `ticket_topics` and the table using the existing `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much model work each run took. When both predictions always run together, one Python asset can make both calls.
-
-[Mapping](/modeling/collections) a classifier over the messages gives each ticket one owner. Mapping [labeling](/functions/label) over the same messages gives each ticket a list of topics. Each operation still defines just one asset.
+When the topic list changes, Dagster can [refresh `ticket_topics` and the table](/start/demo) using the saved `ticket_owners`. The [usage recorded on each asset](/dagster/metadata) shows how much work each run took.
 
 The two assets can run at different times, so their results need to be easy to join. Both read a dictionary keyed by ticket ID and revision. The models read the messages and Dagster AI puts the results under the original keys.
 

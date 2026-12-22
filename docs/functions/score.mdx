@@ -12,6 +12,8 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 `ai.score` rates an input on a scale described in words and returns a number. The first level scores zero, and a rating can fall between two levels.
 
+The [Dagster Component](/dagster/component-settings#score) applies the same scale to every row of a table. For a set of incident reports, that gives us a severity rating for each report.
+
 <Tabs sync={false}>
 <Tab title="Python">
 
@@ -34,7 +36,7 @@ from dagster_ai import AI
 
 levels = ["No disruption", "Slower service", "Full outage"]
 
-# The upstream asset "report" supplies a service outage report.
+# "report" names the upstream asset with the incident description.
 severity = AI.asset.score("report", levels, name="severity")
 ```
 
@@ -77,7 +79,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="str | number | record | sequence" required>
-    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
   </ParamField>
 
   <ParamField body="levels" type="Sequence[str]" required>
@@ -93,7 +95,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Return a `Decision[float]` with the rating, confidence and model. Some models also report probabilities for each level.
+    Returns a `Decision[float]` with the rating, confidence and model. Some models also report probabilities for each level.
   </ParamField>
 
   <ParamField body="min_confidence" type="float" default="None">
@@ -133,7 +135,7 @@ Comparing scores over time depends on keeping the same scale. Reordering the lev
 
 [Mapping](/modeling/collections) with `ai.score.map(inputs, levels)` rates each input on the same scale. Scoring the list as a whole asks the model for one judgment about the group. That can differ from the average of the individual ratings.
 
-External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+For a single rating of the group, `AI(field_inputs={"score": ["items"]})` lets an external model [read the list as a whole](/functions/decide#record-inputs). Scoring individual strings needs no such setting.
 
 ## Configuration and compatible models
 
@@ -141,7 +143,7 @@ The `decision_model` setting can select a [specialized model](#specialized-model
 
 ## Score and confidence
 
-**The score measures the input. Confidence measures how certain the model is about that rating.** A model can be highly confident that severity is zero.
+A high score and high confidence mean different things. The score measures where the input falls on the scale. Confidence tells us how certain the model is about that rating. For instance, a clear report of uninterrupted service can earn a score of zero with high confidence.
 
 - A **general-purpose LLM** estimates its own confidence alongside the probabilities for each level.
 - A **decision API** computes confidence using its own rules. [TypeSafe Jev](https://docs.typesafe.ai/confidence#score) measures how far probability spreads from the most likely level. A split between distant levels lowers confidence more than a split between neighbors.

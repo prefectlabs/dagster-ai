@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Choices multiple />
 
-`ai.label` takes an input and a list of choices and returns every choice that applies. The matches keep their original order.
+`ai.label` returns all the choices that apply to an input, in the order they were supplied. If none apply, the result is an empty list.
+
+The [Dagster Component](/dagster/component-settings#label) adds one list of labels to each row. A ticket about both pricing and security keeps both labels together in the `topics` column.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -34,7 +36,7 @@ from dagster_ai import AI
 
 topics = ["billing", "pricing", "security"]
 
-# The upstream asset "message" supplies the customer's message.
+# "message" is the upstream asset key for a single request.
 matches = AI.asset.label("message", topics, name="matches")
 ```
 
@@ -77,7 +79,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="str | number | record | sequence" required>
-    The text, number, record or collection to evaluate as one input. See [record inputs](/functions/decide#record-inputs) for the fields the model receives.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
   </ParamField>
 
   <ParamField body="labels" type="Sequence[T] | type[T]" required>
@@ -101,7 +103,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Return a `Decision[list[T]]` with the selected labels, model and probability of yes for each label. An unresolved set has no value.
+    Returns a `Decision[list[T]]` with the selected labels, model and probability of yes for each label. An unresolved set has no value.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -127,7 +129,7 @@ attributes:
 
 ## How it works
 
-[Classification](/functions/classify) picks the single best match. Labeling asks a separate yes-or-no question about each option. A message about pricing can also be about security, so both labels can appear in the result. Matches keep the order of the original choices.
+[Classification](/functions/classify) picks the single best match. Labeling asks a separate yes-or-no question about each option, so any number of labels can apply.
 
 The `question` defines what counts as a match. The optional `instructions` can clarify whether a passing mention is enough. Both apply to every label.
 
@@ -137,7 +139,7 @@ Labels can be strings, a string `Literal`, members of a string-valued enum or [P
 
 `ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list.
 
-External decision models receive a whole list under the `items` field, requiring [input permission](/functions/decide#record-inputs) for that specific operation. List-level approval does not apply when mapping over individual strings.
+An external model needs [permission to read the list](/functions/decide#record-inputs) through `AI(field_inputs={"label": ["items"]})` only when evaluating the messages together.
 
 ## Configuration and compatible models
 

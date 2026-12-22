@@ -1,23 +1,21 @@
 ---
 title: "Build a filterable search index with Components"
-sidebarTitle: "Index text with YAML"
+sidebarTitle: "Index text with Components"
 icon: "cubes"
-description: "Define labels and embeddings in YAML so you can change the filters without rebuilding the vectors."
+description: "Topic filters and similarity search over the same collection."
 ---
 
-The runnable Dagster YAML project indexes topics and vectors. The included search ranks by vector similarity alone. Separate assets let you change the filter vocabulary without paying to embed the same text again.
+A search index can support two kinds of lookup. Labels narrow the collection to a topic, and embeddings find text with a similar meaning to the query. Both come from the same text, but a change to the topic list only affects the labels.
 
 ## Independent assets
 
-Start with a list of dictionaries. Each row needs a stable ID and the text you want to search. If it contains sensitive information, use [Redact](/dagster/component-settings#redact) before either branch reads it.
+The [Label and Embed Components](/dagster/catalog) each create a Dagster asset. Both read the same column from a list of rows and return the rows with their own results attached. Dagster can refresh either asset independently, just as it can in the [Python version](/recipes/semantic-search).
 
-Configure [Label](/dagster/component-settings#label) and [Embed](/dagster/component-settings#embed) with the **same upstream asset and text column**. Give each its own output asset key. Your project supplies the [models](/dagster/catalog#configure-the-models) and storage. You can also [define these assets in Python](/recipes/semantic-search) with `AI.asset`.
-
-Join the two results by ID in a downstream asset. Check that each ID appears once on each side and that both sides used the same text. Store the vector space with each embedding so you can check it against the query model later.
+A stable ID lets a downstream asset join the two outputs. Since the branches can run at different times, the join also needs to check that each ID occurs once on each side and the text still matches. The stored vector space identifies which query embeddings are compatible with the index.
 
 ## Index configuration
 
-Configure both [Components](/dagster/catalog) to read the cleaned questions. Each keeps the original ID and text, so a downstream Python asset can join the topics, vectors and vector spaces and write them to DuckDB.
+In the sample project, [Redact](/dagster/component-settings#redact) removes private details before either branch sees the questions. The two Components read the cleaned `question` column and preserve the ticket ID. A Python asset joins their results in DuckDB. The sample search ranks by similarity, with the topics available for filtering.
 
 ![Redacted tickets feed separate Label and Embed assets. Both branches flow into a DuckDB search index.](/images/components.png)
 

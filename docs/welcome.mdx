@@ -5,7 +5,7 @@ icon: "house"
 sidebarTitle: "Welcome"
 ---
 
-**Dagster AI** is a standalone Python library of typed, composable LLM operations for applications and data pipelines. Each operation lets us describe the result we want. Dagster AI handles the prompt, calls the model and checks the response. It has a [first-class integration with Dagster](/dagster/assets) for orchestrating AI pipelines.
+**Dagster AI** is a standalone Python library for building applications and data pipelines with LLMs. It packages common AI tasks as small, typed operations that work across compatible models and providers. Its [first-class integration with Dagster](/dagster/assets) lets each operation run as an asset alongside the rest of the pipeline.
 
 ![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](/images/operations.svg)
 
@@ -16,9 +16,9 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. Even when the model’s answer varies, we know what type of result to expect and how we can use it in the next step.
+Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. The model’s answer can vary from one call to the next, but we know what type of result to expect and how the next step can use it.
 
-That makes it easy to combine small operations into complex AI workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and switch between compatible models without rewriting the steps.
+That makes it easy to combine small operations into larger workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and change them independently of the code that uses the results.
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -59,7 +59,7 @@ The team and summary are strings. The order numbers are a list of integers, so t
 
 ## Running a pipeline in Dagster
 
-[Dagster](/dagster/assets) lets us inspect, schedule and rerun each step alongside other production assets. When a source changes, the graph shows which results depend on it and where to start a new run.
+In [Dagster](/dagster/assets), the team, summary and order numbers can each be an asset. Dagster shows how they fit into the rest of the pipeline and keeps their outputs available across runs. A change to the summary instructions can update the summary and the finished ticket without asking the model to identify the team or find the orders again.
 
 Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset. The **Events** tab makes it easy to compare runs.
 
@@ -98,4 +98,4 @@ defs = dg.Definitions(
 
 <span id="where-to-start" />
 
-The [quickstart](/start/extraction) redacts and labels support tickets in Dagster. [Installation](/start/install) covers setup, and the [operation directory](/functions/overview) lists the available operations by the results they return.
+The [first pipeline](/start/pipeline) runs this same email through Python and Dagster. The [operation directory](/functions/overview) groups the other building blocks by the results they return.

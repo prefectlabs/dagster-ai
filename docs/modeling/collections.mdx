@@ -6,13 +6,13 @@ icon: "layer-group"
 
 import { Mapping } from "/snippets/data.mdx"
 
-By default, an operation works on the entire input. Summarizing a list of messages gives us one summary of the conversation. When those messages are separate requests, we often want a summary for each one.
+By default, Dagster AI applies an operation to its entire input. That’s useful when a collection belongs together, as when we want a single summary of a conversation. Often, though, each item needs its own result.
 
-Every operation has a `.map()` method that applies it to each item independently. Given a list, it returns a list of results in the original order. With a dictionary, each result keeps the key of its input. Dagster AI can run the calls in parallel or batch them together when the model supports it.
+Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. A list comes back in its original order, and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
 
 ## One result per input
 
-`ai.classify(messages, teams)` picks one team for an entire conversation. For an inbox of unrelated requests, `ai.classify.map(messages, teams)` picks a team for each message.
+For an inbox of unrelated requests, `ai.classify.map(messages, teams)` chooses a team for each message. The messages vary from call to call. The list of available teams stays the same.
 
 <Mapping />
 
@@ -20,7 +20,7 @@ Even when some messages take longer to classify than others, the list of teams s
 
 Mapped results also feed straight into another mapped operation. After `redacted = ai.redact.map(messages)`, a call to `ai.label.map(redacted, topics)` produces one list of topics per original message. If the second message has no matching topics, the second result is an empty list. The rest of the results stay in place.
 
-`ai.classify(messages, teams)` requires configuring `AI(field_inputs={"classify": ["items"]})` before sending the whole `messages` list as one decision to an external model. Mapping over strings individually does not need that permission.
+When the whole list belongs in one decision, `ai.classify(messages, teams)` sends the messages together. For an external model, [field permissions](/operations/configuration#record-fields) must allow the collection with `AI(field_inputs={"classify": ["items"]})`. Mapping over individual strings needs no such permission.
 
 ## Grouped extraction
 
@@ -61,7 +61,7 @@ When two assets run at different times, the same ticket ID can refer to differen
 
 ## Result shapes
 
-On both the client and the standalone functions, mapping over a list or generator returns a list. An empty input gives an empty list, and a single item gives a one-element list. Mapping over a dictionary replaces only the outer list, so `label.map` returns `dict[K, list[T]]` for keys of type `K` and labels of type `T`.
+On both the client and the standalone functions, mapping over a list or generator returns a list. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
 
 | Operation | One call | With `.map()` |
 | --- | --- | --- |

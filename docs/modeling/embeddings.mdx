@@ -10,7 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Embed />
 
-`ai.embed` turns text into a vector that captures its meaning. That makes it useful for finding related documents even when they use different words, like a search for “past invoices” that turns up a question about billing history.
+`ai.embed` turns text into a vector that represents its meaning. That lets a search for “past invoices” find a question about billing history even though the words differ.
+
+The Python call and the Dagster asset return a `Vector`. The [Dagster Component](/dagster/component-settings#embed) adds a list of coordinates to each row of a table and can also record which vector space they belong to.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -53,10 +55,11 @@ attributes:
   asset_key: searchable_tickets
   upstream_asset_key: tickets
   input_column: question
+  output_column: embedding
   space_column: space
 ```
 
-The scalar Python example returns a `Vector`. The Component writes one row per input text with numeric values in `output_column` and, if configured, the embedding space in `space_column`.
+`embedding` holds the coordinates. The `space` column lets a search check that a query and the stored text use [compatible vectors](#model-compatibility).
 
 </Tab>
 </Tabs>
@@ -74,11 +77,11 @@ The scalar Python example returns a `Vector`. The Component writes one row per i
   </ParamField>
 
   <ParamField body="input_type" type="str" default="'document'">
-    Use `"document"` to index text and `"query"` for a search phrase. Some models encode these differently.
+    `"document"` for text to index, `"query"` for a search phrase. Some models encode these differently.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Embedding model for this call. Use the same model and revision for stored documents and queries.
+    Embedding model for this call. Stored documents and queries need the same model and revision.
   </ParamField>
 
   </PythonParameters>
@@ -98,9 +101,7 @@ The coordinates are in `values`. The `space` field identifies the coordinate sys
 
 ## Configuration and compatible models
 
-A client using [OpenAI defaults](/operations/configuration#default-models) selects `openai:text-embedding-3-large`. An explicit model configuration replaces all defaults, including this one. Documents and queries need the same [embedding model](/providers/generation#embeddings) and revision.
-
-The [Embed Component](/dagster/component-settings#embed) can store both the values and the space alongside each row of a table.
+With [OpenAI defaults](/operations/configuration#default-models), `ai.embed` uses `openai:text-embedding-3-large`. Setting an explicit model configuration replaces all defaults, so the client then needs an [embedding model](/providers/generation#embeddings) of its own.
 
 ## Query vectors
 

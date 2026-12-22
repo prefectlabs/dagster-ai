@@ -1,16 +1,17 @@
 ---
 title: "Installation"
 icon: "download"
-description: "Run the examples from a checkout or add Dagster AI to your own project."
 ---
 
-Dagster AI supports Python 3.11–3.13. You can [add the library to a project](#add-the-library-to-an-existing-project) on its own. To run the guides that use the customer intelligence project, install the full repository with uv.
+Dagster AI supports Python 3.11–3.13. The repository includes the library and runnable projects for [Python and Dagster](/start/pipeline). In an [existing Python application](#add-the-library-to-an-existing-project), the operations work without starting a Dagster instance.
 
 ## Run the examples
 
-From the repository root, install the library and example project into the same virtual environment. The lockfile pins their dependencies so the examples run against the expected Dagster version.
+The example projects use [uv](https://docs.astral.sh/uv/) and a shared lockfile. From a fresh checkout, the last command installs the library, the examples and the Dagster webserver in one environment.
 
 ```bash inline
+git clone https://github.com/prefectlabs/dagster-ai.git
+cd dagster-ai
 uv sync --locked --all-packages --no-editable
 ```
 
@@ -20,7 +21,7 @@ uv sync --locked --all-packages --no-editable
 
 [Configuring your own models](/operations/configuration#default-models) replaces these defaults for that client. Pass `AI(models=[])` to disable them.
 
-The [quickstart](/start/extraction) uses these defaults. Hosted requests may incur charges.
+The [first pipeline](/start/pipeline) uses these defaults. Hosted requests may incur charges.
 
 ## Add the library to an existing project
 

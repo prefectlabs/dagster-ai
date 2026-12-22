@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Rank />
 
-`ai.rank` sorts a collection by relevance or priority and returns the original items in that order. It can bring the best search results to the top or put the most urgent requests first.
+`ai.rank` orders a collection by relevance to a query or by a priority described in words. It returns the original items in the new order, including any fields the model never saw.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -57,7 +57,7 @@ def best_matches(titles: list[str], ai: AI):
   <PythonParameters>
 
   <ParamField body="inputs" type="Iterable[T]" required>
-    Items to compare. Strings, sources and passages work directly. For other objects, supply a key function.
+    Items to compare. Strings, sources and passages work directly. Other objects need a `key` function.
   </ParamField>
 
   <ParamField body="query" type="str" default="None">
@@ -69,19 +69,19 @@ def best_matches(titles: list[str], ai: AI):
   </ParamField>
 
   <ParamField body="k" type="int" default="None">
-    Maximum number of items to return. Use a positive integer. Omit it to keep the whole list. All candidates take part in the comparison.
+    Maximum number of items to return, as a positive integer. By default the result includes every item. All candidates take part in the comparison.
   </ParamField>
 
   <ParamField body="key" type="Callable" default="None">
-    Select the text, source or passage the model should read from each item. The result still contains the original objects.
+    Function that selects the text, source or passage the model reads from each item. The result still contains the original objects.
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Return `list[Ranked[T]]` with the original item, its zero-based input index and the model’s score. The score is `None` for a general-purpose LLM.
+    Returns `list[Ranked[T]]` with the original item, its zero-based input index and the model’s score. The score is `None` for a general-purpose LLM.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Choose a model for this call. [How the models rank](#specialized-models) determines which scores are available.
+    Model for this call. [How the models rank](#specialized-models) determines which scores are available.
   </ParamField>
 
   </PythonParameters>
@@ -141,7 +141,7 @@ With `details=True`, each result includes the item, its original zero-based posi
 | --- | --- | --- |
 | General-purpose LLM | Compares all candidates together and returns their indices in one request. | `None` |
 | [TypeSafe Jev](/providers/specialists#typesafe) or another decision model with scoring | Rates each candidate independently on five levels, from no match to excellent match. Ties keep their input order. | 0 to 4 |
-| [Cohere Rerank](/providers/specialists#cohere) | Reads the query and candidate texts together. If you supply `instructions`, they become the query. | Cohere relevance score |
+| [Cohere Rerank](/providers/specialists#cohere) | Reads the query and candidate texts together. When present, `instructions` become the query. | Cohere relevance score |
 
 Providers use different scales. The order they produce on the same examples is a better basis for comparison than the raw scores.
 
@@ -173,5 +173,5 @@ Open Billing for past invoices.
 Ranking preserves the original passages, including their similarity scores. [Packing the passages](/functions/retrieval) keeps their text and source coordinates and leaves the scores out of the prompt.
 
 <Note>
-Migrating from `rerank`? Change `ai.rerank` to `ai.rank`, including in asset factories, operation overrides and custom adapter capabilities. Keep Cohere model IDs such as `cohere:rerank-v5.0-fast` unchanged. Pin the model if another compatible model comes first in your list.
+The operation previously called `ai.rerank` is now `ai.rank`. The name change also applies to asset factories, operation overrides and custom adapter capabilities. Cohere model IDs such as `cohere:rerank-v5.0-fast` stay the same. An explicit `model=` keeps Cohere selected if another compatible model comes first.
 </Note>
