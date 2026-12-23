@@ -82,14 +82,14 @@
     };
   }
 
-  const draw = aurora(canvas);
+  let draw = aurora(canvas);
   if (!draw) return; // Keep the CSS gradient if WebGL is unavailable.
 
   let visible = false;
   let frame;
   function update() {
     cancelAnimationFrame(frame);
-    if (!visible) return;
+    if (!visible || !draw) return;
     draw(performance.now(), true);
     if (!reduced.matches) frame = requestAnimationFrame(tick);
   }
@@ -106,10 +106,23 @@
   reduced.addEventListener("change", update);
 
   function mount() {
-    if (!canvas.isConnected) {
+    if (draw && !canvas.isConnected) {
       document.querySelector('[data-layout-item="layout"]')?.prepend(canvas);
     }
   }
+
+  // Browsers can drop a WebGL context at any time. Show the CSS gradient until it returns.
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    draw = null;
+    cancelAnimationFrame(frame);
+    canvas.remove();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    draw = aurora(canvas);
+    mount();
+  });
+
   mount();
   new MutationObserver(mount).observe(document.body, { childList: true, subtree: true });
 })();
