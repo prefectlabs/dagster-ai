@@ -16,20 +16,20 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you’re building a reading list about Dagster. You want to follow other projects from the same team, too. Give the agent web access and ask it to find those projects.
+Suppose you’re building a reading list about Python developer tools. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask it to find projects with active engineering blogs.
 
 ```python inline {7-13}
 from dagster_ai import AI
 from dagster_ai.tools import WEB
 
 ai = AI()
-project = "Dagster"
+topic = "Python developer tools"
 
 projects = ai.prompt(
-    "Find three open-source projects maintained by the team behind this one. "
-    "Include the original project first. Return just the names.",
+    "Find three open-source projects in this field with active engineering blogs. "
+    "Check the dates of recent posts and return just the project names.",
     list[str],
-    context=project,
+    context=topic,
     tools=WEB,
 )
 print(projects)  # ['Dagster', 'Prefect', 'FastMCP']
@@ -149,7 +149,7 @@ attributes:
 
 The first argument describes the task. Put the data that changes from one run to the next in `context`. The optional second argument specifies the Python type the next step needs.
 
-With tools, a Pydantic AI agent works on one result at a time. For the reading list, it can look up Dagster, find the team behind it and check which projects the team maintains. The next step in your pipeline gets a `list[str]` of project names. You can inspect that list or use it again without keeping the conversation.
+With tools, a Pydantic AI agent works on one result at a time. For the reading list, it can search for projects, follow links to their blogs and check when each one last published a post. The next step in your pipeline gets a `list[str]` of project names. You can inspect that list or use it again without keeping the conversation.
 
 ## Tools
 
@@ -285,17 +285,17 @@ class Post(BaseModel):
 @dg.asset
 def projects(ai: AI) -> list[str]:
     return ai.prompt(
-        "Find three open-source projects maintained by the team behind this one. "
-        "Include the original project first. Return just the names.",
+        "Find three open-source projects in this field with active engineering blogs. "
+        "Check the dates of recent posts and return just the project names.",
         list[str],
-        context="Dagster",
+        context="Python developer tools",
         tools=WEB,
     )
 
 @dg.asset
 def posts(ai: AI, projects: list[str]) -> list[Post]:
     return ai.prompt.map(
-        "Find the five latest blog posts about this project on the team's official sites. "
+        "Find the five latest posts on this project's official blog. "
         "Use original publication dates, skip duplicate links and order newest first.",
         list[Post],
         context=projects,

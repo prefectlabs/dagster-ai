@@ -3,7 +3,7 @@ export const CompositionFigure = () => (
     <svg viewBox="0 0 588 150" role="img" aria-label="Prompt finds projects. A mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
       {[
         ["ai.prompt", "Find projects", "list[str]"],
-        ["ai.prompt.map", "Find posts", "list[Post] per project"],
+        ["ai.prompt.map", "Read each blog", "list[Post] per project"],
         ["ai.decide.map", "Release news?", "bool per post"]
       ].map(([op, task, output], i) => (
         <g key={op} transform={`translate(${90 + i * 204} 0)`}>
@@ -20,13 +20,13 @@ export const CompositionFigure = () => (
 
 export const PromptFigure = () => (
   <div className="ai-figure prompt-figure">
-    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call finds projects from the team behind Dagster, returning Dagster, Prefect and FastMCP as a list of strings.">
+    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call searches for projects with active engineering blogs and returns a list of names such as Dagster, Prefect and FastMCP.">
       <text className="caption" x="86" y="24">Task</text>
       <rect className="sheet" x="4" y="46" width="164" height="102" rx="11" />
       <text x="86" textAnchor="middle" y="79">
         <tspan x="86">Find projects</tspan>
-        <tspan x="86" dy="22">from the team</tspan>
-        <tspan x="86" dy="22">behind Dagster</tspan>
+        <tspan x="86" dy="22">with active</tspan>
+        <tspan x="86" dy="22">engineering blogs</tspan>
       </text>
       <path className="route draw" pathLength="1" d="M175 97 H201 M195 91 l6 6 -6 6" />
       <text className="value" x="290" y="24">ai.prompt</text>
@@ -38,7 +38,7 @@ export const PromptFigure = () => (
         <path d="M235 117 h8 m-8 5 h8 m-8 5 h5" />
       </g>
       <text x="257" y="76" className="heading">Search</text>
-      <text x="257" y="128" className="heading">Check sites</text>
+      <text x="257" y="128" className="heading">Read blogs</text>
       <path className="route draw" style={{"--delay":"0.35s"}} pathLength="1" d="M239 87 V105 M235 101 l4 4 4 -4" />
       <path className="route draw" style={{"--delay":"0.8s"}} pathLength="1" d="M378 97 H404 M398 91 l6 6 -6 6" />
       <text className="caption" x="494" y="24">list[str]</text>
