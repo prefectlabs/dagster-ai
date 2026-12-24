@@ -137,7 +137,7 @@ Labels can be strings, a string `Literal`, members of a string-valued enum or [P
 
 ## Mapping
 
-`ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list.
+`ai.label(messages, topics)` produces a single list of topics for the collection. [`ai.label.map(messages, topics)`](/modeling/collections) preserves one list per message. A message with no matching topics keeps its position with an empty list. Use [`flatten=True`](/modeling/collections#flattening-results) to combine the matches across messages, including repeats.
 
 An external model needs [permission to read the list](/functions/decide#record-inputs) through `AI(field_inputs={"label": ["items"]})` only when evaluating the messages together.
 

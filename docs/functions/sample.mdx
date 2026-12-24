@@ -213,6 +213,8 @@ cases = ai.sample.map(
 print(len(cases["billing"]))  # 3
 ```
 
+To pass all six questions to another operation, add [`flatten=True`](/modeling/collections#flattening-results). The result is a single `list[str]` without the topic keys.
+
 ## Configuration and compatible models
 
 The [language model](/operations/configuration#selecting-models) writes the open fields in one batch. For mixed records, [decision models](/modeling/fields#decision-fields) evaluate Boolean and category fields on each example. Those decisions can reuse cached predictions. Set `operation_models["sample"]` to choose a writer specifically for sampling.

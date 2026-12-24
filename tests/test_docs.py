@@ -119,7 +119,9 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
             [namespace["projects"], namespace["posts"], namespace["announcements"]],
             resources={"ai": AI()},
         )
-        assert [len(group) for group in run.output_for_node("posts")] == [2, 0, 2]
+        posts = run.output_for_node("posts")
+        assert len(posts) == 4
+        assert all(isinstance(post, namespace["Post"]) for post in posts)
         assert list(run.output_for_node("announcements")) == [
             "https://example.org/apache-airflow/release",
             "https://example.org/apache-airflow/guide",

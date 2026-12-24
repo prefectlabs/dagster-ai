@@ -47,6 +47,15 @@ def test_equal_contexts_get_independent_samples(draws):
     assert all("shortlist" not in r.question for r in requests)
 
 
+def test_flatten_keeps_the_sample_count_per_context(draws):
+    ai, requests = draws
+    assert ai.sample.map(int, n=2, context=["a", "b"], flatten=True) == [1, 1, 2, 2]
+    assert len(requests) == 2
+    with pytest.raises(BudgetExceeded):
+        ai.with_limits(max_rows=3).sample.map(int, n=2, context=["a", "b"], flatten=True)
+    assert len(requests) == 2
+
+
 def test_sample_respects_count_and_routing(draws):
     ai, requests = draws
     ai = type(ai)(operation_models={"sample": "draw"}, max_rows=2)

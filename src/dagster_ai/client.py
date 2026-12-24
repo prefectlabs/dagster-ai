@@ -17,7 +17,7 @@ from .asset_factories import AssetFactories
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
 from .models import NATIVE_CAPABILITIES, guidance
-from .operations import Operation, bounded, collection, operation
+from .operations import Operation, bounded, collection, list_result, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
@@ -591,7 +591,9 @@ class AI(dg.ConfigurableResource):
             on_error=on_error,
         )
 
-    @operation(signatures.Label, batch=decision_batch)
+    @operation(
+        signatures.Label, batch=decision_batch, flatten_if=lambda args: not args.get("details")
+    )
     def label(
         self,
         inputs,
@@ -898,7 +900,10 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("use a separate batch for each account")
         return sources, sizes
 
-    @operation(signatures.Locate)
+    @operation(
+        signatures.Locate,
+        flatten_if=lambda args: not any(isinstance(i, Image) for i in args["inputs"]),
+    )
     def locate(self, inputs, description, *, model=None):
         """Locate text spans with Perplexity Decider 1.3 or an image box with TypeSafe Jev
         1.14.0. Configure a model for the input type.
@@ -1053,7 +1058,7 @@ class AI(dg.ConfigurableResource):
             return self.label.map(inputs, item, instructions=instructions, **kwargs)
         return self.classify.map(inputs, item, instructions=instructions, **kwargs)
 
-    @operation(signatures.Cast)
+    @operation(signatures.Cast, flatten_if=lambda args: list_result(args.get("target")))
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
         target, nullable = unwrap(target)
@@ -1157,7 +1162,11 @@ class AI(dg.ConfigurableResource):
         flat = iter(results)
         return [list(islice(flat, len(group))) for group in groups]
 
-    @operation(signatures.Prompt, over="context")
+    @operation(
+        signatures.Prompt,
+        over="context",
+        flatten_if=lambda args: list_result(args.get("result_type")),
+    )
     def prompt(
         self,
         prompt,

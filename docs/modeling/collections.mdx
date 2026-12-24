@@ -8,7 +8,7 @@ import { Mapping } from "/snippets/data.mdx"
 
 By default, Dagster AI applies an operation to its entire input. That’s useful when a collection belongs together, as when we want a single summary of a conversation. Often, though, each item needs its own result.
 
-Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. A list comes back in its original order, and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
+Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. By default, a list comes back in its original order and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
 
 ## One result per input
 
@@ -24,7 +24,7 @@ When the whole list belongs in one decision, `ai.classify(messages, teams)` send
 
 ## Flattening results
 
-`ai.label.map` returns one list of topics per message. Keep those lists together to see which topics came up in each message. To count mentions across the inbox, flatten them into one list.
+When one call returns a list, pass `flatten=True` to `.map()` to combine the results into a single list. For example, `ai.label.map` can give you the topics for each message or all the topic mentions across your inbox.
 
 ```python
 from dagster_ai import AI
@@ -34,7 +34,7 @@ messages = ["Send pricing and security details.", "Thanks!", "Has pricing change
 topics = ["pricing", "security"]
 
 by_message = ai.label.map(messages, topics)
-mentions = [topic for group in by_message for topic in group]
+mentions = ai.label.map(messages, topics, flatten=True)
 
 print(by_message)
 print(mentions)
@@ -45,13 +45,17 @@ print(mentions)
 ['pricing', 'security', 'pricing']
 ```
 
-The empty list keeps the second message’s place in `by_message`. It contributes no topics to `mentions`, where `"pricing"` appears twice.
+Both calls label each message independently. The empty list for “Thanks!” contributes no topics to `mentions`. The two mentions of `"pricing"` stay in their original order.
+
+Flattening joins one level of **output**. If one call returns `list[T]`, mapping over a sequence gives you `list[list[T]]` by default or `list[T]` with `flatten=True`. The next `.map()` then runs once per item.
+
+For dictionary inputs, `flatten=True` combines results in insertion order and drops the keys. Keep the default if you need to know which input produced each result.
 
 ## Grouped extraction
 
 With [`ai.extract.map(receipts, Charge)`](/modeling/fields), each receipt gets its own list of charges, including an empty list for any receipt where the model found none.
 
-When the goal is one combined list, `ai.extract(receipts, Charge)` searches the whole collection. A list of strings becomes one document with newlines between the strings.
+Use `ai.extract.map(receipts, Charge, flatten=True)` to search each receipt separately and combine the charges. Use `ai.extract(receipts, Charge)` to search the receipts together as one document.
 
 <span id="one-collection-one-task" />
 
@@ -86,9 +90,9 @@ When two assets run at different times, the same ticket ID can refer to differen
 
 ## Result shapes
 
-On both the client and the standalone functions, mapping over a list or generator returns a list. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
+By default, mapping over a list or generator returns one result per input. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
 
-| Operation | One call | With `.map()` |
+| Operation | One call | With `.map()` by default |
 | --- | --- | --- |
 | `classify`, `cast` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |

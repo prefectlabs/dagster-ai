@@ -9,12 +9,58 @@ from dagster_ai import AI, Source, Vector, classify, decide, label
 from dagster_ai.operations import operation
 
 
+def verify_flattened_results(ai: AI, flag: bool) -> None:
+    from dagster_ai import Citation, Image, Mask, Ranked, Track, prompt
+
+    rows = ["one", "two"]
+    by_id = {1: "one", 2: "two"}
+    assert_type(ai.label.map(rows, rows, flatten=False), list[list[str]])
+    assert_type(label.map(rows, rows, flatten=True), list[str])
+    assert_type(ai.label.map(rows, rows, flatten=flag), list[list[str]] | list[str])
+    assert_type(ai.label.map(by_id, rows, flatten=flag), dict[int, list[str]] | list[str])
+    assert_type(ai.label.map(by_id, rows, flatten=True), list[str])
+    assert_type(ai.prompt.map("Find", list[Candidate], context=rows), list[list[Candidate]])
+    assert_type(
+        prompt.map("Find", list[Candidate], context=rows, tools=[], flatten=True), list[Candidate]
+    )
+    assert_type(
+        ai.prompt.map("Find", list[Candidate], context=by_id, flatten=flag),
+        dict[int, list[Candidate]] | list[Candidate],
+    )
+    assert_type(
+        ai.prompt.map("Group", list[list[int]], context=rows, flatten=True), list[list[int]]
+    )
+    assert_type(ai.extract.map(rows, int, flatten=True), list[int])
+    assert_type(ai.extract.map(by_id, instructions="Emails", flatten=True), list[str])
+    assert_type(ai.cast.map(by_id, list[int], flatten=True), list[int])
+    assert_type(ai.sample.map(Candidate, context=rows, flatten=True), list[Candidate])
+    assert_type(ai.sample.map(instructions="Cities", context=rows, flatten=True), list[str])
+    assert_type(ai.forecast.map([[1.0]], horizon=1, flatten=True), list[float])
+    assert_type(ai.locate.map(by_id, "terms", flatten=True), list[Citation])
+    assert_type(ai.rank.map([rows], query="one", flatten=True, details=True), list[Ranked[str]])
+    assert_type(ai.rank.map({1: rows}, query="one", flatten=True), list[str])
+    frame = Image(b"frame")
+    assert_type(ai.segment.map([frame], "cat", flatten=True), list[Mask])
+    assert_type(ai.track.map([[frame]], "cat", flatten=True), list[Track])
+    assert_type(AI.asset.label.map("inbox", rows, name="labels", flatten=True), dg.AssetsDefinition)
+    assert_type(
+        AI.asset.prompt.map("Find", list[Candidate], context="sites", name="posts", flatten=True),
+        dg.AssetsDefinition,
+    )
+
+
 def verify_inferred_operation() -> None:
     class Client(AI):
         @operation()
         def lengths(self, inputs: list[str]) -> list[int]:
             return [len(s) for s in inputs]
 
+        @operation()
+        def words(self, inputs: list[str]) -> list[list[str]]:
+            return [s.split() for s in inputs]
+
+    assert_type(Client.words.map(["one two"], flatten=True), list[str])
+    assert_type(Client.words.map(["one two"]), list[list[str]])
     assert_type(Client.lengths("abc"), int)
     assert_type(Client().lengths.map(iter(["abc"])), list[int])
 

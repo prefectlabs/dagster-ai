@@ -83,6 +83,16 @@ def test_one_agent_owns_whole_typed_output(script):
     assert "Private release note" not in str(ai.trace)
 
 
+def test_flatten_removes_only_the_mapped_grouping(script):
+    calls, replies = script
+    replies.extend([{"response": [[1, 2], []]}, {"response": []}, {"response": [[3]]}])
+    result = Local(concurrency=1).prompt.map(
+        "Group the numbers", list[list[int]], context=["a", "b", "c"], tools=[], flatten=True
+    )
+    assert result == [[1, 2], [], [3]]
+    assert len(calls) == 3
+
+
 def test_output_validation_retries_with_no_function_tools(script):
     calls, replies = script
     replies.extend([{"response": "invalid"}, {"response": 42}])

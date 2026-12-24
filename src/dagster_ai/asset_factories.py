@@ -62,13 +62,22 @@ class _Classify(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
-class _Label(_Mapped, Protocol):
+class _Label(Protocol):
     def __call__(
         self,
         inputs: Upstream,
         labels: Sequence | TypeForm[Any],
         *,
         name: str,
+        **kw: Unpack[_LabelOptions],
+    ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        inputs: Upstream,
+        labels: Sequence | TypeForm[Any],
+        *,
+        name: str,
+        flatten: bool = ...,
         **kw: Unpack[_LabelOptions],
     ) -> dg.AssetsDefinition: ...
 
@@ -175,19 +184,37 @@ class _CastOptions(_StructuredOptions, total=False):
     question: str | None
 
 
-class _Extract(_Mapped, Protocol):
+class _Extract(Protocol):
     def __call__(
         self, inputs: Upstream, output: type = ..., *, name: str, **kw: Unpack[_StructuredOptions]
     ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        inputs: Upstream,
+        output: type = ...,
+        *,
+        name: str,
+        flatten: bool = ...,
+        **kw: Unpack[_StructuredOptions],
+    ) -> dg.AssetsDefinition: ...
 
 
-class _Cast(_Mapped, Protocol):
+class _Cast(Protocol):
     def __call__(
         self,
         inputs: Upstream,
         target: TypeForm[Any] = ...,
         *,
         name: str,
+        **kw: Unpack[_CastOptions],
+    ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        inputs: Upstream,
+        target: TypeForm[Any] = ...,
+        *,
+        name: str,
+        flatten: bool = ...,
         **kw: Unpack[_CastOptions],
     ) -> dg.AssetsDefinition: ...
 
@@ -215,6 +242,7 @@ class _Prompt(Protocol):
         *,
         context: Upstream,
         name: str,
+        flatten: bool = ...,
         **kw: Unpack[_PromptOptions],
     ) -> dg.AssetsDefinition: ...
 
@@ -240,6 +268,7 @@ class _Sample(Protocol):
         vary_by: str | None = ...,
         context: Upstream,
         name: str,
+        flatten: bool = ...,
         **kw: Unpack[_GenerationOptions],
     ) -> dg.AssetsDefinition: ...
 
@@ -257,7 +286,7 @@ class _Estimate(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
-class _Forecast(_Mapped, Protocol):
+class _Forecast(Protocol):
     def __call__(
         self,
         history: Upstream,
@@ -265,6 +294,16 @@ class _Forecast(_Mapped, Protocol):
         horizon: int,
         name: str,
         model: str | None = ...,
+        **kw: Unpack[_Options],
+    ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        history: Upstream,
+        *,
+        horizon: int,
+        name: str,
+        model: str | None = ...,
+        flatten: bool = ...,
         **kw: Unpack[_Options],
     ) -> dg.AssetsDefinition: ...
 
@@ -275,7 +314,7 @@ class _Parse(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
-class _Locate(_Mapped, Protocol):
+class _Locate(Protocol):
     def __call__(
         self,
         inputs: Upstream,
@@ -285,9 +324,19 @@ class _Locate(_Mapped, Protocol):
         model: str | None = ...,
         **kw: Unpack[_BaseOptions],
     ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        inputs: Upstream,
+        description: str,
+        *,
+        name: str,
+        model: str | None = ...,
+        flatten: bool = ...,
+        **kw: Unpack[_BaseOptions],
+    ) -> dg.AssetsDefinition: ...
 
 
-class _Segment(_Mapped, Protocol):
+class _Segment(Protocol):
     def __call__(
         self,
         image: Upstream,
@@ -297,9 +346,19 @@ class _Segment(_Mapped, Protocol):
         model: str | None = ...,
         **kw: Unpack[_BaseOptions],
     ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        image: Upstream,
+        description: str,
+        *,
+        name: str,
+        model: str | None = ...,
+        flatten: bool = ...,
+        **kw: Unpack[_BaseOptions],
+    ) -> dg.AssetsDefinition: ...
 
 
-class _Track(_Mapped, Protocol):
+class _Track(Protocol):
     def __call__(
         self,
         frames: Upstream,
@@ -309,9 +368,19 @@ class _Track(_Mapped, Protocol):
         model: str | None = ...,
         **kw: Unpack[_BaseOptions],
     ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        frames: Upstream,
+        description: str,
+        *,
+        name: str,
+        model: str | None = ...,
+        flatten: bool = ...,
+        **kw: Unpack[_BaseOptions],
+    ) -> dg.AssetsDefinition: ...
 
 
-class _Rank(_Mapped, Protocol):
+class _Rank(Protocol):
     def __call__(
         self,
         inputs: Upstream,
@@ -323,6 +392,20 @@ class _Rank(_Mapped, Protocol):
         k: int | None = ...,
         details: bool = ...,
         model: str | None = ...,
+        **kw: Unpack[_Options],
+    ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        inputs: Upstream,
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable | None = ...,
+        name: str,
+        k: int | None = ...,
+        details: bool = ...,
+        model: str | None = ...,
+        flatten: bool = ...,
         **kw: Unpack[_Options],
     ) -> dg.AssetsDefinition: ...
 
