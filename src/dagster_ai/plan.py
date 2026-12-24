@@ -51,6 +51,7 @@ class Job:
     identity: list
     schema: dict | None = None
     validate: Callable | None = None
+    cache: bool = True
 
 
 @dataclass
@@ -69,6 +70,7 @@ class Plan:
     scalar: bool = False
     dataclass_type: Any = None
 
+    cache: bool = True
     additional: list["Plan"] = field(default_factory=list)
 
     def fact_plans(self):
@@ -114,6 +116,7 @@ def compile_plan(
     casting=False,
     prompting=False,
     example_count=None,
+    sampling=False,
     generator=None,
     decision_model=None,
 ):
@@ -151,6 +154,12 @@ def compile_plan(
             "Make them varied, realistic and representative of the requested type. "
             "Include only the requested fields."
         )
+        if sampling:
+            plan.cache = False
+            action += (
+                " Unless instructed otherwise, vary the underlying situations as well as"
+                " the wording. Avoid near-duplicates within this batch."
+            )
     elif extracting:
         action = "Extract zero or more records."
     else:
@@ -265,7 +274,7 @@ def compile_plan(
         facts.add("text")
     if facts_type:
         if example_count is not None:
-            verb = "generate"
+            verb = "sample" if sampling else "generate"
         elif prompting:
             verb = "prompt"
         elif casting:

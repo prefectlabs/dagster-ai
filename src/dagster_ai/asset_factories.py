@@ -191,6 +191,12 @@ class _Cast(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
+class _PromptOptions(_GenerationOptions, total=False):
+    tools: str | Sequence[Any] | None
+    max_turns: int
+    agent_retries: int
+
+
 class _Prompt(Protocol):
     def __call__(
         self,
@@ -199,7 +205,7 @@ class _Prompt(Protocol):
         *,
         context: Upstream | None = ...,
         name: str,
-        **kw: Unpack[_GenerationOptions],
+        **kw: Unpack[_PromptOptions],
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
@@ -208,7 +214,7 @@ class _Prompt(Protocol):
         *,
         context: Upstream,
         name: str,
-        **kw: Unpack[_GenerationOptions],
+        **kw: Unpack[_PromptOptions],
     ) -> dg.AssetsDefinition: ...
 
 
@@ -333,6 +339,7 @@ class AssetFactories:
     cast: _Cast
     prompt: _Prompt
     generate: _Generate
+    sample: _Generate
     estimate: _Estimate
     forecast: _Forecast
     parse: _Parse

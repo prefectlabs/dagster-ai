@@ -11,6 +11,9 @@ from pathlib import Path
 import dagster as dg
 import pytest
 from model_doubles import Specialists, TicketEmbedder
+from pydantic_ai import models
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
+from pydantic_ai.models.function import FunctionModel
 
 from dagster_ai import AI
 from dagster_ai.adapters import PydanticEmbedder
@@ -31,6 +34,29 @@ PAGES = sorted(DOCS.rglob("*.mdx"))
 OPERATION_LINK = re.compile(r"^\| \[`(\w+)`\]\(/([^)]+)\)", re.M)
 
 
+async def prompt_example(messages, info):
+    """Exercise the actual functions and return types in the prompt guide offline."""
+    if info.function_tools:
+        last = messages[-1].parts[0]
+        if isinstance(last, ToolReturnPart):
+            part = ToolCallPart(
+                info.output_tools[0].name, {"scheduled": last.content, "message": "On its way"}
+            )
+        else:
+            part = ToolCallPart("ship_date", {"order_id": "A102"})
+    elif info.output_tools:
+        post = dict(
+            title="New feature",
+            url="https://example.org/release",
+            published="2026-05-03",
+            summary="Release",
+        )
+        part = ToolCallPart(info.output_tools[0].name, {"response": [post]})
+    else:
+        return ModelResponse(parts=[TextPart("1.0.0")])
+    return ModelResponse(parts=[part])
+
+
 def expected_output(match):
     """Short examples show the result alongside print(). Longer ones use an Output block."""
     if match["output"] is not None:
@@ -49,12 +75,28 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
+    if page.stem == "prompt":
+        infer = models.infer_model
+
+        def local(model, *args, **kwargs):
+            if model == OPENAI:
+                return FunctionModel(prompt_example)
+            return infer(model, *args, **kwargs)
+
+        monkeypatch.setattr(models, "infer_model", local)
     highlights = re.findall(r"\{([0-9, -]+)\}", match["meta"])
     for line in re.findall(r"\d+", " ".join(highlights)):
         assert code.splitlines()[int(line) - 1].strip(), "Highlight an actual line"
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
+    if page.stem == "prompt" and "ShippingReply" in namespace:
+        assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
+    if page.stem == "prompt" and "announcements" in namespace:
+        run = dg.materialize_to_memory(
+            [namespace["posts"], namespace["announcements"]], resources={"ai": AI()}
+        )
+        assert list(run.output_for_node("announcements")) == ["https://example.org/release"]
     if "local_embedder" in namespace:
         calls = []
 

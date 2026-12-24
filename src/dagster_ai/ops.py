@@ -18,6 +18,7 @@ locate = AI.locate
 parse = AI.parse
 prompt = AI.prompt
 rank = AI.rank
+sample = AI.sample
 redact = AI.redact
 score = AI.score
 segment = AI.segment
@@ -34,6 +35,7 @@ __all__ = [
     "extract",
     "forecast",
     "generate",
+    "sample",
     "label",
     "locate",
     "parse",

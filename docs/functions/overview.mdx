@@ -37,12 +37,13 @@ A transformation can turn a whole document into one value or pull out individual
 
 ## Prompts and generation
 
-For a task outside the other operations, a prompt can describe the work in plain language and still specify a Python type for the response. Generation is useful when the goal is to produce a particular number of alternatives or sample records.
+Use a prompt for a task you can describe in words. You can give it tools to look up missing information. For synthetic data, choose whether to draw a fresh batch each time or reuse a previous batch.
 
 | Operation | Meaning | Returns | Component |
 | --- | --- | --- | --- |
 | [`prompt`](/functions/prompt) | One response, text by default | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
-| [`generate`](/functions/generate) | A requested number of new examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
+| [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | — |
+| [`generate`](/functions/generate) | A cacheable batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
 
 ## Specialized operations
 

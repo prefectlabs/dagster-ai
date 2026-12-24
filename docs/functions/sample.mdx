@@ -1,0 +1,146 @@
+---
+title: "Sample"
+icon: "dice"
+---
+
+import { SubjectLines } from "/snippets/text.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
+
+<SubjectLines />
+
+`ai.sample` creates a fresh batch of synthetic examples. Give it the type of one example and the number you need. Use `instructions` to describe what should vary across the batch.
+
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
+from dagster_ai import AI
+
+ai = AI()
+email = "Exports are delayed. We expect a fix by noon."
+instruction = "Write an email subject line."
+
+subjects = ai.sample(n=3, instructions=instruction, context=email)
+
+print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
+```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+instruction = "Write an email subject line."
+
+# The upstream asset "email" supplies the email body used as context.
+subjects = AI.asset.sample(
+    n=3, instructions=instruction, context="email", name="subjects"
+)
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+instruction = "Write an email subject line."
+
+@dg.asset
+def subjects(email: str, ai: AI):
+    return ai.sample(n=3, instructions=instruction, context=email)
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
+<OperationCard
+  signature="type[T], int → list[T]"
+  model="General-purpose LLM"
+>
+  <PythonParameters>
+
+  <ParamField body="target" type="type[T]" default="str">
+    Type of each new item. For a structured record, the language model needs at least one field it can write.
+  </ParamField>
+
+  <ParamField body="n" type="int" default="1">
+    Positive number of items to create per input. A response with a different count raises `InvalidResponse`.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    What to generate. Required for a string result, including when `target` takes its default value.
+  </ParamField>
+
+  <ParamField body="context" type="object" default="None">
+    Optional text, `Source` or JSON-serializable data. Mapping creates a separate list of examples for each context.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    Language model that creates the examples.
+  </ParamField>
+
+  <ParamField body="decision_model" type="str" default="None">
+    Model that evaluates categories, Booleans and ratings on each generated record.
+  </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="sample" input="context" optional={true} hasDescription={true} />
+</OperationCard>
+
+## How it works
+
+The model sees the whole request at once. In the subject line example, it can try leading with the problem, the affected feature or the expected recovery time. Dagster AI checks the number and type of the results. Even `n=1` returns a list.
+
+### Describe what should vary
+
+For a test dataset, give the model the same clues you would give a teammate writing test cases. “Vary the tone” might produce three complaints about a duplicate charge. To exercise three paths through a billing workflow, name the situations you want to cover.
+
+```python
+from pydantic import BaseModel
+from dagster_ai import AI
+
+class Ticket(BaseModel):
+    question: str
+
+ai = AI()
+tickets = ai.sample(
+    Ticket,
+    n=3,
+    instructions=(
+        "Write short customer questions. Include a billing address change, "
+        "a security review and an annual pricing inquiry."
+    ),
+)
+print(tickets[0].question)
+```
+
+By default the model aims for varied, realistic examples. It can still repeat itself. If exact coverage matters, request one batch per scenario and check the results. A synthetic batch can help exercise a pipeline, but its proportions tell you little about the frequency of issues in production.
+
+### Reusing a batch
+
+Every call makes a fresh draw. Workers keep no history of earlier samples, so they can run independently and may return the same examples. For a repeatable benchmark, save the batch as an asset and run each version of your pipeline on that same asset. [`ai.generate`](/functions/generate) also lets identical requests reuse the [prediction cache](/operations/cache).
+
+## Mapping
+
+[`ai.sample.map`](/modeling/collections) draws `n` examples for each context. With a dictionary, the keys identify each batch. Two contexts and three examples per context give you six examples in all.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+cases = ai.sample.map(
+    n=3,
+    instructions="Write a short customer question about this topic.",
+    context={"billing": "Duplicate charges", "access": "Expired invitations"},
+)
+print(len(cases["billing"]))  # 3
+```
+
+## Configuration and compatible models
+
+The [language model](/operations/configuration#selecting-models) writes the open fields in one batch. For mixed records, [decision models](/modeling/fields#decision-fields) evaluate Boolean and category fields on each example. Those decisions can reuse cached predictions. Set `operation_models["sample"]` to choose a writer specifically for sampling.
+
+The total number of requested items must fit within [`max_rows`](/operations/costs#client-limits). Each batch also has to fit in one model response. If the provider cuts off the answer, try a smaller `n`.

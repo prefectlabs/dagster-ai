@@ -12,6 +12,8 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 `ai.generate` creates a list of new items of a given type. The `n` argument sets the exact number of items, whether the goal is a few alternatives to choose from or a batch of [test inputs](#reusable-test-inputs).
 
+If you want a fresh batch every time you run the same request, use [`ai.sample`](/functions/sample).
+
 A Python call or asset can draw on a `context` that changes from one run to the next. The [Dagster Component](/dagster/component-settings#generate) creates a standalone asset from its instructions alone.
 
 <Tabs sync={false}>

@@ -85,7 +85,7 @@ Both versions keep model configuration separate from the data flowing through th
 
 A shared resource gives assets and [Components](/dagster/catalog) the same [model settings](/providers/generation), [provider access](/operations/privacy#provider-access) and [request limits](/operations/costs#client-limits). Each client instance tracks its own usage. Passing `model=` overrides the model for a single operation.
 
-The shortcut accepts [operation arguments](/functions/overview) alongside Dagster settings for groups and partitions. For [prompting](/functions/prompt) and [generation](/functions/generate), the upstream asset goes in the `context` argument.
+The shortcut accepts [operation arguments](/functions/overview) alongside Dagster settings for groups and partitions. For [prompting](/functions/prompt), [sampling](/functions/sample) and [generation](/functions/generate), the upstream asset goes in the `context` argument.
 
 ## Working with a collection
 

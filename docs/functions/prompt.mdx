@@ -10,9 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <PromptFigure />
 
-`ai.prompt` takes a question or instruction and returns a string by default. When a [dedicated operation](/functions/overview) fits the task, it’s usually a better choice. Dagster AI can tailor the request to that task and check the result against its specific rules.
+`ai.prompt` runs a task you describe in words. Ask for a subject line and you get a string. Pass a Python type and you get a value of that type. If the answer depends on information outside the prompt, give the model [a Python function](#give-the-agent-a-python-function) or [web access](#read-the-web) to look it up.
 
-The [Dagster Component](/dagster/component-settings#prompt) applies the same prompt to each row of a table. The input column supplies the context and a new column holds the answers.
+The [Dagster Component](/dagster/component-settings#prompt) applies the same prompt to each row of a table. The input column supplies the context and a new column holds the answers. Tools are available in Python, including Python assets.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -78,7 +78,7 @@ attributes:
   </ParamField>
 
   <ParamField body="result_type" type="type[T]" default="str">
-    Python type of the answer. The default is text. A record type returns a validated record, and a fixed set of choices routes the task to a decision model.
+    Python type of the answer. The default is text. Use a record type for one validated object or a list type for zero or more items.
   </ParamField>
 
   <ParamField body="context" type="object" default="None">
@@ -86,11 +86,23 @@ attributes:
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Model for the response. For a simple yes-or-no question or a fixed set of choices, this can be a decision model.
+    Model for the response. An agent needs a Pydantic AI language model. With tools omitted, a decision model can handle a simple yes-or-no question or a fixed set of choices.
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Model for decision fields in a structured answer. For a decision alone, only one of `model` or `decision_model` can be set.
+    Model for decision fields when you omit `tools`. Leave this unset for agent runs. For a decision alone, only one of `model` or `decision_model` can be set.
+  </ParamField>
+
+  <ParamField body="tools" type="str | Sequence" default="None">
+    Pass `"web"` for provider web tools or a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. Passing a list starts an agent even if the list is empty. Omit this argument for standard field routing and prediction caching.
+  </ParamField>
+
+  <ParamField body="max_turns" type="int" default="8">
+    Maximum model turns per agent run, including the first response and any corrections. Each mapped context gets this allowance, subject to the shared client budget.
+  </ParamField>
+
+  <ParamField body="agent_retries" type="int" default="1">
+    Pydantic AI’s retry allowance for tool argument and output validation. Set to zero to fail on the first invalid answer. Applies only to agent runs.
   </ParamField>
 
   </PythonParameters>
@@ -100,23 +112,137 @@ attributes:
 
 ## How it works
 
-Keeping the task in `prompt` and the material to read in `context` makes it possible to apply an instruction to many different inputs. In the email example, the request for a subject line stays the same as the message changes.
+The first argument describes the task. Put the data that changes from one run to the next in `context`. In the export example, the instruction stays the same whether the email announces a delay or a recovery.
 
-The `result_type` argument tells Dagster AI what kind of answer to expect. A list type leaves the length up to the model. [Generation](/functions/generate) can produce a specific number of alternatives, while [extraction](/modeling/fields) finds items already in the input.
+A subject line needs only the email. Now suppose you want to include the shipment date in a customer reply, and the customer provided only an order number. A tool lets the agent look up the date while it works.
+
+### Give the agent a Python function
+
+```python
+from datetime import date
+from pydantic import BaseModel
+from dagster_ai import AI
+
+shipments = {"A102": "2026-06-18", "A103": "2026-07-01"}
+
+def ship_date(order_id: str) -> str | None:
+    """Look up the scheduled ship date for one order."""
+    return shipments.get(order_id)
+
+class ShippingReply(BaseModel):
+    scheduled: date | None
+    message: str
+
+ai = AI()
+reply = ai.prompt(
+    "Look up the shipping date and draft a short reply. "
+    "If there is no date, leave scheduled empty and say we're checking.",
+    ShippingReply,
+    context="Any news on order A102?",
+    tools=[ship_date],
+)
+print(reply.scheduled)
+```
+
+The model sees the function name, description and argument schema. It can request `ship_date(order_id="A102")`. The worker runs your Python function and sends its return value back to the model. The next turn can produce a `ShippingReply` with a Python `date` and a draft message. Your application decides whether to send it.
+
+The function controls what the model can read. In an application, bind it to the authenticated customer and check that the requested order belongs to them. Keep credentials out of the function arguments and return only the fields the task needs. See [tool permissions](/operations/privacy#prompt-tools).
+
+### How a run ends
+
+An agent can return a valid answer on its first turn. A tool result or a validation error can give it another turn. If you want one agent to produce the whole answer without giving it any external tools, pass `tools=[]`. This is useful for a schema with its own Pydantic validators.
+
+Each run gets up to eight turns by default. A turn may request several functions. The agent also has a limit of 16 successful tool calls as counted by Pydantic AI. Provider-side work can include additional actions. The client’s [request and token limits](/operations/costs#agent-turns) apply across runs, and the client timeout covers the whole run.
+
+| Outcome | What the caller sees |
+| --- | --- |
+| Valid response | The requested Python value, including an empty list if the schema permits it |
+| Invalid response after validation retries | `InvalidResponse` |
+| Turn or usage limit reached | `BudgetExceeded` |
+| Run timeout | `TransientError` |
+| Unhandled Python tool failure | `ExecutionError` |
+
+A model correction uses another turn. The client’s `retries` setting does not restart the whole agent, which could replay a tool call. Prefer read-only tools. A timeout cannot undo work a tool has already started.
+
+Agent runs bypass the prediction cache. [Materialize the result](/dagster/assets) to keep a snapshot. In Dagster, [asset metadata](/dagster/metadata) shows model turns and requested tools without recording the conversation.
 
 ## Mapping
 
-Given a list of emails as context, a single prompt can draw on the whole thread. [Mapping](/modeling/collections) with `ai.prompt.map(instruction, context=emails)` keeps the instruction fixed and produces a separate answer for each email.
+A list passed to `ai.prompt(..., context=messages)` gives the model the whole thread. [`ai.prompt.map`](/modeling/collections) starts a separate task for each message. With a dictionary, the result keeps the same keys.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+versions = ai.prompt.map(
+    "Find the latest stable release on PyPI. Return just the version.",
+    context={"orchestration": "dagster", "validation": "pydantic"},
+    tools="web",
+)
+print(versions["orchestration"])
+```
+
+Both runs can use web search. They have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
+
+### Read the web
+
+When you know what you want to collect but have no feed or API, let an agent look for it. This asset asks for posts on the Astronomer blog. A second asset evaluates each title and summary. Changing the question in the second asset lets you reuse the posts you already collected.
+
+```python
+from datetime import date
+import dagster as dg
+from pydantic import BaseModel, HttpUrl
+from dagster_ai import AI
+
+class Post(BaseModel):
+    title: str
+    url: HttpUrl
+    published: date
+    summary: str
+
+@dg.asset
+def posts(ai: AI) -> list[Post]:
+    return ai.prompt(
+        "Find the five most recent articles on the Astronomer blog. "
+        "Use the original publication dates, skip duplicate links, "
+        "and return the articles newest first.",
+        list[Post],
+        tools="web",
+    )
+
+@dg.asset
+def announcements(ai: AI, posts: list[Post]) -> dict[str, bool]:
+    evidence = {str(p.url): f"{p.title} — {p.summary}" for p in posts}
+    return ai.decide.map(
+        evidence,
+        "Does this announce a new data orchestration feature?",
+    )
+
+defs = dg.Definitions(assets=[posts, announcements], resources={"ai": AI()})
+```
+
+The URL keys stay in Python. Each decision receives just the title and summary. To evaluate only new posts, filter the records against previously stored URLs before building `evidence`.
+
+`tools="web"` offers the provider’s native search tool and adds native URL fetching when the model advertises it. The model chooses whether to use them. An answer can pass type validation even if the model missed a post or gave the wrong publication date. A valid `HttpUrl` tells you that the value is a URL. If you need proof that a page contains a particular quote, fetch and save the page yourself, then [extract a citation](/modeling/fields#structured-records) from that version.
 
 ## Configuration and compatible models
 
-A general-purpose LLM writes text. A [decision model](/providers/generation#decision-models) handles Booleans and fixed choices. The [default LLMs](/operations/configuration#default-models) can do both, and `result_type` determines which model handles the call, as listed under [result types](#result-types).
+[Configure the model and its credentials](/operations/configuration#default-models) on the worker. A provider may charge separately for web tools. The web preset uses the selected provider and never falls back to a separate search service. For example, OpenAI Responses supports web search and compatible Anthropic models support search and fetch. Check [Pydantic AI’s provider table](https://pydantic.dev/docs/ai/tools-toolsets/native-tools/) for supported combinations of tools and output types.
 
-Each selected model needs [provider access](/providers/specialists) on the worker. For a single call, `model` overrides the writer and `decision_model` overrides the model used for choices.
+| Call | Who produces the answer? | Prediction cache |
+| --- | --- | --- |
+| Omit `tools` | Dagster AI routes each field to a compatible model | Enabled |
+| Pass `tools=[]`, a list of tools or `"web"` | One Pydantic AI agent produces the entire result, including Booleans and categories | Bypassed |
+
+The agent receives the complete output schema. Per-field routing, decision thresholds and abstention rules apply to separate decision operations. For example, if you need a confidence cutoff for an announcement, run [`ai.decide`](/functions/decide) on the collected facts. Passing `decision_model=` to an agent prompt raises `ConfigurationError`.
+
+### When you already have an agent
+
+Use `ai.prompt` when you want Dagster AI to select the model, manage the budget, map over contexts and report usage on the asset. If you already have a [Pydantic AI agent](https://pydantic.dev/docs/ai/core-concepts/agents/) with custom dependencies, message history or streaming, call its `run` method directly inside an async Dagster asset. You own the model settings, permissions and usage reporting for that call.
 
 ## Typed results
 
-A Pydantic model or dataclass as `result_type` gives the application one validated record. A list of that type allows several records, all with the same fields.
+When you omit `tools`, a Pydantic model or dataclass as `result_type` gives the application one validated record. A list of that type allows several records, all with the same fields.
 
 A single prompt can require several model calls. In a record with both open-ended fields and choices, an LLM fills the open fields first. A decision model can then use those values and the original context to make each choice. [Field inputs](/modeling/routing) control which values it sees.
 
@@ -152,7 +278,7 @@ In a Dagster asset, [usage by model](/dagster/metadata#usage-by-model) shows the
 
 ## Result types
 
-The result type determines which model runs. A prompt that asks only for a decision skips open-ended generation.
+With `tools` omitted, the result type determines which model runs. A prompt that asks only for a decision skips open-ended generation.
 
 | `result_type` | What comes back | Model |
 | --- | --- | --- |

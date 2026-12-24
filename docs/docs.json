@@ -71,6 +71,7 @@
             "group": "Prompts and generation",
             "pages": [
               "functions/prompt",
+              "functions/sample",
               "functions/generate"
             ],
             "icon": "wand-magic-sparkles",

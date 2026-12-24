@@ -55,6 +55,7 @@ Each output starts with fresh totals. Calls through several clients in one asset
 | `redactions`, `redactions_by_type` | [Replacements](/functions/redact) by category across the initial rules and the final rewrite. An email masked before its line is removed counts once in each stage. Matched text stays out of the event |
 | `detection_calls` | Local [span detector](/recipes/private-notes) calls when configured. Decisions on whole lines contribute to `decisions` |
 | `model_calls`, `generation_calls`, `embedding_calls` | Adapter invocations including retries, with generation and embedding subtotals |
+| `tool_calls` | Requests for function or native tools visible in [agent responses](/functions/prompt#how-a-run-ends). A request to return a structured answer is excluded. The provider may do additional work internally. |
 | `decisions`, `cache_hits` | Individual judgments attempted and responses reused |
 | `elapsed_ms` | Sum of elapsed time for public operations, including validation and cache access. A parallel batch contributes its wall time once |
 | `input_tokens`, `output_tokens`, `tokens` | Usage reported by models. An unavailable count appears as `unknown` |

@@ -110,6 +110,10 @@ def verify_prompt(ai: AI) -> None:
     from dagster_ai import prompt
 
     assert_type(ai.prompt("Write an update"), str)
+    assert_type(ai.prompt("Look up candidates", list[Candidate], tools="web"), list[Candidate])
+    assert_type(
+        ai.prompt.map("Look up", Candidate, context={1: "x"}, tools=[]), dict[int, Candidate]
+    )
     assert_type(ai.prompt("What changed?", result_type=list[str]), list[str])
     assert_type(ai.prompt("Is it ready?", result_type=bool | None), bool | None)
     assert_type(ai.prompt("Assign a team", result_type=Literal["a", "b"]), Literal["a", "b"])
@@ -117,7 +121,10 @@ def verify_prompt(ai: AI) -> None:
 
 
 def verify_examples(ai: AI, source: Source) -> None:
-    from dagster_ai import cast, generate
+    from dagster_ai import cast, generate, sample
+
+    assert_type(sample(Candidate, n=2), list[Candidate])
+    assert_type(ai.sample.map(int, context=["a", "b"]), list[list[int]])
 
     assert_type(ai.generate(int, n=3), list[int])
     assert_type(ai.generate(instructions="Subject lines"), list[str])

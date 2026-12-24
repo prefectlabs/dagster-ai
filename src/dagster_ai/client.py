@@ -800,7 +800,9 @@ class AI(dg.ConfigurableResource):
                     raise Unresolved("missing source evidence")
             return parsed
 
-        return Job(plan.generation_step(state), state, identity, plan.schema, validate)
+        return Job(
+            plan.generation_step(state), state, identity, plan.schema, validate, cache=plan.cache
+        )
 
     def _generate(self, plan, inputs, *, many=False):
         if not plan.generated:
@@ -1086,6 +1088,20 @@ class AI(dg.ConfigurableResource):
         An explicit language model creates open fields in one batch. Decision
         models evaluate closed fields against each example independently.
         """
+        return self._examples(
+            target, n, instructions, context, model, decision_model, sampling=False
+        )
+
+    @operation(signatures.Generate, over="context", many=True)
+    def sample(
+        self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
+    ):
+        """Draw a fresh batch of n synthetic examples. Describe the desired mix in instructions."""
+        return self._examples(
+            target, n, instructions, context, model, decision_model, sampling=True
+        )
+
+    def _examples(self, target, n, instructions, context, model, decision_model, *, sampling):
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
         if n > self.max_rows or n * len(context) > self.max_rows:
@@ -1097,6 +1113,7 @@ class AI(dg.ConfigurableResource):
             target,
             casting=True,
             example_count=n,
+            sampling=sampling,
             instructions=instructions,
             generator=model,
             decision_model=decision_model,
@@ -1143,16 +1160,41 @@ class AI(dg.ConfigurableResource):
         return [list(islice(flat, len(group))) for group in groups]
 
     @operation(signatures.Prompt, over="context")
-    def prompt(self, prompt, result_type=str, *, context=None, model=None, decision_model=None):
+    def prompt(
+        self,
+        prompt,
+        result_type=str,
+        *,
+        context=None,
+        model=None,
+        decision_model=None,
+        tools=None,
+        max_turns=8,
+        agent_retries=1,
+    ):
         """Run one instruction and return a string or the requested Python type.
 
         Pass data separately as context. A list of inputs belongs to one prompt.
-        Booleans, categories and label sets always use a decision model, including
-        fields nested in an otherwise generated result.
+        Omit tools for ordinary field routing. Pass tools="web", a sequence of
+        tools or an empty list to run one agent per context with the whole result type.
         """
         if not isinstance(prompt, str) or not prompt.strip():
             raise ConfigurationError("supply a nonempty prompt")
         sources, inputs = self._contexts(context)
+        if tools is not None:
+            from .agents import run_prompts
+
+            if decision_model is not None:
+                raise ConfigurationError(
+                    "omit decision_model because an agent produces the entire result"
+                )
+            return run_prompts(
+                self, inputs, prompt, result_type, model, tools, max_turns, agent_retries
+            )
+        if max_turns != 8 or agent_retries != 1:
+            raise ConfigurationError(
+                "agent settings require tools (use [] for an agent without tools)"
+            )
         if result_type is str:
             step = Step("generate", "generate", choose(self, "prompt", model)[0], ("text",), prompt)
             return self.runtime.run(

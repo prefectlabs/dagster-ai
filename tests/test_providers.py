@@ -1,9 +1,11 @@
 import json
 from dataclasses import replace
+from datetime import date
 
 import httpx2 as httpx
 import pytest
 from customer_intelligence.models import Commitment
+from pydantic import BaseModel, HttpUrl
 from pydantic_ai import models
 
 from dagster_ai import (
@@ -648,3 +650,91 @@ def test_embedding_payload_limit_splits_batch(transport):
     replies.extend([embedding_response([[1.0]]), embedding_response([[2.0]])])
     assert len(ai.embed.map(["a" * 200, "b" * 200])) == 2
     assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("openai:gpt-6.1-terra", {"web_search"}),
+        ("anthropic:claude-sonnet-5-5", {"web_search", "web_fetch"}),
+    ],
+)
+def test_web_preset_offers_provider_tools_without_forcing_a_call(
+    transport, monkeypatch, name, expected
+):
+    _, requests, replies = transport
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-secret")
+    if name.startswith("openai:"):
+        data = {
+            "id": "resp_offline",
+            "created_at": 1,
+            "model": "gpt-6.1-terra",
+            "object": "response",
+            "status": "completed",
+            "output": [
+                {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": "done", "annotations": []}],
+                }
+            ],
+        }
+    else:
+        data = {
+            "id": "msg_offline",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-sonnet-5-5",
+            "content": [{"type": "text", "text": "done"}],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": 20, "output_tokens": 1},
+        }
+    replies.append(httpx.Response(200, json=data))
+    assert AI(llm=name).prompt("Find", tools="web") == "done"
+    tools = requests[0][1]["json"]["tools"]
+    assert {tool.get("name", tool["type"]) for tool in tools} == expected
+
+
+def test_web_search_and_typed_list_in_one_request(transport):
+    class Article(BaseModel):
+        url: HttpUrl
+        published: date
+
+    _, requests, replies = transport
+    article = {"url": "https://example.com/post", "published": "2026-11-02"}
+
+    def answer(body):
+        (output,) = [tool for tool in body["tools"] if tool["type"] == "function"]
+        return httpx.Response(
+            200,
+            json={
+                "id": "resp_article",
+                "created_at": 1,
+                "model": "gpt-6.1-terra",
+                "object": "response",
+                "status": "completed",
+                "output": [
+                    {
+                        "id": "ws_1",
+                        "type": "web_search_call",
+                        "status": "completed",
+                        "action": {"type": "search", "query": "recent articles"},
+                    },
+                    {
+                        "type": "function_call",
+                        "id": "fc_1",
+                        "call_id": "c1",
+                        "name": output["name"],
+                        "arguments": json.dumps({"response": [article]}),
+                    },
+                ],
+            },
+        )
+
+    replies.append(answer)
+    ai = AI()
+    assert ai.prompt("Find recent articles", list[Article], tools="web") == [Article(**article)]
+    assert len(requests) == ai.stats.calls == 1
+    assert ai.trace[0]["tool_calls"] == 1

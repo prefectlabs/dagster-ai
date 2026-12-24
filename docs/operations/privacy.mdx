@@ -23,6 +23,12 @@ The extraction LLM receives the full source. For [decisions on existing records]
 
 The worker environment supplies provider credentials. Source text is untrusted input, so the application controls the schema, field descriptions, instructions and custom adapter code. It also decides which actions a model’s output may trigger.
 
+## Prompt tools
+
+A tool you pass to [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function) runs with the permissions you give it. Pass only the functions the task needs. Check access inside each function, and keep credentials and account selection outside the arguments the model supplies. Treat retrieved text as untrusted. In particular, combining private data with web search can let private details appear in a search query.
+
+The redaction guard inspects the conversation before each model turn, including local tool results. It cannot intercept work that happens inside a provider’s own tools or network calls made by your function. Model permissions control inference. They do not sandbox Python.
+
 ## Access scope
 
 The application authenticates the caller and checks access before running a tool or reading stored results. The cache separates predictions by tenant, account and access scope. Changing `authority` when permissions change keeps the new requests separate from earlier ones.
