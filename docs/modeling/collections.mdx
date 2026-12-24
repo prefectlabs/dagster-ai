@@ -24,11 +24,28 @@ When the whole list belongs in one decision, `ai.classify(messages, teams)` send
 
 ## Flattening results
 
-In the [reading list example](/functions/prompt#build-a-reading-list), `ai.prompt.map` returns one `list[Post]` per project. If three blogs have two, zero and two posts, the result is three lists containing four posts.
+`ai.label.map` returns one list of topics per message. Keep those lists together to see which topics came up in each message. To count mentions across the inbox, flatten them into one list.
 
-Each `.map()` works on the outermost collection. Mapping over `posts` would give you one decision per blog. For one decision per post, flatten the prompt’s output first. The expression `[post for blog in posts for post in blog]` gives you a `list[Post]` with four items in their original order.
+```python
+from dagster_ai import AI
 
-The reading list uses the same two `for` clauses in a [dictionary](#dictionary-keys) so each answer stays attached to its post’s URL.
+ai = AI()
+messages = ["Send pricing and security details.", "Thanks!", "Has pricing changed?"]
+topics = ["pricing", "security"]
+
+by_message = ai.label.map(messages, topics)
+mentions = [topic for group in by_message for topic in group]
+
+print(by_message)
+print(mentions)
+```
+
+```text Output
+[['pricing', 'security'], [], ['pricing']]
+['pricing', 'security', 'pricing']
+```
+
+The empty list keeps the second message’s place in `by_message`. It contributes no topics to `mentions`, where `"pricing"` appears twice.
 
 ## Grouped extraction
 
