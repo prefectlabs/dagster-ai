@@ -494,12 +494,11 @@ def test_operation_guide_layout(name, page):
         "Highlight each complete operation call"
     )
     sections = re.findall(r"^## (.*)$", guide, re.M)
-    assert sections[:4] == [
-        "API reference",
-        "How it works",
-        "Mapping",
-        "Configuration and compatible models",
-    ]
+    expected = ["API reference", "How it works"]
+    if name == "prompt":
+        expected.append("Tools")
+    expected.extend(["Mapping", "Configuration and compatible models"])
+    assert sections[: len(expected)] == expected
     mechanics, mapping = guide.split("## How it works")[1].split("## Mapping")
     assert ".map" not in mechanics
     mapping = mapping.split("\n## ")[0]
@@ -586,8 +585,9 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
     assert list(groups)[:3] == ["Get started", "Dagster", "Operations"]
-    assert groups["Get started"][:3] == ["welcome", "start/install", "start/pipeline"]
-    basics, mapping = groups["Get started"][3:]
+    assert groups["Get started"][:2] == ["welcome", "start/install"]
+    basics, mapping, pipeline = groups["Get started"][2:]
+    assert pipeline == "start/pipeline"
     assert (basics, mapping) == ("functions/basics", "modeling/collections")
     assert "operations/configuration" in groups["Models and providers"]
     assert "/start/pipeline" in (DOCS / "welcome.mdx").read_text()

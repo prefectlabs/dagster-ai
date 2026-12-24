@@ -75,6 +75,7 @@ def test_one_agent_owns_whole_typed_output(script):
         Post(**post)
     ]
     assert fetched == ["a"]
+    assert "available evidence" in calls[0][1].instructions
     last = calls[1][0][-1].parts[0]
     assert isinstance(last, ToolReturnPart) and last.content == "Private release note"
     assert ai.stats.calls == ai.stats.generations == 2

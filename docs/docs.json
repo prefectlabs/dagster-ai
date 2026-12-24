@@ -16,9 +16,9 @@
         "pages": [
           "welcome",
           "start/install",
-          "start/pipeline",
           "functions/basics",
-          "modeling/collections"
+          "modeling/collections",
+          "start/pipeline"
         ]
       },
       {

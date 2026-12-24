@@ -115,6 +115,26 @@ def target_model(target, instructions, *, casting=False):
     return target, False, None
 
 
+def sample_instructions(n: int, vary_by: str | None) -> str:
+    """Describe the population separately from the differences within one batch."""
+    variation = (
+        f"Vary the examples by {vary_by.strip()}."
+        if vary_by
+        else "Choose two or three properties that meaningfully distinguish examples of this kind."
+    )
+    return (
+        f"Generate exactly {n} examples. Treat the description and context as a brief for"
+        " creating examples. Expand even a short brief into specific, complete items of the"
+        " requested type. For hypothetical examples, invent plausible details that fit"
+        " together within each record. For a real category, choose known members and use"
+        " accurate attributes. Do not invent facts to make the set more varied.\n"
+        f"{variation} Consider a range of values for each property, then cover different"
+        " combinations before repeating one. Include less obvious examples instead of"
+        " defaulting to the most famous answers. Vary the substance, not just the wording."
+        " Keep the user's constraints and return only the requested fields."
+    )
+
+
 def compile_plan(
     ai,
     output,
@@ -159,25 +179,8 @@ def compile_plan(
     choices = scoped(ai.vocabularies)
     plan = Plan(output, scalar=scalar, dataclass_type=dataclass_type)
     if sample_size is not None:
-        action = (
-            f"Generate exactly {sample_size} synthetic examples. "
-            "Make them varied, realistic and representative of the requested type. "
-            "Include only the requested fields."
-        )
         plan.sample_size = sample_size
-        dimensions = (
-            f"Vary the examples by {vary_by.strip()}."
-            if vary_by
-            else "Choose two or three properties that meaningfully distinguish examples of this kind."
-        )
-        action += (
-            f" {dimensions} Consider the range of plausible values for each property."
-            " Include less obvious, everyday examples alongside familiar ones."
-            " Avoid filling the batch with the most famous or frequently cited answers."
-            " Pick examples from different parts of the range before reusing a combination."
-            " Avoid near-duplicates and changes in wording alone."
-            " Follow the user's constraints even when they narrow the range."
-        )
+        action = sample_instructions(sample_size, vary_by)
     elif extracting:
         action = "Extract zero or more records."
     else:

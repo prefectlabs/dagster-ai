@@ -99,3 +99,5 @@ Adapters without [batch support](/providers/custom#batching-requests) process un
 <Note>
 Code that relied on implicit batching in earlier versions needs `.map` for one result per row. For instance, `ai.label(tickets, topics)` becomes `ai.label.map(tickets, topics)`.
 </Note>
+
+[Build your first pipeline](/start/pipeline) to see how several operations can share the same input in Python and Dagster.

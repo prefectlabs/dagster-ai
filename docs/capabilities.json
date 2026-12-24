@@ -389,7 +389,7 @@
         "dagster_ai.sample"
       ],
       "signature": "ai.sample(target=str, n=1, instructions='', *, vary_by=None, context=None, model=None, decision_model=None)",
-      "summary": "ai.sample creates a fresh batch of synthetic examples.",
+      "summary": "ai.sample turns a short description or a Python type into a fresh batch of examples.",
       "unit": "object",
       "result": "list[T]",
       "model": "General-purpose LLM",

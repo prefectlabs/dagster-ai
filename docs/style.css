@@ -221,6 +221,33 @@ html.dark .ai-figure {
   84%, 100% { opacity: 0; transform: translateY(0); }
 }
 
+/* Keep the examples legible throughout the loop. */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-figure .highlight-answer {
+    animation: ai-answer var(--cycle) ease-in-out var(--delay, 0s) infinite;
+  }
+}
+@keyframes ai-answer {
+  0%, 16%, 48%, 100% { fill: var(--ink); }
+  24%, 38% { fill: var(--accent); }
+}
+
+/* Change the brief and all three examples together. Keep the first batch as the still frame. */
+.sample-figure .sample-call { font: 500 16px ui-monospace, monospace; }
+.sample-figure .sample-path { stroke: var(--accent); stroke-width: 2; fill: none; }
+.sample-figure .sample-draw + .sample-draw { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sample-figure .sample-draw {
+    --cycle: 12s;
+    animation: ai-sample-draw var(--cycle) linear calc(var(--cycle) * var(--phase) / 3) infinite;
+  }
+  @keyframes ai-sample-draw {
+    0% { opacity: .75; transform: translateY(2px); }
+    2%, 33.333% { opacity: 1; transform: translateY(0); }
+    33.334%, 100% { opacity: 0; }
+  }
+}
+
 /* Both welcome diagrams animate their paths inside the SVG. */
 img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme: light; }
 html.dark img:is([src*="operations.svg"], [src*="overview.svg"]) { color-scheme: dark; }
@@ -370,8 +397,8 @@ button.marvin-asset:is(:hover, [aria-expanded="true"]) { border-color: var(--acc
 /* Operation guides */
 article:has(> .operation-card) > header { margin-bottom: 1.2rem; }
 article:has(> .operation-card) > header + .ai-figure { margin: 1.2rem auto 1.4rem; }
-header + .prompt-figure { max-width: 35rem; }
-.prompt-figure .field { font-size: 14px; fill: var(--quiet); font-weight: 600; }
+.ai-figure:is(.prompt-figure, .sample-figure, .composition-figure) { max-width: 36rem; }
+.composition-figure .field { font-size: 14px; fill: var(--quiet); font-weight: 600; }
 article:has(> .operation-card) > header + .ai-figure + p { margin-block: 1.25rem; }
 .operation-card {
   --card-ink: #292940;

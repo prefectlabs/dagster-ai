@@ -81,6 +81,8 @@ def test_default_variation_and_explicit_dimensions(draws):
     ai.sample.map(int, n=3, context=["x", "y"], vary_by="sign and order of magnitude")
     assert "meaningfully distinguish" in requests[0].question
     assert "most famous" in requests[0].question
+    assert all("invent plausible details" in r.question for r in requests)
+    assert all("choose known members" in r.question for r in requests)
     assert all("sign and order of magnitude" in r.question for r in requests[1:])
     assert all("meaningfully distinguish" not in r.question for r in requests[1:])
 

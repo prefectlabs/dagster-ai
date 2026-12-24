@@ -3,30 +3,26 @@ title: "Sample"
 icon: "dice"
 ---
 
-import { SubjectLines } from "/snippets/text.mdx"
+import { SampleFigure } from "/snippets/text.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
 import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
-<SubjectLines />
+<SampleFigure />
 
-`ai.sample` creates a fresh batch of synthetic examples. Give it the type of one example and the number you need. The model looks for meaningful differences on its own. To steer it, use `vary_by` to describe how the examples should differ.
-
-In Python, `context` can supply a different input for each batch. The [Dagster Component](/dagster/component-settings#sample) creates an asset from the instructions alone.
+`ai.sample` turns a short description or a Python type into a fresh batch of examples. To get three city names, tell it what to sample in `instructions` and how many you want in `n`. The same instructions work in Python, a Dagster asset or a [Dagster Component](/dagster/component-settings#sample).
 
 <Tabs sync={false}>
 <Tab title="Python">
 
-```python inline {7}
+```python inline {5}
 from dagster_ai import AI
 
 ai = AI()
-email = "Exports are delayed. We expect a fix by noon."
-instruction = "Write an email subject line."
 
-subjects = ai.sample(n=3, instructions=instruction, context=email)
+cities = ai.sample(n=3, instructions="European cities")
 
-print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix expected by noon']
+print(cities)  # ['Lisbon', 'Kraków', 'Tromsø']
 ```
 
 </Tab>
@@ -35,23 +31,16 @@ print(subjects)  # ['Exports are delayed', 'Export delay update', 'Export fix ex
 ```python The asset shortcut
 from dagster_ai import AI
 
-instruction = "Write an email subject line."
-
-# The upstream asset "email" supplies the email body used as context.
-subjects = AI.asset.sample(
-    n=3, instructions=instruction, context="email", name="subjects"
-)
+cities = AI.asset.sample(n=3, instructions="European cities", name="cities")
 ```
 
 ```python Using the AI resource directly
 import dagster as dg
 from dagster_ai import AI
 
-instruction = "Write an email subject line."
-
 @dg.asset
-def subjects(email: str, ai: AI):
-    return ai.sample(n=3, instructions=instruction, context=email)
+def cities(ai: AI):
+    return ai.sample(n=3, instructions="European cities")
 ```
 
 </Tab>
@@ -60,17 +49,41 @@ def subjects(email: str, ai: AI):
 ```yaml inline
 type: dagster_ai.SampleComponent
 attributes:
-  asset_key: subject_lines
-  result_type: str
-  instructions: Write email subject lines about an export delay and a fix expected by noon.
-  vary_by: which detail leads the subject line
+  asset_key: cities
+  instructions: European cities
   n: 3
 ```
 
-`result_type` describes one item in the list. Here it’s `str`, the default. A [registered schema](/dagster/component-settings#record-types-and-partitions) can describe a whole record instead.
+For structured data, set `result_type` to a [registered schema](/dagster/component-settings#record-types-and-partitions).
 
 </Tab>
 </Tabs>
+
+Need the country, too? Pass a type as the first argument and keep the same instructions. If the type alone describes what you want, you can leave out `instructions`.
+
+```python inline {10-11}
+from pydantic import BaseModel
+from dagster_ai import AI
+
+class City(BaseModel):
+    name: str
+    country: str
+
+ai = AI()
+
+european = ai.sample(City, n=3, instructions="European cities")
+worldwide = ai.sample(City, n=5)
+
+print(european[0])
+print(len(worldwide))
+```
+
+```text Output
+name='Lisbon' country='Portugal'
+5
+```
+
+Each call draws a new batch. If you already have the names and want a `City` for each one, use [`ai.cast.map`](/functions/cast#mapping) on those names.
 
 ## API reference
 
@@ -115,7 +128,30 @@ attributes:
 
 ## How it works
 
-The model sees the whole request at once. In the subject line example, it can try leading with the problem, the affected feature or the expected recovery time. Dagster AI checks the number and type of the results. Even `n=1` returns a list. For one answer returned directly, use [`ai.prompt`](/functions/prompt).
+The default item type is `str`, which requires nonempty `instructions`. Calling `ai.sample()` without either a type or instructions raises `ConfigurationError` before a model runs. Dagster AI checks the type and count of the examples it gets back. Even `n=1` returns a list.
+
+The description can name a real category or ask the model to invent something. You can use either to populate a prototype.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+capitals = ai.sample(n=3, instructions="World capitals.")
+products = ai.sample(n=3, instructions="Apple products from different decades.")
+names = ai.sample(n=3, instructions="Names for characters in a detective novel.")
+
+print(capitals)
+print(products)
+print(names)
+```
+
+```text Output
+['Accra', 'Ljubljana', 'Montevideo']
+['Apple II', 'iPod', 'Apple Watch']
+['Nell Mercer', 'Felix Osei', 'Iris Bell']
+```
+
+For real categories, the model draws on what it knows. It can still make factual mistakes. If you need an authoritative catalog, load it from a trusted source. For invented examples, the model can supply details you haven’t specified.
 
 Each call draws a fresh batch and bypasses the [prediction cache](/operations/cache) for the examples. Workers keep no history of earlier samples. To reuse a batch, [save it as an asset](#reusable-test-inputs).
 
@@ -134,23 +170,25 @@ cities = ai.sample(
 )
 ```
 
-`instructions` describes what every example should be. `vary_by` describes how the examples should differ from each other. For a set of support tickets, varying the tone might give you three ways of complaining about the same charge. Varying the reason for contacting support exercises different paths through the workflow.
+Use `instructions` for what every example should have in common. Use `vary_by` for the differences that matter to your test. Suppose you’re testing a feature request tracker for a calendar app. To test routing, you might ask for requests that affect different features. To test duplicate detection, ask for different ways to describe the same feature.
 
 ```python
-from pydantic import BaseModel
 from dagster_ai import AI
 
-class Ticket(BaseModel):
-    question: str
-
 ai = AI()
-tickets = ai.sample(
-    Ticket,
+requests = ai.sample(n=3, instructions="Feature requests for a calendar app.")
+duplicates = ai.sample(
     n=3,
-    instructions="Write short customer questions.",
-    vary_by="reason for contacting support and how urgently help is needed",
+    instructions="Requests to show two time zones on the same calendar.",
+    vary_by="the user's reason for needing this feature and how they describe it",
 )
-print(tickets[0].question)
+print(requests[0])
+print(duplicates[0])
+```
+
+```text Output
+Show two time zones side by side.
+I work in Lisbon with a team in Tokyo. Can I see both clocks next to my meetings?
 ```
 
 By default the model aims for varied, realistic examples. It can still repeat itself. If exact coverage matters, request one batch per scenario and check the results. A synthetic batch can help exercise a pipeline, but its proportions tell you little about the frequency of issues in production.
@@ -183,9 +221,39 @@ The total number of requested items must fit within [`max_rows`](/operations/cos
 
 ## Typed examples
 
-A record type in the first argument describes one item of structured data. Each record needs at least one open-ended field for the LLM to write. A decision model then evaluates any [decision fields](/modeling/fields#decision-fields) on each generated record.
+A Pydantic model describes the fields to fill in for each item. To try out a car inventory page, you can start with a schema and a sentence. Here the makes, models and prices are fictional.
 
-Here the LLM writes each question and the decision model chooses one of the allowed teams. The output is a list of `Ticket` objects.
+```python
+from pydantic import BaseModel
+from dagster_ai import AI
+
+class Car(BaseModel):
+    make: str
+    model: str
+    year: int
+    msrp_usd: int
+
+ai = AI()
+cars = ai.sample(
+    Car,
+    n=3,
+    instructions="Fictional cars for a dealership demo.",
+    vary_by="vehicle class, model year and price range",
+)
+
+for car in cars:
+    print(f"{car.year} {car.make} {car.model} — ${car.msrp_usd:,}")
+```
+
+```text Output
+2020 Morrow Finch — $18,900
+2024 Northline Summit — $42,500
+2026 Vela Meridian — $81,000
+```
+
+### Adding decisions to each example
+
+Each record needs at least one open field for the language model to write. A decision model evaluates any [decision fields](/modeling/fields#decision-fields) on each example. For instance, the language model can write a customer question and a decision model can choose which team should answer it.
 
 ```python inline {13}
 from typing import Literal

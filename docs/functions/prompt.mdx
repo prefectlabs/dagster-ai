@@ -12,7 +12,11 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 `ai.prompt` is for open-ended, agentic work that produces a typed result. You specify what the next step in your pipeline needs. An agent can use tools to gather the missing information, choosing its next step based on what it finds.
 
-For example, suppose you’re building a reading list about workflow orchestration. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
+<Info>
+  **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
+</Info>
+
+Suppose you’re building a reading list about workflow orchestration. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
 
 ```python inline {7-13}
 from dagster_ai import AI
@@ -145,9 +149,11 @@ attributes:
 
 The first argument describes the task. Put the data that changes from one run to the next in `context`. The optional second argument specifies the Python type the next step needs.
 
-### Tools
+With tools, a Pydantic AI agent works on one result at a time. For the reading list, it can search for projects, visit a promising site and check whether the blog is still active. The next step in your pipeline gets a `list[str]` of project names. You can inspect that list or use it again without keeping the conversation.
 
-Pass a list of tools the agent can use. Each tool result can guide its next step. The agent can also answer without calling a tool, so check its sources when freshness matters.
+## Tools
+
+The agent has no tools by default. Give it just the functions and web access the task needs. It can use a tool more than once or answer without calling it, so check its sources when freshness matters.
 
 For web access, import one of these lists from `dagster_ai.tools`. They use your [configured model provider](/operations/configuration#default-models).
 
@@ -157,7 +163,7 @@ For web access, import one of these lists from `dagster_ai.tools`. They use your
 | `WEB_SEARCH` | Web search | Find the official documentation for a project |
 | `WEB_FETCH` | A dedicated URL fetch tool | Read a changelog at a known URL |
 
-Some providers can open links as part of search. `WEB_FETCH` requires a model with a dedicated fetch tool. If the model lacks that capability, Dagster AI raises `ConfigurationError`. The presets use only the provider’s native tools.
+Some providers can open links as part of search. `WEB_FETCH` requires a dedicated fetch tool and raises `ConfigurationError` if the model lacks one.
 
 For a custom list, import the `Tool` type from `dagster_ai.tools`. A `list[Tool]` can include Python functions, Pydantic AI `Tool` objects and the `WebSearch` and `WebFetch` capabilities.
 
