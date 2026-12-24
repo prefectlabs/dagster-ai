@@ -139,7 +139,7 @@ from dagster_ai import AI
 ai = AI()
 responses = ["one, two", "four, three"]
 
-print(ai.cast.map(responses, list[int]))
+print(ai.cast.map(responses, list[int]).outputs())
 ```
 
 ```text Output
@@ -194,7 +194,7 @@ from dagster_ai import AI
 
 ai = AI()
 
-print(ai.cast.map(["yes", "no", "unsure"], bool | None))
+print(ai.cast.map(["yes", "no", "unsure"], bool | None).outputs())
 ```
 
 ```text Output

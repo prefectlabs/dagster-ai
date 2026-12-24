@@ -25,7 +25,7 @@ def prompt_source(ai: "AI", context: object) -> Source:
         account = input_account(data, account)
         text = json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False)
     except (PydanticSerializationError, ValueError, TypeError, RecursionError):
-        raise ConfigurationError("prompt context must be JSON serializable") from None
+        raise ConfigurationError("prompt input must be JSON serializable") from None
 
     if ai.require_redaction:
         ai.runtime.guard.check(data)

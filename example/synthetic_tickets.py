@@ -27,10 +27,8 @@ defs = dg.Definitions(assets=assets, resources=resources)
 
 if __name__ == "__main__":
     run = dg.materialize_to_memory(assets, resources=resources)
-    for team, ticket in zip(
-        run.output_for_node("assigned_teams"), run.output_for_node("sample_tickets"), strict=True
-    ):
-        print(team, "→", ticket)
+    for assignment in run.output_for_node("assigned_teams"):
+        print(assignment.output, "→", assignment.input)
     for asset in assets:
         event = run.asset_materializations_for_node(asset.key.to_user_string())[0]
         data = event.metadata

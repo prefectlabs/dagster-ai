@@ -38,5 +38,5 @@ class DecideComponent(ReviewColumn):
     def evaluate(self, context, ai, texts):
         decisions = ai.decide.map(
             texts, self.question, threshold=self.threshold, details=True, **self.options()
-        )
+        ).outputs()
         return self.project_answers(decisions, "p_yes")

@@ -72,7 +72,7 @@ export const ComponentKeys = ({ operation }) => {
       ["threshold", "number | null", null, "Minimum probability for accepting yes or no per label, from the resource’s threshold (normally 0.9) to 1. An unresolved label fails the asset."]
     ],
     "prompt": [
-      ["prompt", "string", "required", "Instruction to apply to every row. The input column supplies each row’s context separately."],
+      ["prompt", "string", "required", "Instruction to apply to every row. The input column supplies the data for each call."],
       ["output_column", "string", "response", "New column for the response."]
     ],
     "redact": [

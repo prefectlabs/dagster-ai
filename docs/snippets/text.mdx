@@ -3,7 +3,7 @@ export const CompositionFigure = () => (
     <svg viewBox="0 0 588 150" role="img" aria-label="Given a list of project names, a mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
       {[
         ["projects", "Project names", "list[str]"],
-        ["ai.prompt.map", "Read each blog", "list[Post]"],
+        ["ai.prompt.map", "Read each blog", "Posts by project"],
         ["ai.decide.map", "Release news?", "bool per post"]
       ].map(([op, task, output], i) => (
         <g key={op} transform={`translate(${90 + i * 204} 0)`}>

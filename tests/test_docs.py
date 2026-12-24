@@ -114,12 +114,16 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     if page.stem == "prompt" and "announcements" in namespace:
         run = dg.materialize_to_memory(
             [namespace["projects"], namespace["posts"], namespace["announcements"]],
-            resources={"ai": AI()},
+            resources={"ai": namespace["ai"]},
         )
         posts = run.output_for_node("posts")
         assert len(posts) == 7
-        assert all(isinstance(post, namespace["Post"]) for post in posts)
-        assert list(run.output_for_node("announcements")) == [
+        assert posts.inputs() == ["Dagster"] * 5 + ["FastMCP"] * 2
+        assert all(isinstance(post, namespace["Post"]) for post in posts.outputs())
+        decisions = run.output_for_node("announcements")
+        assert decisions.inputs() == posts.outputs()
+        assert all(isinstance(answer, bool) for answer in decisions.outputs())
+        assert [str(post.url) for post in decisions.inputs()] == [
             "https://example.org/dagster/release",
             "https://example.org/dagster/guide",
             "https://example.org/dagster/assets",
@@ -356,8 +360,11 @@ def test_readme_with_an_existing_asset():
         [tickets, namespace["ticket_topics"], namespace["ticket_embeddings"]],
         resources={"ai": ai},
     )
-    assert result.output_for_node("ticket_topics") == [["pricing", "security"], ["billing"]]
-    vectors = result.output_for_node("ticket_embeddings")
+    assert result.output_for_node("ticket_topics").outputs() == [
+        ["pricing", "security"],
+        ["billing"],
+    ]
+    vectors = result.output_for_node("ticket_embeddings").outputs()
     query = ai.embed("past invoices", input_type="query")
     assert vectors[1].similarity(query) > vectors[0].similarity(query)
     for name in ("ticket_topics", "ticket_embeddings"):

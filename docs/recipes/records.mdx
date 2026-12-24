@@ -42,8 +42,8 @@ tickets = [
 ]
 subjects = [ticket.subject for ticket in tickets]
 
-teams = ai.classify.map(subjects, choices=Team)
-tags = ai.label.map(subjects, labels=Topic)
+teams = ai.classify.map(subjects, choices=Team).outputs()
+tags = ai.label.map(subjects, labels=Topic).outputs()
 rows = [
     Triage(**ticket.model_dump(), team=team, topics=topics)
     for ticket, team, topics in zip(tickets, teams, tags, strict=True)

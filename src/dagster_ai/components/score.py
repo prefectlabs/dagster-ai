@@ -31,5 +31,5 @@ class ScoreComponent(ConfidenceColumn):
     def evaluate(self, context, ai, texts):
         decisions = ai.score.map(
             texts, self.levels, min_confidence=self.min_confidence, details=True, **self.options()
-        )
+        ).outputs()
         return self.project_answers(decisions, "confidence")

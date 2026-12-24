@@ -125,7 +125,7 @@ The patterns can miss unusual formats and mask harmless numbers. A ten-digit ord
 
 ## Mapping
 
-[Mapping](/modeling/collections) with `ai.redact.map(messages)` masks each message independently. For a dictionary, the keys stay untouched. Opaque IDs keep sensitive text out of the keys.
+[Mapping](/modeling/collections) with `ai.redact.map(messages)` masks each message independently. The next Dagster AI operation reads only the masked text. The mapped result still holds the original message in `.input`. Call `.outputs()` before saving an asset that should contain only cleaned text. For a dictionary, the keys stay untouched. Opaque IDs keep sensitive text out of the keys.
 
 ## Configuration and compatible models
 
@@ -145,7 +145,7 @@ def tickets(ai: AI):
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return ai.redact.map(inbox)
+    return ai.redact.map(inbox).outputs()
 ```
 
 The [materialization event](/dagster/metadata) shows which categories matched and how often. The original values stay out of the event.

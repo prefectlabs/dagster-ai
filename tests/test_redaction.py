@@ -63,9 +63,9 @@ def test_terms_are_literal_and_overlapping_matches_are_masked():
 def test_local_batch_ignores_models_and_leaves_no_store(tmp_path):
     path = tmp_path / "cache"
     ai = AI(cache_path=str(path), max_requests=0)
-    assert ai.redact.map(iter(["x", "a@example.org"])) == ["x", "[EMAIL]"]
+    assert ai.redact.map(iter(["x", "a@example.org"])).outputs() == ["x", "[EMAIL]"]
     assert not path.exists()
-    assert ai.redact.map([]) == []
+    assert ai.redact.map([]).outputs() == []
     assert ai.stats.calls == 0 and ai.trace == []
 
 

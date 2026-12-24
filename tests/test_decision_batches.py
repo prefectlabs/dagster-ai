@@ -106,8 +106,8 @@ def test_exact_fit_and_cached_rerun(client):
     cls, calls = client
     ai = cls(max_rows=4, max_requests=7, max_cost=0.7)
     items = expenses()
-    assert ai.decide.map([], details=True) == []
-    results = ai.decide.map(items, details=True)
+    assert ai.decide.map([], details=True).outputs() == []
+    results = ai.decide.map(items, details=True).outputs()
     assert [r.value for r in results] == [True, False, True, True, True, True, False]
     assert [r.identity for r in results] == [item.identity for item in items]
     assert all(
@@ -117,7 +117,9 @@ def test_exact_fit_and_cached_rerun(client):
     assert all(
         set(c.state) == ({"item", "memo"} if c.question == BUSINESS else {"item"}) for c in calls
     )
-    assert ai.decide.map(items, details=True) == [replace(r, cached=True) for r in results]
+    assert ai.decide.map(items, details=True).outputs() == [
+        replace(r, cached=True) for r in results
+    ]
     assert ai.stats.calls == len(calls) == ai.stats.hits == 7
 
 
@@ -127,8 +129,10 @@ def test_only_distinct_changed_projections_consume_calls(client):
     items = expenses()
     ai.decide.map(items + [items[0]], details=True)
     items[1] = replace(items[1], evidence={"item": "dinner", "memo": "client"})
-    assert [r.cached for r in ai.decide.map(items, details=True)] == [True, False] + [True] * 5
-    assert all(r.cached for r in ai.decide.map(items[:-1], details=True))
+    assert [r.cached for r in ai.decide.map(items, details=True).outputs()] == [True, False] + [
+        True
+    ] * 5
+    assert all(r.cached for r in ai.decide.map(items[:-1], details=True).outputs())
     assert len(calls) == 8
 
 
@@ -165,8 +169,8 @@ def test_shared_store_obeys_scope_and_prompt_settings(client, tmp_path, scope):
     cls, calls = client
     path = str(tmp_path / "cache")
     cls(cache_path=path).decide.map([MEAL], details=True)
-    assert cls(cache_path=path).decide.map([MEAL], details=True)[0].cached
-    assert not cls(cache_path=path, **scope).decide.map([MEAL], details=True)[0].cached
+    assert cls(cache_path=path).decide.map([MEAL], details=True)[0].output.cached
+    assert not cls(cache_path=path, **scope).decide.map([MEAL], details=True)[0].output.cached
     assert len(calls) == 2
 
 
@@ -229,7 +233,7 @@ def test_detailed_failures_and_uncertain_answers_are_distinct():
         replace(MEAL, evidence={"item": name}) for name in ("first", "second", "third", "fourth")
     ]
     ai = Client(decision_model="judge")
-    results = ai.decide.map(items, on_error="record", details=True)
+    results = ai.decide.map(items, on_error="record", details=True).outputs()
     assert finished.index("second") < finished.index("first")
     assert [r.value for r in results] == [True, None, None, None]
     assert [r.error for r in results] == [None, "InvalidResponse", None, None]
@@ -238,7 +242,7 @@ def test_detailed_failures_and_uncertain_answers_are_distinct():
     assert results[3].p_yes is None and results[3].reason == "abstention"
     assert ai.stats.unresolved == 2 and ai.stats.errors == 1
     assert "provider secret" not in str(results) + str(ai.trace)
-    rerun = ai.decide.map(items, on_error="record", details=True)
+    rerun = ai.decide.map(items, on_error="record", details=True).outputs()
     assert [r.cached for r in rerun] == [True, False, True, True]
     assert ai.stats.calls == 5 and ai.stats.hits == 3
 
@@ -264,7 +268,7 @@ def test_retry_and_fallback_reservations_include_prior_spend(client):
     # After the first four attempts, the next operation needs two slots including its retry.
     ai = cls(**options, max_requests=6, max_cost=0.7)
     ai.decide("prior", DINING)
-    (result,) = ai.decide.map([MEAL], details=True)
+    (result,) = ai.decide.map([MEAL], details=True).outputs()
     assert result.model == "second" and result.reported_revision == "served-v2"
     assert ai.stats.requests == {"judge": 1, "offline": 2, "second": 1}
     assert ai.stats.errors == 2
@@ -292,7 +296,7 @@ def test_token_budget_includes_prior_spend_and_all_possible_attempts(client):
     assert ai.stats.calls == 1
     exact = cls(**options, max_tokens=total)
     exact.decide("prior", DINING)
-    assert exact.decide.map([MEAL], details=True)[0].value
+    assert exact.decide.map([MEAL], details=True)[0].output.value
     exact.decide("after", DINING)
     assert exact.stats.calls == 3
 
@@ -313,9 +317,9 @@ def test_only_reachable_fallback_misses_need_capacity(client, tmp_path):
     with pytest.raises(BudgetExceeded):
         cls(**config, max_requests=0).decide.map([MEAL], details=True)
     ai = cls(**config, max_requests=1)
-    result = ai.decide.map([MEAL], details=True)[0]
+    result = ai.decide.map([MEAL], details=True)[0].output
     assert result.value is True and result.model == "judge"
-    assert ai.decide.map([MEAL], details=True)[0].cached
+    assert ai.decide.map([MEAL], details=True)[0].output.cached
     assert len(calls) == 2 and ai.stats.hits == 3
     warm = cls(
         cache_path=config["cache_path"],
@@ -323,7 +327,7 @@ def test_only_reachable_fallback_misses_need_capacity(client, tmp_path):
         retry_uncertain=True,
         fallbacks={"Expenses.dining": "second"},
     )
-    assert warm.decide.map([MEAL], details=True)[0].cached
+    assert warm.decide.map([MEAL], details=True)[0].output.cached
 
 
 def test_concurrent_operation_cannot_take_reserved_capacity():
@@ -358,7 +362,7 @@ def test_asset_metadata_separates_rows_results_and_attempts(client):
 
     @dg.asset
     def report():
-        results = ai.decide.map(expenses(), on_error="record", details=True)
+        results = ai.decide.map(expenses(), on_error="record", details=True).outputs()
         return [r.error for r in results]
 
     run = dg.materialize_to_memory([report])
@@ -393,7 +397,7 @@ def test_mixed_question_input_cannot_be_sent_as_a_plain_dataclass(client):
 def test_mapped_context_never_serializes_decision_identity():
     ai = AI(llm="fixture:text-v1")
     with pytest.raises(ConfigurationError, match="evidence"):
-        ai.prompt.map("Write a title", context=[MEAL.evidence, MEAL])
+        ai.prompt.map([MEAL.evidence, MEAL], instructions="Write a title")
     assert ai.stats.calls == 0
 
 
@@ -404,8 +408,8 @@ class Review(BaseModel):
 @pytest.mark.parametrize(
     "run",
     [
-        lambda ai: ai.prompt("Write a title", context=[MEAL]),
-        lambda ai: ai.prompt.map("Write a title", context=["good", {"row": MEAL}]),
+        lambda ai: ai.prompt([MEAL], instructions="Write a title"),
+        lambda ai: ai.prompt.map(["good", {"row": MEAL}], instructions="Write a title"),
         lambda ai: ai.sample(int, context=Review(check=MEAL)),
         lambda ai: ai.decide(Review(check=MEAL), BUSINESS),
         lambda ai: ai.decide.map([{"item": "tea"}, Review(check=MEAL)], BUSINESS),

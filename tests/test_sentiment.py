@@ -78,7 +78,7 @@ def test_per_row_questions_cannot_replace_the_sentiment_rubric(client):
 
 def test_score_centers_the_rubric_and_preserves_cached_confidence(client):
     ai, calls = client
-    scores = ai.sentiment.map(["0", "1", "2", "3", "3.5", "4"], mode="score")
+    scores = ai.sentiment.map(["0", "1", "2", "3", "3.5", "4"], mode="score").outputs()
     assert scores == [-1.0, -0.5, 0.0, 0.5, 0.75, 1.0]
     assert all(r.operation == "score" for r in calls)
     assert calls[0].options == ("very negative", "negative", "neutral", "positive", "very positive")

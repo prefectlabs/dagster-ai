@@ -33,5 +33,5 @@ class ClassifyComponent(ConfidenceColumn):
     def evaluate(self, context, ai, texts):
         decisions = ai.classify.map(
             texts, self.choices, min_confidence=self.min_confidence, details=True, **self.options()
-        )
+        ).outputs()
         return self.project_answers(decisions, "confidence")

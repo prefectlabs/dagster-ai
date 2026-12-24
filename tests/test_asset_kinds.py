@@ -85,7 +85,7 @@ def test_ai_asset_counts_unique_kinds_across_tags_and_options():
 def test_ai_asset_marks_lineage_before_materialization_and_keeps_native_metadata():
     @dg.asset
     def tickets(ai: AI):
-        return ai.redact.map(["Can I download my billing history?"])
+        return ai.redact.map(["Can I download my billing history?"]).outputs()
 
     labels = ["billing", "security"]
     topics = AI.asset.label.map(tickets, labels, name="topics")
@@ -119,7 +119,7 @@ def test_ai_asset_marks_lineage_before_materialization_and_keeps_native_metadata
         == "redact"
     )
     for name in ("topics", "more_topics"):
-        assert result.output_for_node(name) == [["billing"]]
+        assert result.output_for_node(name).outputs() == [["billing"]]
         metadata = result.asset_materializations_for_node(name)[0].metadata
         assert metadata["ai/operations"].value == "label"
         assert metadata["ai/generation_calls"].value == 0

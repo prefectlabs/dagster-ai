@@ -37,7 +37,7 @@ teams = ai.classify.map(
     tickets, ["billing", "support"],
     min_confidence=0.8,
     nullable=True,
-)
+).outputs()
 
 print(teams)
 ```

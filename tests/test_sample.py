@@ -49,7 +49,7 @@ def test_equal_contexts_get_independent_samples(draws):
 
 def test_flatten_keeps_the_sample_count_per_context(draws):
     ai, requests = draws
-    assert ai.sample.map(int, n=2, context=["a", "b"], flatten=True) == [1, 1, 2, 2]
+    assert ai.sample.map(int, n=2, context=["a", "b"], flatten=True).outputs() == [1, 1, 2, 2]
     assert len(requests) == 2
     with pytest.raises(BudgetExceeded):
         ai.with_limits(max_rows=3).sample.map(int, n=2, context=["a", "b"], flatten=True)

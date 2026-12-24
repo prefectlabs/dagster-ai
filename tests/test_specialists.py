@@ -56,7 +56,7 @@ def test_positions_distinguish_repeated_text():
 def test_locate_preserves_empty_groups():
     ai = AI(models=[FIXTURE])
     sources = [Source.local("one"), Source.local("two one"), Source.local("two")]
-    groups = ai.locate.map(sources, "one")
+    groups = ai.locate.map(sources, "one").outputs()
     assert [len(group) for group in groups] == [1, 1, 0]
     assert ai.locate(sources, "one") == [groups[0][0], groups[1][0]]
     assert ai.stats.hits == 3
@@ -89,7 +89,7 @@ def test_rank_map_keeps_empty_groups_and_each_groups_original_objects():
     one = Passage(text="tax", start=0, end=3, source_id="a", version="1", score=0.6, account="a")
     other = one.model_copy(update={"score": 0.8})
     ai = AI(models=[FIXTURE], max_requests=1)
-    left, empty, right = ai.rank.map([[one], [], [other]], query="tax", details=True)
+    left, empty, right = ai.rank.map([[one], [], [other]], query="tax", details=True).outputs()
     assert left[0].item is one and right[0].item is other
     assert empty == []
     assert ai.stats.calls == 1
@@ -97,7 +97,9 @@ def test_rank_map_keeps_empty_groups_and_each_groups_original_objects():
 
 def test_estimate_batch():
     assert isinstance(estimate(["a", "b"], "Days to pay", bounds=(0, 100), model=FIXTURE), Estimate)
-    result = estimate.map(["invoice a", "invoice b"], "Days to pay", bounds=(0, 100), model=FIXTURE)
+    result = estimate.map(
+        ["invoice a", "invoice b"], "Days to pay", bounds=(0, 100), model=FIXTURE
+    ).outputs()
     assert result == [Estimate(p10=21, median=30, p90=38)] * 2
     with pytest.raises(InvalidResponse):
         estimate("invoice", "Days to pay", bounds=(0, 10), model=FIXTURE)
@@ -132,10 +134,10 @@ def test_specialist_mapping(name, values, args, options):
         41: expected[1],
     }
     assert standalone.map({}, *args, **settings, **options) == {}
-    assert op.map(iter(values), *args, **options) == expected
+    assert op.map(iter(values), *args, **options).outputs() == expected
     assert client.stats.calls == 2
-    assert standalone.map([], *args, **settings, **options) == []
-    assert standalone.map(values, *args, **settings, **options) == expected
+    assert standalone.map([], *args, **settings, **options).outputs() == []
+    assert standalone.map(values, *args, **settings, **options).outputs() == expected
     limited = Seasonal(**settings, max_requests=1)
     with pytest.raises(BudgetExceeded, match="request"):
         getattr(limited, name).map(values, *args, **options)
@@ -158,7 +160,7 @@ def test_timesfm_batches_uncached_histories_and_restores_each_key():
     histories = {"east": [1, 2], "west": [3, 4], "south": [1, 2]}
     assert ai.forecast.map(histories, horizon=1) == {"east": [2.0], "west": [4.0], "south": [2.0]}
     assert ai.stats.calls == 1
-    assert ai.forecast.map([[3, 4], [5, 6]], horizon=1) == [[4.0], [6.0]]
+    assert ai.forecast.map([[3, 4], [5, 6]], horizon=1).outputs() == [[4.0], [6.0]]
     assert calls == [([[1, 2], [3, 4]], 1, False), ([[5, 6]], 1, False)]
     assert ai.stats.calls == 2 and ai.stats.hits == 1
 

@@ -2,10 +2,14 @@
 
 Fixed input and result types are inferred by @operation(). Both entry points
 share these types and the same runtime descriptor.
+
+Keep iterable overloads for MappedResult before plain iterables. A row can
+itself satisfy the evidence protocol, and the next input type is its output.
+Combining both cases in a union prevents mypy from inferring that type.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Literal, Protocol, TypeVar, overload
+from typing import Any, Literal, Protocol, TypeVar, overload
 
 from typing_extensions import TypeForm
 
@@ -14,6 +18,7 @@ from .inputs import DecisionInput
 from .operations import Batch
 from .ranking import Ranked
 from .redaction import Text
+from .results import MappedResult, MapResults, Value
 from .retrieval import Passage
 from .specialists import Box, Estimate, Image, Mask, Track
 from .specialists import Document as ParsedDocument
@@ -24,6 +29,9 @@ K = TypeVar("K")
 V = TypeVar("V")
 Input = str | Source
 Document = Input | ParsedDocument | Sequence[Input | ParsedDocument]
+InputT = TypeVar("InputT")
+Doc = TypeVar("Doc", bound=Document)
+E = TypeVar("E", bound=Evidence)
 ErrorMode = Literal["raise", "record"]
 Choices = Sequence[V] | type[V]
 RaiseOnly = Literal["raise"]
@@ -32,26 +40,46 @@ SentimentMode = Literal[SentimentLabelMode, "score"]
 
 
 class Redact(Protocol):
-    def __call__(self, inputs: Text, **kw) -> Text: ...
+    def __call__(self, inputs: Value[Text], **kw) -> Text: ...
     @overload
-    def map(self, inputs: Mapping[K, Text], **kw) -> dict[K, Text]: ...
+    def map(self, inputs: Mapping[K, Value[Text]], **kw) -> dict[K, Text]: ...
     @overload
-    def map(self, inputs: Iterable[Text], **kw) -> list[Text]: ...
+    def map(self, inputs: Iterable[MappedResult[Any, Text]], **kw) -> MapResults[Text, Text]: ...
+    @overload
+    def map(self, inputs: Iterable[Text], **kw) -> MapResults[Text, Text]: ...
 
 
 class Cast(Protocol):
     @overload
-    def __call__(self, inputs: Document, target: TypeForm[V], **kw) -> V: ...
+    def __call__(self, inputs: Value[Document], target: TypeForm[V], **kw) -> V: ...
     @overload
-    def __call__(self, inputs: Document, *, instructions: str, **kw) -> str: ...
-    @overload
-    def map(
-        self, inputs: Batch[Document], target: TypeForm[list[V]], *, flatten: Literal[True], **kw
-    ) -> list[V]: ...
+    def __call__(self, inputs: Value[Document], *, instructions: str, **kw) -> str: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Document],
+        inputs: Mapping[K, Value[Doc]],
+        target: TypeForm[list[V]],
+        *,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        target: TypeForm[list[V]],
+        *,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], target: TypeForm[list[V]], *, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[Doc]],
         target: TypeForm[V],
         *,
         flatten: Literal[False] = ...,
@@ -60,7 +88,7 @@ class Cast(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Document],
+        inputs: Mapping[K, Value[Doc]],
         *,
         instructions: str,
         flatten: Literal[False] = ...,
@@ -69,49 +97,109 @@ class Cast(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[Document],
+        inputs: Iterable[MappedResult[Any, Doc]],
         target: TypeForm[V],
         *,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[V]: ...
+    ) -> MapResults[Doc, V]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], *, instructions: str, flatten: Literal[False] = ..., **kw
-    ) -> list[str]: ...
+        self,
+        inputs: Iterable[Doc],
+        target: TypeForm[V],
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Doc, V]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], target: TypeForm[list[V]], *, flatten: bool, **kw
-    ) -> dict[K, list[V]] | list[V]: ...
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        *,
+        instructions: str,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Doc, str]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], target: TypeForm[list[V]], *, flatten: bool, **kw
-    ) -> list[list[V]] | list[V]: ...
+        self, inputs: Iterable[Doc], *, instructions: str, flatten: Literal[False] = ..., **kw
+    ) -> MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Value[Doc]], target: TypeForm[list[V]], *, flatten: bool, **kw
+    ) -> dict[K, list[V]] | MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        target: TypeForm[list[V]],
+        *,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[Doc, list[V]] | MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], target: TypeForm[list[V]], *, flatten: bool, **kw
+    ) -> MapResults[Doc, list[V]] | MapResults[Doc, V]: ...
 
 
 class Extract(Protocol):
     @overload
-    def __call__(self, inputs: Document | Iterable[Source], output: type[V], **kw) -> list[V]: ...
-    @overload
     def __call__(
-        self, inputs: Document | Iterable[Source], *, instructions: str, **kw
-    ) -> list[str]: ...
-    @overload
-    def map(
-        self, inputs: Batch[Document], output: type[V], *, flatten: Literal[True], **kw
+        self, inputs: Value[Document | Iterable[Source]], output: type[V], **kw
     ) -> list[V]: ...
     @overload
-    def map(
-        self, inputs: Batch[Document], *, instructions: str, flatten: Literal[True], **kw
+    def __call__(
+        self, inputs: Value[Document | Iterable[Source]], *, instructions: str, **kw
     ) -> list[str]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], output: type[V], *, flatten: Literal[False] = ..., **kw
+        self, inputs: Mapping[K, Value[Doc]], output: type[V], *, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        output: type[V],
+        *,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], output: type[V], *, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Mapping[K, Value[Doc]], *, instructions: str, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        *,
+        instructions: str,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], *, instructions: str, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[Doc]],
+        output: type[V],
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
     ) -> dict[K, list[V]]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Document],
+        inputs: Mapping[K, Value[Doc]],
         *,
         instructions: str,
         flatten: Literal[False] = ...,
@@ -119,69 +207,126 @@ class Extract(Protocol):
     ) -> dict[K, list[str]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], output: type[V], *, flatten: Literal[False] = ..., **kw
-    ) -> list[list[V]]: ...
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        output: type[V],
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Doc, list[V]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], *, instructions: str, flatten: Literal[False] = ..., **kw
-    ) -> list[list[str]]: ...
+        self, inputs: Iterable[Doc], output: type[V], *, flatten: Literal[False] = ..., **kw
+    ) -> MapResults[Doc, list[V]]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], output: type[V], *, flatten: bool, **kw
-    ) -> dict[K, list[V]] | list[V]: ...
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        *,
+        instructions: str,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Doc, list[str]]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], *, instructions: str, flatten: bool, **kw
-    ) -> dict[K, list[str]] | list[str]: ...
+        self, inputs: Iterable[Doc], *, instructions: str, flatten: Literal[False] = ..., **kw
+    ) -> MapResults[Doc, list[str]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], output: type[V], *, flatten: bool, **kw
-    ) -> list[list[V]] | list[V]: ...
+        self, inputs: Mapping[K, Value[Doc]], output: type[V], *, flatten: bool, **kw
+    ) -> dict[K, list[V]] | MapResults[Doc, V]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], *, instructions: str, flatten: bool, **kw
-    ) -> list[list[str]] | list[str]: ...
+        self, inputs: Mapping[K, Value[Doc]], *, instructions: str, flatten: bool, **kw
+    ) -> dict[K, list[str]] | MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[MappedResult[Any, Doc]], output: type[V], *, flatten: bool, **kw
+    ) -> MapResults[Doc, list[V]] | MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], output: type[V], *, flatten: bool, **kw
+    ) -> MapResults[Doc, list[V]] | MapResults[Doc, V]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[MappedResult[Any, Doc]], *, instructions: str, flatten: bool, **kw
+    ) -> MapResults[Doc, list[str]] | MapResults[Doc, str]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], *, instructions: str, flatten: bool, **kw
+    ) -> MapResults[Doc, list[str]] | MapResults[Doc, str]: ...
 
 
 class Prompt(Protocol):
     @overload
     def __call__(
         self,
-        prompt: str,
-        result_type: TypeForm[V],
         *,
-        context: object = ...,
+        result_type: TypeForm[V],
+        instructions: str,
         tools: list[Tool] | None = ...,
         **kw,
     ) -> V: ...
     @overload
     def __call__(
         self,
-        prompt: str,
+        inputs: object,
+        result_type: TypeForm[V],
+        *,
+        instructions: str = ...,
+        tools: list[Tool] | None = ...,
+        **kw,
+    ) -> V: ...
+    @overload
+    def __call__(
+        self,
+        inputs: object = ...,
         result_type: type[str] = ...,
         *,
-        context: object = ...,
+        instructions: str = ...,
         tools: list[Tool] | None = ...,
         **kw,
     ) -> str: ...
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Mapping[K, Value[InputT]],
         result_type: TypeForm[list[V]],
         *,
-        context: Iterable[object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: Literal[True],
         **kw,
-    ) -> list[V]: ...
+    ) -> MapResults[InputT, V]: ...
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Iterable[MappedResult[Any, InputT]],
+        result_type: TypeForm[list[V]],
+        *,
+        instructions: str,
+        tools: list[Tool] | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[InputT],
+        result_type: TypeForm[list[V]],
+        *,
+        instructions: str,
+        tools: list[Tool] | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[InputT]],
         result_type: TypeForm[V],
         *,
-        context: Mapping[K, object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: Literal[False] = ...,
         **kw,
@@ -189,10 +334,10 @@ class Prompt(Protocol):
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Mapping[K, Value[InputT]],
         result_type: type[str] = ...,
         *,
-        context: Mapping[K, object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: Literal[False] = ...,
         **kw,
@@ -200,47 +345,80 @@ class Prompt(Protocol):
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Iterable[MappedResult[Any, InputT]],
         result_type: TypeForm[V],
         *,
-        context: Iterable[object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[V]: ...
+    ) -> MapResults[InputT, V]: ...
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Iterable[InputT],
+        result_type: TypeForm[V],
+        *,
+        instructions: str,
+        tools: list[Tool] | None = ...,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, InputT]],
         result_type: type[str] = ...,
         *,
-        context: Iterable[object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[str]: ...
+    ) -> MapResults[InputT, str]: ...
     @overload
     def map(
         self,
-        prompt: str,
-        result_type: TypeForm[list[V]],
+        inputs: Iterable[InputT],
+        result_type: type[str] = ...,
         *,
-        context: Mapping[K, object],
+        instructions: str,
         tools: list[Tool] | None = ...,
-        flatten: bool,
+        flatten: Literal[False] = ...,
         **kw,
-    ) -> dict[K, list[V]] | list[V]: ...
+    ) -> MapResults[InputT, str]: ...
     @overload
     def map(
         self,
-        prompt: str,
+        inputs: Mapping[K, Value[InputT]],
         result_type: TypeForm[list[V]],
         *,
-        context: Iterable[object],
+        instructions: str,
         tools: list[Tool] | None = ...,
         flatten: bool,
         **kw,
-    ) -> list[list[V]] | list[V]: ...
+    ) -> dict[K, list[V]] | MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, InputT]],
+        result_type: TypeForm[list[V]],
+        *,
+        instructions: str,
+        tools: list[Tool] | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[V]] | MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[InputT],
+        result_type: TypeForm[list[V]],
+        *,
+        instructions: str,
+        tools: list[Tool] | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[V]] | MapResults[InputT, V]: ...
 
 
 class Sample(Protocol):
@@ -265,22 +443,11 @@ class Sample(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
-        context: Iterable[object],
+        context: Mapping[K, Value[InputT]],
         vary_by: str | None = ...,
         flatten: Literal[True],
         **kw,
-    ) -> list[V]: ...
-    @overload
-    def map(
-        self,
-        *,
-        n: int = ...,
-        instructions: str,
-        context: Iterable[object],
-        vary_by: str | None = ...,
-        flatten: Literal[True],
-        **kw,
-    ) -> list[str]: ...
+    ) -> MapResults[InputT, V]: ...
     @overload
     def map(
         self,
@@ -288,7 +455,64 @@ class Sample(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
-        context: Mapping[K, object],
+        context: Iterable[MappedResult[Any, InputT]],
+        vary_by: str | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Iterable[InputT],
+        vary_by: str | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Mapping[K, Value[InputT]],
+        vary_by: str | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, str]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[MappedResult[Any, InputT]],
+        vary_by: str | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, str]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[InputT],
+        vary_by: str | None = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[InputT, str]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Mapping[K, Value[InputT]],
         vary_by: str | None = ...,
         flatten: Literal[False] = ...,
         **kw,
@@ -299,7 +523,7 @@ class Sample(Protocol):
         *,
         n: int = ...,
         instructions: str,
-        context: Mapping[K, object],
+        context: Mapping[K, Value[InputT]],
         vary_by: str | None = ...,
         flatten: Literal[False] = ...,
         **kw,
@@ -311,22 +535,11 @@ class Sample(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
-        context: Iterable[object],
+        context: Iterable[MappedResult[Any, InputT]],
         vary_by: str | None = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[list[V]]: ...
-    @overload
-    def map(
-        self,
-        *,
-        n: int = ...,
-        instructions: str,
-        context: Iterable[object],
-        vary_by: str | None = ...,
-        flatten: Literal[False] = ...,
-        **kw,
-    ) -> list[list[str]]: ...
+    ) -> MapResults[InputT, list[V]]: ...
     @overload
     def map(
         self,
@@ -334,22 +547,33 @@ class Sample(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
-        context: Mapping[K, object],
+        context: Iterable[InputT],
         vary_by: str | None = ...,
-        flatten: bool,
+        flatten: Literal[False] = ...,
         **kw,
-    ) -> dict[K, list[V]] | list[V]: ...
+    ) -> MapResults[InputT, list[V]]: ...
     @overload
     def map(
         self,
         *,
         n: int = ...,
         instructions: str,
-        context: Mapping[K, object],
+        context: Iterable[MappedResult[Any, InputT]],
         vary_by: str | None = ...,
-        flatten: bool,
+        flatten: Literal[False] = ...,
         **kw,
-    ) -> dict[K, list[str]] | list[str]: ...
+    ) -> MapResults[InputT, list[str]]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[InputT],
+        vary_by: str | None = ...,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[InputT, list[str]]: ...
     @overload
     def map(
         self,
@@ -357,29 +581,75 @@ class Sample(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
-        context: Iterable[object],
+        context: Mapping[K, Value[InputT]],
         vary_by: str | None = ...,
         flatten: bool,
         **kw,
-    ) -> list[list[V]] | list[V]: ...
+    ) -> dict[K, list[V]] | MapResults[InputT, V]: ...
     @overload
     def map(
         self,
         *,
         n: int = ...,
         instructions: str,
-        context: Iterable[object],
+        context: Mapping[K, Value[InputT]],
         vary_by: str | None = ...,
         flatten: bool,
         **kw,
-    ) -> list[list[str]] | list[str]: ...
+    ) -> dict[K, list[str]] | MapResults[InputT, str]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Iterable[MappedResult[Any, InputT]],
+        vary_by: str | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[V]] | MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Iterable[InputT],
+        vary_by: str | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[V]] | MapResults[InputT, V]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[MappedResult[Any, InputT]],
+        vary_by: str | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[str]] | MapResults[InputT, str]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[InputT],
+        vary_by: str | None = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[InputT, list[str]] | MapResults[InputT, str]: ...
 
 
 class Decide(Protocol):
     @overload
     def __call__(
         self,
-        inputs: DecisionInput,
+        inputs: Value[DecisionInput],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
@@ -389,7 +659,7 @@ class Decide(Protocol):
     @overload
     def __call__(
         self,
-        inputs: DecisionInput,
+        inputs: Value[DecisionInput],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
@@ -398,12 +668,17 @@ class Decide(Protocol):
     ) -> bool | None: ...
     @overload
     def __call__(
-        self, inputs: DecisionInput, *, details: Literal[True], on_error: ErrorMode = ..., **kw
+        self,
+        inputs: Value[DecisionInput],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
     ) -> Decision[bool]: ...
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -414,7 +689,7 @@ class Decide(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -425,7 +700,7 @@ class Decide(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         question: str,
         *,
         details: Literal[True],
@@ -435,7 +710,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, DecisionInput],
+        inputs: Mapping[K, Value[DecisionInput]],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
@@ -445,7 +720,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, DecisionInput],
+        inputs: Mapping[K, Value[DecisionInput]],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
@@ -455,7 +730,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, DecisionInput],
+        inputs: Mapping[K, Value[DecisionInput]],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
@@ -464,7 +739,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -475,7 +750,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         question: str,
         *,
         details: Literal[False] = ...,
@@ -486,7 +761,7 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         question: str,
         *,
         details: Literal[True],
@@ -496,71 +771,103 @@ class Decide(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[DecisionInput],
+        inputs: Iterable[Value[DecisionInput]],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[False] = ...,
         **kw,
-    ) -> list[bool]: ...
+    ) -> MapResults[DecisionInput, bool]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[DecisionInput],
+        inputs: Iterable[Value[DecisionInput]],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[True],
         **kw,
-    ) -> list[bool | None]: ...
+    ) -> MapResults[DecisionInput, bool | None]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[DecisionInput],
+        inputs: Iterable[Value[DecisionInput]],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[bool]]: ...
+    ) -> MapResults[DecisionInput, Decision[bool]]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         question: str,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[False] = ...,
         **kw,
-    ) -> list[bool]: ...
+    ) -> MapResults[E, bool]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[E, bool]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         question: str,
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[True],
         **kw,
-    ) -> list[bool | None]: ...
+    ) -> MapResults[E, bool | None]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        question: str,
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> MapResults[E, bool | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         question: str,
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[bool]]: ...
+    ) -> MapResults[E, Decision[bool]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        question: str,
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Decision[bool]]: ...
 
 
 class Classify(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -571,7 +878,7 @@ class Classify(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -582,7 +889,7 @@ class Classify(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         choices: Choices[V],
         *,
         details: Literal[True],
@@ -592,7 +899,7 @@ class Classify(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -603,7 +910,7 @@ class Classify(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -614,7 +921,7 @@ class Classify(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         choices: Choices[V],
         *,
         details: Literal[True],
@@ -624,42 +931,74 @@ class Classify(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[False] = ...,
         **kw,
-    ) -> list[V]: ...
+    ) -> MapResults[E, V]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        choices: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[E, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         choices: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         nullable: Literal[True],
         **kw,
-    ) -> list[V | None]: ...
+    ) -> MapResults[E, V | None]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        choices: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        nullable: Literal[True],
+        **kw,
+    ) -> MapResults[E, V | None]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         choices: Choices[V],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[V]]: ...
+    ) -> MapResults[E, Decision[V]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        choices: Choices[V],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Decision[V]]: ...
 
 
 class Label(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -669,7 +1008,7 @@ class Label(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         labels: Choices[V],
         *,
         details: Literal[True],
@@ -679,18 +1018,40 @@ class Label(Protocol):
     @overload
     def map(
         self,
-        inputs: Batch[Evidence],
+        inputs: Mapping[K, Value[E]],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         flatten: Literal[True],
         **kw,
-    ) -> list[V]: ...
+    ) -> MapResults[E, V]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
+        labels: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[E, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        labels: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[E, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[E]],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
@@ -701,7 +1062,7 @@ class Label(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         labels: Choices[V],
         *,
         details: Literal[True],
@@ -712,54 +1073,87 @@ class Label(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[list[V]]: ...
+    ) -> MapResults[E, list[V]]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        labels: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[E, list[V]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         labels: Choices[V],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[Decision[list[V]]]: ...
+    ) -> MapResults[E, Decision[list[V]]]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Iterable[E],
+        labels: Choices[V],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[E, Decision[list[V]]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[E]],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         flatten: bool,
         **kw,
-    ) -> dict[K, list[V]] | list[V]: ...
+    ) -> dict[K, list[V]] | MapResults[E, V]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         labels: Choices[V],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         flatten: bool,
         **kw,
-    ) -> list[list[V]] | list[V]: ...
+    ) -> MapResults[E, list[V]] | MapResults[E, V]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        labels: Choices[V],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        flatten: bool,
+        **kw,
+    ) -> MapResults[E, list[V]] | MapResults[E, V]: ...
 
 
 class Sentiment(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[False] = ...,
@@ -769,7 +1163,7 @@ class Sentiment(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[True],
@@ -779,7 +1173,7 @@ class Sentiment(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         *,
         mode: Literal["score"],
         details: Literal[False] = ...,
@@ -789,7 +1183,7 @@ class Sentiment(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         *,
         mode: Literal["score"],
         details: Literal[True],
@@ -799,7 +1193,7 @@ class Sentiment(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[False] = ...,
@@ -809,7 +1203,7 @@ class Sentiment(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[True],
@@ -819,7 +1213,7 @@ class Sentiment(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         *,
         mode: Literal["score"],
         details: Literal[False] = ...,
@@ -829,7 +1223,7 @@ class Sentiment(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         *,
         mode: Literal["score"],
         details: Literal[True],
@@ -839,50 +1233,90 @@ class Sentiment(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         **kw,
-    ) -> list[str]: ...
+    ) -> MapResults[E, str]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> MapResults[E, str]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         *,
         mode: SentimentLabelMode = ...,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[str]]: ...
+    ) -> MapResults[E, Decision[str]]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        *,
+        mode: SentimentLabelMode = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Decision[str]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         *,
         mode: Literal["score"],
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         **kw,
-    ) -> list[float]: ...
+    ) -> MapResults[E, float]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        *,
+        mode: Literal["score"],
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> MapResults[E, float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         *,
         mode: Literal["score"],
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[float]]: ...
+    ) -> MapResults[E, Decision[float]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        *,
+        mode: Literal["score"],
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Decision[float]]: ...
 
 
 class Score(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         levels: Sequence[str],
         *,
         details: Literal[False] = ...,
@@ -892,7 +1326,7 @@ class Score(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Evidence,
+        inputs: Value[Evidence],
         levels: Sequence[str],
         *,
         details: Literal[True],
@@ -902,7 +1336,7 @@ class Score(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         levels: Sequence[str],
         *,
         details: Literal[False] = ...,
@@ -912,7 +1346,7 @@ class Score(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Evidence],
+        inputs: Mapping[K, Value[E]],
         levels: Sequence[str],
         *,
         details: Literal[True],
@@ -922,23 +1356,43 @@ class Score(Protocol):
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[MappedResult[Any, E]],
         levels: Sequence[str],
         *,
         details: Literal[False] = ...,
         on_error: RaiseOnly = ...,
         **kw,
-    ) -> list[float]: ...
+    ) -> MapResults[E, float]: ...
     @overload
     def map(
         self,
-        inputs: Iterable[Evidence],
+        inputs: Iterable[E],
+        levels: Sequence[str],
+        *,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> MapResults[E, float]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, E]],
         levels: Sequence[str],
         *,
         details: Literal[True],
         on_error: ErrorMode = ...,
         **kw,
-    ) -> list[Decision[float]]: ...
+    ) -> MapResults[E, Decision[float]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[E],
+        levels: Sequence[str],
+        *,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Decision[float]]: ...
 
 
 Candidate = TypeVar("Candidate")
@@ -946,46 +1400,87 @@ Candidate = TypeVar("Candidate")
 
 class Locate(Protocol):
     @overload
-    def __call__(self, inputs: Image, description: str, **kw) -> Box: ...
+    def __call__(self, inputs: Value[Image], description: str, **kw) -> Box: ...
     @overload
     def __call__(
-        self, inputs: Document | Iterable[Source], description: str, **kw
+        self, inputs: Value[Document | Iterable[Source]], description: str, **kw
     ) -> list[Citation]: ...
     @overload
     def map(
-        self, inputs: Batch[Document], description: str, *, flatten: Literal[True], **kw
-    ) -> list[Citation]: ...
+        self, inputs: Mapping[K, Value[Doc]], description: str, *, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, Citation]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Image], description: str, *, flatten: Literal[False] = ..., **kw
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        description: str,
+        *,
+        flatten: Literal[True],
+        **kw,
+    ) -> MapResults[Doc, Citation]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], description: str, *, flatten: Literal[True], **kw
+    ) -> MapResults[Doc, Citation]: ...
+    @overload
+    def map(
+        self,
+        inputs: Mapping[K, Value[Image]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
     ) -> dict[K, Box]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], description: str, *, flatten: Literal[False] = ..., **kw
+        self,
+        inputs: Mapping[K, Value[Doc]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
     ) -> dict[K, list[Citation]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Image], description: str, *, flatten: Literal[False] = ..., **kw
-    ) -> list[Box]: ...
+        self,
+        inputs: Iterable[Value[Image]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Image, Box]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], description: str, *, flatten: Literal[False] = ..., **kw
-    ) -> list[list[Citation]]: ...
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Doc, list[Citation]]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], description: str, *, flatten: bool, **kw
-    ) -> dict[K, list[Citation]] | list[Citation]: ...
+        self, inputs: Iterable[Doc], description: str, *, flatten: Literal[False] = ..., **kw
+    ) -> MapResults[Doc, list[Citation]]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], description: str, *, flatten: bool, **kw
-    ) -> list[list[Citation]] | list[Citation]: ...
+        self, inputs: Mapping[K, Value[Doc]], description: str, *, flatten: bool, **kw
+    ) -> dict[K, list[Citation]] | MapResults[Doc, Citation]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[MappedResult[Any, Doc]], description: str, *, flatten: bool, **kw
+    ) -> MapResults[Doc, list[Citation]] | MapResults[Doc, Citation]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], description: str, *, flatten: bool, **kw
+    ) -> MapResults[Doc, list[Citation]] | MapResults[Doc, Citation]: ...
 
 
 class Rank(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Iterable[Candidate],
+        inputs: Value[Iterable[Candidate]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -998,7 +1493,7 @@ class Rank(Protocol):
     @overload
     def __call__(
         self,
-        inputs: Iterable[Candidate],
+        inputs: Value[Iterable[Candidate]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -1021,7 +1516,7 @@ class Rank(Protocol):
         details: Literal[False] = ...,
         flatten: Literal[True],
         **kw,
-    ) -> list[Candidate]: ...
+    ) -> MapResults[Iterable[Candidate], Candidate]: ...
     @overload
     def map(
         self,
@@ -1035,11 +1530,11 @@ class Rank(Protocol):
         details: Literal[True],
         flatten: Literal[True],
         **kw,
-    ) -> list[Ranked[Candidate]]: ...
+    ) -> MapResults[Iterable[Candidate], Ranked[Candidate]]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Iterable[Candidate]],
+        inputs: Mapping[K, Value[Iterable[Candidate]]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -1053,7 +1548,7 @@ class Rank(Protocol):
     @overload
     def map(
         self,
-        inputs: Mapping[K, Iterable[Candidate]],
+        inputs: Mapping[K, Value[Iterable[Candidate]]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -1067,6 +1562,20 @@ class Rank(Protocol):
     @overload
     def map(
         self,
+        inputs: Iterable[MappedResult[Any, Iterable[Candidate]]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[False] = ...,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Iterable[Candidate], list[Candidate]]: ...
+    @overload
+    def map(
+        self,
         inputs: Iterable[Iterable[Candidate]],
         *,
         query: str | None = ...,
@@ -1077,7 +1586,21 @@ class Rank(Protocol):
         details: Literal[False] = ...,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[list[Candidate]]: ...
+    ) -> MapResults[Iterable[Candidate], list[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Iterable[Candidate]]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[True],
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Iterable[Candidate], list[Ranked[Candidate]]]: ...
     @overload
     def map(
         self,
@@ -1091,11 +1614,11 @@ class Rank(Protocol):
         details: Literal[True],
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[list[Ranked[Candidate]]]: ...
+    ) -> MapResults[Iterable[Candidate], list[Ranked[Candidate]]]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Iterable[Candidate]],
+        inputs: Mapping[K, Value[Iterable[Candidate]]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -1105,11 +1628,11 @@ class Rank(Protocol):
         details: Literal[False] = ...,
         flatten: bool,
         **kw,
-    ) -> dict[K, list[Candidate]] | list[Candidate]: ...
+    ) -> dict[K, list[Candidate]] | MapResults[Iterable[Candidate], Candidate]: ...
     @overload
     def map(
         self,
-        inputs: Mapping[K, Iterable[Candidate]],
+        inputs: Mapping[K, Value[Iterable[Candidate]]],
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -1119,7 +1642,24 @@ class Rank(Protocol):
         details: Literal[True],
         flatten: bool,
         **kw,
-    ) -> dict[K, list[Ranked[Candidate]]] | list[Ranked[Candidate]]: ...
+    ) -> dict[K, list[Ranked[Candidate]]] | MapResults[Iterable[Candidate], Ranked[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Iterable[Candidate]]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[False] = ...,
+        flatten: bool,
+        **kw,
+    ) -> (
+        MapResults[Iterable[Candidate], list[Candidate]]
+        | MapResults[Iterable[Candidate], Candidate]
+    ): ...
     @overload
     def map(
         self,
@@ -1133,7 +1673,27 @@ class Rank(Protocol):
         details: Literal[False] = ...,
         flatten: bool,
         **kw,
-    ) -> list[list[Candidate]] | list[Candidate]: ...
+    ) -> (
+        MapResults[Iterable[Candidate], list[Candidate]]
+        | MapResults[Iterable[Candidate], Candidate]
+    ): ...
+    @overload
+    def map(
+        self,
+        inputs: Iterable[MappedResult[Any, Iterable[Candidate]]],
+        *,
+        query: str | None = ...,
+        instructions: str | None = ...,
+        key: Callable[[Candidate], str | Source | Passage] | None = ...,
+        k: int | None = ...,
+        model: str | None = ...,
+        details: Literal[True],
+        flatten: bool,
+        **kw,
+    ) -> (
+        MapResults[Iterable[Candidate], list[Ranked[Candidate]]]
+        | MapResults[Iterable[Candidate], Ranked[Candidate]]
+    ): ...
     @overload
     def map(
         self,
@@ -1147,57 +1707,79 @@ class Rank(Protocol):
         details: Literal[True],
         flatten: bool,
         **kw,
-    ) -> list[list[Ranked[Candidate]]] | list[Ranked[Candidate]]: ...
+    ) -> (
+        MapResults[Iterable[Candidate], list[Ranked[Candidate]]]
+        | MapResults[Iterable[Candidate], Ranked[Candidate]]
+    ): ...
 
 
 class EstimateQuantity(Protocol):
     def __call__(
-        self, inputs: Document, question: str, *, bounds: tuple[float, float], **kw
+        self, inputs: Value[Document], question: str, *, bounds: tuple[float, float], **kw
     ) -> Estimate: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Document], question: str, *, bounds: tuple[float, float], **kw
+        self, inputs: Mapping[K, Value[Doc]], question: str, *, bounds: tuple[float, float], **kw
     ) -> dict[K, Estimate]: ...
     @overload
     def map(
-        self, inputs: Iterable[Document], question: str, *, bounds: tuple[float, float], **kw
-    ) -> list[Estimate]: ...
+        self,
+        inputs: Iterable[MappedResult[Any, Doc]],
+        question: str,
+        *,
+        bounds: tuple[float, float],
+        **kw,
+    ) -> MapResults[Doc, Estimate]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Doc], question: str, *, bounds: tuple[float, float], **kw
+    ) -> MapResults[Doc, Estimate]: ...
 
 
 class Segment(Protocol):
-    def __call__(self, image: Image, description: str, **kw) -> list[Mask]: ...
+    def __call__(self, image: Value[Image], description: str, **kw) -> list[Mask]: ...
     @overload
     def map(
         self, image: Batch[Image], description: str, *, flatten: Literal[True], **kw
-    ) -> list[Mask]: ...
-    @overload
-    def map(
-        self, image: Mapping[K, Image], description: str, *, flatten: Literal[False] = ..., **kw
-    ) -> dict[K, list[Mask]]: ...
-    @overload
-    def map(
-        self, image: Iterable[Image], description: str, *, flatten: Literal[False] = ..., **kw
-    ) -> list[list[Mask]]: ...
-    @overload
-    def map(
-        self, image: Mapping[K, Image], description: str, *, flatten: bool, **kw
-    ) -> dict[K, list[Mask]] | list[Mask]: ...
-    @overload
-    def map(
-        self, image: Iterable[Image], description: str, *, flatten: bool, **kw
-    ) -> list[list[Mask]] | list[Mask]: ...
-
-
-class TrackObjects(Protocol):
-    def __call__(self, frames: Iterable[Image], description: str, **kw) -> list[Track]: ...
-    @overload
-    def map(
-        self, frames: Batch[Iterable[Image]], description: str, *, flatten: Literal[True], **kw
-    ) -> list[Track]: ...
+    ) -> MapResults[Image, Mask]: ...
     @overload
     def map(
         self,
-        frames: Mapping[K, Iterable[Image]],
+        image: Mapping[K, Value[Image]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> dict[K, list[Mask]]: ...
+    @overload
+    def map(
+        self,
+        image: Iterable[Value[Image]],
+        description: str,
+        *,
+        flatten: Literal[False] = ...,
+        **kw,
+    ) -> MapResults[Image, list[Mask]]: ...
+    @overload
+    def map(
+        self, image: Mapping[K, Value[Image]], description: str, *, flatten: bool, **kw
+    ) -> dict[K, list[Mask]] | MapResults[Image, Mask]: ...
+    @overload
+    def map(
+        self, image: Iterable[Value[Image]], description: str, *, flatten: bool, **kw
+    ) -> MapResults[Image, list[Mask]] | MapResults[Image, Mask]: ...
+
+
+class TrackObjects(Protocol):
+    def __call__(self, frames: Value[Iterable[Image]], description: str, **kw) -> list[Track]: ...
+    @overload
+    def map(
+        self, frames: Batch[Iterable[Image]], description: str, *, flatten: Literal[True], **kw
+    ) -> MapResults[Iterable[Image], Track]: ...
+    @overload
+    def map(
+        self,
+        frames: Mapping[K, Value[Iterable[Image]]],
         description: str,
         *,
         flatten: Literal[False] = ...,
@@ -1206,17 +1788,17 @@ class TrackObjects(Protocol):
     @overload
     def map(
         self,
-        frames: Iterable[Iterable[Image]],
+        frames: Iterable[Value[Iterable[Image]]],
         description: str,
         *,
         flatten: Literal[False] = ...,
         **kw,
-    ) -> list[list[Track]]: ...
+    ) -> MapResults[Iterable[Image], list[Track]]: ...
     @overload
     def map(
-        self, frames: Mapping[K, Iterable[Image]], description: str, *, flatten: bool, **kw
-    ) -> dict[K, list[Track]] | list[Track]: ...
+        self, frames: Mapping[K, Value[Iterable[Image]]], description: str, *, flatten: bool, **kw
+    ) -> dict[K, list[Track]] | MapResults[Iterable[Image], Track]: ...
     @overload
     def map(
-        self, frames: Iterable[Iterable[Image]], description: str, *, flatten: bool, **kw
-    ) -> list[list[Track]] | list[Track]: ...
+        self, frames: Iterable[Value[Iterable[Image]]], description: str, *, flatten: bool, **kw
+    ) -> MapResults[Iterable[Image], list[Track]] | MapResults[Iterable[Image], Track]: ...

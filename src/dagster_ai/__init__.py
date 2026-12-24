@@ -31,6 +31,7 @@ from .ops import (
 )
 from .ranking import Ranked
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
+from .results import MappedResult, MapResults
 from .retrieval import Passage, pack, retrieve
 from .specialists import Box, Document, Estimate, Image, Mask, Page, Track
 from .telemetry import metadata_for
@@ -62,6 +63,8 @@ __all__ = [
     "Estimate",
     "Image",
     "Mask",
+    "MappedResult",
+    "MapResults",
     "Page",
     "Ranked",
     "Track",

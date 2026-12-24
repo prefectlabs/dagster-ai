@@ -10,7 +10,7 @@ pytestmark = pytest.mark.usefixtures("test_bindings")
 def test_retrieval_with_budget_and_evidence():
     ai = AI(embedding_model="fixture:tickets-v1")
     source = Source(id="t", version="1", text="Billing history ☕\nPricing and security\nNo topic")
-    vectors = ai.embed.map(chunk(source))
+    vectors = ai.embed.map(chunk(source)).outputs()
     query = ai.embed("past invoices", input_type="query")
     hits = retrieve(query, vectors + vectors, [source])
     assert len(hits) == 1

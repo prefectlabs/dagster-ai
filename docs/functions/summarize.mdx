@@ -111,7 +111,7 @@ tickets = [
 
 summaries = ai.summarize.map(
     tickets, instructions="Keep the main problem."
-)
+).outputs()
 
 print(summaries)
 ```

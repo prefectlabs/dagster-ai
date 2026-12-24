@@ -187,7 +187,7 @@ answers = ai.classify.map(
     instructions="Treat equally positive and negative comments as neutral.",
     min_confidence=0.8,
     details=True,
-)
+).outputs()
 
 for answer in answers:
     print(answer.confidence, answer.value if answer.resolved else answer.reason)

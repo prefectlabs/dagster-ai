@@ -32,14 +32,14 @@ ticket_embeddings = AI.asset.embed.map(
 @dg.asset(kinds={"AI", "duckdb", "search"})
 def ticket_index(context, tickets, ticket_topics, ticket_embeddings):
     """Search tickets by meaning."""
-    vectors = ticket_embeddings
+    vectors = ticket_embeddings.outputs()
     if any(
         vec.source_id != Source.local(text).id for text, vec in zip(tickets, vectors, strict=True)
     ):
         raise ConfigurationError("Refresh ticket embeddings before rebuilding the index.")
     rows = [
         (text, topics, vector.values, vector.space)
-        for text, topics, vector in zip(tickets, ticket_topics, vectors, strict=True)
+        for text, topics, vector in zip(tickets, ticket_topics.outputs(), vectors, strict=True)
     ]
     width = vectors[0].dimensions if vectors else 4
     with duckdb.connect(str(DATABASE)) as db:

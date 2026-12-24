@@ -56,7 +56,7 @@ def test_decision_override_and_standalone():
 
 def test_direct_detection_handles_repeated_spans_and_unicode_offsets():
     texts = ["✅ Pat Lee, 87 Example Way (Pat Lee).", "", "  "]
-    assert redact.map(iter(texts), detector=DETECTOR) == [
+    assert redact.map(iter(texts), detector=DETECTOR).outputs() == [
         "✅ [PERSON], [ADDRESS] ([PERSON]).",
         "",
         "  ",
@@ -96,7 +96,7 @@ def test_source_identity_and_version_scope():
     ai = AI(decision_model=POLICY)
     row = Source(id="case", version="1", text=TICKET, account="test")
     other = row.model_copy(update={"account": "other"})
-    clean, second = ai.redact.map([row, other], detector=DETECTOR, question=QUESTION)
+    clean, second = ai.redact.map([row, other], detector=DETECTOR, question=QUESTION).outputs()
     assert ai.stats.hits == 0
     assert clean.text == second.text == EXPECTED
     assert clean.id == row.id and clean.version != row.version

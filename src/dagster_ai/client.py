@@ -1053,10 +1053,12 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("specify a single decision model")
         kwargs["model"] = model or decision_model or self.operation_models.get(verb)
         if item is bool:
-            return self.decide.map(inputs, instructions or "Is the input affirmative?", **kwargs)
+            return self.decide.map(
+                inputs, instructions or "Is the input affirmative?", **kwargs
+            ).outputs()
         if many:
-            return self.label.map(inputs, item, instructions=instructions, **kwargs)
-        return self.classify.map(inputs, item, instructions=instructions, **kwargs)
+            return self.label.map(inputs, item, instructions=instructions, **kwargs).outputs()
+        return self.classify.map(inputs, item, instructions=instructions, **kwargs).outputs()
 
     @operation(signatures.Cast, flatten_if=lambda args: list_result(args.get("target")))
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
@@ -1164,15 +1166,15 @@ class AI(dg.ConfigurableResource):
 
     @operation(
         signatures.Prompt,
-        over="context",
+        shorthand="instructions",
         flatten_if=lambda args: list_result(args.get("result_type")),
     )
     def prompt(
         self,
-        prompt,
+        inputs=None,
         result_type=str,
         *,
-        context=None,
+        instructions,
         model=None,
         decision_model=None,
         tools: list[Tool] | None = None,
@@ -1183,12 +1185,13 @@ class AI(dg.ConfigurableResource):
 
         Import WEB from dagster_ai.tools for web access, or pass a list of
         functions so an agent can look up data. Omit tools for ordinary field
-        routing. Pass changing data as context and use prompt.map for one
-        result per context.
+        routing. Ask a question directly, or pass data first and describe
+        the task with instructions. prompt.map applies the same instructions
+        to each input.
         """
-        if not isinstance(prompt, str) or not prompt.strip():
-            raise ConfigurationError("supply a nonempty prompt")
-        sources, inputs = self._contexts(context)
+        if not isinstance(instructions, str) or not instructions.strip():
+            raise ConfigurationError("supply a question or nonempty instructions")
+        sources, inputs = self._contexts(inputs)
         if tools is not None:
             from .agents import run_prompts
 
@@ -1197,14 +1200,16 @@ class AI(dg.ConfigurableResource):
                     "omit decision_model because an agent produces the entire result"
                 )
             return run_prompts(
-                self, inputs, prompt, result_type, model, tools, max_turns, agent_retries
+                self, inputs, instructions, result_type, model, tools, max_turns, agent_retries
             )
         if max_turns != 8 or agent_retries != 1:
             raise ConfigurationError(
                 "agent settings require tools (use [] for an agent without tools)"
             )
         if result_type is str:
-            step = Step("generate", "generate", choose(self, "prompt", model)[0], ("text",), prompt)
+            step = Step(
+                "generate", "generate", choose(self, "prompt", model)[0], ("text",), instructions
+            )
             return self.runtime.run(
                 Job(step, state, identity, validate=text_result) for state, identity, _ in inputs
             )
@@ -1220,7 +1225,7 @@ class AI(dg.ConfigurableResource):
                 item,
                 many=many,
                 nullable=nullable,
-                instructions=prompt,
+                instructions=instructions,
                 verb="prompt",
                 model=model,
                 decision_model=decision_model,
@@ -1231,7 +1236,7 @@ class AI(dg.ConfigurableResource):
             self,
             item,
             casting=True,
-            instructions=prompt,
+            instructions=instructions,
             generator=model,
             decision_model=decision_model,
             prompting=True,
@@ -1239,7 +1244,7 @@ class AI(dg.ConfigurableResource):
         if many and not plan.generated:
             raise ConfigurationError("a list of records needs at least one open field per record")
         count = "zero or more records" if many else "exactly one record"
-        plan.instruction = f"Return {count}.\n{prompt}"
+        plan.instruction = f"Return {count}.\n{instructions}"
         return self._structured(plan, inputs, many=many, prompting=True)
 
     @operation()
@@ -1254,7 +1259,7 @@ class AI(dg.ConfigurableResource):
             instructions=(
                 "Summarize the text concisely, preserving key facts. " + instructions
             ).strip(),
-        )
+        ).outputs()
 
 
 AI.asset = AssetFactories(AI)

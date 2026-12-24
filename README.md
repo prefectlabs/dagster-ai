@@ -41,7 +41,7 @@ The order numbers come back as a list of integers, so the same code handles emai
 
 ## Built-in batch support
 
-Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a batch of messages, `ai.extract.map(messages, instructions="Email addresses")` returns one list of addresses per message, in order. A message with no addresses keeps its place with an empty list.
+Every operation has a [`.map()` method](docs/modeling/collections.mdx). For a batch of messages, `ai.extract.map(messages, instructions="Email addresses")` pairs each message with its list of addresses, in order. Call `.outputs()` on the result to get just the lists of addresses. A message with no addresses keeps its place with an empty list.
 
 ## Native Dagster support
 

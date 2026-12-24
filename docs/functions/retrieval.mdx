@@ -33,7 +33,7 @@ notes = Source(
     version="3",
     text="Billing history is in Settings.\nSecurity costs extra.",
 )
-vectors = ai.embed.map(chunk(notes))
+vectors = ai.embed.map(chunk(notes)).outputs()
 
 query = ai.embed("past invoices", input_type="query")
 hits = retrieve(query, vectors, [notes], k=1)
@@ -62,7 +62,7 @@ from dagster_ai import AI, Source, pack, retrieve
 ai = AI()
 note = Source(id="faq", version="3", text="See billing history.")
 query = ai.embed("invoices", input_type="query")
-hits = retrieve(query, ai.embed.map([note]), [note])
+hits = retrieve(query, ai.embed.map([note]).outputs(), [note])
 context = pack(hits, max_bytes=150)
 hit = json.loads(context)[0]
 
