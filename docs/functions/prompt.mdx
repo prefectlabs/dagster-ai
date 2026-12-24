@@ -10,9 +10,39 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <PromptFigure />
 
-`ai.prompt` runs a task you describe in words. Ask for a subject line and you get a string. Pass a Python type and you get a value of that type. If the answer depends on information outside the prompt, give the model [a Python function](#give-the-agent-a-python-function) or [web access](#read-the-web) to look it up.
+`ai.prompt` is for open-ended, agentic work that produces a typed result. You specify what the next step in your pipeline needs. An agent can use tools to gather the missing information, choosing its next step based on what it finds.
 
-The [Dagster Component](/dagster/component-settings#prompt) applies the same prompt to each row of a table. The input column supplies the context and a new column holds the answers. Tools are available in Python, including Python assets.
+For example, suppose you’re building a reading list about workflow orchestration. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
+
+```python inline {6-12}
+from dagster_ai import AI, WEB
+
+ai = AI()
+topic = "workflow orchestration"
+
+projects = ai.prompt(
+    "Find three open-source projects in this field with active engineering blogs. "
+    "Return just the project names.",
+    list[str],
+    context=topic,
+    tools=WEB,
+)
+print(projects)  # ['Apache Airflow', 'Dagster', 'Prefect']
+```
+
+Keep the prompt small. Once you have project names, you can [run a second prompt for each project](#build-a-reading-list) to collect recent posts. A separate [decision](/functions/decide) can pick out the posts that announce a release. Now you can change what counts as interesting without repeating the research.
+
+**When to use a prompt**
+
+Many Dagster AI operations can do their work in a single request and response. If you already have a blog post and want to turn it into a record, start with [`ai.cast`](/functions/cast). If you need to find the blog, follow links and compare publication dates before you can fill the record, use `ai.prompt` with tools.
+
+You can choose a reasoning model for any operation that supports it. The model can work through a difficult question in a single response. Tools let an agent **act on intermediate results**. For example, it can read a project’s homepage, learn where the blog lives and use that URL in its next request.
+
+Dagster AI focuses on short tasks within data pipelines and leaves complex agent behavior to dedicated frameworks. If the task needs a long-running conversation, persistent memory or custom control over the agent loop, [build your own agent](#when-you-already-have-an-agent) and run it in a Dagster asset.
+
+**A prompt with supplied context**
+
+You can also ask for a plain text result and omit the tools. Here the email already contains everything needed to write a subject line. In the [Dagster Component](/dagster/component-settings#prompt), each row supplies a different email. Tools are available in Python, including Python assets.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -93,8 +123,8 @@ attributes:
     Model for decision fields when you omit `tools`. Leave this unset for agent runs. For a decision alone, only one of `model` or `decision_model` can be set.
   </ParamField>
 
-  <ParamField body="tools" type="str | Sequence" default="None">
-    Pass `"web"` for provider web tools or a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. Passing a list starts an agent even if the list is empty. Omit this argument for standard field routing and prediction caching.
+  <ParamField body="tools" type="list[Tool]" default="None">
+    Import `WEB` from `dagster_ai` for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
   </ParamField>
 
   <ParamField body="max_turns" type="int" default="8">
@@ -112,7 +142,7 @@ attributes:
 
 ## How it works
 
-The first argument describes the task. Put the data that changes from one run to the next in `context`. In the export example, the instruction stays the same whether the email announces a delay or a recovery.
+The first argument describes the task. Put the data that changes from one run to the next in `context`. The optional second argument specifies the Python type the next step needs.
 
 A subject line needs only the email. Now suppose you want to include the shipment date in a customer reply, and the customer provided only an order number. A tool lets the agent look up the date while it works.
 
@@ -171,13 +201,13 @@ Agent runs bypass the prediction cache. [Materialize the result](/dagster/assets
 A list passed to `ai.prompt(..., context=messages)` gives the model the whole thread. [`ai.prompt.map`](/modeling/collections) starts a separate task for each message. With a dictionary, the result keeps the same keys.
 
 ```python
-from dagster_ai import AI
+from dagster_ai import AI, WEB
 
 ai = AI()
 versions = ai.prompt.map(
     "Find the latest stable release on PyPI. Return just the version.",
     context={"orchestration": "dagster", "validation": "pydantic"},
-    tools="web",
+    tools=WEB,
 )
 print(versions["orchestration"])
 ```
@@ -186,13 +216,18 @@ Both runs can use web search. They have separate conversations and share the cli
 
 ### Read the web
 
-When you know what you want to collect but have no feed or API, let an agent look for it. This asset asks for posts on the Astronomer blog. A second asset evaluates each title and summary. Changing the question in the second asset lets you reuse the posts you already collected.
+`WEB` is a prebuilt list of tools. It offers the selected provider’s native search tool and a separate URL fetch tool when the model supports one. The agent can use either, both or neither. If you have a trusted lookup function, pass `tools=[*WEB, lookup]` to extend the list for one call. Keep private data out of tasks with web access.
+
+### Build a reading list
+
+The first asset finds projects. The second runs one short research task per project. The third asks the same yes-or-no question about each post. Each step returns ordinary Python data that you can inspect in isolation.
 
 ```python
 from datetime import date
+
 import dagster as dg
 from pydantic import BaseModel, HttpUrl
-from dagster_ai import AI
+from dagster_ai import AI, WEB
 
 class Post(BaseModel):
     title: str
@@ -201,38 +236,51 @@ class Post(BaseModel):
     summary: str
 
 @dg.asset
-def posts(ai: AI) -> list[Post]:
+def projects(ai: AI) -> list[str]:
     return ai.prompt(
-        "Find the five most recent articles on the Astronomer blog. "
-        "Use the original publication dates, skip duplicate links, "
-        "and return the articles newest first.",
-        list[Post],
-        tools="web",
+        "Find three open-source projects in this field with active engineering blogs. "
+        "Return just the project names.",
+        list[str],
+        context="workflow orchestration",
+        tools=WEB,
     )
 
 @dg.asset
-def announcements(ai: AI, posts: list[Post]) -> dict[str, bool]:
-    evidence = {str(p.url): f"{p.title} — {p.summary}" for p in posts}
-    return ai.decide.map(
-        evidence,
-        "Does this announce a new data orchestration feature?",
+def posts(ai: AI, projects: list[str]) -> list[list[Post]]:
+    return ai.prompt.map(
+        "Find the five latest posts on this project's official blog. "
+        "Use original publication dates, skip duplicate links and order newest first.",
+        list[Post],
+        context=projects,
+        tools=WEB,
     )
 
-defs = dg.Definitions(assets=[posts, announcements], resources={"ai": AI()})
+@dg.asset
+def announcements(ai: AI, posts: list[list[Post]]) -> dict[str, bool]:
+    evidence = {
+        str(post.url): f"{post.title} — {post.summary}"
+        for blog in posts
+        for post in blog
+    }
+    return ai.decide.map(evidence, "Does this announce a new software release?")
+
+defs = dg.Definitions(assets=[projects, posts, announcements], resources={"ai": AI()})
 ```
 
-The URL keys stay in Python. Each decision receives just the title and summary. To evaluate only new posts, filter the records against previously stored URLs before building `evidence`.
+`posts` contains one list per project, in the same order as `projects`. The dictionary in `announcements` keeps one entry per URL. Each decision receives only a title and summary. To evaluate only new posts, filter against your stored URLs when building `evidence`.
 
-`tools="web"` offers the provider’s native search tool and adds native URL fetching when the model advertises it. The model chooses whether to use them. An answer can pass type validation even if the model missed a post or gave the wrong publication date. A valid `HttpUrl` tells you that the value is a URL. If you need proof that a page contains a particular quote, fetch and save the page yourself, then [extract a citation](/modeling/fields#structured-records) from that version.
+**What if the agent finds fewer than five posts?** A list can be short or empty. If you need to distinguish an inactive blog from a failed lookup, ask for a record with `posts: list[Post]`, `sources: list[HttpUrl]` and `issue: str | None`. Ask the agent to describe any gaps in `issue`. Check those records before making decisions. If a tool raises an unhandled error, the mapped call fails.
+
+**What does the type guarantee?** A valid `HttpUrl` tells you that the value is a URL. The model can still miss an article or give the wrong date. If you need proof that a page contains a particular quote, save the page and [extract a citation](/modeling/fields#structured-records) from that version.
 
 ## Configuration and compatible models
 
-[Configure the model and its credentials](/operations/configuration#default-models) on the worker. A provider may charge separately for web tools. The web preset uses the selected provider and never falls back to a separate search service. For example, OpenAI Responses supports web search and compatible Anthropic models support search and fetch. Check [Pydantic AI’s provider table](https://pydantic.dev/docs/ai/tools-toolsets/native-tools/) for supported combinations of tools and output types.
+[Configure the model and its credentials](/operations/configuration#default-models) on the worker. A provider may charge separately for web tools. `WEB` uses the selected provider and never falls back to a separate search service. For example, OpenAI Responses supports web search and compatible Anthropic models support search and fetch. Check [Pydantic AI’s provider table](https://pydantic.dev/docs/ai/tools-toolsets/native-tools/) for supported combinations of tools and output types.
 
 | Call | Who produces the answer? | Prediction cache |
 | --- | --- | --- |
 | Omit `tools` | Dagster AI routes each field to a compatible model | Enabled |
-| Pass `tools=[]`, a list of tools or `"web"` | One Pydantic AI agent produces the entire result, including Booleans and categories | Bypassed |
+| Pass a list such as `WEB`, `[ship_date]` or `[]` | One Pydantic AI agent produces the entire result, including Booleans and categories | Bypassed |
 
 The agent receives the complete output schema. Per-field routing, decision thresholds and abstention rules apply to separate decision operations. For example, if you need a confidence cutoff for an announcement, run [`ai.decide`](/functions/decide) on the collected facts. Passing `decision_model=` to an agent prompt raises `ConfigurationError`.
 

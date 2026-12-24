@@ -93,6 +93,15 @@ class Examples(Generator):
             "Where can I find your security report?",
             "Do you offer annual pricing?",
         )
+        if "US cities" in request.question:
+            examples = (
+                "Billings, MT",
+                "Burlington, VT",
+                "Fresno, CA",
+                "Marfa, TX",
+                "Nashville, TN",
+                "Duluth, MN",
+            )
         if "email subject line" in request.question:
             examples = (
                 "Exports are delayed",

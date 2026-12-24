@@ -331,7 +331,7 @@
         "dagster_ai.prompt"
       ],
       "signature": "ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None, tools=None, max_turns=8, agent_retries=1)",
-      "summary": "ai.prompt runs a task you describe in words.",
+      "summary": "ai.prompt is for open-ended, agentic work that produces a typed result.",
       "unit": "object",
       "result": "str",
       "model": "General-purpose LLM or decision model",
@@ -422,7 +422,7 @@
         "dagster_ai.ops.sample",
         "dagster_ai.sample"
       ],
-      "signature": "ai.sample(target=str, n=1, instructions='', *, context=None, model=None, decision_model=None)",
+      "signature": "ai.sample(target=str, n=1, instructions='', *, vary_by=None, context=None, model=None, decision_model=None)",
       "summary": "ai.sample creates a fresh batch of synthetic examples.",
       "unit": "object",
       "result": "list[T]",

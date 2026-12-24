@@ -44,10 +44,15 @@ async def prompt_example(messages, info):
             )
         else:
             part = ToolCallPart("ship_date", {"order_id": "A102"})
+    elif info.output_tools and "Find three open-source projects" in info.instructions:
+        projects = ["Apache Airflow", "Dagster", "Prefect"]
+        part = ToolCallPart(info.output_tools[0].name, {"response": projects})
     elif info.output_tools:
+        project = json.loads(messages[0].parts[0].content)["text"]
+        slug = project.lower().replace(" ", "-")
         post = dict(
             title="New feature",
-            url="https://example.org/release",
+            url=f"https://example.org/{slug}/release",
             published="2026-05-03",
             summary="Release",
         )
@@ -94,9 +99,13 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
         assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
     if page.stem == "prompt" and "announcements" in namespace:
         run = dg.materialize_to_memory(
-            [namespace["posts"], namespace["announcements"]], resources={"ai": AI()}
+            [namespace["projects"], namespace["posts"], namespace["announcements"]],
+            resources={"ai": AI()},
         )
-        assert list(run.output_for_node("announcements")) == ["https://example.org/release"]
+        assert list(run.output_for_node("announcements")) == [
+            f"https://example.org/{slug}/release"
+            for slug in ("apache-airflow", "dagster", "prefect")
+        ]
     if "local_embedder" in namespace:
         calls = []
 

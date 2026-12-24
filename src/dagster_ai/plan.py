@@ -4,6 +4,7 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
+from random import randint
 from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -70,14 +71,23 @@ class Plan:
     scalar: bool = False
     dataclass_type: Any = None
 
-    cache: bool = True
+    sample_size: int | None = None
     additional: list["Plan"] = field(default_factory=list)
 
     def fact_plans(self):
         return [self, *self.additional] if self.generated else []
 
     def generation_step(self, state):
-        return Step(self.work, self.work, self.generator, tuple(state), self.instruction)
+        instruction = self.instruction
+        if self.sample_size == 1:
+            # Draw independently per context, even when several workers see the same task.
+            position = randint(1, 8)
+            instruction += (
+                "\nFor this single draw, consider a varied shortlist of eight valid examples."
+                f" Return only item {position} from that shortlist. If fewer examples are possible,"
+                " reuse valid candidates to fill the shortlist. Never return the shortlist itself."
+            )
+        return Step(self.work, self.work, self.generator, tuple(state), instruction)
 
     def convert(self, item):
         if self.scalar:
@@ -117,6 +127,7 @@ def compile_plan(
     prompting=False,
     example_count=None,
     sampling=False,
+    vary_by=None,
     generator=None,
     decision_model=None,
 ):
@@ -155,10 +166,19 @@ def compile_plan(
             "Include only the requested fields."
         )
         if sampling:
-            plan.cache = False
+            plan.sample_size = example_count
+            dimensions = (
+                f"Vary the examples by {vary_by.strip()}."
+                if vary_by
+                else "Choose two or three properties that meaningfully distinguish examples of this kind."
+            )
             action += (
-                " Unless instructed otherwise, vary the underlying situations as well as"
-                " the wording. Avoid near-duplicates within this batch."
+                f" {dimensions} Consider the range of plausible values for each property."
+                " Include less obvious, everyday examples alongside familiar ones."
+                " Avoid filling the batch with the most famous or frequently cited answers."
+                " Pick examples from different parts of the range before reusing a combination."
+                " Avoid near-duplicates and changes in wording alone."
+                " Follow the user's constraints even when they narrow the range."
             )
     elif extracting:
         action = "Extract zero or more records."

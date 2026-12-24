@@ -16,6 +16,7 @@ from .redaction import Text
 from .retrieval import Passage
 from .specialists import Box, Estimate, Image, Mask, Track
 from .specialists import Document as ParsedDocument
+from .tools import Tool
 from .types import Citation, Decision, Source
 
 K = TypeVar("K")
@@ -74,27 +75,63 @@ class Extract(Protocol):
 class Prompt(Protocol):
     @overload
     def __call__(
-        self, prompt: str, result_type: TypeForm[V], *, context: object = ..., **kw
+        self,
+        prompt: str,
+        result_type: TypeForm[V],
+        *,
+        context: object = ...,
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> V: ...
     @overload
     def __call__(
-        self, prompt: str, result_type: type[str] = ..., *, context: object = ..., **kw
+        self,
+        prompt: str,
+        result_type: type[str] = ...,
+        *,
+        context: object = ...,
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> str: ...
     @overload
     def map(
-        self, prompt: str, result_type: TypeForm[V], *, context: Mapping[K, object], **kw
+        self,
+        prompt: str,
+        result_type: TypeForm[V],
+        *,
+        context: Mapping[K, object],
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> dict[K, V]: ...
     @overload
     def map(
-        self, prompt: str, result_type: type[str] = ..., *, context: Mapping[K, object], **kw
+        self,
+        prompt: str,
+        result_type: type[str] = ...,
+        *,
+        context: Mapping[K, object],
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> dict[K, str]: ...
     @overload
     def map(
-        self, prompt: str, result_type: TypeForm[V], *, context: Iterable[object], **kw
+        self,
+        prompt: str,
+        result_type: TypeForm[V],
+        *,
+        context: Iterable[object],
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> list[V]: ...
     @overload
     def map(
-        self, prompt: str, result_type: type[str] = ..., *, context: Iterable[object], **kw
+        self,
+        prompt: str,
+        result_type: type[str] = ...,
+        *,
+        context: Iterable[object],
+        tools: list[Tool] | None = ...,
+        **kw,
     ) -> list[str]: ...
 
 
@@ -130,6 +167,65 @@ class Generate(Protocol):
     @overload
     def map(
         self, *, n: int = ..., instructions: str, context: Iterable[object], **kw
+    ) -> list[list[str]]: ...
+
+
+class Sample(Protocol):
+    @overload
+    def __call__(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        vary_by: str | None = ...,
+        **kw,
+    ) -> list[V]: ...
+    @overload
+    def __call__(
+        self, *, n: int = ..., instructions: str, vary_by: str | None = ..., **kw
+    ) -> list[str]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Mapping[K, object],
+        vary_by: str | None = ...,
+        **kw,
+    ) -> dict[K, list[V]]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Mapping[K, object],
+        vary_by: str | None = ...,
+        **kw,
+    ) -> dict[K, list[str]]: ...
+    @overload
+    def map(
+        self,
+        target: type[V],
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        context: Iterable[object],
+        vary_by: str | None = ...,
+        **kw,
+    ) -> list[list[V]]: ...
+    @overload
+    def map(
+        self,
+        *,
+        n: int = ...,
+        instructions: str,
+        context: Iterable[object],
+        vary_by: str | None = ...,
+        **kw,
     ) -> list[list[str]]: ...
 
 

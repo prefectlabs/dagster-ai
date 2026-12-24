@@ -1,20 +1,19 @@
 export const PromptFigure = () => (
   <div className="ai-figure prompt-figure">
-    <svg viewBox="0 0 564 192" role="img" aria-label="The instruction ‘Write a subject line’ and an email about delayed exports go into prompt. It returns one subject line, ‘Exports are delayed’.">
-      <rect className="sheet" x="6" y="5" width="238" height="68" rx="11" />
-      <text className="field" x="23" y="29">Instruction</text>
-      <text x="23" y="54">Write a subject line.</text>
-      <rect className="sheet" x="6" y="91" width="238" height="96" rx="11" />
-      <text className="field" x="23" y="116">Context</text>
-      <text x="23" y="142">Exports are delayed.</text>
-      <text x="23" y="165">We expect a fix by noon.</text>
-      <path className="route guide" d="M253 39 C291 39 277 96 308 96 H329 M253 139 C291 139 277 96 308 96 H329 M322 89 l7 7 -7 7" />
-      <path className="route draw" pathLength="1" d="M253 39 C291 39 277 96 308 96 H329" />
-      <path className="route draw" pathLength="1" d="M253 139 C291 139 277 96 308 96 H329" />
-      <path className="route reveal" d="M322 89 l7 7 -7 7" />
-      <rect className="result" x="340" y="62" width="218" height="68" rx="11" />
-      <text className="field" x="357" y="86">One answer</text>
-      <text className="accent prompt-answer" x="357" y="111">Exports are delayed</text>
+    <svg viewBox="0 0 588 150" role="img" aria-label="Prompt finds projects. A mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
+      {[
+        ["ai.prompt", "Find projects", "list[str]"],
+        ["ai.prompt.map", "Read each blog", "list[Post] per project"],
+        ["ai.decide.map", "Release news?", "bool per post"]
+      ].map(([op, task, output], i) => (
+        <g key={op} transform={`translate(${90 + i * 204} 0)`}>
+          <text className="caption" y="23">{op}</text>
+          <rect className={i === 2 ? "result" : "sheet"} x="-86" y="39" width="172" height="94" rx="12" />
+          <text className="heading" textAnchor="middle" y="78">{task}</text>
+          <text className="field" textAnchor="middle" y="105">{output}</text>
+          {i < 2 && <path className="route draw" pathLength="1" d="M91 86 H112 M106 80 l6 6 -6 6" />}
+        </g>
+      ))}
     </svg>
   </div>
 );

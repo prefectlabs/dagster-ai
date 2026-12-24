@@ -9,7 +9,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
-`ai.sample` creates a fresh batch of synthetic examples. Give it the type of one example and the number you need. Use `instructions` to describe what should vary across the batch.
+`ai.sample` creates a fresh batch of synthetic examples. Give it the type of one example and the number you need. The model looks for meaningful differences on its own. To steer it, use `vary_by` to describe how the examples should differ.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -74,6 +74,10 @@ def subjects(email: str, ai: AI):
     What to generate. Required for a string result, including when `target` takes its default value.
   </ParamField>
 
+  <ParamField body="vary_by" type="str" default="None">
+    Describe the differences you want across examples, such as `"region and population size"`. If you omit this, the model chooses relevant properties based on the task.
+  </ParamField>
+
   <ParamField body="context" type="object" default="None">
     Optional text, `Source` or JSON-serializable data. Mapping creates a separate list of examples for each context.
   </ParamField>
@@ -96,7 +100,20 @@ The model sees the whole request at once. In the subject line example, it can tr
 
 ### Describe what should vary
 
-For a test dataset, give the model the same clues you would give a teammate writing test cases. “Vary the tone” might produce three complaints about a duplicate charge. To exercise three paths through a billing workflow, name the situations you want to cover.
+Suppose you ask for six US cities. Six famous cities can all have different names and still give you poor coverage for a shipping calculator. By default, the model looks for a few properties that distinguish cities, considers less familiar examples and tries to cover different combinations. For a shipping test, you may know exactly which differences matter.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+cities = ai.sample(
+    n=6,
+    instructions="US cities. Include the state in each name.",
+    vary_by="region, population size and distance from a major airport",
+)
+```
+
+`instructions` describes what every example should be. `vary_by` describes how the examples should differ from each other. For a set of support tickets, varying the tone might give you three ways of complaining about the same charge. Varying the reason for contacting support exercises different paths through the workflow.
 
 ```python
 from pydantic import BaseModel
@@ -109,15 +126,17 @@ ai = AI()
 tickets = ai.sample(
     Ticket,
     n=3,
-    instructions=(
-        "Write short customer questions. Include a billing address change, "
-        "a security review and an annual pricing inquiry."
-    ),
+    instructions="Write short customer questions.",
+    vary_by="reason for contacting support and how urgently help is needed",
 )
 print(tickets[0].question)
 ```
 
 By default the model aims for varied, realistic examples. It can still repeat itself. If exact coverage matters, request one batch per scenario and check the results. A synthetic batch can help exercise a pipeline, but its proportions tell you little about the frequency of issues in production.
+
+### Drawing one example
+
+With `n=1`, the model has no other items in the batch to compare against. Dagster AI picks a random position from one to eight and asks the model for that entry from a varied shortlist. Only one item comes back, in a single generation request. This gives the model a reason to look beyond the first example that comes to mind.
 
 ### Reusing a batch
 

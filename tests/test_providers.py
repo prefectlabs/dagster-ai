@@ -10,6 +10,7 @@ from pydantic_ai import models
 
 from dagster_ai import (
     AI,
+    WEB,
     ConfigurationError,
     DecisionInput,
     ExecutionError,
@@ -692,7 +693,7 @@ def test_web_preset_offers_provider_tools_without_forcing_a_call(
             "usage": {"input_tokens": 20, "output_tokens": 1},
         }
     replies.append(httpx.Response(200, json=data))
-    assert AI(llm=name).prompt("Find", tools="web") == "done"
+    assert AI(llm=name).prompt("Find", tools=WEB) == "done"
     tools = requests[0][1]["json"]["tools"]
     assert {tool.get("name", tool["type"]) for tool in tools} == expected
 
@@ -735,6 +736,6 @@ def test_web_search_and_typed_list_in_one_request(transport):
 
     replies.append(answer)
     ai = AI()
-    assert ai.prompt("Find recent articles", list[Article], tools="web") == [Article(**article)]
+    assert ai.prompt("Find recent articles", list[Article], tools=WEB) == [Article(**article)]
     assert len(requests) == ai.stats.calls == 1
     assert ai.trace[0]["tool_calls"] == 1

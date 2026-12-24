@@ -9,6 +9,7 @@ from typing_extensions import TypeForm
 
 from .operations import Operation
 from .signatures import ErrorMode, SentimentMode
+from .tools import Tool
 
 Upstream = dg.AssetsDefinition | dg.AssetKey | dg.SourceAsset | dg.AssetSpec | str
 
@@ -192,7 +193,7 @@ class _Cast(_Mapped, Protocol):
 
 
 class _PromptOptions(_GenerationOptions, total=False):
-    tools: str | Sequence[Any] | None
+    tools: list[Tool] | None
     max_turns: int
     agent_retries: int
 
@@ -235,6 +236,31 @@ class _Generate(Protocol):
         n: int = ...,
         instructions: str = ...,
         *,
+        context: Upstream,
+        name: str,
+        **kw: Unpack[_GenerationOptions],
+    ) -> dg.AssetsDefinition: ...
+
+
+class _Sample(Protocol):
+    def __call__(
+        self,
+        target: type = ...,
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        vary_by: str | None = ...,
+        context: Upstream | None = ...,
+        name: str,
+        **kw: Unpack[_GenerationOptions],
+    ) -> dg.AssetsDefinition: ...
+    def map(
+        self,
+        target: type = ...,
+        n: int = ...,
+        instructions: str = ...,
+        *,
+        vary_by: str | None = ...,
         context: Upstream,
         name: str,
         **kw: Unpack[_GenerationOptions],
@@ -339,7 +365,7 @@ class AssetFactories:
     cast: _Cast
     prompt: _Prompt
     generate: _Generate
-    sample: _Generate
+    sample: _Sample
     estimate: _Estimate
     forecast: _Forecast
     parse: _Parse

@@ -107,10 +107,12 @@ def verify_nullable(ai: AI, source: Source) -> None:
 def verify_prompt(ai: AI) -> None:
     from typing import Literal
 
-    from dagster_ai import prompt
+    from dagster_ai import WEB, Tool, prompt
+
+    assert_type(WEB, list[Tool])
 
     assert_type(ai.prompt("Write an update"), str)
-    assert_type(ai.prompt("Look up candidates", list[Candidate], tools="web"), list[Candidate])
+    assert_type(ai.prompt("Look up candidates", list[Candidate], tools=WEB), list[Candidate])
     assert_type(
         ai.prompt.map("Look up", Candidate, context={1: "x"}, tools=[]), dict[int, Candidate]
     )
@@ -124,7 +126,8 @@ def verify_examples(ai: AI, source: Source) -> None:
     from dagster_ai import cast, generate, sample
 
     assert_type(sample(Candidate, n=2), list[Candidate])
-    assert_type(ai.sample.map(int, context=["a", "b"]), list[list[int]])
+    assert_type(ai.sample.map(int, context=["a", "b"], vary_by="magnitude"), list[list[int]])
+    assert_type(AI.asset.sample(int, n=3, vary_by="magnitude", name="numbers"), dg.AssetsDefinition)
 
     assert_type(ai.generate(int, n=3), list[int])
     assert_type(ai.generate(instructions="Subject lines"), list[str])

@@ -466,15 +466,6 @@ article [id^="param-"] [data-component-item="field-header"]
 }
 .operation-card samp + samp { margin-top: .25rem; }
 .operation-card samp b { color: var(--card-accent); font-weight: 600; white-space: nowrap; }
-.prompt-figure .guide { opacity: .25; }
-.prompt-figure .prompt-answer { animation: ai-prompt-answer var(--cycle) ease-in-out infinite; }
-@keyframes ai-prompt-answer {
-  0%, 12%, 100% { fill: var(--ink); }
-  26%, 81% { fill: var(--accent); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .prompt-figure .prompt-answer { animation-name: ai-emphasis; }
-}
 article:has(> .operation-card) > header + .ai-figure + p + div:has(pre) { margin-block: 1rem; }
 @media (min-width: 64rem) and (max-height: 50rem) {
   article:has(> .operation-card) { padding-top: .5rem; }

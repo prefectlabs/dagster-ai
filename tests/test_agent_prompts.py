@@ -12,6 +12,7 @@ from pydantic_ai.models.function import FunctionModel
 
 from dagster_ai import (
     AI,
+    WEB,
     BudgetExceeded,
     ConfigurationError,
     ExecutionError,
@@ -156,7 +157,8 @@ def test_tool_errors_do_not_leak_or_repeat(script):
 @pytest.mark.parametrize(
     "options",
     [
-        {"tools": "other"},
+        {"tools": "web"},
+        {"tools": tuple(WEB)},
         {"tools": [object()]},
         {"tools": [], "max_turns": 0},
         {"tools": [], "agent_retries": -1},
@@ -174,7 +176,7 @@ def test_invalid_configuration(script, options):
 def test_model_access_checked_before_web(script):
     calls, _ = script
     with pytest.raises(ConfigurationError):
-        Local(allow_external=False).prompt("Find", tools="web")
+        Local(allow_external=False).prompt("Find", tools=WEB)
     assert not calls
 
 
@@ -230,4 +232,20 @@ def test_agent_cannot_use_an_arbitrary_generation_binding():
             return {"custom": Generator("local")}
 
     with pytest.raises(ConfigurationError, match="Pydantic AI"):
-        Custom(llm="custom").prompt("Find", tools="web")
+        Custom(llm="custom").prompt("Find", tools=WEB)
+
+
+def test_web_composes_with_a_function_without_modifying_the_shared_list(script):
+    calls, replies = script
+
+    def local_version() -> str:
+        return "1.0"
+
+    replies.extend([TextPart("1.0"), TextPart("2.0")])
+    ai = Local()
+    assert ai.prompt("Compare releases", tools=[*WEB, local_version]) == "1.0"
+    assert ai.prompt("Latest release", tools=WEB) == "2.0"
+    assert [t.name for t in calls[0][1].function_tools] == ["local_version"]
+    assert calls[1][1].function_tools == []
+    for _, info in calls:
+        assert any(t.kind == "web_search" for t in info.model_request_parameters.native_tools)

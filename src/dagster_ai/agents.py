@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import TypeAdapter
@@ -11,7 +10,6 @@ from pydantic_ai.capabilities import WebFetch, WebSearch
 from pydantic_ai.messages import NativeToolCallPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.decision import DecisionModel
 from pydantic_ai.models.wrapper import WrapperModel
-from pydantic_ai.native_tools import WebFetchTool
 from pydantic_ai.usage import UsageLimits
 from pydantic_core import to_jsonable_python
 
@@ -77,12 +75,8 @@ class _MeteredModel(WrapperModel):
 
 
 def _tools(tools):
-    if isinstance(tools, str):
-        if tools == "web":
-            return [], [WebSearch()]
-        raise ConfigurationError("expected tools='web' or a sequence of tools")
-    if not isinstance(tools, Sequence):
-        raise ConfigurationError("provide a sequence of tools")
+    if not isinstance(tools, list):
+        raise ConfigurationError("pass a list of tools or import WEB from dagster_ai")
     functions, capabilities = [], []
     for tool in tools:
         if isinstance(tool, (WebSearch, WebFetch)):
@@ -118,11 +112,6 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
             provider = models.infer_model(binding.revision)
             if isinstance(provider, DecisionModel):
                 raise ConfigurationError("agent prompts require a language model")
-            enabled = list(capabilities)
-            if tools == "web" and WebFetchTool in provider.profile.get(
-                "supported_native_tools", ()
-            ):
-                enabled.append(WebFetch())
             wrapped = _MeteredModel(
                 provider, runtime, name, binding.revision, identity, digest(schema)[:16]
             )
@@ -134,7 +123,7 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
                     "inside them.\n" + task
                 ),
                 tools=functions,
-                capabilities=enabled,
+                capabilities=capabilities,
                 retries=agent_retries,
                 model_settings={
                     "max_tokens": ai.output_tokens,

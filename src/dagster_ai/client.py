@@ -25,6 +25,7 @@ from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, choose, supports
 from .runtime import Runtime
 from .specialists import Document, Estimate, Image, Mask, Track
 from .telemetry import record_redactions
+from .tools import Tool
 from .types import (
     BudgetExceeded,
     Chunk,
@@ -801,7 +802,12 @@ class AI(dg.ConfigurableResource):
             return parsed
 
         return Job(
-            plan.generation_step(state), state, identity, plan.schema, validate, cache=plan.cache
+            plan.generation_step(state),
+            state,
+            identity,
+            plan.schema,
+            validate,
+            cache=plan.sample_size is None,
         )
 
     def _generate(self, plan, inputs, *, many=False):
@@ -1092,16 +1098,28 @@ class AI(dg.ConfigurableResource):
             target, n, instructions, context, model, decision_model, sampling=False
         )
 
-    @operation(signatures.Generate, over="context", many=True)
+    @operation(signatures.Sample, over="context", many=True)
     def sample(
-        self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
+        self,
+        target=str,
+        n=1,
+        instructions="",
+        *,
+        vary_by: str | None = None,
+        context=None,
+        model=None,
+        decision_model=None,
     ):
-        """Draw a fresh batch of n synthetic examples. Describe the desired mix in instructions."""
+        """Draw n examples. Use vary_by to describe how the examples should differ."""
+        if vary_by is not None and (not isinstance(vary_by, str) or not vary_by.strip()):
+            raise ConfigurationError("vary_by must describe how the examples should differ")
         return self._examples(
-            target, n, instructions, context, model, decision_model, sampling=True
+            target, n, instructions, context, model, decision_model, sampling=True, vary_by=vary_by
         )
 
-    def _examples(self, target, n, instructions, context, model, decision_model, *, sampling):
+    def _examples(
+        self, target, n, instructions, context, model, decision_model, *, sampling, vary_by=None
+    ):
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
         if n > self.max_rows or n * len(context) > self.max_rows:
@@ -1114,6 +1132,7 @@ class AI(dg.ConfigurableResource):
             casting=True,
             example_count=n,
             sampling=sampling,
+            vary_by=vary_by,
             instructions=instructions,
             generator=model,
             decision_model=decision_model,
@@ -1168,15 +1187,15 @@ class AI(dg.ConfigurableResource):
         context=None,
         model=None,
         decision_model=None,
-        tools=None,
+        tools: list[Tool] | None = None,
         max_turns=8,
         agent_retries=1,
     ):
-        """Run one instruction and return a string or the requested Python type.
+        """Run a small, open-ended task and return a typed result.
 
-        Pass data separately as context. A list of inputs belongs to one prompt.
-        Omit tools for ordinary field routing. Pass tools="web", a sequence of
-        tools or an empty list to run one agent per context with the whole result type.
+        Pass tools=WEB or a list of functions so an agent can gather information
+        as it works. Omit tools for ordinary field routing. Pass changing data
+        as context and use prompt.map for one result per context.
         """
         if not isinstance(prompt, str) or not prompt.strip():
             raise ConfigurationError("supply a nonempty prompt")
