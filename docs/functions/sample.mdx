@@ -5,11 +5,14 @@ icon: "dice"
 
 import { SubjectLines } from "/snippets/text.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <SubjectLines />
 
 `ai.sample` creates a fresh batch of synthetic examples. Give it the type of one example and the number you need. The model looks for meaningful differences on its own. To steer it, use `vary_by` to describe how the examples should differ.
+
+In Python, `context` can supply a different input for each batch. The [Dagster Component](/dagster/component-settings#sample) creates an asset from the instructions alone.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -52,6 +55,21 @@ def subjects(email: str, ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.SampleComponent
+attributes:
+  asset_key: subject_lines
+  result_type: str
+  instructions: Write email subject lines about an export delay and a fix expected by noon.
+  vary_by: which detail leads the subject line
+  n: 3
+```
+
+`result_type` describes one item in the list. Here it’s `str`, the default. A [registered schema](/dagster/component-settings#record-types-and-partitions) can describe a whole record instead.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -71,7 +89,7 @@ def subjects(email: str, ai: AI):
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
-    What to generate. Required for a string result, including when `target` takes its default value.
+    What each example should contain. Required for a string result, including when `target` takes its default value.
   </ParamField>
 
   <ParamField body="vary_by" type="str" default="None">
@@ -92,11 +110,14 @@ def subjects(email: str, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="sample" input="context" optional={true} hasDescription={true} />
+  <ComponentKeys operation="sample" />
 </OperationCard>
 
 ## How it works
 
-The model sees the whole request at once. In the subject line example, it can try leading with the problem, the affected feature or the expected recovery time. Dagster AI checks the number and type of the results. Even `n=1` returns a list.
+The model sees the whole request at once. In the subject line example, it can try leading with the problem, the affected feature or the expected recovery time. Dagster AI checks the number and type of the results. Even `n=1` returns a list. For one answer returned directly, use [`ai.prompt`](/functions/prompt).
+
+Each call draws a fresh batch and bypasses the [prediction cache](/operations/cache) for the examples. Workers keep no history of earlier samples. To reuse a batch, [save it as an asset](#reusable-test-inputs).
 
 ### Describe what should vary
 
@@ -138,10 +159,6 @@ By default the model aims for varied, realistic examples. It can still repeat it
 
 With `n=1`, the model has no other items in the batch to compare against. Dagster AI picks a random position from one to eight and asks the model for that entry from a varied shortlist. Only one item comes back, in a single generation request. This gives the model a reason to look beyond the first example that comes to mind.
 
-### Reusing a batch
-
-Every call makes a fresh draw. Workers keep no history of earlier samples, so they can run independently and may return the same examples. For a repeatable benchmark, save the batch as an asset and run each version of your pipeline on that same asset. [`ai.generate`](/functions/generate) also lets identical requests reuse the [prediction cache](/operations/cache).
-
 ## Mapping
 
 [`ai.sample.map`](/modeling/collections) draws `n` examples for each context. With a dictionary, the keys identify each batch. Two contexts and three examples per context give you six examples in all.
@@ -163,3 +180,64 @@ print(len(cases["billing"]))  # 3
 The [language model](/operations/configuration#selecting-models) writes the open fields in one batch. For mixed records, [decision models](/modeling/fields#decision-fields) evaluate Boolean and category fields on each example. Those decisions can reuse cached predictions. Set `operation_models["sample"]` to choose a writer specifically for sampling.
 
 The total number of requested items must fit within [`max_rows`](/operations/costs#client-limits). Each batch also has to fit in one model response. If the provider cuts off the answer, try a smaller `n`.
+
+## Typed examples
+
+A record type in the first argument describes one item of structured data. Each record needs at least one open-ended field for the LLM to write. A decision model then evaluates any [decision fields](/modeling/fields#decision-fields) on each generated record.
+
+Here the LLM writes each question and the decision model chooses one of the allowed teams. The output is a list of `Ticket` objects.
+
+```python inline {13}
+from typing import Literal
+from pydantic import BaseModel, Field
+from dagster_ai import AI
+
+class Ticket(BaseModel):
+    question: str
+    team: Literal["billing", "security", "other"] = Field(
+        description="Owning team"
+    )
+
+ai = AI()
+
+tickets = ai.sample(Ticket, n=2)
+
+print(tickets[0].model_dump())
+```
+
+```text Output
+{'question': 'Can I change my billing address?', 'team': 'billing'}
+```
+
+Generated labels are predictions. When these records become a [test set](/dagster/testing#prediction-quality), an independent review establishes which answers are actually correct.
+
+## Reusable test inputs
+
+A fair comparison between classifiers starts with the same inputs. Sampling the test data in one asset and classifying it in another keeps the dataset stable. With a persistent I/O manager, the classifier can run against the saved examples whenever its model or choices change.
+
+Here the [asset shortcut](/dagster/assets#the-asset-shortcut) defines both steps. The first generates a list of support questions. The second uses `.map()` to assign a team to each question.
+
+```python inline
+from dagster_ai import AI
+
+teams = ["billing", "security", "other"]
+sample_tickets = AI.asset.sample(
+    n=2, instructions="Support questions", name="sample_tickets"
+)
+assigned_teams = AI.asset.classify.map(
+    sample_tickets, teams, name="assigned_teams"
+)
+```
+
+Running this example from the [repository root](/start/install) materializes both assets in memory and prints their [model usage](/dagster/metadata). One LLM request creates both questions, and the classifier makes one decision per question.
+
+```bash inline
+uv run --no-editable example/synthetic_tickets.py
+```
+
+```text Output
+billing → Can I change my billing address?
+security → Where can I find your security report?
+sample calls 1
+classify calls 2
+```

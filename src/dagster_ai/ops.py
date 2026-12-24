@@ -12,7 +12,6 @@ embed = AI.embed
 estimate = AI.estimate
 extract = AI.extract
 forecast = AI.forecast
-generate = AI.generate
 label = AI.label
 locate = AI.locate
 parse = AI.parse
@@ -34,7 +33,6 @@ __all__ = [
     "estimate",
     "extract",
     "forecast",
-    "generate",
     "sample",
     "label",
     "locate",

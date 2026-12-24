@@ -31,7 +31,7 @@ The [example code location](example/src/customer_intelligence/catalog.py) loads 
 | [Decide](docs/dagster/component-settings.mdx#decide) | Text column | Boolean with optional null and probability of yes |
 | [Embed](docs/dagster/component-settings.mdx#embed) | Text column | Numeric vector and optional model space ID |
 | [Extract](docs/dagster/component-settings.mdx#extract) | Versioned sources | Zero or more typed records per source |
-| [Generate](docs/dagster/component-settings.mdx#generate) | Description and count | A new synthetic dataset |
+| [Sample](docs/dagster/component-settings.mdx#sample) | Description, count and optional variation | A new synthetic dataset |
 | [Label](docs/dagster/component-settings.mdx#label) | Text column | Zero or more labels per row |
 | [Prompt](docs/dagster/component-settings.mdx#prompt) | Text column | One answer per row to a custom instruction |
 | [Redact](docs/dagster/component-settings.mdx#redact) | Text column | Clean text and explicitly retained fields |

@@ -219,29 +219,6 @@ class _Prompt(Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
-class _Generate(Protocol):
-    def __call__(
-        self,
-        target: type = ...,
-        n: int = ...,
-        instructions: str = ...,
-        *,
-        context: Upstream | None = ...,
-        name: str,
-        **kw: Unpack[_GenerationOptions],
-    ) -> dg.AssetsDefinition: ...
-    def map(
-        self,
-        target: type = ...,
-        n: int = ...,
-        instructions: str = ...,
-        *,
-        context: Upstream,
-        name: str,
-        **kw: Unpack[_GenerationOptions],
-    ) -> dg.AssetsDefinition: ...
-
-
 class _Sample(Protocol):
     def __call__(
         self,
@@ -364,7 +341,6 @@ class AssetFactories:
     extract: _Extract
     cast: _Cast
     prompt: _Prompt
-    generate: _Generate
     sample: _Sample
     estimate: _Estimate
     forecast: _Forecast

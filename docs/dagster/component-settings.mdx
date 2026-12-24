@@ -7,7 +7,7 @@ Each [AI Component](/dagster/catalog#define-an-asset) defines one asset. Shared 
 
 ## Shared settings
 
-`asset_key` names the output, with `/` separating segments of a multipart key. `upstream_asset_key` names the input for every Component except Generate, which creates its own data.
+`asset_key` names the output, with `/` separating segments of a multipart key. `upstream_asset_key` names the input for every Component except Sample, which creates its own data.
 
 The default resource key is `ai`. Leaving `model_id` unset uses the [resource’s default model](/dagster/catalog#configure-the-models) for the operation. For typed results that combine open fields and decisions, `model_id` selects the LLM and `decision_model` handles choices and ratings. Project access rules apply to both.
 
@@ -123,21 +123,6 @@ attributes:
   output_type: Commitment
 ```
 
-## Generate
-
-[Generate](/functions/generate) creates a new asset of synthetic examples for exercising a downstream pipeline before production data arrives. An **LLM** writes the open fields in one batch, and a **decision model** evaluates any choice fields on each example.
-
-`n` sets the required count and `instructions` describes the examples. `result_type` describes each item in the list. It defaults to `str`. A [registered schema](/dagster/component-settings#record-types-and-partitions) can give each example several fields. The asset records `ai/synthetic` in its metadata and fails if the model returns a different number of examples.
-
-```yaml defs.yaml
-type: dagster_ai.GenerateComponent
-attributes:
-  asset_key: sample_questions
-  result_type: str
-  instructions: Write three customer support questions.
-  n: 3
-```
-
 ## Label
 
 A **decision model** checks each option independently. [Label](/functions/label) adds a list column, so a row can match several topics or none. An empty list means the model ruled out every topic. A null input stays null.
@@ -188,6 +173,24 @@ attributes:
   output_column: question
   keep_columns:
   - id
+```
+
+<span id="generate" />
+
+## Sample
+
+[Sample](/functions/sample) creates a new asset of synthetic examples for exercising a downstream pipeline before production data arrives. An **LLM** writes the open fields in one batch, and a **decision model** evaluates any choice fields on each example.
+
+`n` sets the required count and `instructions` describes the examples. Use `vary_by` to describe how the examples should differ. `result_type` describes each item in the list. It defaults to `str`. A [registered schema](/dagster/component-settings#record-types-and-partitions) can give each example several fields. The asset records `ai/synthetic` in its metadata and fails if the model returns a different number of examples.
+
+```yaml defs.yaml
+type: dagster_ai.SampleComponent
+attributes:
+  asset_key: sample_questions
+  result_type: str
+  instructions: Write three customer support questions.
+  vary_by: topic and urgency
+  n: 3
 ```
 
 ## Score

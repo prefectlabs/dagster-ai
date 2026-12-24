@@ -29,7 +29,7 @@ def component_info(name):
         mode = "column"
     elif component is dagster_ai.ExtractComponent:
         mode = "versioned sources"
-    elif component is dagster_ai.GenerateComponent:
+    elif component is dagster_ai.SampleComponent:
         mode = "batch without an upstream asset"
     else:
         raise ValueError(f"Document the input shape of {component_type}")

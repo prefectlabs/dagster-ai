@@ -52,7 +52,7 @@ def test_mapped_signatures_show_shared_options_and_require_context():
         ("decide", {"evidence": "yes"}, ("Agreed?",), {}),
         ("embed", "billing", (), {}),
         ("extract", "$10", (int,), {"instructions": "All numbers"}),
-        ("generate", "tickets", (), {"model": "fixture:examples-v1", "instructions": "Questions"}),
+        ("sample", "tickets", (), {"model": "fixture:examples-v1", "instructions": "Questions"}),
         ("label", "billing", (["billing", "security"],), {}),
         ("prompt", "billing", ("Write a subject",), {}),
         ("redact", "a@example.org", (), {}),
@@ -71,7 +71,7 @@ def test_map_matches_one_call_and_retains_empty_and_singleton_shapes(
         options = {**SETTINGS, **options}
 
     def run(fn, data):
-        if name in ("prompt", "generate"):
+        if name in ("prompt", "sample"):
             return fn(*args, context=data, **options)
         return fn(data, *args, **options)
 
@@ -211,7 +211,7 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
         lambda ai: ai.summarize.map(["one", "two"]),
         lambda ai: ai.classify.map(["one", "two"], ["a", "b"]),
         lambda ai: ai.embed.map(["one", "two"]),
-        lambda ai: ai.generate.map(
+        lambda ai: ai.sample.map(
             n=1, instructions="Questions", context=["one", "two"], model="fixture:examples-v1"
         ),
         lambda ai: ai.extract.map(["one", "two"], int, instructions="All numbers"),

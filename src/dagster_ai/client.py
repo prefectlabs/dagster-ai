@@ -1085,19 +1085,6 @@ class AI(dg.ConfigurableResource):
         batches = [({"text": s.text}, [s.account, s.id, s.version], None) for s in sources]
         return self._structured(plan, batches, many=False)
 
-    @operation(signatures.Generate, over="context", many=True)
-    def generate(
-        self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
-    ):
-        """Create exactly n synthetic examples, always returned as a list.
-
-        An explicit language model creates open fields in one batch. Decision
-        models evaluate closed fields against each example independently.
-        """
-        return self._examples(
-            target, n, instructions, context, model, decision_model, sampling=False
-        )
-
     @operation(signatures.Sample, over="context", many=True)
     def sample(
         self,
@@ -1113,13 +1100,6 @@ class AI(dg.ConfigurableResource):
         """Draw n examples. Use vary_by to describe how the examples should differ."""
         if vary_by is not None and (not isinstance(vary_by, str) or not vary_by.strip()):
             raise ConfigurationError("vary_by must describe how the examples should differ")
-        return self._examples(
-            target, n, instructions, context, model, decision_model, sampling=True, vary_by=vary_by
-        )
-
-    def _examples(
-        self, target, n, instructions, context, model, decision_model, *, sampling, vary_by=None
-    ):
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
         if n > self.max_rows or n * len(context) > self.max_rows:
@@ -1130,8 +1110,7 @@ class AI(dg.ConfigurableResource):
             self,
             target,
             casting=True,
-            example_count=n,
-            sampling=sampling,
+            sample_size=n,
             vary_by=vary_by,
             instructions=instructions,
             generator=model,

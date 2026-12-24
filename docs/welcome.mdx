@@ -18,7 +18,7 @@ sidebarTitle: "Welcome"
 
 Each [operation](/functions/basics) gives you a typed Python result. A model might classify a support email in a single request and return a team name. Answering “When will my order ship?” takes a little more work.
 
-With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/tools) to look up the shipping date and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
+With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/prompt#tools) to look up the shipping date and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
 
 You can [configure models and providers](/operations/configuration) once for the whole pipeline and change them independently of the code that uses the results.
 

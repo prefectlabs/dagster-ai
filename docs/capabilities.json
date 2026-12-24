@@ -218,40 +218,6 @@
       "docs": "/functions/forecast",
       "component": null
     },
-    "generate": {
-      "kind": "operation",
-      "aliases": [
-        "AI.generate",
-        "dagster_ai.ops.generate",
-        "dagster_ai.generate"
-      ],
-      "signature": "ai.generate(target=str, n=1, instructions='', *, context=None, model=None, decision_model=None)",
-      "summary": "ai.generate creates a list of new items of a given type.",
-      "unit": "object",
-      "result": "list[T]",
-      "model": "General-purpose LLM",
-      "map_over": "context",
-      "asset": "AI.asset.generate",
-      "docs": "/functions/generate",
-      "component": {
-        "type": "dagster_ai.GenerateComponent",
-        "mode": "batch without an upstream asset",
-        "summary": "Create synthetic examples.",
-        "required": [
-          "asset_key",
-          "instructions"
-        ],
-        "optional": [
-          "decision_model",
-          "model_id",
-          "n",
-          "partitions",
-          "resource_key",
-          "result_type"
-        ],
-        "docs": "/dagster/component-settings#generate"
-      }
-    },
     "label": {
       "kind": "operation",
       "aliases": [
@@ -430,7 +396,25 @@
       "map_over": "context",
       "asset": "AI.asset.sample",
       "docs": "/functions/sample",
-      "component": null
+      "component": {
+        "type": "dagster_ai.SampleComponent",
+        "mode": "batch without an upstream asset",
+        "summary": "Create synthetic examples.",
+        "required": [
+          "asset_key",
+          "instructions"
+        ],
+        "optional": [
+          "decision_model",
+          "model_id",
+          "n",
+          "partitions",
+          "resource_key",
+          "result_type",
+          "vary_by"
+        ],
+        "docs": "/dagster/component-settings#sample"
+      }
     },
     "score": {
       "kind": "operation",

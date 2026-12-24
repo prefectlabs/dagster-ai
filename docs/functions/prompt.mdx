@@ -125,7 +125,7 @@ attributes:
   </ParamField>
 
   <ParamField body="tools" type="list[Tool]" default="None">
-    Import `WEB` from [`dagster_ai.tools`](/functions/tools) for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
+    Import `WEB` from [`dagster_ai.tools`](#tools) for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
   </ParamField>
 
   <ParamField body="max_turns" type="int" default="8">
@@ -145,9 +145,25 @@ attributes:
 
 The first argument describes the task. Put the data that changes from one run to the next in `context`. The optional second argument specifies the Python type the next step needs.
 
-A subject line needs only the email. Now suppose you want to include the shipment date in a customer reply, and the customer provided only an order number. A tool lets the agent look up the date while it works.
+### Tools
+
+Pass a list of tools the agent can use. Each tool result can guide its next step. The agent can also answer without calling a tool, so check its sources when freshness matters.
+
+For web access, import one of these lists from `dagster_ai.tools`. They use your [configured model provider](/operations/configuration#default-models).
+
+| Import | Tools offered | Example |
+| --- | --- | --- |
+| `WEB` | Web search plus a separate URL fetch tool when supported | Find a blog and read its latest posts |
+| `WEB_SEARCH` | Web search | Find the official documentation for a project |
+| `WEB_FETCH` | A dedicated URL fetch tool | Read a changelog at a known URL |
+
+Some providers can open links as part of search. `WEB_FETCH` requires a model with a dedicated fetch tool. If the model lacks that capability, Dagster AI raises `ConfigurationError`. The presets use only the provider’s native tools.
+
+For a custom list, import the `Tool` type from `dagster_ai.tools`. A `list[Tool]` can include Python functions, Pydantic AI `Tool` objects and the `WebSearch` and `WebFetch` capabilities.
 
 ### Give the agent a Python function
+
+Suppose a customer asks when an order will ship. The email contains an order number. Give the agent a function that can look up the shipping date.
 
 ```python
 from datetime import date
@@ -178,6 +194,32 @@ print(reply.scheduled)
 The model sees the function name, description and argument schema. It can request `ship_date(order_id="A102")`. The worker runs your Python function and sends its return value back to the model. The next turn can produce a `ShippingReply` with a Python `date` and a draft message. Your application decides whether to send it.
 
 The function controls what the model can read. In an application, bind it to the authenticated customer and check that the requested order belongs to them. Keep credentials out of the function arguments and return only the fields the task needs. See [tool permissions](/operations/privacy#prompt-tools).
+
+### Combine tools
+
+Suppose a release note mentions a project by name, but your pipeline tracks PyPI packages. The package name can differ from the project name. Give the agent a function that can read your catalog alongside the web tools.
+
+```python inline {16}
+from dagster_ai import AI
+from dagster_ai.tools import WEB
+
+def lookup_project(name: str) -> str | None:
+    """Return a project's PyPI package name from the public catalog."""
+    packages = {"Airflow": "apache-airflow", "Dagster": "dagster"}
+    return packages.get(name)
+
+ai = AI()
+packages = ai.prompt(
+    "Read the latest release notes for this integration. "
+    "Call lookup_project for each orchestration project mentioned in the notes. "
+    "Return the distinct PyPI package names you found in the catalog.",
+    list[str],
+    context="Airflow integration for Dagster",
+    tools=WEB + [lookup_project],
+)
+```
+
+`WEB + [lookup_project]` creates a new list. For private records, keep web access out of the conversation. A web query could expose details returned by `lookup_customer`. Use `tools=[lookup_customer]` for that step and handle any public research separately.
 
 ### How a run ends
 
@@ -215,10 +257,6 @@ print(versions["orchestration"])
 ```
 
 Both runs can use web search. They have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
-
-### Read the web
-
-`WEB` is a prebuilt list of tools. It offers the selected provider’s native search tool and a separate URL fetch tool when the model supports one. The agent can use either, both or neither. With `tools=WEB + [lookup_project]` you can [add a Python function](/functions/tools#combine-tools) for just this call. Keep private data out of tasks with web access.
 
 ### Build a reading list
 

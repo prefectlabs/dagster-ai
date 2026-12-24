@@ -9,6 +9,16 @@ Choose an [operation](/functions/basics) by what you need to do and the data you
 
 Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut). The **Component** column shows which inputs a [Dagster Component](/dagster/catalog) accepts. A dash means the operation has no dedicated Component.
 
+<span id="prompts-and-generation" />
+
+## Prompt
+
+Use `ai.prompt` when an open-ended task calls for a typed answer. Give the agent [tools](/functions/prompt#tools) to gather information along the way. For example, you can start with a project name and ask for the [five latest posts on its blog](/functions/prompt#build-a-reading-list).
+
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`prompt`](/functions/prompt) | A typed answer to an open-ended task | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
+
 ## Decisions
 
 A decision asks a model to choose from a set of answers or place a value on a scale.
@@ -25,34 +35,16 @@ A decision asks a model to choose from a set of answers or place a value on a sc
 
 ## Transformations
 
-A transformation can turn a whole document into one value or pull out individual matches. A [cast](/functions/cast) can turn an invoice into a structured record. An [extraction](/modeling/fields) can return a list of its charges.
+A transformation turns data or instructions into the form your pipeline needs. Use `cast` to turn an invoice into a record, `extract` to list its charges, or `sample` to turn a description into synthetic invoices for testing.
 
 | Operation | Meaning | Returns | Component |
 | --- | --- | --- | --- |
 | [`cast`](/functions/cast) | One typed value for the entire input | `T` | [Per row](/dagster/component-settings#cast) |
 | [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` | [Documents](/dagster/component-settings#extract) |
+| [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#sample) |
 | [`summarize`](/functions/summarize) | A shorter version of the input | `str` | [Per row](/dagster/component-settings#summarize) |
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
 | [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
-
-<span id="prompts-and-generation" />
-
-## Prompts and tools
-
-If you have a blog post, `ai.cast` can turn it into a `Post`. If you only have a project name, give `ai.prompt` [tools](/functions/tools) to find the official blog, read the latest posts and return a `list[Post]`.
-
-| Operation | Meaning | Returns | Component |
-| --- | --- | --- | --- |
-| [`prompt`](/functions/prompt) | A typed answer to an open-ended task, with optional tools | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
-
-## Synthetic data
-
-To test a pipeline before you have real posts, ask for examples of `Post`. Use `ai.sample` with `vary_by="topic, length and intended audience"` to exercise different cases. Use `ai.generate` when you want identical requests to reuse a cached batch.
-
-| Operation | Meaning | Returns | Component |
-| --- | --- | --- | --- |
-| [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | — |
-| [`generate`](/functions/generate) | A cacheable batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
 
 ## Specialized operations
 

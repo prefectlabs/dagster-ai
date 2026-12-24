@@ -87,7 +87,7 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
-    if page.stem in {"prompt", "tools"}:
+    if page.stem == "prompt":
         infer = models.infer_model
 
         def local(model, *args, **kwargs):
@@ -102,7 +102,7 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
-    if page.stem == "tools" and "packages" in namespace:
+    if page.stem == "prompt" and "packages" in namespace:
         assert namespace["packages"] == ["apache-airflow"]
     if page.stem == "prompt" and "ShippingReply" in namespace:
         assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
@@ -395,10 +395,11 @@ def test_operation_families_match_sidebar_and_readme():
     overview = (DOCS / "functions/overview.mdx").read_text()
     readme = (ROOT / "README.md").read_text()
     seen = []
-    index, *families = sidebar()["Operations"]
+    index, prompt, *families = sidebar()["Operations"]
     assert index == "functions/overview"
-    for family in families:
-        title = family["group"]
+    assert prompt == "functions/prompt"
+    sections = [("Prompt", [prompt]), *((f["group"], f["pages"]) for f in families)]
+    for title, sidebar_pages in sections:
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
@@ -408,12 +409,7 @@ def test_operation_families_match_sidebar_and_readme():
             # Embeddings require a dedicated model even when the client selects it by default.
             assert {name for name, _ in links} == SPECIALISTS | {"embed"}
         row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
-        if title == "Prompts and tools":
-            # Tools configure a prompt and have a guide but no standalone operation.
-            assert "[tools](/functions/tools)" in section
-            assert "[tools](docs/functions/tools.mdx)" in row
-            pages.append("functions/tools")
-        assert pages == family["pages"], title
+        assert pages == sidebar_pages, title
         for name, path in links:
             assert f"[`{name}`](docs/{path}.mdx)" in row
             assert callable(getattr(AI, name).map)
@@ -637,7 +633,7 @@ def test_incident_brief_demo_matches_documented_output(capsys):
 def test_generated_ticket_demo_matches_guide(capsys):
     demo = runpy.run_path(str(ROOT / "example/synthetic_tickets.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
-    guide = (DOCS / "functions/generate.mdx").read_text()
+    guide = (DOCS / "functions/sample.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide
 
 

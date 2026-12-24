@@ -125,8 +125,7 @@ def compile_plan(
     instructions="",
     casting=False,
     prompting=False,
-    example_count=None,
-    sampling=False,
+    sample_size=None,
     vary_by=None,
     generator=None,
     decision_model=None,
@@ -159,27 +158,26 @@ def compile_plan(
     fallbacks = scoped(ai.fallbacks)
     choices = scoped(ai.vocabularies)
     plan = Plan(output, scalar=scalar, dataclass_type=dataclass_type)
-    if example_count is not None:
+    if sample_size is not None:
         action = (
-            f"Generate exactly {example_count} synthetic examples. "
+            f"Generate exactly {sample_size} synthetic examples. "
             "Make them varied, realistic and representative of the requested type. "
             "Include only the requested fields."
         )
-        if sampling:
-            plan.sample_size = example_count
-            dimensions = (
-                f"Vary the examples by {vary_by.strip()}."
-                if vary_by
-                else "Choose two or three properties that meaningfully distinguish examples of this kind."
-            )
-            action += (
-                f" {dimensions} Consider the range of plausible values for each property."
-                " Include less obvious, everyday examples alongside familiar ones."
-                " Avoid filling the batch with the most famous or frequently cited answers."
-                " Pick examples from different parts of the range before reusing a combination."
-                " Avoid near-duplicates and changes in wording alone."
-                " Follow the user's constraints even when they narrow the range."
-            )
+        plan.sample_size = sample_size
+        dimensions = (
+            f"Vary the examples by {vary_by.strip()}."
+            if vary_by
+            else "Choose two or three properties that meaningfully distinguish examples of this kind."
+        )
+        action += (
+            f" {dimensions} Consider the range of plausible values for each property."
+            " Include less obvious, everyday examples alongside familiar ones."
+            " Avoid filling the batch with the most famous or frequently cited answers."
+            " Pick examples from different parts of the range before reusing a combination."
+            " Avoid near-duplicates and changes in wording alone."
+            " Follow the user's constraints even when they narrow the range."
+        )
     elif extracting:
         action = "Extract zero or more records."
     else:
@@ -264,7 +262,7 @@ def compile_plan(
 
     facts_type = walk(output)
     split = {}
-    if casting and not prompting and example_count is None and facts_type:
+    if casting and not prompting and sample_size is None and facts_type:
         for key in list(routes):
             if key in facts_type.model_fields and key not in plan.containers:
                 split[key] = routes.pop(key)
@@ -286,15 +284,15 @@ def compile_plan(
         plan.internal_quote = True
         plan.citations.append("dc_evidence")
     if casting and not facts_type:
-        if example_count is not None:
+        if sample_size is not None:
             raise ConfigurationError("each example needs at least one open field")
         if "text" in output.model_fields:
             raise ConfigurationError("text is reserved for the source in decision-only casts")
         plan.use_text = True
         facts.add("text")
     if facts_type:
-        if example_count is not None:
-            verb = "sample" if sampling else "generate"
+        if sample_size is not None:
+            verb = "sample"
         elif prompting:
             verb = "prompt"
         elif casting:
@@ -321,7 +319,7 @@ def compile_plan(
             part.generated = create_model(
                 "Batch",
                 __config__=ConfigDict(extra="forbid", strict=True),
-                records=(list[target], Field(min_length=example_count, max_length=example_count)),
+                records=(list[target], Field(min_length=sample_size, max_length=sample_size)),
             )
             part.schema = part.generated.model_json_schema()
             part.generator, part.work = choose(

@@ -135,41 +135,6 @@ class Prompt(Protocol):
     ) -> list[str]: ...
 
 
-class Generate(Protocol):
-    @overload
-    def __call__(self, target: type[V], n: int = ..., instructions: str = ..., **kw) -> list[V]: ...
-    @overload
-    def __call__(self, *, n: int = ..., instructions: str, **kw) -> list[str]: ...
-    @overload
-    def map(
-        self,
-        target: type[V],
-        n: int = ...,
-        instructions: str = ...,
-        *,
-        context: Mapping[K, object],
-        **kw,
-    ) -> dict[K, list[V]]: ...
-    @overload
-    def map(
-        self, *, n: int = ..., instructions: str, context: Mapping[K, object], **kw
-    ) -> dict[K, list[str]]: ...
-    @overload
-    def map(
-        self,
-        target: type[V],
-        n: int = ...,
-        instructions: str = ...,
-        *,
-        context: Iterable[object],
-        **kw,
-    ) -> list[list[V]]: ...
-    @overload
-    def map(
-        self, *, n: int = ..., instructions: str, context: Iterable[object], **kw
-    ) -> list[list[str]]: ...
-
-
 class Sample(Protocol):
     @overload
     def __call__(

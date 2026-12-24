@@ -402,7 +402,7 @@ class Review(BaseModel):
     [
         lambda ai: ai.prompt("Write a title", context=[MEAL]),
         lambda ai: ai.prompt.map("Write a title", context=["good", {"row": MEAL}]),
-        lambda ai: ai.generate(int, context=Review(check=MEAL)),
+        lambda ai: ai.sample(int, context=Review(check=MEAL)),
         lambda ai: ai.decide(Review(check=MEAL), BUSINESS),
         lambda ai: ai.decide.map([{"item": "tea"}, Review(check=MEAL)], BUSINESS),
     ],

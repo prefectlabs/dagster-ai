@@ -40,12 +40,24 @@ def test_catalog_tracks_public_operations_and_components():
             assert f"## {anchor}\n" in page.casefold()
 
 
+def test_sample_is_the_only_synthetic_data_operation():
+    import dagster_ai
+
+    assert "generate" not in discover()
+    for source in (dagster_ai, ops, AI, AI.asset):
+        assert hasattr(source, "sample")
+        assert not hasattr(source, "generate")
+    assert not hasattr(dagster_ai, "GenerateComponent")
+    assert describe("sample")["component"]["type"] == "dagster_ai.SampleComponent"
+    assert "vary_by" in describe("sample")["component"]["optional"]
+
+
 def test_discovery_preserves_differences_between_calls_and_components():
     assert set(discover("AI.sentiment")) == {"sentiment"}
     assert describe("sentiment")["alternate"] == "str → float"
     assert describe("classify")["result"] == "T"
     assert describe("classify")["component"]["mode"] == "column"
-    assert describe("generate")["map_over"] == "context"
+    assert describe("sample")["map_over"] == "context"
     assert "output_type" in describe("extract")["component"]["required"]
     for name in ("sentiment", "rank"):
         assert describe(name)["component"] is None
@@ -70,7 +82,7 @@ def test_validation_applies_native_rules_without_resolving_resources():
     )["valid"]
     assert not validate_component(
         {
-            "type": "dagster_ai.GenerateComponent",
+            "type": "dagster_ai.SampleComponent",
             "attributes": {"asset_key": "samples", "n": 0, "instructions": "Draft questions"},
         }
     )["valid"]

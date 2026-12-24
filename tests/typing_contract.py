@@ -130,16 +130,15 @@ def verify_prompt(ai: AI) -> None:
 
 
 def verify_examples(ai: AI, source: Source) -> None:
-    from dagster_ai import cast, generate, sample
+    from dagster_ai import cast, sample
 
-    assert_type(sample(Candidate, n=2), list[Candidate])
     assert_type(ai.sample.map(int, context=["a", "b"], vary_by="magnitude"), list[list[int]])
     assert_type(AI.asset.sample(int, n=3, vary_by="magnitude", name="numbers"), dg.AssetsDefinition)
 
-    assert_type(ai.generate(int, n=3), list[int])
-    assert_type(ai.generate(instructions="Subject lines"), list[str])
-    assert_type(generate(Candidate, 2), list[Candidate])
-    assert_type(generate(n=3, instructions="Example tickets"), list[str])
+    assert_type(ai.sample(int, n=3), list[int])
+    assert_type(ai.sample(instructions="Subject lines"), list[str])
+    assert_type(sample(Candidate, 2), list[Candidate])
+    assert_type(sample(n=3, instructions="Example tickets"), list[str])
     assert_type(ai.cast(source, list[int]), list[int])
     assert_type(cast.map([source], list[float]), list[list[float]])
     assert_type(ai.cast(source, bool | None), bool | None)
@@ -196,7 +195,7 @@ def verify_decision_inputs(ai: AI, candidate: Candidate) -> None:
 
 
 def verify_explicit_map(ai: AI) -> None:
-    from dagster_ai import cast, generate, prompt, score
+    from dagster_ai import cast, prompt, sample, score
 
     rows = ["a", "b"]
     assert_type(ai.decide(rows, "Agreed?"), bool)
@@ -207,5 +206,5 @@ def verify_explicit_map(ai: AI) -> None:
     assert_type(ai.summarize(rows), str)
     assert_type(prompt.map("Label", context=rows), list[str])
     assert_type(ai.prompt.map("Agreed?", result_type=bool | None, context=rows), list[bool | None])
-    assert_type(generate.map(Candidate, context=rows), list[list[Candidate]])
-    assert_type(ai.generate.map(instructions="Examples", context=rows), list[list[str]])
+    assert_type(sample.map(Candidate, context=rows), list[list[Candidate]])
+    assert_type(ai.sample.map(instructions="Examples", context=rows), list[list[str]])

@@ -124,7 +124,7 @@ def test_operation_component_examples():
         ("functions/prompt", "email", "Exports are delayed. We expect a fix by noon.", "subject"),
         ("modeling/embeddings", "ticket", "Where can I see my billing history?", "vector"),
         (
-            "functions/generate",
+            "functions/sample",
             "email",
             "Exports are delayed. We expect a fix by noon.",
             "subjects",
@@ -183,7 +183,7 @@ def test_guide_operation_tabs(
         receipt = Source(id="order-14", version="v1", text=sample)
         records, _ = run_component(component, AI(), [receipt])
         assert [record.value for record in records] == value
-    elif route == "functions/generate":
+    elif route == "functions/sample":
         # The Component contains the context in its instructions and has no upstream asset.
         subjects, _ = run_component(component, AI())
         assert len(subjects) == attrs["n"] == len(value)

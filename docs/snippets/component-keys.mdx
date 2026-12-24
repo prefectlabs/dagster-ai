@@ -59,9 +59,10 @@ export const ComponentKeys = ({ operation }) => {
       ["output_type", "string", "required", "Name of a Pydantic model in the project’s SCHEMAS registry. It describes one match."],
       ["instructions", "string", "", "Criteria for which records to extract from each source."]
     ],
-    "generate": [
+    "sample": [
       ["instructions", "string", "required", "Description of the items to generate, including any context they need."],
-      ["n", "integer", 1, "Exact number of items to generate, from 1 to the resource’s max_rows limit."],
+      ["vary_by", "string", "", "How the examples should differ. Leave empty for the model to choose."],
+      ["n", "integer", 1, "Exact number of items to sample, from 1 to the resource’s max_rows limit."],
       ["result_type", "string", "str", "Type of each item. Accepts str, int, float, list[str], list[int], list[float] or a name in the project’s SCHEMAS registry. Records need at least one open field."]
     ],
     "label": [
@@ -98,7 +99,7 @@ export const ComponentKeys = ({ operation }) => {
     "decide": ["dagster_ai.DecideComponent", ["asset", "column", "decide", "review", "decision", "resource"]],
     "embed": ["dagster_ai.EmbedComponent", ["asset", "column", "embed", "resource"]],
     "extract": ["dagster_ai.ExtractComponent", ["asset", "extract", "writer", "fields", "resource"]],
-    "generate": ["dagster_ai.GenerateComponent", ["asset", "generate", "writer", "fields", "resource"]],
+    "sample": ["dagster_ai.SampleComponent", ["asset", "sample", "writer", "fields", "resource"]],
     "label": ["dagster_ai.LabelComponent", ["asset", "column", "label", "decision", "resource"]],
     "prompt": ["dagster_ai.PromptComponent", ["asset", "column", "prompt", "typed", "fields", "resource"]],
     "redact": ["dagster_ai.RedactComponent", ["asset", "column", "redact", "resource"]],

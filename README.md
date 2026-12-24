@@ -6,7 +6,7 @@ Dagster AI is a standalone Python library for building applications and data pip
 
 ![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](docs/images/operations.gif)
 
-Each [operation](docs/functions/basics.mdx) gives you a typed Python result. A model might classify a support email in a single request. If a customer asks when their order will ship, you can use [`ai.prompt`](docs/functions/prompt.mdx#give-the-agent-a-python-function) to give an agent a [tool](docs/functions/tools.mdx) to look up the shipping date. The agent can take several turns to produce one record with the date and a draft reply.
+Each [operation](docs/functions/basics.mdx) gives you a typed Python result. A model might classify a support email in a single request. If a customer asks when their order will ship, you can use [`ai.prompt`](docs/functions/prompt.mdx#give-the-agent-a-python-function) to give an agent a [tool](docs/functions/prompt.mdx#tools) to look up the shipping date. The agent can take several turns to produce one record with the date and a draft reply.
 
 You can combine these operations into larger workflows and switch between compatible [models and providers](docs/operations/configuration.mdx) without rewriting the steps.
 
@@ -111,10 +111,9 @@ Every operation works in a notebook or Python asset. The [Component catalog](COM
 
 | Family | Operations |
 | --- | --- |
+| Prompt | [`prompt`](docs/functions/prompt.mdx) |
 | Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx), [`sentiment`](docs/functions/sentiment.mdx) |
-| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`summarize`](docs/functions/summarize.mdx), [`rank`](docs/functions/rank.mdx), [`redact`](docs/functions/redact.mdx) |
-| Prompts and tools | [`prompt`](docs/functions/prompt.mdx) and [tools](docs/functions/tools.mdx) |
-| Synthetic data | [`sample`](docs/functions/sample.mdx), [`generate`](docs/functions/generate.mdx) |
+| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`sample`](docs/functions/sample.mdx), [`summarize`](docs/functions/summarize.mdx), [`rank`](docs/functions/rank.mdx), [`redact`](docs/functions/redact.mdx) |
 | Specialized operations | [`embed`](docs/modeling/embeddings.mdx), [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |
 
 Import common operations directly, as in `from dagster_ai import classify, extract, rank`. The full set lives in `dagster_ai.ops`. For example, `from dagster_ai.ops import estimate` gives you the operation that predicts percentiles with Cloudflare Clairic. Each specialized operation needs a compatible model. `AI()` selects an embedding model automatically with `OPENAI_API_KEY`. Configure the other specialized models explicitly. They use the same methods on clients and asset factories (`ai.estimate`, `AI.asset.estimate`), and the same `.map()` semantics.

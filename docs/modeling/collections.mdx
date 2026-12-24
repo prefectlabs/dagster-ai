@@ -41,7 +41,7 @@ Sometimes the operation itself needs a list. A forecast needs a whole history, f
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow objects across frames | Track them separately in each video |
 
-Most operations map over their first argument. [Prompt](/functions/prompt), [sample](/functions/sample) and [generate](/functions/generate) map over `context`, keeping the instruction fixed. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
+Most operations map over their first argument. [Prompt](/functions/prompt) and [sample](/functions/sample) map over `context`, keeping the instruction fixed. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
 
 <span id="keep-results-by-key" />
 
@@ -69,7 +69,7 @@ On both the client and the standalone functions, mapping over a list or generato
 | `decide` | `bool` | `list[bool]` |
 | [`sentiment`](/functions/sentiment) | `str` | `list[str]` |
 | `score`, `sentiment` with `mode="score"` | `float` | `list[float]` |
-| `label`, `extract`, `sample`, `generate`, `rank` | `list[T]` | `list[list[T]]` |
+| `label`, `extract`, `sample`, `rank` | `list[T]` | `list[list[T]]` |
 | `prompt` with `result_type=T` | `T` | `list[T]` |
 | `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
 | `embed` | `Vector` | `list[Vector]` |
