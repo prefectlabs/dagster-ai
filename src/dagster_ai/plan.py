@@ -4,6 +4,7 @@ import types
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
+from random import randint
 from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -51,6 +52,7 @@ class Job:
     identity: list
     schema: dict | None = None
     validate: Callable | None = None
+    cache: bool = True
 
 
 @dataclass
@@ -69,13 +71,23 @@ class Plan:
     scalar: bool = False
     dataclass_type: Any = None
 
+    sample_size: int | None = None
     additional: list["Plan"] = field(default_factory=list)
 
     def fact_plans(self):
         return [self, *self.additional] if self.generated else []
 
     def generation_step(self, state):
-        return Step(self.work, self.work, self.generator, tuple(state), self.instruction)
+        instruction = self.instruction
+        if self.sample_size == 1:
+            # Draw independently per context, even when several workers see the same task.
+            position = randint(1, 8)
+            instruction += (
+                "\nFor this single draw, consider a varied shortlist of eight valid examples."
+                f" Return only item {position} from that shortlist. If fewer examples are possible,"
+                " reuse valid candidates to fill the shortlist. Never return the shortlist itself."
+            )
+        return Step(self.work, self.work, self.generator, tuple(state), instruction)
 
     def convert(self, item):
         if self.scalar:
@@ -103,6 +115,26 @@ def target_model(target, instructions, *, casting=False):
     return target, False, None
 
 
+def sample_instructions(n: int, vary_by: str | None) -> str:
+    """Describe the population separately from the differences within one batch."""
+    variation = (
+        f"Vary the examples by {vary_by.strip()}."
+        if vary_by
+        else "Choose two or three properties that meaningfully distinguish examples of this kind."
+    )
+    return (
+        f"Generate exactly {n} examples. Treat the description and context as a brief for"
+        " creating examples. Expand even a short brief into specific, complete items of the"
+        " requested type. For hypothetical examples, invent plausible details that fit"
+        " together within each record. For a real category, choose known members and use"
+        " accurate attributes. Do not invent facts to make the set more varied.\n"
+        f"{variation} Consider a range of values for each property, then cover different"
+        " combinations before repeating one. Include less obvious examples instead of"
+        " defaulting to the most famous answers. Vary the substance, not just the wording."
+        " Keep the user's constraints and return only the requested fields."
+    )
+
+
 def compile_plan(
     ai,
     output,
@@ -113,7 +145,8 @@ def compile_plan(
     instructions="",
     casting=False,
     prompting=False,
-    example_count=None,
+    sample_size=None,
+    vary_by=None,
     generator=None,
     decision_model=None,
 ):
@@ -145,12 +178,9 @@ def compile_plan(
     fallbacks = scoped(ai.fallbacks)
     choices = scoped(ai.vocabularies)
     plan = Plan(output, scalar=scalar, dataclass_type=dataclass_type)
-    if example_count is not None:
-        action = (
-            f"Generate exactly {example_count} synthetic examples. "
-            "Make them varied, realistic and representative of the requested type. "
-            "Include only the requested fields."
-        )
+    if sample_size is not None:
+        plan.sample_size = sample_size
+        action = sample_instructions(sample_size, vary_by)
     elif extracting:
         action = "Extract zero or more records."
     else:
@@ -235,7 +265,7 @@ def compile_plan(
 
     facts_type = walk(output)
     split = {}
-    if casting and not prompting and example_count is None and facts_type:
+    if casting and not prompting and sample_size is None and facts_type:
         for key in list(routes):
             if key in facts_type.model_fields and key not in plan.containers:
                 split[key] = routes.pop(key)
@@ -257,15 +287,15 @@ def compile_plan(
         plan.internal_quote = True
         plan.citations.append("dc_evidence")
     if casting and not facts_type:
-        if example_count is not None:
+        if sample_size is not None:
             raise ConfigurationError("each example needs at least one open field")
         if "text" in output.model_fields:
             raise ConfigurationError("text is reserved for the source in decision-only casts")
         plan.use_text = True
         facts.add("text")
     if facts_type:
-        if example_count is not None:
-            verb = "generate"
+        if sample_size is not None:
+            verb = "sample"
         elif prompting:
             verb = "prompt"
         elif casting:
@@ -292,7 +322,7 @@ def compile_plan(
             part.generated = create_model(
                 "Batch",
                 __config__=ConfigDict(extra="forbid", strict=True),
-                records=(list[target], Field(min_length=example_count, max_length=example_count)),
+                records=(list[target], Field(min_length=sample_size, max_length=sample_size)),
             )
             part.schema = part.generated.model_json_schema()
             part.generator, part.work = choose(

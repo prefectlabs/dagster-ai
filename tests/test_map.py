@@ -38,6 +38,19 @@ def test_one_declaration_supplies_both_call_shapes():
         assert signature(op.map).return_annotation == dict[K, int] | list[int]
 
 
+def test_annotated_list_result_infers_flatten_support():
+    class Client(AI):
+        @operation()
+        def words(self, inputs: list[str]) -> list[list[str]]:
+            return [s.split() for s in inputs]
+
+    assert Client.words.map(["one two", "", "three"], flatten=True) == ["one", "two", "three"]
+    assert (
+        signature(Client.words.map).return_annotation
+        == dict[K, list[str]] | list[list[str]] | list[str]
+    )
+
+
 def test_mapped_signatures_show_shared_options_and_require_context():
     assert signature(dai.decide.map).parameters["on_error"].default == "raise"
     assert signature(AI().prompt).parameters["context"].default is None
@@ -52,7 +65,7 @@ def test_mapped_signatures_show_shared_options_and_require_context():
         ("decide", {"evidence": "yes"}, ("Agreed?",), {}),
         ("embed", "billing", (), {}),
         ("extract", "$10", (int,), {"instructions": "All numbers"}),
-        ("generate", "tickets", (), {"model": "fixture:examples-v1", "instructions": "Questions"}),
+        ("sample", "tickets", (), {"model": "fixture:examples-v1", "instructions": "Questions"}),
         ("label", "billing", (["billing", "security"],), {}),
         ("prompt", "billing", ("Write a subject",), {}),
         ("redact", "a@example.org", (), {}),
@@ -71,7 +84,7 @@ def test_map_matches_one_call_and_retains_empty_and_singleton_shapes(
         options = {**SETTINGS, **options}
 
     def run(fn, data):
-        if name in ("prompt", "generate"):
+        if name in ("prompt", "sample"):
             return fn(*args, context=data, **options)
         return fn(data, *args, **options)
 
@@ -79,6 +92,50 @@ def test_map_matches_one_call_and_retains_empty_and_singleton_shapes(
     assert run(operation.map, {(42, 1): value}) == {(42, 1): run(operation, value)}
     assert run(operation.map, []) == []
     assert run(operation.map, iter([value])) == [run(operation, value)]
+
+
+def test_flatten_joins_outputs_in_order_without_changing_requests():
+    ai = AI(**SETTINGS)
+    messages = ["security and billing", "neither", "billing"]
+    labels = ["billing", "security"]
+    grouped = [["billing", "security"], [], ["billing"]]
+    assert ai.label.map(messages, labels) == grouped
+    assert ai.label.map(iter(messages), labels, flatten=True) == ["billing", "security", "billing"]
+    assert ai.stats.calls == 3 and ai.stats.hits == 3
+    assert ai.label.map(messages, labels, flatten=False) == grouped
+    assert ai.label.map([], labels, flatten=True) == []
+    assert ai.label.map(["neither"], labels, flatten=True) == []
+    assert ai.label.map({}, labels, flatten=True) == []
+
+
+def test_flatten_preserves_nested_inputs_and_only_joins_one_level():
+    ai = AI(**SETTINGS)
+    groups = [["$10", "$20"], ["none"], ["$10", "$20"]]
+    assert ai.extract.map(groups, int, instructions="All numbers", flatten=True) == [10, 20, 10, 20]
+    assert ai.stats.calls == 2
+    assert ai.cast.map({2: "two", 1: "one two"}, list[int], flatten=True) == [2, 1, 2]
+    assert dai.label.map(["billing"], ["billing"], flatten=True, decision_model=MODEL) == [
+        "billing"
+    ]
+
+
+def test_flatten_requires_list_outputs_before_any_model_call():
+    ai = AI(**SETTINGS)
+    assert "flatten" not in signature(ai.label).parameters
+    assert signature(ai.label.map).parameters["flatten"].default is False
+    with pytest.raises(TypeError, match="flatten"):
+        ai.decide.map(["yes"], "Agreed?", flatten=True)
+    with pytest.raises(TypeError, match="flatten"):
+        ai.cast("yes", bool, flatten=True)
+    with pytest.raises(ConfigurationError, match="boolean"):
+        ai.label.map(["one"], ["one"], flatten="yes")
+    with pytest.raises(ConfigurationError, match="list result"):
+        ai.label.map(["one"], ["one"], details=True, flatten=True)
+    with pytest.raises(ConfigurationError, match="list result"):
+        ai.prompt.map("Summarize", context=["one"], flatten=True)
+    with pytest.raises(ConfigurationError, match="list result"):
+        ai.cast.map([], int, flatten=True)
+    assert ai.stats.calls == 0
 
 
 def test_classify_collection_and_each_member_have_different_requests():
@@ -211,7 +268,7 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
         lambda ai: ai.summarize.map(["one", "two"]),
         lambda ai: ai.classify.map(["one", "two"], ["a", "b"]),
         lambda ai: ai.embed.map(["one", "two"]),
-        lambda ai: ai.generate.map(
+        lambda ai: ai.sample.map(
             n=1, instructions="Questions", context=["one", "two"], model="fixture:examples-v1"
         ),
         lambda ai: ai.extract.map(["one", "two"], int, instructions="All numbers"),

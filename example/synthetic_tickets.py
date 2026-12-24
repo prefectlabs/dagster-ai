@@ -4,11 +4,11 @@ import dagster as dg
 
 from dagster_ai import AI
 
-sample_tickets = AI.asset.generate(
+sample_tickets = AI.asset.sample(
     n=2,
     instructions="Support questions",
     name="sample_tickets",
-    kinds={"generate"},
+    kinds={"sample"},
     description="Create a reusable set of synthetic support questions.",
 )
 assigned_teams = AI.asset.classify.map(

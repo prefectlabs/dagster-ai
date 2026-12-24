@@ -93,14 +93,57 @@ class Examples(Generator):
             "Where can I find your security report?",
             "Do you offer annual pricing?",
         )
-        if "email subject line" in request.question:
-            examples = (
-                "Exports are delayed",
-                "Export delay update",
-                "Export fix expected by noon",
-            )
         size = request.schema["properties"]["records"]["minItems"]
         fields = next(iter(request.schema["$defs"].values()))["properties"]
+        if set(fields) == {"name", "country"}:
+            cities = [
+                ("Lisbon", "Portugal"),
+                ("Kraków", "Poland"),
+                ("Tromsø", "Norway"),
+                ("Accra", "Ghana"),
+                ("Montevideo", "Uruguay"),
+            ]
+            return Reply(
+                key=request.key,
+                value=[dict(name=name, country=country) for name, country in cities[:size]],
+                tokens=0,
+            )
+        if "European cities" in request.question:
+            examples = ("Lisbon", "Kraków", "Tromsø")
+        elif "US cities" in request.question:
+            examples = (
+                "Billings, MT",
+                "Burlington, VT",
+                "Fresno, CA",
+                "Marfa, TX",
+                "Nashville, TN",
+                "Duluth, MN",
+            )
+        elif "Feature requests for a calendar app" in request.question:
+            examples = (
+                "Show two time zones side by side.",
+                "Let guests vote on a meeting time.",
+                "Block travel time between events.",
+            )
+        elif "World capitals" in request.question:
+            examples = ("Accra", "Ljubljana", "Montevideo")
+        elif "Apple products" in request.question:
+            examples = ("Apple II", "iPod", "Apple Watch")
+        elif "detective novel" in request.question:
+            examples = ("Nell Mercer", "Felix Osei", "Iris Bell")
+        elif "Requests to show two time zones" in request.question:
+            examples = (
+                "I work in Lisbon with a team in Tokyo. Can I see both clocks next to my meetings?",
+                "Please show the time back home when I'm traveling.",
+                "I want to see both my clients' hours and mine in week view.",
+            )
+        elif "Fictional cars" in request.question:
+            cars = [
+                dict(make="Morrow", model="Finch", year=2020, msrp_usd=18900),
+                dict(make="Northline", model="Summit", year=2024, msrp_usd=42500),
+                dict(make="Vela", model="Meridian", year=2026, msrp_usd=81000),
+            ]
+            return Reply(key=request.key, value=cars, tokens=0)
         key = "question" if "question" in fields else "value"
         return Reply(key=request.key, value=[{key: value} for value in examples[:size]], tokens=0)
 

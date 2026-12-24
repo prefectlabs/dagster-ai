@@ -123,12 +123,7 @@ def test_operation_component_examples():
         ("functions/redact", "ticket", "Write to me at pat@example.com.", "clean"),
         ("functions/prompt", "email", "Exports are delayed. We expect a fix by noon.", "subject"),
         ("modeling/embeddings", "ticket", "Where can I see my billing history?", "vector"),
-        (
-            "functions/generate",
-            "email",
-            "Exports are delayed. We expect a fix by noon.",
-            "subjects",
-        ),
+        ("functions/sample", None, None, "cities"),
         ("modeling/fields", "receipt", "Order 14 cost $300 with a $20 refund.", "amounts"),
     ],
 )
@@ -156,18 +151,22 @@ def test_guide_operation_tabs(
     standalone = {}
     exec(compile(python, str(page), "exec"), standalone)
 
-    @dg.asset(name=upstream)
-    def input_asset():
-        return sample
+    inputs = []
+    if upstream is not None:
 
-    assert standalone[upstream] == sample
+        @dg.asset(name=upstream)
+        def input_asset():
+            return sample
+
+        assert standalone[upstream] == sample
+        inputs.append(input_asset)
     value = standalone[name]
     for code in (shortcut, direct):
         ns = {}
         exec(compile(code, str(page), "exec"), ns)
         asset = ns[name]
-        assert asset.dependency_keys == {input_asset.key}
-        result = dg.materialize_to_memory([input_asset, asset], resources={"ai": AI()})
+        assert asset.dependency_keys == {item.key for item in inputs}
+        result = dg.materialize_to_memory([*inputs, asset], resources={"ai": AI()})
         assert result.output_for_node(name) == value
 
     spec = yaml.safe_load(source)
@@ -183,11 +182,10 @@ def test_guide_operation_tabs(
         receipt = Source(id="order-14", version="v1", text=sample)
         records, _ = run_component(component, AI(), [receipt])
         assert [record.value for record in records] == value
-    elif route == "functions/generate":
-        # The Component contains the context in its instructions and has no upstream asset.
-        subjects, _ = run_component(component, AI())
-        assert len(subjects) == attrs["n"] == len(value)
-        assert all(isinstance(subject, str) and subject for subject in subjects)
+    elif route == "functions/sample":
+        cities, _ = run_component(component, AI())
+        assert len(cities) == attrs["n"]
+        assert cities == value
     else:
         rows = [{"id": 1, component.input_column: sample}]
         data, _ = run_component(component, AI(), rows)

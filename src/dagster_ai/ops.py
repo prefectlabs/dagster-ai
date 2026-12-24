@@ -12,12 +12,12 @@ embed = AI.embed
 estimate = AI.estimate
 extract = AI.extract
 forecast = AI.forecast
-generate = AI.generate
 label = AI.label
 locate = AI.locate
 parse = AI.parse
 prompt = AI.prompt
 rank = AI.rank
+sample = AI.sample
 redact = AI.redact
 score = AI.score
 segment = AI.segment
@@ -33,7 +33,7 @@ __all__ = [
     "estimate",
     "extract",
     "forecast",
-    "generate",
+    "sample",
     "label",
     "locate",
     "parse",

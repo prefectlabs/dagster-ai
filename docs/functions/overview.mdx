@@ -5,9 +5,19 @@ icon: "grid-2"
 
 import { MarvinLineage } from "/snippets/marvin.mdx"
 
-The tables group [operations](/functions/basics) by the result of a single Python call. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
+Choose an [operation](/functions/basics) by what you need to do and the data you already have. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
 
 Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut). The **Component** column shows which inputs a [Dagster Component](/dagster/catalog) accepts. A dash means the operation has no dedicated Component.
+
+<span id="prompts-and-generation" />
+
+## Prompt
+
+Use `ai.prompt` when an open-ended task calls for a typed answer. Give the agent [tools](/functions/prompt#tools) to gather information along the way. For example, you can start with a project name and ask for the [five latest posts on its blog](/functions/prompt#build-a-reading-list).
+
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
+| [`prompt`](/functions/prompt) | A typed answer to an open-ended task | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
 
 ## Decisions
 
@@ -25,24 +35,16 @@ A decision asks a model to choose from a set of answers or place a value on a sc
 
 ## Transformations
 
-A transformation can turn a whole document into one value or pull out individual matches. A [cast](/functions/cast) can turn an invoice into a structured record. An [extraction](/modeling/fields) can return a list of its charges.
+A transformation turns data or instructions into the form your pipeline needs. Use `cast` to turn an invoice into a record, `extract` to list its charges, or `sample` to turn a description into synthetic invoices for testing.
 
 | Operation | Meaning | Returns | Component |
 | --- | --- | --- | --- |
 | [`cast`](/functions/cast) | One typed value for the entire input | `T` | [Per row](/dagster/component-settings#cast) |
 | [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` | [Documents](/dagster/component-settings#extract) |
+| [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#sample) |
 | [`summarize`](/functions/summarize) | A shorter version of the input | `str` | [Per row](/dagster/component-settings#summarize) |
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
 | [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
-
-## Prompts and generation
-
-For a task outside the other operations, a prompt can describe the work in plain language and still specify a Python type for the response. Generation is useful when the goal is to produce a particular number of alternatives or sample records.
-
-| Operation | Meaning | Returns | Component |
-| --- | --- | --- | --- |
-| [`prompt`](/functions/prompt) | One response, text by default | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
-| [`generate`](/functions/generate) | A requested number of new examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
 
 ## Specialized operations
 

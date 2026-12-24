@@ -5,7 +5,17 @@ from dataclasses import is_dataclass
 from functools import partial, update_wrapper, wraps
 from inspect import Parameter, Signature, signature
 from itertools import islice
-from typing import Any, Concatenate, Protocol, TypeVar, get_args, get_origin, overload
+from typing import (
+    Annotated,
+    Any,
+    Concatenate,
+    Literal,
+    Protocol,
+    TypeVar,
+    get_args,
+    get_origin,
+    overload,
+)
 
 from pydantic import BaseModel
 
@@ -16,6 +26,7 @@ K = TypeVar("K")
 T = TypeVar("T")
 Item = TypeVar("Item", contravariant=True)
 Result = TypeVar("Result")
+Batch = Mapping[Any, T] | Iterable[T]
 
 
 class Mapped(Protocol[Item, Result]):
@@ -23,9 +34,25 @@ class Mapped(Protocol[Item, Result]):
 
     def __call__(self, inputs: Item, **kwargs) -> Result: ...
     @overload
-    def map(self, inputs: Mapping[K, Item], **kwargs) -> dict[K, Result]: ...
+    def map(
+        self: "Mapped[Item, list[T]]", inputs: Batch[Item], *, flatten: Literal[True], **kwargs
+    ) -> list[T]: ...
     @overload
-    def map(self, inputs: Iterable[Item], **kwargs) -> list[Result]: ...
+    def map(
+        self, inputs: Mapping[K, Item], *, flatten: Literal[False] = ..., **kwargs
+    ) -> dict[K, Result]: ...
+    @overload
+    def map(
+        self, inputs: Iterable[Item], *, flatten: Literal[False] = ..., **kwargs
+    ) -> list[Result]: ...
+    @overload
+    def map(
+        self: "Mapped[Item, list[T]]", inputs: Mapping[K, Item], *, flatten: bool, **kwargs
+    ) -> dict[K, list[T]] | list[T]: ...
+    @overload
+    def map(
+        self: "Mapped[Item, list[T]]", inputs: Iterable[Item], *, flatten: bool, **kwargs
+    ) -> list[list[T]] | list[T]: ...
 
 
 def bounded(values, limit):
@@ -59,7 +86,15 @@ def _batch(values, ai):
     return rows, len(rows)
 
 
-def _signature(implementation, over, *, mapped):
+def list_result(annotation):
+    """Recognize list outputs without inspecting or consuming input values."""
+    if get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
+    origin = get_origin(annotation) or annotation
+    return isinstance(origin, type) and issubclass(origin, list)
+
+
+def _signature(implementation, over, *, mapped, can_flatten=False):
     """Show the public data shape to inspect.signature and notebook help."""
     params = list(implementation.parameters.values())[1:]
     data = implementation.parameters[over]
@@ -69,9 +104,16 @@ def _signature(implementation, over, *, mapped):
         data = data.replace(annotation=Mapping[K, item] | Iterable[item] if mapped else item)
     if mapped:
         data = data.replace(default=Parameter.empty)
+        if can_flatten:
+            option = Parameter("flatten", Parameter.KEYWORD_ONLY, default=False, annotation=bool)
+            # Keep **kwargs last for operations such as extract.
+            index = -1 if params[-1].kind == Parameter.VAR_KEYWORD else len(params)
+            params.insert(index, option)
         if get_origin(result) is list:
             (output,) = get_args(result)
             result = dict[K, output] | result
+            if list_result(output):
+                result |= output
     elif get_origin(result) is list:
         (result,) = get_args(result)
     else:
@@ -82,32 +124,49 @@ def _signature(implementation, over, *, mapped):
 class Operation:
     """Descriptor for a function that takes a batch and returns one result per input."""
 
-    def __init__(self, fn, over, many, batch):
+    def __init__(self, fn, over, many, batch, flatten_if):
         implementation = signature(fn)
         over = over or list(implementation.parameters)[1]
         self.over = over
         self.single = _signature(implementation, over, mapped=False)
-        self.mapped = _signature(implementation, over, mapped=True)
+        can_flatten = many or flatten_if is not None or list_result(self.single.return_annotation)
+        self.mapped = _signature(implementation, over, mapped=True, can_flatten=can_flatten)
 
         @observed
         @wraps(fn)
         def execute(ai, mapped, args, kwargs):
             public = self.mapped if mapped else self.single
+            if "flatten" in kwargs and "flatten" not in public.parameters:
+                raise TypeError("flatten is only available on .map() for list results")
             bound = public.bind(*args, **kwargs)
+            flatten = bound.arguments.pop("flatten", False)
+            if not isinstance(flatten, bool):
+                raise ConfigurationError("flatten must be a boolean")
             value = bound.arguments.get(over)
             keys = None
             if mapped and isinstance(value, Mapping):
-                keys = []
-                rows, count = batch(_values(value, keys), ai)
+                if flatten:
+                    rows, count = batch(value.values(), ai)
+                else:
+                    keys = []
+                    rows, count = batch(_values(value, keys), ai)
             elif mapped:
                 rows, count = batch(collection(value), ai)
             else:
                 rows, count = [value], 1
             bound.arguments[over] = rows
             count_rows(count, 0)
+            if flatten and flatten_if is not None and not flatten_if(bound.arguments):
+                raise ConfigurationError("flatten=True requires a list result per input")
             results = fn(ai, *bound.args, **bound.kwargs)
             if len(results) != len(rows):
                 raise InvalidResponse("expected one result per input")
+            if flatten:
+                if not all(isinstance(group, list) for group in results):
+                    raise InvalidResponse("expected a list result per input")
+                flat = [item for group in results for item in group]
+                count_rows(count, len(flat))
+                return flat
             count_rows(count, sum(map(len, results)) if many else len(results))
             if keys is not None:
                 return dict(zip(keys, results, strict=True))
@@ -140,7 +199,7 @@ class _BoundOperation:
 
     @property
     def map(self):
-        """Run independently on each input, preserving order and nested results."""
+        """Preserve groups by default. For list results, flatten=True joins one level."""
         mapped = partial(self._run, True)
         mapped.__name__ = self.__name__ + ".map"
         mapped.__doc__ = self.__doc__
@@ -158,12 +217,17 @@ def operation(
     *,
     over: str | None = None,
     many: bool = False,
+    flatten_if: Callable[[dict], bool] | None = None,
     batch: Callable = ...,
 ) -> Callable[[Callable], T]: ...
-def operation(contract=None, *, over=None, many=False, batch=_batch):
-    """Infer simple input/result pairs or supply a contract for richer overloads."""
+def operation(contract=None, *, over=None, many=False, flatten_if=None, batch=_batch):
+    """Infer fixed result types or supply a contract for richer overloads.
+
+    Use many for operations producing multiple rows. When the return type varies
+    by call, flatten_if checks the bound arguments before any model requests.
+    """
 
     def decorate(fn):
-        return Operation(fn, over, many, batch)
+        return Operation(fn, over, many, batch, flatten_if)
 
     return decorate

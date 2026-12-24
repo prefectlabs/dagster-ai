@@ -1,5 +1,6 @@
-type: dagster_ai.GenerateComponent
+type: dagster_ai.SampleComponent
 attributes:
   asset_key: sample_questions
   instructions: Write three customer support questions.
+  vary_by: topic and urgency
   n: 3

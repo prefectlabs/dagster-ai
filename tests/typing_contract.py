@@ -9,12 +9,58 @@ from dagster_ai import AI, Source, Vector, classify, decide, label
 from dagster_ai.operations import operation
 
 
+def verify_flattened_results(ai: AI, flag: bool) -> None:
+    from dagster_ai import Citation, Image, Mask, Ranked, Track, prompt
+
+    rows = ["one", "two"]
+    by_id = {1: "one", 2: "two"}
+    assert_type(ai.label.map(rows, rows, flatten=False), list[list[str]])
+    assert_type(label.map(rows, rows, flatten=True), list[str])
+    assert_type(ai.label.map(rows, rows, flatten=flag), list[list[str]] | list[str])
+    assert_type(ai.label.map(by_id, rows, flatten=flag), dict[int, list[str]] | list[str])
+    assert_type(ai.label.map(by_id, rows, flatten=True), list[str])
+    assert_type(ai.prompt.map("Find", list[Candidate], context=rows), list[list[Candidate]])
+    assert_type(
+        prompt.map("Find", list[Candidate], context=rows, tools=[], flatten=True), list[Candidate]
+    )
+    assert_type(
+        ai.prompt.map("Find", list[Candidate], context=by_id, flatten=flag),
+        dict[int, list[Candidate]] | list[Candidate],
+    )
+    assert_type(
+        ai.prompt.map("Group", list[list[int]], context=rows, flatten=True), list[list[int]]
+    )
+    assert_type(ai.extract.map(rows, int, flatten=True), list[int])
+    assert_type(ai.extract.map(by_id, instructions="Emails", flatten=True), list[str])
+    assert_type(ai.cast.map(by_id, list[int], flatten=True), list[int])
+    assert_type(ai.sample.map(Candidate, context=rows, flatten=True), list[Candidate])
+    assert_type(ai.sample.map(instructions="Cities", context=rows, flatten=True), list[str])
+    assert_type(ai.forecast.map([[1.0]], horizon=1, flatten=True), list[float])
+    assert_type(ai.locate.map(by_id, "terms", flatten=True), list[Citation])
+    assert_type(ai.rank.map([rows], query="one", flatten=True, details=True), list[Ranked[str]])
+    assert_type(ai.rank.map({1: rows}, query="one", flatten=True), list[str])
+    frame = Image(b"frame")
+    assert_type(ai.segment.map([frame], "cat", flatten=True), list[Mask])
+    assert_type(ai.track.map([[frame]], "cat", flatten=True), list[Track])
+    assert_type(AI.asset.label.map("inbox", rows, name="labels", flatten=True), dg.AssetsDefinition)
+    assert_type(
+        AI.asset.prompt.map("Find", list[Candidate], context="sites", name="posts", flatten=True),
+        dg.AssetsDefinition,
+    )
+
+
 def verify_inferred_operation() -> None:
     class Client(AI):
         @operation()
         def lengths(self, inputs: list[str]) -> list[int]:
             return [len(s) for s in inputs]
 
+        @operation()
+        def words(self, inputs: list[str]) -> list[list[str]]:
+            return [s.split() for s in inputs]
+
+    assert_type(Client.words.map(["one two"], flatten=True), list[str])
+    assert_type(Client.words.map(["one two"]), list[list[str]])
     assert_type(Client.lengths("abc"), int)
     assert_type(Client().lengths.map(iter(["abc"])), list[int])
 
@@ -108,8 +154,21 @@ def verify_prompt(ai: AI) -> None:
     from typing import Literal
 
     from dagster_ai import prompt
+    from dagster_ai.tools import WEB, WEB_FETCH, WEB_SEARCH, Tool
+
+    def lookup_project(name: str) -> str:
+        return name
+
+    assert_type(WEB, list[Tool])
+    assert_type(WEB_FETCH, list[Tool])
+    assert_type(WEB_SEARCH, list[Tool])
+    assert_type(ai.prompt("Check releases", tools=WEB + [lookup_project]), str)
 
     assert_type(ai.prompt("Write an update"), str)
+    assert_type(ai.prompt("Look up candidates", list[Candidate], tools=WEB), list[Candidate])
+    assert_type(
+        ai.prompt.map("Look up", Candidate, context={1: "x"}, tools=[]), dict[int, Candidate]
+    )
     assert_type(ai.prompt("What changed?", result_type=list[str]), list[str])
     assert_type(ai.prompt("Is it ready?", result_type=bool | None), bool | None)
     assert_type(ai.prompt("Assign a team", result_type=Literal["a", "b"]), Literal["a", "b"])
@@ -117,12 +176,15 @@ def verify_prompt(ai: AI) -> None:
 
 
 def verify_examples(ai: AI, source: Source) -> None:
-    from dagster_ai import cast, generate
+    from dagster_ai import cast, sample
 
-    assert_type(ai.generate(int, n=3), list[int])
-    assert_type(ai.generate(instructions="Subject lines"), list[str])
-    assert_type(generate(Candidate, 2), list[Candidate])
-    assert_type(generate(n=3, instructions="Example tickets"), list[str])
+    assert_type(ai.sample.map(int, context=["a", "b"], vary_by="magnitude"), list[list[int]])
+    assert_type(AI.asset.sample(int, n=3, vary_by="magnitude", name="numbers"), dg.AssetsDefinition)
+
+    assert_type(ai.sample(int, n=3), list[int])
+    assert_type(ai.sample(instructions="Subject lines"), list[str])
+    assert_type(sample(Candidate, 2), list[Candidate])
+    assert_type(sample(n=3, instructions="Example tickets"), list[str])
     assert_type(ai.cast(source, list[int]), list[int])
     assert_type(cast.map([source], list[float]), list[list[float]])
     assert_type(ai.cast(source, bool | None), bool | None)
@@ -179,7 +241,7 @@ def verify_decision_inputs(ai: AI, candidate: Candidate) -> None:
 
 
 def verify_explicit_map(ai: AI) -> None:
-    from dagster_ai import cast, generate, prompt, score
+    from dagster_ai import cast, prompt, sample, score
 
     rows = ["a", "b"]
     assert_type(ai.decide(rows, "Agreed?"), bool)
@@ -190,5 +252,5 @@ def verify_explicit_map(ai: AI) -> None:
     assert_type(ai.summarize(rows), str)
     assert_type(prompt.map("Label", context=rows), list[str])
     assert_type(ai.prompt.map("Agreed?", result_type=bool | None, context=rows), list[bool | None])
-    assert_type(generate.map(Candidate, context=rows), list[list[Candidate]])
-    assert_type(ai.generate.map(instructions="Examples", context=rows), list[list[str]])
+    assert_type(sample.map(Candidate, context=rows), list[list[Candidate]])
+    assert_type(ai.sample.map(instructions="Examples", context=rows), list[list[str]])

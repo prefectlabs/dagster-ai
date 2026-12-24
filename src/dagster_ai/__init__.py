@@ -7,10 +7,10 @@ from .components.cast import CastComponent
 from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
-from .components.generate import GenerateComponent
 from .components.label import LabelComponent
 from .components.prompt import PromptComponent
 from .components.redact import RedactComponent
+from .components.sample import SampleComponent
 from .components.score import ScoreComponent
 from .components.summarize import SummarizeComponent
 from .inputs import DecisionInput
@@ -20,11 +20,11 @@ from .ops import (
     decide,
     embed,
     extract,
-    generate,
     label,
     prompt,
     rank,
     redact,
+    sample,
     score,
     sentiment,
     summarize,
@@ -68,7 +68,7 @@ __all__ = [
     "rank",
     "AI",
     "prompt",
-    "generate",
+    "sample",
     "redact",
     "SensitiveDataError",
     "PrivacyFilter",
@@ -110,7 +110,7 @@ __all__ = [
 ]
 __all__ += [
     "EmbedComponent",
-    "GenerateComponent",
+    "SampleComponent",
     "PromptComponent",
     "CastComponent",
     "SummarizeComponent",

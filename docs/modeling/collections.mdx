@@ -8,7 +8,7 @@ import { Mapping } from "/snippets/data.mdx"
 
 By default, Dagster AI applies an operation to its entire input. That’s useful when a collection belongs together, as when we want a single summary of a conversation. Often, though, each item needs its own result.
 
-Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. A list comes back in its original order, and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
+Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. By default, a list comes back in its original order and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
 
 ## One result per input
 
@@ -22,11 +22,40 @@ Mapped results also feed straight into another mapped operation. After `redacted
 
 When the whole list belongs in one decision, `ai.classify(messages, teams)` sends the messages together. For an external model, [field permissions](/operations/configuration#record-fields) must allow the collection with `AI(field_inputs={"classify": ["items"]})`. Mapping over individual strings needs no such permission.
 
+## Flattening results
+
+When you chain two `.map()` calls, the first can produce a nested list. For example, `ai.label.map` finds a list of issues in each support message. If you pass those lists straight to `ai.classify.map`, it picks one team per message.
+
+To pick a team **for each issue**, pass `flatten=True` to the first map.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+messages = ["I was charged twice and got a security alert.", "I was charged twice."]
+labels = ["charged twice", "security alert"]
+
+issues = ai.label.map(messages, labels, flatten=True)
+teams = ai.classify.map(issues, ["Billing", "Security"])
+
+print(issues)
+print(teams)
+```
+
+```text Output
+['charged twice', 'security alert', 'charged twice']
+['Billing', 'Security', 'Billing']
+```
+
+The first map still reads two messages. Flattening removes one level from its output, turning `list[list[str]]` into `list[str]`. The second map now sees three issues, in order, including both reports of a duplicate charge.
+
+For dictionary inputs, `flatten=True` combines results in insertion order and drops the keys. Keep the default if you need to know which input produced each result.
+
 ## Grouped extraction
 
 With [`ai.extract.map(receipts, Charge)`](/modeling/fields), each receipt gets its own list of charges, including an empty list for any receipt where the model found none.
 
-When the goal is one combined list, `ai.extract(receipts, Charge)` searches the whole collection. A list of strings becomes one document with newlines between the strings.
+Use `ai.extract.map(receipts, Charge, flatten=True)` to search each receipt separately and combine the charges. Use `ai.extract(receipts, Charge)` to search the receipts together as one document.
 
 <span id="one-collection-one-task" />
 
@@ -41,7 +70,7 @@ Sometimes the operation itself needs a list. A forecast needs a whole history, f
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow objects across frames | Track them separately in each video |
 
-Most operations map over their first argument. [Prompt](/functions/prompt) and [generate](/functions/generate) map over `context`, keeping the instruction fixed. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
+Most operations map over their first argument. [Prompt](/functions/prompt) and [sample](/functions/sample) map over `context`, keeping the instruction fixed. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
 
 <span id="keep-results-by-key" />
 
@@ -61,15 +90,17 @@ When two assets run at different times, the same ticket ID can refer to differen
 
 ## Result shapes
 
-On both the client and the standalone functions, mapping over a list or generator returns a list. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
+By default, mapping over a list or generator returns one result per input. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
 
-| Operation | One call | With `.map()` |
+| Operation | One call | With `.map()` by default |
 | --- | --- | --- |
 | `classify`, `cast` | `T` | `list[T]` |
 | `decide` | `bool` | `list[bool]` |
 | [`sentiment`](/functions/sentiment) | `str` | `list[str]` |
 | `score`, `sentiment` with `mode="score"` | `float` | `list[float]` |
-| `label`, `extract`, `generate`, `rank` | `list[T]` | `list[list[T]]` |
+| `label`, `extract`, `sample`, `rank` | `list[T]` | `list[list[T]]` |
+| `prompt` with `result_type=T` | `T` | `list[T]` |
+| `prompt` with `result_type=list[T]` | `list[T]` | `list[list[T]]` |
 | `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
 | `embed` | `Vector` | `list[Vector]` |
 | `estimate` | `Estimate` | `list[Estimate]` |
@@ -98,3 +129,5 @@ Adapters without [batch support](/providers/custom#batching-requests) process un
 <Note>
 Code that relied on implicit batching in earlier versions needs `.map` for one result per row. For instance, `ai.label(tickets, topics)` becomes `ai.label.map(tickets, topics)`.
 </Note>
+
+[Build your first pipeline](/start/pipeline) to see how several operations can share the same input in Python and Dagster.

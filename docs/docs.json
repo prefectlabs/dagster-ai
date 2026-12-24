@@ -16,9 +16,9 @@
         "pages": [
           "welcome",
           "start/install",
-          "start/pipeline",
           "functions/basics",
-          "modeling/collections"
+          "modeling/collections",
+          "start/pipeline"
         ]
       },
       {
@@ -43,6 +43,7 @@
         "group": "Operations",
         "pages": [
           "functions/overview",
+          "functions/prompt",
           {
             "group": "Decisions",
             "pages": [
@@ -60,20 +61,12 @@
             "pages": [
               "functions/cast",
               "modeling/fields",
+              "functions/sample",
               "functions/summarize",
               "functions/rank",
               "functions/redact"
             ],
             "icon": "shuffle",
-            "expanded": false
-          },
-          {
-            "group": "Prompts and generation",
-            "pages": [
-              "functions/prompt",
-              "functions/generate"
-            ],
-            "icon": "wand-magic-sparkles",
             "expanded": false
           },
           {
@@ -181,6 +174,14 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/functions/generate",
+      "destination": "/functions/sample"
+    },
+    {
+      "source": "/functions/tools",
+      "destination": "/functions/prompt#tools"
+    },
     {
       "source": "/modeling/sources",
       "destination": "/modeling/fields#structured-records"

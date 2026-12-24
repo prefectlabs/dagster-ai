@@ -1,11 +1,17 @@
 ---
-title: "Typed operations"
+title: "Composable operations"
 icon: "puzzle-piece"
 ---
 
-The return type of an [operation](/functions/overview) describes what the next step in a program can count on. With a list of possible answers, the program can decide in advance how to handle each one. With a record type, it can work directly with the fields of the record.
+import { CompositionFigure } from "/snippets/text.mdx"
 
-For operations that call a language model, Dagster AI translates those requirements into instructions for the model and checks the response. The application can change [which model does the work](/operations/configuration) without changing the code that uses the result.
+You can build a pipeline by passing the result of one operation to the next. The Python types tell you how the pieces fit together. For example, if one operation returns a `list[str]` of project names, you can run the next operation once per name.
+
+<CompositionFigure />
+
+In this [reading list pipeline](/functions/prompt#build-a-reading-list), one prompt finds projects and a second finds recent posts about each project. Then `ai.decide` checks each post for release news.
+
+**When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again. If all you need is a list of projects, stop after the first prompt.
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />
@@ -14,7 +20,12 @@ For operations that call a language model, Dagster AI translates those requireme
 
 The same input and list of choices can support two different decisions. If only one choice belongs in the result, [`classify`](/functions/classify) returns the best match. If several can apply, [`label`](/functions/label) returns all the matches, including an empty list when none apply.
 
-For a structured result, the question is whether the type describes the entire input or something to find within it. [`cast`](/functions/cast) interprets the input as one value of the requested type. [`extract`](/modeling/fields) looks for every match and returns a list.
+Suppose your pipeline works with a `Post` record. Which operation you choose depends on where the posts come from.
+
+- You have the text of one blog post. [`cast`](/functions/cast) turns it into a `Post`.
+- You have an archive page. [`extract`](/modeling/fields) returns a `list[Post]` with one record for each entry.
+- You know only the project name. Give [`prompt`](/functions/prompt#build-a-reading-list) web tools to find the blog and return its latest posts.
+- You need test data. [`sample`](/functions/sample) creates synthetic posts that vary by topic, length or audience.
 
 | Intended result | Operation |
 | --- | --- |
@@ -23,10 +34,14 @@ For a structured result, the question is whether the type describes the entire i
 | All applicable choices, in the order supplied | [`label`](/functions/label) |
 | One typed value for the whole input | [`cast`](/functions/cast) |
 | A list of typed matches found in the input | [`extract`](/modeling/fields) |
+| A typed result from an open-ended task, with optional tools | [`prompt`](/functions/prompt) |
+| A fresh batch of synthetic examples | [`sample`](/functions/sample) |
 
-## Combining operations
+<span id="combining-operations" />
 
-Operations return ordinary Python values. A result can go into another operation, a calculation or a decision in application code. It can also be shared. In the [support ticket pipeline](/start/pipeline), redaction happens once, and three operations independently read the cleaned message.
+## Sharing a result
+
+Sometimes several steps need the same input. In [your first pipeline](/start/pipeline), `ai.redact` masks an email address once. Three operations then read the cleaned message independently to assign a team, summarize the issue and find the order numbers. Ordinary Python combines their results into a ticket.
 
 This also works inside a [structured record](/modeling/fields#structured-records). A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles and validates one record. A change to the [model for one field](/modeling/routing) leaves the code that reads the record intact.
 

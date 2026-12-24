@@ -34,7 +34,7 @@ Most column Components keep the input fields. [Redact](/dagster/component-settin
 
 For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
 
-For **synthetic data**, [Generate](/dagster/component-settings#generate) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
+For **synthetic data**, [Sample](/dagster/component-settings#sample) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 
 ## Define an asset
 

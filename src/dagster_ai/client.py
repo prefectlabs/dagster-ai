@@ -17,7 +17,7 @@ from .asset_factories import AssetFactories
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
 from .models import NATIVE_CAPABILITIES, guidance
-from .operations import Operation, bounded, collection, operation
+from .operations import Operation, bounded, collection, list_result, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result
 from .redaction import Redactor, derived, review
@@ -25,6 +25,7 @@ from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, choose, supports
 from .runtime import Runtime
 from .specialists import Document, Estimate, Image, Mask, Track
 from .telemetry import record_redactions
+from .tools import Tool
 from .types import (
     BudgetExceeded,
     Chunk,
@@ -590,7 +591,9 @@ class AI(dg.ConfigurableResource):
             on_error=on_error,
         )
 
-    @operation(signatures.Label, batch=decision_batch)
+    @operation(
+        signatures.Label, batch=decision_batch, flatten_if=lambda args: not args.get("details")
+    )
     def label(
         self,
         inputs,
@@ -800,7 +803,14 @@ class AI(dg.ConfigurableResource):
                     raise Unresolved("missing source evidence")
             return parsed
 
-        return Job(plan.generation_step(state), state, identity, plan.schema, validate)
+        return Job(
+            plan.generation_step(state),
+            state,
+            identity,
+            plan.schema,
+            validate,
+            cache=plan.sample_size is None,
+        )
 
     def _generate(self, plan, inputs, *, many=False):
         if not plan.generated:
@@ -890,7 +900,10 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("use a separate batch for each account")
         return sources, sizes
 
-    @operation(signatures.Locate)
+    @operation(
+        signatures.Locate,
+        flatten_if=lambda args: not any(isinstance(i, Image) for i in args["inputs"]),
+    )
     def locate(self, inputs, description, *, model=None):
         """Locate text spans with Perplexity Decider 1.3 or an image box with TypeSafe Jev
         1.14.0. Configure a model for the input type.
@@ -1045,7 +1058,7 @@ class AI(dg.ConfigurableResource):
             return self.label.map(inputs, item, instructions=instructions, **kwargs)
         return self.classify.map(inputs, item, instructions=instructions, **kwargs)
 
-    @operation(signatures.Cast)
+    @operation(signatures.Cast, flatten_if=lambda args: list_result(args.get("target")))
     def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
         target, nullable = unwrap(target)
@@ -1077,15 +1090,21 @@ class AI(dg.ConfigurableResource):
         batches = [({"text": s.text}, [s.account, s.id, s.version], None) for s in sources]
         return self._structured(plan, batches, many=False)
 
-    @operation(signatures.Generate, over="context", many=True)
-    def generate(
-        self, target=str, n=1, instructions="", *, context=None, model=None, decision_model=None
+    @operation(signatures.Sample, over="context", many=True)
+    def sample(
+        self,
+        target=str,
+        n=1,
+        instructions="",
+        *,
+        vary_by: str | None = None,
+        context=None,
+        model=None,
+        decision_model=None,
     ):
-        """Create exactly n synthetic examples, always returned as a list.
-
-        An explicit language model creates open fields in one batch. Decision
-        models evaluate closed fields against each example independently.
-        """
+        """Draw n examples. Use vary_by to describe how the examples should differ."""
+        if vary_by is not None and (not isinstance(vary_by, str) or not vary_by.strip()):
+            raise ConfigurationError("vary_by must describe how the examples should differ")
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
         if n > self.max_rows or n * len(context) > self.max_rows:
@@ -1096,7 +1115,8 @@ class AI(dg.ConfigurableResource):
             self,
             target,
             casting=True,
-            example_count=n,
+            sample_size=n,
+            vary_by=vary_by,
             instructions=instructions,
             generator=model,
             decision_model=decision_model,
@@ -1142,17 +1162,47 @@ class AI(dg.ConfigurableResource):
         flat = iter(results)
         return [list(islice(flat, len(group))) for group in groups]
 
-    @operation(signatures.Prompt, over="context")
-    def prompt(self, prompt, result_type=str, *, context=None, model=None, decision_model=None):
-        """Run one instruction and return a string or the requested Python type.
+    @operation(
+        signatures.Prompt,
+        over="context",
+        flatten_if=lambda args: list_result(args.get("result_type")),
+    )
+    def prompt(
+        self,
+        prompt,
+        result_type=str,
+        *,
+        context=None,
+        model=None,
+        decision_model=None,
+        tools: list[Tool] | None = None,
+        max_turns=8,
+        agent_retries=1,
+    ):
+        """Run a small, open-ended task and return a typed result.
 
-        Pass data separately as context. A list of inputs belongs to one prompt.
-        Booleans, categories and label sets always use a decision model, including
-        fields nested in an otherwise generated result.
+        Import WEB from dagster_ai.tools for web access, or pass a list of
+        functions so an agent can look up data. Omit tools for ordinary field
+        routing. Pass changing data as context and use prompt.map for one
+        result per context.
         """
         if not isinstance(prompt, str) or not prompt.strip():
             raise ConfigurationError("supply a nonempty prompt")
         sources, inputs = self._contexts(context)
+        if tools is not None:
+            from .agents import run_prompts
+
+            if decision_model is not None:
+                raise ConfigurationError(
+                    "omit decision_model because an agent produces the entire result"
+                )
+            return run_prompts(
+                self, inputs, prompt, result_type, model, tools, max_turns, agent_retries
+            )
+        if max_turns != 8 or agent_retries != 1:
+            raise ConfigurationError(
+                "agent settings require tools (use [] for an agent without tools)"
+            )
         if result_type is str:
             step = Step("generate", "generate", choose(self, "prompt", model)[0], ("text",), prompt)
             return self.runtime.run(

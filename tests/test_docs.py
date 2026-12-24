@@ -11,6 +11,9 @@ from pathlib import Path
 import dagster as dg
 import pytest
 from model_doubles import Specialists, TicketEmbedder
+from pydantic_ai import models
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
+from pydantic_ai.models.function import FunctionModel
 
 from dagster_ai import AI
 from dagster_ai.adapters import PydanticEmbedder
@@ -31,6 +34,49 @@ PAGES = sorted(DOCS.rglob("*.mdx"))
 OPERATION_LINK = re.compile(r"^\| \[`(\w+)`\]\(/([^)]+)\)", re.M)
 
 
+async def prompt_example(messages, info):
+    """Exercise the actual functions and return types in the prompt guide offline."""
+    if info.function_tools and info.function_tools[0].name == "lookup_project":
+        assert any(t.kind == "web_search" for t in info.model_request_parameters.native_tools)
+        last = messages[-1].parts[0]
+        if isinstance(last, ToolReturnPart):
+            part = ToolCallPart(info.output_tools[0].name, {"response": [last.content]})
+        else:
+            part = ToolCallPart("lookup_project", {"name": "Dagster"})
+    elif info.function_tools:
+        last = messages[-1].parts[0]
+        if isinstance(last, ToolReturnPart):
+            part = ToolCallPart(
+                info.output_tools[0].name, {"scheduled": last.content, "message": "On its way"}
+            )
+        else:
+            part = ToolCallPart("ship_date", {"order_id": "A102"})
+    elif info.output_tools and "Find three open-source projects" in info.instructions:
+        projects = ["Dagster", "Prefect", "FastMCP"]
+        part = ToolCallPart(info.output_tools[0].name, {"response": projects})
+    elif info.output_tools:
+        project = json.loads(messages[0].parts[0].content)["text"]
+        slug = project.lower().replace(" ", "-")
+        topics = {
+            "dagster": ["release", "guide"],
+            "prefect": [],
+            "fastmcp": ["news", "tips"],
+        }
+        posts = [
+            dict(
+                title=f"{project} {topic}",
+                url=f"https://example.org/{slug}/{topic}",
+                published="2026-05-03",
+                summary=topic,
+            )
+            for topic in topics[slug]
+        ]
+        part = ToolCallPart(info.output_tools[0].name, {"response": posts})
+    else:
+        return ModelResponse(parts=[TextPart("1.0.0")])
+    return ModelResponse(parts=[part])
+
+
 def expected_output(match):
     """Short examples show the result alongside print(). Longer ones use an Output block."""
     if match["output"] is not None:
@@ -49,12 +95,39 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
+    if page.stem == "prompt":
+        infer = models.infer_model
+
+        def local(model, *args, **kwargs):
+            if model == OPENAI:
+                return FunctionModel(prompt_example)
+            return infer(model, *args, **kwargs)
+
+        monkeypatch.setattr(models, "infer_model", local)
     highlights = re.findall(r"\{([0-9, -]+)\}", match["meta"])
     for line in re.findall(r"\d+", " ".join(highlights)):
         assert code.splitlines()[int(line) - 1].strip(), "Highlight an actual line"
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
+    if page.stem == "prompt" and "packages" in namespace:
+        assert namespace["packages"] == ["dagster"]
+    if page.stem == "prompt" and "ShippingReply" in namespace:
+        assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
+    if page.stem == "prompt" and "announcements" in namespace:
+        run = dg.materialize_to_memory(
+            [namespace["projects"], namespace["posts"], namespace["announcements"]],
+            resources={"ai": AI()},
+        )
+        posts = run.output_for_node("posts")
+        assert len(posts) == 4
+        assert all(isinstance(post, namespace["Post"]) for post in posts)
+        assert list(run.output_for_node("announcements")) == [
+            "https://example.org/dagster/release",
+            "https://example.org/dagster/guide",
+            "https://example.org/fastmcp/news",
+            "https://example.org/fastmcp/tips",
+        ]
     if "local_embedder" in namespace:
         calls = []
 
@@ -335,10 +408,11 @@ def test_operation_families_match_sidebar_and_readme():
     overview = (DOCS / "functions/overview.mdx").read_text()
     readme = (ROOT / "README.md").read_text()
     seen = []
-    index, *families = sidebar()["Operations"]
+    index, prompt, *families = sidebar()["Operations"]
     assert index == "functions/overview"
-    for family in families:
-        title = family["group"]
+    assert prompt == "functions/prompt"
+    sections = [("Prompt", [prompt]), *((f["group"], f["pages"]) for f in families)]
+    for title, sidebar_pages in sections:
         section = overview.split(f"## {title}\n")[1].split("\n## ")[0]
         links = OPERATION_LINK.findall(section)
         pages = [path for _, path in links]
@@ -347,8 +421,8 @@ def test_operation_families_match_sidebar_and_readme():
 
             # Embeddings require a dedicated model even when the client selects it by default.
             assert {name for name, _ in links} == SPECIALISTS | {"embed"}
-        assert pages == family["pages"], title
         row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
+        assert pages == sidebar_pages, title
         for name, path in links:
             assert f"[`{name}`](docs/{path}.mdx)" in row
             assert callable(getattr(AI, name).map)
@@ -433,12 +507,11 @@ def test_operation_guide_layout(name, page):
         "Highlight each complete operation call"
     )
     sections = re.findall(r"^## (.*)$", guide, re.M)
-    assert sections[:4] == [
-        "API reference",
-        "How it works",
-        "Mapping",
-        "Configuration and compatible models",
-    ]
+    expected = ["API reference", "How it works"]
+    if name == "prompt":
+        expected.append("Tools")
+    expected.extend(["Mapping", "Configuration and compatible models"])
+    assert sections[: len(expected)] == expected
     mechanics, mapping = guide.split("## How it works")[1].split("## Mapping")
     assert ".map" not in mechanics
     mapping = mapping.split("\n## ")[0]
@@ -525,8 +598,9 @@ def test_welcome_diagrams_loop_and_support_reduced_motion(diagram):
 def test_first_operations_link_to_their_guides():
     groups = sidebar()
     assert list(groups)[:3] == ["Get started", "Dagster", "Operations"]
-    assert groups["Get started"][:3] == ["welcome", "start/install", "start/pipeline"]
-    basics, mapping = groups["Get started"][3:]
+    assert groups["Get started"][:2] == ["welcome", "start/install"]
+    basics, mapping, pipeline = groups["Get started"][2:]
+    assert pipeline == "start/pipeline"
     assert (basics, mapping) == ("functions/basics", "modeling/collections")
     assert "operations/configuration" in groups["Models and providers"]
     assert "/start/pipeline" in (DOCS / "welcome.mdx").read_text()
@@ -536,7 +610,15 @@ def test_first_operations_link_to_their_guides():
         r"\| \[`(\w+)`\]\(/([^)]+)\) \|$", (DOCS / f"{basics}.mdx").read_text(), re.M
     )
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
-    assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
+    assert [name for name, _ in intro] == [
+        "decide",
+        "classify",
+        "label",
+        "cast",
+        "extract",
+        "prompt",
+        "sample",
+    ]
     assert set(intro) <= set(directory)
     pipelines = {group["group"]: group["pages"] for group in groups["Production"]}
     assert "dagster/testing" in pipelines["Testing and debugging"]
@@ -564,7 +646,7 @@ def test_incident_brief_demo_matches_documented_output(capsys):
 def test_generated_ticket_demo_matches_guide(capsys):
     demo = runpy.run_path(str(ROOT / "example/synthetic_tickets.py"), run_name="__main__")
     dg.Definitions.validate_loadable(demo["defs"])
-    guide = (DOCS / "functions/generate.mdx").read_text()
+    guide = (DOCS / "functions/sample.mdx").read_text()
     assert f"```text Output\n{capsys.readouterr().out}```" in guide
 
 

@@ -14,17 +14,23 @@ sidebarTitle: "Welcome"
 <span id="why-ai-operations" />
 <span id="models-and-providers" />
 
-## Typed operations
+<span id="typed-operations" />
 
-Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. The model’s answer can vary from one call to the next, but we know what type of result to expect and how the next step can use it.
+## Composable operations
 
-That makes it easy to combine small operations into larger workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and change them independently of the code that uses the results.
+Each operation gives you a typed Python result that you can [pass to another operation](/functions/basics). A model might classify a support email in a single request and return a team name. Answering “When will my order ship?” takes a little more work.
+
+With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/prompt#tools) to look up the shipping date and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
+
+You can [configure models and providers](/operations/configuration) once for the whole pipeline and change them independently of the code that uses the results.
 
 <span id="in-python" />
 <span id="control-flow" />
 <span id="composition" />
 
-## Composing operations
+<span id="composing-operations" />
+
+## Building a support ticket
 
 A support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
 
@@ -98,4 +104,4 @@ defs = dg.Definitions(
 
 <span id="where-to-start" />
 
-The [first pipeline](/start/pipeline) runs this same email through Python and Dagster. The [operation directory](/functions/overview) groups the other building blocks by the results they return.
+The [first pipeline](/start/pipeline) runs this same email through Python and Dagster. The [operation directory](/functions/overview) helps you choose an operation for the data you have and the result you need.

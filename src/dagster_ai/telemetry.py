@@ -80,6 +80,8 @@ def _usage(previous, events):
         "unresolved": sum("reason" in e or e.get("error") == "Unresolved" for e in events),
         "errors": sum("error" in e and e["error"] != "Unresolved" for e in events),
     }
+    if any("tool_calls" in e for e in attempts) or "tool_calls" in previous:
+        counts["tool_calls"] = sum(e.get("tool_calls", 0) for e in attempts)
     if any(e["operation"] == "detect" for e in events) or "detection_calls" in previous:
         counts["detection_calls"] = sum(e["operation"] == "detect" for e in attempts)
     totals = {k: previous.get(k, 0) + v for k, v in counts.items()}

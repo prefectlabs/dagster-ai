@@ -57,6 +57,10 @@ Identical requests in a [mapped operation](/modeling/collections) can share an a
 
 By default, the client estimates token use by adding the serialized request size in bytes to the output allowance. If reported usage exceeds the reservation, `BudgetExceeded` can arrive after the provider has run the request.
 
+## Agent turns
+
+A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model requests. The client counts each turn against `max_requests` and reserves tokens for its conversation so far, including tool results. Later requests depend on what the agent finds, so a run can exhaust its budget after earlier turns have succeeded. A mapped call shares the client’s remaining allowance across all contexts. External tools can have their own charges and rate limits.
+
 ## Unknown prices
 
 Setting `max_cost` blocks calls with unknown prices. An adapter can provide `estimated_cost` per invocation. Built-in Pydantic AI integrations leave the price unknown. Missing usage also leaves the token total unknown.

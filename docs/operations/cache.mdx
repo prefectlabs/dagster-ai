@@ -10,6 +10,8 @@ For instance, a new category might warrant classifying every [extracted record](
 
 A change to a [confidence cutoff](/functions/classify#uncertain-choices) can save even that trip to the model. The client applies the new cutoff to the saved prediction locally. An answer that now falls below the cutoff can still trigger a second request if a [fallback model](/operations/failures#retries-and-fallback) is configured to retry uncertain answers.
 
+[Agent prompts](/functions/prompt#how-a-run-ends) and [sample batches](/functions/sample) run fresh, even when two inputs are identical. A decision about the resulting data can still reuse a prediction. To reuse a whole snapshot, materialize it once and load that asset downstream.
+
 ## Cache location
 
 By default the cache lives **in memory on one client**. Standalone functions create a fresh client for each call. Setting `cache_path` to a SQLite file lets another client reuse responses when it opens that same file with the same [access scope](/operations/privacy#access-scope). The worker creates the file and missing parent directories when it opens the cache.

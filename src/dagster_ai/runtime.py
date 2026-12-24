@@ -3,6 +3,7 @@ import math
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
@@ -213,22 +214,7 @@ class Runtime:
             fields = route.fields or (step.field,) * (
                 len(step.options) if step.operation == "label" else 1
             )
-            trace.update(
-                dispatched=True,
-                estimated_cost=estimate,
-                decisions=len(fields)
-                if step.operation in {"label", "decide", "classify", "score"}
-                else 0,
-            )
-            stats = self.stats
-            stats.requests[name] = stats.requests.get(name, 0) + 1
-            for field_name in fields:
-                stats.judgments[field_name] = stats.judgments.get(field_name, 0) + 1
-            stats.estimated_cost = (
-                None
-                if estimate is None or stats.estimated_cost is None
-                else stats.estimated_cost + estimate
-            )
+            self._dispatch(trace, name, fields, step.operation, estimate)
         try:
             future = self.pool.submit(adapter.invoke, req)
             try:
@@ -258,12 +244,30 @@ class Runtime:
         except Exception:
             raise ExecutionError("provider or response failure") from None
         finally:
-            with self.lock:
-                for metric in ("input_tokens", "output_tokens", "tokens"):
-                    prior, delta = getattr(stats, metric), trace.get(metric)
-                    setattr(
-                        stats, metric, None if prior is None or delta is None else prior + delta
-                    )
+            self._record_tokens(trace)
+
+    def _dispatch(self, trace, name, fields, operation, estimate):
+        trace.update(
+            dispatched=True,
+            estimated_cost=estimate,
+            decisions=len(fields) if operation in {"label", "decide", "classify", "score"} else 0,
+        )
+        stats = self.stats
+        stats.requests[name] = stats.requests.get(name, 0) + 1
+        for field_name in fields:
+            stats.judgments[field_name] = stats.judgments.get(field_name, 0) + 1
+        stats.estimated_cost = (
+            None
+            if estimate is None or stats.estimated_cost is None
+            else stats.estimated_cost + estimate
+        )
+
+    def _record_tokens(self, trace):
+        stats = self.stats
+        with self.lock:
+            for metric in ("input_tokens", "output_tokens", "tokens"):
+                prior, delta = getattr(stats, metric), trace.get(metric)
+                setattr(stats, metric, None if prior is None or delta is None else prior + delta)
 
     def _prepare(self, job: Job, name):
         step, state, identity, schema = job.step, job.state, job.identity, job.schema
@@ -290,6 +294,9 @@ class Runtime:
                 ai.output_tokens,
             ]
         )
+        if not job.cache:
+            # Independent draws, even for equal contexts in the same mapped batch.
+            key = uuid4().hex
         req = Request(
             key,
             step.operation,
@@ -300,7 +307,7 @@ class Runtime:
             ai.timeout,
             ai.output_tokens,
         )
-        return _Route(name, adapter, req, self.store.get("cache", req.key))
+        return _Route(name, adapter, req, self.store.get("cache", req.key) if job.cache else None)
 
     def _preflight(self, jobs, retry_uncertain, threshold, cutoff):
         """Pin the authorized routes and cache snapshots used to price the stage."""
@@ -468,7 +475,7 @@ class Runtime:
                     result = interpret(reply, step, threshold)
                     if job.validate:
                         result = job.validate(result)
-                    if cached is None:
+                    if job.cache and cached is None:
                         self.store.put("cache", key, reply.model_dump(mode="json"))
                     trace.update(
                         confidence=reply.confidence,
@@ -541,12 +548,56 @@ class Runtime:
                         f"{digest(job.identity)[:12]} {step.field}: {error}"
                     ) from None
                 finally:
-                    trace["elapsed_ms"] = round((time.monotonic() - started) * 1000, 3)
-                    with self.lock:
-                        self.stats.elapsed_ms += trace["elapsed_ms"]
-                        self.trace.append(trace)
-                        sink = capture.get()
-                        if sink is not None:
-                            sink.events.append(trace)
-                        self.store.put("trace", uuid4().hex, trace)
+                    self._record_trace(trace, started)
         raise ExecutionError("no successful attempt")
+
+    def _record_trace(self, trace, started):
+        trace["elapsed_ms"] = round((time.monotonic() - started) * 1000, 3)
+        with self.lock:
+            self.stats.elapsed_ms += trace["elapsed_ms"]
+            self.trace.append(trace)
+            sink = capture.get()
+            if sink is not None:
+                sink.events.append(trace)
+            self.store.put("trace", uuid4().hex, trace)
+
+    def check_agent_batch(self, count):
+        # Each run will need at least one turn, even with repeated inputs.
+        with self.lock:
+            self.capacity(_Budget(count, count * self.client.output_tokens))
+        if count and self.client.max_cost is not None:
+            raise BudgetExceeded("unknown agent price")
+
+    @contextmanager
+    def agent_turn(self, name, revision, source, schema, size):
+        """Reserve a turn once its inputs (including any tool results) are known."""
+        if size > self.client.max_bytes:
+            raise BudgetExceeded("prompt payload limit")
+        budget = _Budget(1, size + self.client.output_tokens)
+        started = time.monotonic()
+        trace = dict(
+            key=uuid4().hex,
+            field="prompt",
+            operation="generate",
+            model=name,
+            revision=revision,
+            source=source,
+            schema=schema,
+            hit=False,
+        )
+        with self.lock:
+            self.capacity(budget)
+            self.allocated.add(budget)
+            self._dispatch(trace, name, ("generate",), "generate", None)
+        try:
+            yield trace
+            if trace.get("tokens", 0) > budget.tokens:
+                raise BudgetExceeded("usage exceeded reservation")
+        except BaseException as error:
+            trace["error"] = type(error).__name__
+            with self.lock:
+                self.stats.errors += 1
+            raise
+        finally:
+            self._record_tokens(trace)
+            self._record_trace(trace, started)

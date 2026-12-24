@@ -55,7 +55,7 @@ def test_local_generation_and_embeddings_need_no_provider():
 
 def test_test_model_respects_allowlist_and_decision_boundary():
     with pytest.raises(ConfigurationError):
-        AI(allowed_models=["fixture:text-v1"]).generate(int, model="test")
+        AI(allowed_models=["fixture:text-v1"]).sample(int, model="test")
     ai = AI(decision_model="test")
     with pytest.raises(ConfigurationError):
         ai.decide("yes", "Agreed?")
@@ -123,7 +123,7 @@ def test_generation_constrains_the_tool_and_preserves_decision_boundary(completi
     calls, replies = completions
     replies.append([{"text": "billing"}, {"text": "pricing"}])
     ai = AI(llm="test", decision_model="fixture:decisions-v1")
-    rows = ai.generate(Example, n=2)
+    rows = ai.sample(Example, n=2)
     assert [r.topic for r in rows] == ["billing", "pricing"]
     ((content, _, schema),) = calls
     assert "exactly 2" in content

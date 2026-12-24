@@ -30,6 +30,19 @@ def test_namespace_covers_every_operation():
                     assert sig.parameters[key] == param
 
 
+def test_flattened_asset_counts_individual_results():
+    @dg.asset
+    def tickets():
+        return {"second": "billing and security", "first": "billing"}
+
+    topics = AI.asset.label.map(tickets, ["billing", "security"], name="topics", flatten=True)
+    run = dg.materialize_to_memory([tickets, topics], resources={"ai": AI(decision_model=MODEL)})
+    assert run.output_for_node("topics") == ["billing", "security", "billing"]
+    metadata = run.asset_materializations_for_node("topics")[0].metadata
+    assert metadata["ai/inputs"].value == 2
+    assert metadata["ai/outputs"].value == 3
+
+
 def test_materialization_resolves_partitioned_inputs_and_preserves_order(monkeypatch):
     calls = []
     invoke = Decisions.invoke

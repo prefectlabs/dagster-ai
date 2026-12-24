@@ -1,41 +1,75 @@
-export const PromptFigure = () => (
-  <div className="ai-figure prompt-figure">
-    <svg viewBox="0 0 564 192" role="img" aria-label="The instruction ‘Write a subject line’ and an email about delayed exports go into prompt. It returns one subject line, ‘Exports are delayed’.">
-      <rect className="sheet" x="6" y="5" width="238" height="68" rx="11" />
-      <text className="field" x="23" y="29">Instruction</text>
-      <text x="23" y="54">Write a subject line.</text>
-      <rect className="sheet" x="6" y="91" width="238" height="96" rx="11" />
-      <text className="field" x="23" y="116">Context</text>
-      <text x="23" y="142">Exports are delayed.</text>
-      <text x="23" y="165">We expect a fix by noon.</text>
-      <path className="route guide" d="M253 39 C291 39 277 96 308 96 H329 M253 139 C291 139 277 96 308 96 H329 M322 89 l7 7 -7 7" />
-      <path className="route draw" pathLength="1" d="M253 39 C291 39 277 96 308 96 H329" />
-      <path className="route draw" pathLength="1" d="M253 139 C291 139 277 96 308 96 H329" />
-      <path className="route reveal" d="M322 89 l7 7 -7 7" />
-      <rect className="result" x="340" y="62" width="218" height="68" rx="11" />
-      <text className="field" x="357" y="86">One answer</text>
-      <text className="accent prompt-answer" x="357" y="111">Exports are delayed</text>
+export const CompositionFigure = () => (
+  <div className="ai-figure composition-figure">
+    <svg viewBox="0 0 588 150" role="img" aria-label="Prompt finds projects. A mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
+      {[
+        ["ai.prompt", "Find projects", "list[str]"],
+        ["ai.prompt.map", "Find posts", "list[Post] per project"],
+        ["ai.decide.map", "Release news?", "bool per post"]
+      ].map(([op, task, output], i) => (
+        <g key={op} transform={`translate(${90 + i * 204} 0)`}>
+          <text className="caption" y="23">{op}</text>
+          <rect className={i === 2 ? "result" : "sheet"} x="-86" y="39" width="172" height="94" rx="12" />
+          <text className="heading" textAnchor="middle" y="78">{task}</text>
+          <text className="field" textAnchor="middle" y="105">{output}</text>
+          {i < 2 && <path className="route draw" pathLength="1" d="M91 86 H112 M106 80 l6 6 -6 6" />}
+        </g>
+      ))}
     </svg>
   </div>
 );
 
-export const SubjectLines = () => (
-  <div className="ai-figure">
-    <svg viewBox="0 0 490 184" role="img" aria-label="Generate suggests three subject lines for one email about an export delay.">
-      <text className="caption" x="99" y="22">Email</text>
-      <rect className="sheet" x="4" y="36" width="190" height="130" rx="12" />
-      <text x="19" y="73">Exports are delayed.</text>
-      <text x="19" y="97">We expect a fix</text>
-      <text x="19" y="121">by noon.</text>
-      <path className="route draw" pathLength="1" d="M205 101 H239" />
-      <path className="route reveal" d="M233 95 l6 6 -6 6" />
-      <text className="caption" x="368" y="22">3 subject lines</text>
-      {["Exports are delayed", "Export delay update", "Export fix expected by noon"].map((subject, i) => (
-        <g key={subject} transform={`translate(368 ${55+i*46})`}>
-          <g className="reveal" style={{"--delay": `${i*0.22}s`}}>
-            <rect className="result" x="-117" y="-19" width="234" height="38" rx="9" />
-            <text className="accent" textAnchor="middle" fontSize="15" y="5">{subject}</text>
-          </g>
+export const PromptFigure = () => (
+  <div className="ai-figure prompt-figure">
+    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call finds projects from the team behind Dagster, returning Dagster, Prefect and FastMCP as a list of strings.">
+      <text className="caption" x="86" y="24">Task</text>
+      <rect className="sheet" x="4" y="46" width="164" height="102" rx="11" />
+      <text x="86" textAnchor="middle" y="79">
+        <tspan x="86">Find projects</tspan>
+        <tspan x="86" dy="22">from the team</tspan>
+        <tspan x="86" dy="22">behind Dagster</tspan>
+      </text>
+      <path className="route draw" pathLength="1" d="M175 97 H201 M195 91 l6 6 -6 6" />
+      <text className="value" x="290" y="24">ai.prompt</text>
+      <rect className="result" x="209" y="39" width="162" height="116" rx="14" />
+      <g fill="none" stroke="var(--accent)" strokeWidth="2">
+        <circle cx="237" cy="69" r="6.5" />
+        <path d="M242 74 l6 6" />
+        <rect x="231" y="112" width="16" height="19" rx="3" />
+        <path d="M235 117 h8 m-8 5 h8 m-8 5 h5" />
+      </g>
+      <text x="257" y="76" className="heading">Search</text>
+      <text x="257" y="128" className="heading">Check sites</text>
+      <path className="route draw" style={{"--delay":"0.35s"}} pathLength="1" d="M239 87 V105 M235 101 l4 4 4 -4" />
+      <path className="route draw" style={{"--delay":"0.8s"}} pathLength="1" d="M378 97 H404 M398 91 l6 6 -6 6" />
+      <text className="caption" x="494" y="24">list[str]</text>
+      <path className="brackets" d="M423 46 h-10 v102 h10 M565 46 h10 v102 h-10" />
+      {["Dagster", "Prefect", "FastMCP"].map((name, i) => (
+        <text key={name} className="highlight-answer heading" textAnchor="middle" x="494" y={72 + i * 31} style={{"--delay":(0.7 + i * 0.14)+"s"}}>{name}</text>
+      ))}
+    </svg>
+  </div>
+);
+
+export const SampleFigure = () => (
+  <div className="ai-figure sample-figure">
+    <svg viewBox="0 0 550 150" role="img" aria-label="Change the instructions to sample three European cities, book titles or character names. European cities gives Lisbon, Kraków and Tromsø.">
+      <rect className="sheet" x="36" y="6" width="478" height="46" rx="11" />
+      {[91, 275, 459].map(x => (
+        <g key={x}>
+          <path className="sample-path" d={"M275 53 C275 79 " + x + " 63 " + x + " 91 m-5 -5 l5 5 5 -5"} />
+          <rect className="result" x={x - 84} y="99" width="168" height="44" rx="11" />
+        </g>
+      ))}
+      {[
+        ["European cities", ["Lisbon", "Kraków", "Tromsø"]],
+        ["Book titles", ["Beloved", "The Odyssey", "Dune"]],
+        ["Character names", ["Nell Mercer", "Felix Osei", "Iris Bell"]]
+      ].map(([brief, items], i) => (
+        <g className="sample-draw" key={brief} style={{"--phase": [0, -2, -1][i]}}>
+          <text className="sample-call" x="275" y="35" textAnchor="middle">ai.sample(n=3, instructions=<tspan className="accent">"{brief}"</tspan>)</text>
+          {items.map((item, j) => (
+            <text key={item} className="heading" x={91 + 184 * j} y="127" textAnchor="middle">{item}</text>
+          ))}
         </g>
       ))}
     </svg>
