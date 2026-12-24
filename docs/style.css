@@ -397,7 +397,8 @@ button.marvin-asset:is(:hover, [aria-expanded="true"]) { border-color: var(--acc
 /* Operation guides */
 article:has(> .operation-card) > header { margin-bottom: 1.2rem; }
 article:has(> .operation-card) > header + .ai-figure { margin: 1.2rem auto 1.4rem; }
-.ai-figure:is(.prompt-figure, .sample-figure, .composition-figure) { max-width: 36rem; }
+.ai-figure:is(.prompt-figure, .sample-figure) { max-width: 36rem; }
+.ai-figure.composition-figure { max-width: 41rem; }
 .composition-figure .field { font-size: 14px; fill: var(--quiet); font-weight: 600; }
 article:has(> .operation-card) > header + .ai-figure + p { margin-block: 1.25rem; }
 .operation-card {

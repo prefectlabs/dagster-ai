@@ -71,6 +71,7 @@ On both the client and the standalone functions, mapping over a list or generato
 | `score`, `sentiment` with `mode="score"` | `float` | `list[float]` |
 | `label`, `extract`, `sample`, `rank` | `list[T]` | `list[list[T]]` |
 | `prompt` with `result_type=T` | `T` | `list[T]` |
+| `prompt` with `result_type=list[T]` | `list[T]` | `list[list[T]]` |
 | `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
 | `embed` | `Vector` | `list[Vector]` |
 | `estimate` | `Estimate` | `list[Estimate]` |

@@ -1,17 +1,18 @@
 export const CompositionFigure = () => (
   <div className="ai-figure composition-figure">
-    <svg viewBox="0 0 588 150" role="img" aria-label="Prompt finds projects. A mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
+    <svg viewBox="0 0 656 150" role="img" aria-label="A prompt finds projects. A mapped prompt returns a list of posts per project. Python flattens those lists into a dictionary of titles and summaries keyed by URL. A mapped decision returns one answer per URL.">
       {[
         ["ai.prompt", "Find projects", "list[str]"],
-        ["ai.prompt.map", "Read each blog", "list[Post] per project"],
-        ["ai.decide.map", "Release news?", "bool per post"]
+        ["ai.prompt.map", "Read each blog", "list[list[Post]]"],
+        ["Flatten in Python", "Index by URL", "dict[str, str]"],
+        ["ai.decide.map", "Release news?", "dict[str, bool]"]
       ].map(([op, task, output], i) => (
-        <g key={op} transform={`translate(${90 + i * 204} 0)`}>
+        <g key={op} transform={`translate(${76 + i * 168} 0)`}>
           <text className="caption" y="23">{op}</text>
-          <rect className={i === 2 ? "result" : "sheet"} x="-86" y="39" width="172" height="94" rx="12" />
+          <rect className={i === 3 ? "result" : "sheet"} x="-72" y="39" width="144" height="94" rx="12" />
           <text className="heading" textAnchor="middle" y="78">{task}</text>
           <text className="field" textAnchor="middle" y="105">{output}</text>
-          {i < 2 && <path className="route draw" pathLength="1" d="M91 86 H112 M106 80 l6 6 -6 6" />}
+          {i < 3 && <path className="route draw" style={{"--delay":(i * 0.5)+"s"}} pathLength="1" d="M77 86 H91 M86 81 l5 5 -5 5" />}
         </g>
       ))}
     </svg>

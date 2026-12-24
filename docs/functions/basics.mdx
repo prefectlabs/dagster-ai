@@ -9,7 +9,9 @@ You can build a pipeline by passing the result of one operation to the next. The
 
 <CompositionFigure />
 
-In this [reading list pipeline](/functions/prompt#build-a-reading-list), the first `ai.prompt` finds projects. [Mapping](/modeling/collections) a second prompt over those projects gives you a `list[Post]` for each blog. Finally, `ai.decide` reads each post’s title and summary to answer “Does this post announce a release?”
+In this [reading list pipeline](/functions/prompt#build-a-reading-list), the first prompt finds projects. [Mapping](/modeling/collections) a second prompt over them gives you one list of posts per project, or `list[list[Post]]`.
+
+We want one decision per **post**. A Python dictionary comprehension flattens the lists and pairs each URL with the post’s title and summary. Now `ai.decide.map` answers “Does this post announce a release?” for each URL.
 
 **When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again. If all you need is a list of projects, stop after the first prompt.
 

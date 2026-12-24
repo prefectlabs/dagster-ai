@@ -57,13 +57,21 @@ async def prompt_example(messages, info):
     elif info.output_tools:
         project = json.loads(messages[0].parts[0].content)["text"]
         slug = project.lower().replace(" ", "-")
-        post = dict(
-            title="New feature",
-            url=f"https://example.org/{slug}/release",
-            published="2026-05-03",
-            summary="Release",
-        )
-        part = ToolCallPart(info.output_tools[0].name, {"response": [post]})
+        topics = {
+            "apache-airflow": ["release", "guide"],
+            "dagster": [],
+            "prefect": ["news", "tips"],
+        }
+        posts = [
+            dict(
+                title=f"{project} {topic}",
+                url=f"https://example.org/{slug}/{topic}",
+                published="2026-05-03",
+                summary=topic,
+            )
+            for topic in topics[slug]
+        ]
+        part = ToolCallPart(info.output_tools[0].name, {"response": posts})
     else:
         return ModelResponse(parts=[TextPart("1.0.0")])
     return ModelResponse(parts=[part])
@@ -111,9 +119,12 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
             [namespace["projects"], namespace["posts"], namespace["announcements"]],
             resources={"ai": AI()},
         )
+        assert [len(group) for group in run.output_for_node("posts")] == [2, 0, 2]
         assert list(run.output_for_node("announcements")) == [
-            f"https://example.org/{slug}/release"
-            for slug in ("apache-airflow", "dagster", "prefect")
+            "https://example.org/apache-airflow/release",
+            "https://example.org/apache-airflow/guide",
+            "https://example.org/prefect/news",
+            "https://example.org/prefect/tips",
         ]
     if "local_embedder" in namespace:
         calls = []
