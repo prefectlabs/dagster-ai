@@ -20,7 +20,7 @@ export const CompositionFigure = () => (
 
 export const PromptFigure = () => (
   <div className="ai-figure prompt-figure">
-    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call searches for projects and checks their blogs, returning Apache Airflow, Dagster and Prefect as a list of strings.">
+    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call searches for projects and checks their blogs, returning NumPy, SciPy and Matplotlib as a list of strings.">
       <text className="caption" x="86" y="24">Task</text>
       <rect className="sheet" x="4" y="46" width="164" height="102" rx="11" />
       <text x="86" textAnchor="middle" y="79">
@@ -43,7 +43,7 @@ export const PromptFigure = () => (
       <path className="route draw" style={{"--delay":"0.8s"}} pathLength="1" d="M378 97 H404 M398 91 l6 6 -6 6" />
       <text className="caption" x="494" y="24">list[str]</text>
       <path className="brackets" d="M423 46 h-10 v102 h10 M565 46 h10 v102 h-10" />
-      {["Apache Airflow", "Dagster", "Prefect"].map((name, i) => (
+      {["NumPy", "SciPy", "Matplotlib"].map((name, i) => (
         <text key={name} className="highlight-answer heading" textAnchor="middle" x="494" y={72 + i * 31} style={{"--delay":(0.7 + i * 0.14)+"s"}}>{name}</text>
       ))}
     </svg>

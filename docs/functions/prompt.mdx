@@ -16,14 +16,14 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you’re building a reading list about workflow orchestration. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
+Suppose you’re building a reading list about scientific computing. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
 
 ```python inline {7-13}
 from dagster_ai import AI
 from dagster_ai.tools import WEB
 
 ai = AI()
-topic = "workflow orchestration"
+topic = "scientific computing"
 
 projects = ai.prompt(
     "Find three open-source projects in this field with active engineering blogs. "
@@ -32,7 +32,7 @@ projects = ai.prompt(
     context=topic,
     tools=WEB,
 )
-print(projects)  # ['Apache Airflow', 'Dagster', 'Prefect']
+print(projects)  # ['NumPy', 'SciPy', 'Matplotlib']
 ```
 
 Keep the prompt small. Once you have project names, you can [run a second prompt for each project](#build-a-reading-list) to collect recent posts. A separate [decision](/functions/decide) can pick out the posts that announce a release. Now you can change what counts as interesting without repeating the research.
@@ -211,16 +211,16 @@ from dagster_ai.tools import WEB
 
 def lookup_project(name: str) -> str | None:
     """Return a project's PyPI package name from the public catalog."""
-    packages = {"Airflow": "apache-airflow", "Dagster": "dagster"}
+    packages = {"Pillow": "pillow", "scikit-learn": "scikit-learn"}
     return packages.get(name)
 
 ai = AI()
 packages = ai.prompt(
-    "Read the latest release notes for this integration. "
-    "Call lookup_project for each orchestration project mentioned in the notes. "
+    "Read the latest release notes for this project. "
+    "Call lookup_project for each Python library mentioned in the notes. "
     "Return the distinct PyPI package names you found in the catalog.",
     list[str],
-    context="Airflow integration for Dagster",
+    context="Pillow",
     tools=WEB + [lookup_project],
 )
 ```
@@ -256,10 +256,10 @@ from dagster_ai.tools import WEB
 ai = AI()
 versions = ai.prompt.map(
     "Find the latest stable release on PyPI. Return just the version.",
-    context={"orchestration": "dagster", "validation": "pydantic"},
+    context={"imaging": "pillow", "validation": "pydantic"},
     tools=WEB,
 )
-print(versions["orchestration"])
+print(versions["imaging"])
 ```
 
 Both runs can use web search. They have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
@@ -288,7 +288,7 @@ def projects(ai: AI) -> list[str]:
         "Find three open-source projects in this field with active engineering blogs. "
         "Return just the project names.",
         list[str],
-        context="workflow orchestration",
+        context="scientific computing",
         tools=WEB,
     )
 
