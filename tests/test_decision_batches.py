@@ -238,9 +238,13 @@ def test_detailed_failures_and_uncertain_answers_are_distinct():
     assert results[3].p_yes is None and results[3].reason == "abstention"
     assert ai.stats.unresolved == 2 and ai.stats.errors == 1
     assert "provider secret" not in str(results) + str(ai.trace)
+    rerun = ai.decide.map(items, on_error="record", details=True)
+    assert [r.cached for r in rerun] == [True, False, True, True]
+    assert ai.stats.calls == 5 and ai.stats.hits == 3
+
     with pytest.raises(InvalidResponse):
         ai.decide.map(items, details=True)
-    assert ai.stats.calls == 5 and ai.stats.hits == 3
+    assert ai.stats.calls == 6
 
 
 def test_retry_and_fallback_reservations_include_prior_spend(client):
