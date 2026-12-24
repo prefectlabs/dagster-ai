@@ -16,9 +16,11 @@ sidebarTitle: "Welcome"
 
 ## Typed operations
 
-Every [operation](/functions/basics) in Dagster AI is a Python function with a clear signature. The model’s answer can vary from one call to the next, but we know what type of result to expect and how the next step can use it.
+Each [operation](/functions/basics) gives you a typed Python result. A model might classify a support email in a single request and return a team name. Answering “When will my order ship?” takes a little more work.
 
-That makes it easy to combine small operations into larger workflows with very little boilerplate. We can [configure models and providers](/operations/configuration) once for the whole workflow and change them independently of the code that uses the results.
+With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/tools) to look up the shipping date and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
+
+You can [configure models and providers](/operations/configuration) once for the whole pipeline and change them independently of the code that uses the results.
 
 <span id="in-python" />
 <span id="control-flow" />
@@ -98,4 +100,4 @@ defs = dg.Definitions(
 
 <span id="where-to-start" />
 
-The [first pipeline](/start/pipeline) runs this same email through Python and Dagster. The [operation directory](/functions/overview) groups the other building blocks by the results they return.
+The [first pipeline](/start/pipeline) runs this same email through Python and Dagster. The [operation directory](/functions/overview) helps you choose an operation for the data you have and the result you need.

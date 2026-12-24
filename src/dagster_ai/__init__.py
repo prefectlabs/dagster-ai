@@ -35,7 +35,6 @@ from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
 from .retrieval import Passage, pack, retrieve
 from .specialists import Box, Document, Estimate, Image, Mask, Page, Track
 from .telemetry import metadata_for
-from .tools import WEB, Tool
 from .types import (
     BudgetExceeded,
     Chunk,
@@ -69,8 +68,6 @@ __all__ = [
     "Track",
     "rank",
     "AI",
-    "Tool",
-    "WEB",
     "prompt",
     "generate",
     "sample",

@@ -5,7 +5,7 @@ icon: "grid-2"
 
 import { MarvinLineage } from "/snippets/marvin.mdx"
 
-The tables group [operations](/functions/basics) by the result of a single Python call. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
+Choose an [operation](/functions/basics) by what you need to do and the data you already have. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
 
 Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut). The **Component** column shows which inputs a [Dagster Component](/dagster/catalog) accepts. A dash means the operation has no dedicated Component.
 
@@ -35,13 +35,22 @@ A transformation can turn a whole document into one value or pull out individual
 | [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
 | [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
 
-## Prompts and generation
+<span id="prompts-and-generation" />
 
-Use `ai.prompt` for open-ended work that produces a typed result. For example, an agent can use web tools to find a project’s blog and read its five latest posts. For synthetic data, use `ai.sample` to draw varied examples and `vary_by` to describe which differences matter.
+## Prompts and tools
+
+If you have a blog post, `ai.cast` can turn it into a `Post`. If you only have a project name, give `ai.prompt` [tools](/functions/tools) to find the official blog, read the latest posts and return a `list[Post]`.
 
 | Operation | Meaning | Returns | Component |
 | --- | --- | --- | --- |
 | [`prompt`](/functions/prompt) | A typed answer to an open-ended task, with optional tools | `str` or `T` | [Per row](/dagster/component-settings#prompt) |
+
+## Synthetic data
+
+To test a pipeline before you have real posts, ask for examples of `Post`. Use `ai.sample` with `vary_by="topic, length and intended audience"` to exercise different cases. Use `ai.generate` when you want identical requests to reuse a cached batch.
+
+| Operation | Meaning | Returns | Component |
+| --- | --- | --- | --- |
 | [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | — |
 | [`generate`](/functions/generate) | A cacheable batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#generate) |
 

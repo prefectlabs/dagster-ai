@@ -68,9 +68,17 @@
             "expanded": false
           },
           {
-            "group": "Prompts and generation",
+            "group": "Prompts and tools",
             "pages": [
               "functions/prompt",
+              "functions/tools"
+            ],
+            "icon": "toolbox",
+            "expanded": false
+          },
+          {
+            "group": "Synthetic data",
+            "pages": [
               "functions/sample",
               "functions/generate"
             ],

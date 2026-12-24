@@ -107,9 +107,16 @@ def verify_nullable(ai: AI, source: Source) -> None:
 def verify_prompt(ai: AI) -> None:
     from typing import Literal
 
-    from dagster_ai import WEB, Tool, prompt
+    from dagster_ai import prompt
+    from dagster_ai.tools import WEB, WEB_FETCH, WEB_SEARCH, Tool
+
+    def lookup_project(name: str) -> str:
+        return name
 
     assert_type(WEB, list[Tool])
+    assert_type(WEB_FETCH, list[Tool])
+    assert_type(WEB_SEARCH, list[Tool])
+    assert_type(ai.prompt("Check releases", tools=WEB + [lookup_project]), str)
 
     assert_type(ai.prompt("Write an update"), str)
     assert_type(ai.prompt("Look up candidates", list[Candidate], tools=WEB), list[Candidate])

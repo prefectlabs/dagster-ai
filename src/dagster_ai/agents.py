@@ -76,7 +76,7 @@ class _MeteredModel(WrapperModel):
 
 def _tools(tools):
     if not isinstance(tools, list):
-        raise ConfigurationError("pass a list of tools or import WEB from dagster_ai")
+        raise ConfigurationError("pass a list of tools or import WEB from dagster_ai.tools")
     functions, capabilities = [], []
     for tool in tools:
         if isinstance(tool, (WebSearch, WebFetch)):

@@ -1193,9 +1193,10 @@ class AI(dg.ConfigurableResource):
     ):
         """Run a small, open-ended task and return a typed result.
 
-        Pass tools=WEB or a list of functions so an agent can gather information
-        as it works. Omit tools for ordinary field routing. Pass changing data
-        as context and use prompt.map for one result per context.
+        Import WEB from dagster_ai.tools for web access, or pass a list of
+        functions so an agent can look up data. Omit tools for ordinary field
+        routing. Pass changing data as context and use prompt.map for one
+        result per context.
         """
         if not isinstance(prompt, str) or not prompt.strip():
             raise ConfigurationError("supply a nonempty prompt")

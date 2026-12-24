@@ -14,7 +14,12 @@ For operations that call a language model, Dagster AI translates those requireme
 
 The same input and list of choices can support two different decisions. If only one choice belongs in the result, [`classify`](/functions/classify) returns the best match. If several can apply, [`label`](/functions/label) returns all the matches, including an empty list when none apply.
 
-For a structured result, the question is whether the type describes the entire input or something to find within it. [`cast`](/functions/cast) interprets the input as one value of the requested type. [`extract`](/modeling/fields) looks for every match and returns a list.
+Suppose your pipeline works with a `Post` record. Which operation you choose depends on where the posts come from.
+
+- You have the text of one blog post. [`cast`](/functions/cast) turns it into a `Post`.
+- You have an archive page. [`extract`](/modeling/fields) returns a `list[Post]` with one record for each entry.
+- You know only the project name. Give [`prompt`](/functions/prompt#build-a-reading-list) web tools to find the blog and return its latest posts.
+- You need test data. [`sample`](/functions/sample) creates synthetic posts that vary by topic, length or audience.
 
 | Intended result | Operation |
 | --- | --- |
@@ -23,6 +28,8 @@ For a structured result, the question is whether the type describes the entire i
 | All applicable choices, in the order supplied | [`label`](/functions/label) |
 | One typed value for the whole input | [`cast`](/functions/cast) |
 | A list of typed matches found in the input | [`extract`](/modeling/fields) |
+| A typed result from an open-ended task, with optional tools | [`prompt`](/functions/prompt) |
+| A fresh batch of synthetic examples | [`sample`](/functions/sample) |
 
 ## Combining operations
 

@@ -36,7 +36,14 @@ OPERATION_LINK = re.compile(r"^\| \[`(\w+)`\]\(/([^)]+)\)", re.M)
 
 async def prompt_example(messages, info):
     """Exercise the actual functions and return types in the prompt guide offline."""
-    if info.function_tools:
+    if info.function_tools and info.function_tools[0].name == "lookup_project":
+        assert any(t.kind == "web_search" for t in info.model_request_parameters.native_tools)
+        last = messages[-1].parts[0]
+        if isinstance(last, ToolReturnPart):
+            part = ToolCallPart(info.output_tools[0].name, {"response": [last.content]})
+        else:
+            part = ToolCallPart("lookup_project", {"name": "Airflow"})
+    elif info.function_tools:
         last = messages[-1].parts[0]
         if isinstance(last, ToolReturnPart):
             part = ToolCallPart(
@@ -80,7 +87,7 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
-    if page.stem == "prompt":
+    if page.stem in {"prompt", "tools"}:
         infer = models.infer_model
 
         def local(model, *args, **kwargs):
@@ -95,6 +102,8 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     padded = "\n" * page.read_text().count("\n", 0, match.start("code")) + code
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
+    if page.stem == "tools" and "packages" in namespace:
+        assert namespace["packages"] == ["apache-airflow"]
     if page.stem == "prompt" and "ShippingReply" in namespace:
         assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
     if page.stem == "prompt" and "announcements" in namespace:
@@ -398,8 +407,13 @@ def test_operation_families_match_sidebar_and_readme():
 
             # Embeddings require a dedicated model even when the client selects it by default.
             assert {name for name, _ in links} == SPECIALISTS | {"embed"}
-        assert pages == family["pages"], title
         row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
+        if title == "Prompts and tools":
+            # Tools configure a prompt and have a guide but no standalone operation.
+            assert "[tools](/functions/tools)" in section
+            assert "[tools](docs/functions/tools.mdx)" in row
+            pages.append("functions/tools")
+        assert pages == family["pages"], title
         for name, path in links:
             assert f"[`{name}`](docs/{path}.mdx)" in row
             assert callable(getattr(AI, name).map)
@@ -587,7 +601,15 @@ def test_first_operations_link_to_their_guides():
         r"\| \[`(\w+)`\]\(/([^)]+)\) \|$", (DOCS / f"{basics}.mdx").read_text(), re.M
     )
     directory = OPERATION_LINK.findall((DOCS / "functions/overview.mdx").read_text())
-    assert [name for name, _ in intro] == ["decide", "classify", "label", "cast", "extract"]
+    assert [name for name, _ in intro] == [
+        "decide",
+        "classify",
+        "label",
+        "cast",
+        "extract",
+        "prompt",
+        "sample",
+    ]
     assert set(intro) <= set(directory)
     pipelines = {group["group"]: group["pages"] for group in groups["Production"]}
     assert "dagster/testing" in pipelines["Testing and debugging"]

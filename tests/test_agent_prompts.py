@@ -12,7 +12,6 @@ from pydantic_ai.models.function import FunctionModel
 
 from dagster_ai import (
     AI,
-    WEB,
     BudgetExceeded,
     ConfigurationError,
     ExecutionError,
@@ -22,6 +21,7 @@ from dagster_ai import (
     Source,
     StructuredGenerator,
 )
+from dagster_ai.tools import WEB
 
 
 class Local(AI):
@@ -235,6 +235,14 @@ def test_agent_cannot_use_an_arbitrary_generation_binding():
         Custom(llm="custom").prompt("Find", tools=WEB)
 
 
+def test_presets_live_in_the_tools_module():
+    import dagster_ai
+
+    for name in ("WEB", "WEB_SEARCH", "WEB_FETCH", "Tool"):
+        assert hasattr(dagster_ai.tools, name)
+        assert not hasattr(dagster_ai, name)
+
+
 def test_web_composes_with_a_function_without_modifying_the_shared_list(script):
     calls, replies = script
 
@@ -243,7 +251,7 @@ def test_web_composes_with_a_function_without_modifying_the_shared_list(script):
 
     replies.extend([TextPart("1.0"), TextPart("2.0")])
     ai = Local()
-    assert ai.prompt("Compare releases", tools=[*WEB, local_version]) == "1.0"
+    assert ai.prompt("Compare releases", tools=WEB + [local_version]) == "1.0"
     assert ai.prompt("Latest release", tools=WEB) == "2.0"
     assert [t.name for t in calls[0][1].function_tools] == ["local_version"]
     assert calls[1][1].function_tools == []

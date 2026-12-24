@@ -10,7 +10,6 @@ from pydantic_ai import models
 
 from dagster_ai import (
     AI,
-    WEB,
     ConfigurationError,
     DecisionInput,
     ExecutionError,
@@ -18,6 +17,7 @@ from dagster_ai import (
     Source,
     TransientError,
 )
+from dagster_ai.tools import WEB, WEB_FETCH, WEB_SEARCH
 
 pytestmark = pytest.mark.usefixtures("test_bindings")
 
@@ -654,14 +654,16 @@ def test_embedding_payload_limit_splits_batch(transport):
 
 
 @pytest.mark.parametrize(
-    "name,expected",
+    "name,preset,expected",
     [
-        ("openai:gpt-6.1-terra", {"web_search"}),
-        ("anthropic:claude-sonnet-5-5", {"web_search", "web_fetch"}),
+        ("openai:gpt-6.1-terra", WEB, {"web_search"}),
+        ("anthropic:claude-sonnet-5-5", WEB, {"web_search", "web_fetch"}),
+        ("anthropic:claude-sonnet-5-5", WEB_SEARCH, {"web_search"}),
+        ("anthropic:claude-sonnet-5-5", WEB_FETCH, {"web_fetch"}),
     ],
 )
 def test_web_preset_offers_provider_tools_without_forcing_a_call(
-    transport, monkeypatch, name, expected
+    transport, monkeypatch, name, preset, expected
 ):
     _, requests, replies = transport
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-secret")
@@ -693,9 +695,16 @@ def test_web_preset_offers_provider_tools_without_forcing_a_call(
             "usage": {"input_tokens": 20, "output_tokens": 1},
         }
     replies.append(httpx.Response(200, json=data))
-    assert AI(llm=name).prompt("Find", tools=WEB) == "done"
+    assert AI(llm=name).prompt("Find", tools=preset) == "done"
     tools = requests[0][1]["json"]["tools"]
     assert {tool.get("name", tool["type"]) for tool in tools} == expected
+
+
+def test_fetch_only_requires_native_support(transport):
+    _, requests, _ = transport
+    with pytest.raises(ConfigurationError):
+        AI(llm="openai:gpt-6.1-terra").prompt("Read a page", tools=WEB_FETCH)
+    assert not requests
 
 
 def test_web_search_and_typed_list_in_one_request(transport):

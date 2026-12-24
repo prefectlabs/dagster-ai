@@ -14,8 +14,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 For example, suppose you’re building a reading list about workflow orchestration. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
 
-```python inline {6-12}
-from dagster_ai import AI, WEB
+```python inline {7-13}
+from dagster_ai import AI
+from dagster_ai.tools import WEB
 
 ai = AI()
 topic = "workflow orchestration"
@@ -124,7 +125,7 @@ attributes:
   </ParamField>
 
   <ParamField body="tools" type="list[Tool]" default="None">
-    Import `WEB` from `dagster_ai` for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
+    Import `WEB` from [`dagster_ai.tools`](/functions/tools) for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
   </ParamField>
 
   <ParamField body="max_turns" type="int" default="8">
@@ -201,7 +202,8 @@ Agent runs bypass the prediction cache. [Materialize the result](/dagster/assets
 A list passed to `ai.prompt(..., context=messages)` gives the model the whole thread. [`ai.prompt.map`](/modeling/collections) starts a separate task for each message. With a dictionary, the result keeps the same keys.
 
 ```python
-from dagster_ai import AI, WEB
+from dagster_ai import AI
+from dagster_ai.tools import WEB
 
 ai = AI()
 versions = ai.prompt.map(
@@ -216,7 +218,7 @@ Both runs can use web search. They have separate conversations and share the cli
 
 ### Read the web
 
-`WEB` is a prebuilt list of tools. It offers the selected provider’s native search tool and a separate URL fetch tool when the model supports one. The agent can use either, both or neither. If you have a trusted lookup function, pass `tools=[*WEB, lookup]` to extend the list for one call. Keep private data out of tasks with web access.
+`WEB` is a prebuilt list of tools. It offers the selected provider’s native search tool and a separate URL fetch tool when the model supports one. The agent can use either, both or neither. With `tools=WEB + [lookup_project]` you can [add a Python function](/functions/tools#combine-tools) for just this call. Keep private data out of tasks with web access.
 
 ### Build a reading list
 
@@ -227,7 +229,8 @@ from datetime import date
 
 import dagster as dg
 from pydantic import BaseModel, HttpUrl
-from dagster_ai import AI, WEB
+from dagster_ai import AI
+from dagster_ai.tools import WEB
 
 class Post(BaseModel):
     title: str
