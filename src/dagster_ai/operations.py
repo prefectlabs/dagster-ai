@@ -1,6 +1,6 @@
 """Bind a batch implementation to both single and mapped calls."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import is_dataclass
 from functools import partial, update_wrapper, wraps
 from inspect import Parameter, Signature, signature
@@ -19,40 +19,41 @@ from typing import (
 
 from pydantic import BaseModel
 
+from .results import MappedResult, MapResults, Rows, Value
 from .telemetry import count_rows, observed
 from .types import BudgetExceeded, ConfigurationError, InvalidResponse
 
 K = TypeVar("K")
 T = TypeVar("T")
-Item = TypeVar("Item", contravariant=True)
+Item = TypeVar("Item")
 Result = TypeVar("Result")
-Batch = Mapping[Any, T] | Iterable[T]
+Batch = Mapping[Any, Value[T]] | Rows[T]
 
 
 class Mapped(Protocol[Item, Result]):
     """Default public types for an operation whose result has one fixed type."""
 
-    def __call__(self, inputs: Item, **kwargs) -> Result: ...
+    def __call__(self, inputs: Value[Item], **kwargs) -> Result: ...
     @overload
     def map(
         self: "Mapped[Item, list[T]]", inputs: Batch[Item], *, flatten: Literal[True], **kwargs
-    ) -> list[T]: ...
+    ) -> MapResults[Item, T]: ...
     @overload
     def map(
-        self, inputs: Mapping[K, Item], *, flatten: Literal[False] = ..., **kwargs
+        self, inputs: Mapping[K, Value[Item]], *, flatten: Literal[False] = ..., **kwargs
     ) -> dict[K, Result]: ...
     @overload
     def map(
-        self, inputs: Iterable[Item], *, flatten: Literal[False] = ..., **kwargs
-    ) -> list[Result]: ...
+        self, inputs: Rows[Item], *, flatten: Literal[False] = ..., **kwargs
+    ) -> MapResults[Item, Result]: ...
     @overload
     def map(
-        self: "Mapped[Item, list[T]]", inputs: Mapping[K, Item], *, flatten: bool, **kwargs
-    ) -> dict[K, list[T]] | list[T]: ...
+        self: "Mapped[Item, list[T]]", inputs: Mapping[K, Value[Item]], *, flatten: bool, **kwargs
+    ) -> dict[K, list[T]] | MapResults[Item, T]: ...
     @overload
     def map(
-        self: "Mapped[Item, list[T]]", inputs: Iterable[Item], *, flatten: bool, **kwargs
-    ) -> list[list[T]] | list[T]: ...
+        self: "Mapped[Item, list[T]]", inputs: Rows[Item], *, flatten: bool, **kwargs
+    ) -> MapResults[Item, list[T]] | MapResults[Item, T]: ...
 
 
 def bounded(values, limit):
@@ -72,6 +73,31 @@ def collection(values):
     ):
         raise ConfigurationError("expected an iterable collection of inputs")
     return values
+
+
+def _output(value):
+    """Unwrap a row or an entire result set before building requests."""
+    if isinstance(value, MappedResult):
+        return value.output
+    if isinstance(value, MapResults):
+        return value.outputs()
+    return value
+
+
+def _input(value):
+    # A filtered list, slice or projected record may also contain pairs.
+    # Leave ordinary inputs intact and avoid walking arbitrary object graphs.
+    if isinstance(value, MapResults):
+        return value.outputs()
+    if isinstance(value, (list, tuple)) and any(
+        isinstance(row, (MappedResult, MapResults)) for row in value
+    ):
+        return [_output(row) for row in value]
+    if isinstance(value, dict) and any(
+        isinstance(row, (MappedResult, MapResults)) for row in value.values()
+    ):
+        return {key: _output(row) for key, row in value.items()}
+    return _output(value)
 
 
 def _values(mapping, keys):
@@ -99,6 +125,7 @@ def _signature(implementation, over, *, mapped, can_flatten=False):
     params = list(implementation.parameters.values())[1:]
     data = implementation.parameters[over]
     result = implementation.return_annotation
+    item = Any
     if get_origin(data.annotation) is list:
         (item,) = get_args(data.annotation)
         data = data.replace(annotation=Mapping[K, item] | Iterable[item] if mapped else item)
@@ -111,9 +138,11 @@ def _signature(implementation, over, *, mapped, can_flatten=False):
             params.insert(index, option)
         if get_origin(result) is list:
             (output,) = get_args(result)
-            result = dict[K, output] | result
+            result = dict[K, output] | MapResults[item, output]
             if list_result(output):
-                result |= output
+                if get_origin(output) is Annotated:
+                    output = get_args(output)[0]
+                result |= MapResults[item, next(iter(get_args(output)), Any)]
     elif get_origin(result) is list:
         (result,) = get_args(result)
     else:
@@ -124,11 +153,20 @@ def _signature(implementation, over, *, mapped, can_flatten=False):
 class Operation:
     """Descriptor for a function that takes a batch and returns one result per input."""
 
-    def __init__(self, fn, over, many, batch, flatten_if):
+    def __init__(self, fn, over, many, batch, flatten_if, shorthand):
         implementation = signature(fn)
         over = over or list(implementation.parameters)[1]
         self.over = over
-        self.single = _signature(implementation, over, mapped=False)
+        self.asset = self.single = _signature(implementation, over, mapped=False)
+        # Only an explicit, single Python call can use the task as its
+        # first argument. Mapped and upstream values are always data.
+        if shorthand:
+            self.single = self.single.replace(
+                parameters=[
+                    p.replace(default=None) if p.name == shorthand else p
+                    for p in self.single.parameters.values()
+                ]
+            )
         can_flatten = many or flatten_if is not None or list_result(self.single.return_annotation)
         self.mapped = _signature(implementation, over, mapped=True, can_flatten=can_flatten)
 
@@ -139,21 +177,26 @@ class Operation:
             if "flatten" in kwargs and "flatten" not in public.parameters:
                 raise TypeError("flatten is only available on .map() for list results")
             bound = public.bind(*args, **kwargs)
+            if shorthand and shorthand not in bound.arguments:
+                bound.arguments[shorthand] = _output(bound.arguments.pop(over, None))
             flatten = bound.arguments.pop("flatten", False)
             if not isinstance(flatten, bool):
                 raise ConfigurationError("flatten must be a boolean")
             value = bound.arguments.get(over)
             keys = None
-            if mapped and isinstance(value, Mapping):
-                if flatten:
-                    rows, count = batch(value.values(), ai)
+            if mapped:
+                if isinstance(value, Mapping):
+                    keys = None if flatten else []
+                    values = value.values() if flatten else _values(value, keys)
                 else:
-                    keys = []
-                    rows, count = batch(_values(value, keys), ai)
-            elif mapped:
-                rows, count = batch(collection(value), ai)
+                    values = collection(value)
+                rows, count = batch(map(_input, values), ai)
+                # Keep one-shot histories and candidate groups usable after the call.
+                rows = [
+                    bounded(row, ai.max_rows) if isinstance(row, Iterator) else row for row in rows
+                ]
             else:
-                rows, count = [value], 1
+                rows, count = [_input(value)], 1
             bound.arguments[over] = rows
             count_rows(count, 0)
             if flatten and flatten_if is not None and not flatten_if(bound.arguments):
@@ -161,16 +204,18 @@ class Operation:
             results = fn(ai, *bound.args, **bound.kwargs)
             if len(results) != len(rows):
                 raise InvalidResponse("expected one result per input")
-            if flatten:
-                if not all(isinstance(group, list) for group in results):
-                    raise InvalidResponse("expected a list result per input")
-                flat = [item for group in results for item in group]
-                count_rows(count, len(flat))
-                return flat
             count_rows(count, sum(map(len, results)) if many else len(results))
+            if not mapped:
+                return results[0]
             if keys is not None:
                 return dict(zip(keys, results, strict=True))
-            return results if mapped else results[0]
+            pairs = MapResults(
+                MappedResult(row, result) for row, result in zip(rows, results, strict=True)
+            )
+            if flatten:
+                pairs = pairs.flatten()
+                count_rows(count, len(pairs))
+            return pairs
 
         self.execute = execute
 
@@ -219,15 +264,19 @@ def operation(
     many: bool = False,
     flatten_if: Callable[[dict], bool] | None = None,
     batch: Callable = ...,
+    shorthand: str | None = ...,
 ) -> Callable[[Callable], T]: ...
-def operation(contract=None, *, over=None, many=False, flatten_if=None, batch=_batch):
+def operation(
+    contract=None, *, over=None, many=False, flatten_if=None, batch=_batch, shorthand=None
+):
     """Infer fixed result types or supply a contract for richer overloads.
 
     Use many for operations producing multiple rows. When the return type varies
     by call, flatten_if checks the bound arguments before any model requests.
+    shorthand lets a single call supply a task in place of an input.
     """
 
     def decorate(fn):
-        return Operation(fn, over, many, batch, flatten_if)
+        return Operation(fn, over, many, batch, flatten_if, shorthand)
 
     return decorate

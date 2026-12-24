@@ -1,7 +1,7 @@
 export const AssetParameters = ({ operation, input, optional, hasDescription }) => {
   const fields = [
     [input, "asset or key", optional ? "default None" : "required", optional
-      ? "Upstream asset whose value supplies the context. Omit it to run from the instruction alone."
+      ? "Upstream asset that supplies the input. Omit it to run from the instructions alone."
       : "The upstream asset or its key. Dagster passes its value to the operation when this asset runs."],
     ["name", "str", "required · keyword only", "Name of the asset that stores the result."],
     ["group_name", "str", "optional", "Group for this asset in the Dagster catalog."],

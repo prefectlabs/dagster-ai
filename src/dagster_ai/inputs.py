@@ -5,6 +5,7 @@ from dataclasses import dataclass, fields, is_dataclass
 
 from pydantic import BaseModel
 
+from .results import MappedResult
 from .types import ConfigurationError
 
 
@@ -24,6 +25,8 @@ def input_account(value: object, account: str) -> str:
 
     def visit(item):
         nonlocal account
+        if isinstance(item, MappedResult):
+            raise ConfigurationError("use .output when embedding a mapped result inside a record")
         if isinstance(item, DecisionInput):
             raise ConfigurationError(
                 "pass only the evidence as data or supply each DecisionInput with .map()"

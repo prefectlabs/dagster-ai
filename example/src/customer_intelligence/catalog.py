@@ -144,7 +144,7 @@ def assigned_promises(promises: list[Commitment], ai: AI) -> list[AssignedCommit
         [promise.task for promise in promises],
         choices=Team,
         question="Which team handles the task?",
-    )
+    ).outputs()
     return [
         AssignedCommitment(**promise.model_dump(), team=team)
         for promise, team in zip(promises, teams, strict=True)

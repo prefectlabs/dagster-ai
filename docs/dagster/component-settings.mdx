@@ -146,7 +146,7 @@ attributes:
 
 [Prompt](/functions/prompt) applies a custom instruction to each row. An **LLM** writes free-form text or fills the open fields of a record. A **decision model** answers Boolean questions and selects categories, including those inside a record.
 
-Each row supplies separate context from the input column, so `prompt` needs no template variables. The optional `result_type` accepts the same types as [Cast](#cast).
+Each row supplies its own input from the selected column, so `prompt` needs no template variables. The optional `result_type` accepts the same types as [Cast](#cast).
 
 ```yaml defs.yaml
 type: dagster_ai.PromptComponent

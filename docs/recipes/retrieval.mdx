@@ -29,7 +29,7 @@ call = Source(
     text="Liv: Let's discuss timing.\n"
          "Marco: Maybe Liv could put together a migration plan?",
 )
-vectors = ai.embed.map(chunk(call))
+vectors = ai.embed.map(chunk(call)).outputs()
 query = ai.embed("migration", input_type="query")
 hit = retrieve(query, vectors, [call], k=1)[0]
 

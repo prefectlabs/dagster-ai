@@ -4,7 +4,7 @@ import dagster as dg
 import pytest
 from model_doubles import Decisions
 
-from dagster_ai import AI, Source, classify
+from dagster_ai import AI, MapResults, Source, classify
 from dagster_ai.asset_factories import AssetFactories
 from dagster_ai.operations import Operation
 
@@ -21,7 +21,7 @@ def test_namespace_covers_every_operation():
     assert operations.keys() == vars(AI.asset).keys() == AssetFactories.__annotations__.keys()
     for name, operation in operations.items():
         factory = getattr(AI.asset, name)
-        for call, public in [(factory, operation.single), (factory.map, operation.mapped)]:
+        for call, public in [(factory, operation.asset), (factory.map, operation.mapped)]:
             sig = signature(call)
             assert sig.return_annotation is dg.AssetsDefinition
             assert sig.parameters["name"].kind == sig.parameters["name"].KEYWORD_ONLY
@@ -37,7 +37,12 @@ def test_flattened_asset_counts_individual_results():
 
     topics = AI.asset.label.map(tickets, ["billing", "security"], name="topics", flatten=True)
     run = dg.materialize_to_memory([tickets, topics], resources={"ai": AI(decision_model=MODEL)})
-    assert run.output_for_node("topics") == ["billing", "security", "billing"]
+    assert run.output_for_node("topics").inputs() == [
+        "billing and security",
+        "billing and security",
+        "billing",
+    ]
+    assert run.output_for_node("topics").outputs() == ["billing", "security", "billing"]
     metadata = run.asset_materializations_for_node("topics")[0].metadata
     assert metadata["ai/inputs"].value == 2
     assert metadata["ai/outputs"].value == 3
@@ -65,8 +70,8 @@ def test_materialization_resolves_partitioned_inputs_and_preserves_order(monkeyp
     )
 
     @dg.asset(partitions_def=days)
-    def report(owners, overall):
-        return owners, overall
+    def report(owners: MapResults, overall):
+        return owners.outputs(), overall
 
     ai = AI(models=[MODEL])
     defs = dg.Definitions(assets=[tickets, owners, overall, report], resources={"ai": ai})
@@ -87,16 +92,20 @@ def test_materialization_resolves_partitioned_inputs_and_preserves_order(monkeyp
         assert meta["ai/operations"].value == "classify"
 
 
-def test_keyword_context_and_composition():
+def test_prompt_maps_over_redacted_outputs():
     @dg.asset
     def messages():
         return ["pat@example.com", "hello"]
 
     cleaned = AI.asset.redact.map(messages, name="cleaned")
-    notes = AI.asset.prompt.map("Summarize", context=cleaned, name="notes")
+    notes = AI.asset.prompt.map(cleaned, instructions="Summarize", name="notes")
     ai = AI(generator="test")
     run = dg.materialize_to_memory([messages, cleaned, notes], resources={"ai": ai})
-    assert run.output_for_node("notes") == ai.prompt.map("Summarize", context=["[EMAIL]", "hello"])
+    assert run.output_for_node("cleaned").inputs() == ["pat@example.com", "hello"]
+    assert run.output_for_node("notes").inputs() == ["[EMAIL]", "hello"]
+    assert run.output_for_node("notes") == ai.prompt.map(
+        ["[EMAIL]", "hello"], instructions="Summarize"
+    )
 
 
 def test_mapped_extraction_keeps_empty_groups_and_uses_the_resource_model():
@@ -115,11 +124,11 @@ def test_mapped_extraction_keeps_empty_groups_and_uses_the_resource_model():
         resources={"ai": AI(llm="fixture:text-v1")},
     )
     assert run.output_for_node("amounts") == [50.0, 6.0, 12.0]
-    assert run.output_for_node("grouped") == [[50.0, 6.0], [], [12.0]]
+    assert run.output_for_node("grouped").outputs() == [[50.0, 6.0], [], [12.0]]
 
 
-def test_prompt_can_run_without_context():
-    note = AI.asset.prompt("Write a greeting", name="note")
+def test_prompt_can_run_without_upstream_asset():
+    note = AI.asset.prompt(instructions="Write a greeting", name="note")
     assert not note.dependency_keys
     ai = AI(generator="test")
     run = dg.materialize_to_memory([note], resources={"ai": ai})
@@ -131,7 +140,7 @@ def test_eager_calls_preserve_collection_semantics():
     tickets = ["security", "billing"]
     for call in (AI.classify, AI().classify, classify):
         assert call(tickets, teams, model=MODEL) in teams
-        assert call.map(tickets, teams, model=MODEL) == tickets
+        assert call.map(tickets, teams, model=MODEL).outputs() == tickets
 
 
 def test_operation_description_is_not_consumed_as_asset_configuration():

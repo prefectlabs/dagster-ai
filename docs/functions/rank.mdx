@@ -157,7 +157,7 @@ models = ["openai:text-embedding-3-large", "cohere:rerank-v5.0-fast"]
 ai = AI(models=models, allow_external=True, allowed_models=models)
 faq = Source.local("Billing history is in Settings.\nOpen Billing for past invoices.")
 question = "past invoices"
-vectors = ai.embed.map(chunk(faq))
+vectors = ai.embed.map(chunk(faq)).outputs()
 query = ai.embed(question, input_type="query")
 hits = retrieve(query, vectors, [faq], k=10)
 

@@ -89,7 +89,9 @@ def track(ai, items, updates):
         if c.accepted is True
     ]
     statuses = iter(
-        ai.classify.map(decisions, choices=["open", "completed", "withdrawn", "uncertain"])
+        ai.classify.map(
+            decisions, choices=["open", "completed", "withdrawn", "uncertain"]
+        ).outputs()
     )
     tracked = []
     for item in items:
@@ -161,7 +163,7 @@ def reminder_queue(
 def turn_vectors(context, transcripts: list[Source], ai: DemoAI) -> list[Vector]:
     scoped = ai.for_partition(context.partition_key)
     turns = chunk(transcripts)
-    vectors = scoped.embed.map(turns)
+    vectors = scoped.embed.map(turns).outputs()
     report(context, scoped, len(turns), vectors, Vector)
     return vectors
 

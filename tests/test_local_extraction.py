@@ -86,7 +86,7 @@ def test_batched_relations_preserve_occurrences_keys_and_misses():
     ]
     assert all(x.evidence.verify(Source.local(text)) for x in results["one"])
     assert engine.calls == [[text, "No deal"], ["A acquired B!"]]
-    assert ai.extract.map([text, "new"], Purchase) == [results["one"], []]
+    assert ai.extract.map([text, "new"], Purchase).outputs() == [results["one"], []]
     assert engine.calls[-1] == ["new"]
     assert ai.stats.hits == 1
 
@@ -160,7 +160,10 @@ def test_event_roles_and_evidence():
     ai = News(models=["events"])
     doc = "ACME hired Lee."
     assert ai.extract(doc, Hiring) == [Hiring(employer="ACME", employee="Lee")]
-    assert ai.extract.map([doc, doc], Hiring) == [[Hiring(employer="ACME", employee="Lee")]] * 2
+    assert (
+        ai.extract.map([doc, doc], Hiring).outputs()
+        == [[Hiring(employer="ACME", employee="Lee")]] * 2
+    )
     assert calls == [doc]
     with pytest.raises(Unresolved, match="missing event role"):
         ai.extract("ACME hired someone.", Hiring)

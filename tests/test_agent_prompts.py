@@ -71,9 +71,9 @@ def test_one_agent_owns_whole_typed_output(script):
     post = dict(url="https://example.com/a", published="2026-04-01", live=True, kind="release")
     replies.extend([ToolCallPart("read", {"slug": "a"}), {"response": [post]}])
     ai = Local(decision_model="unused")
-    assert ai.prompt("Find posts", list[Post], tools=[read], context={"site": "example.com"}) == [
-        Post(**post)
-    ]
+    assert ai.prompt(
+        {"site": "example.com"}, list[Post], tools=[read], instructions="Find posts"
+    ) == [Post(**post)]
     assert fetched == ["a"]
     assert "available evidence" in calls[0][1].instructions
     last = calls[1][0][-1].parts[0]
@@ -86,8 +86,16 @@ def test_one_agent_owns_whole_typed_output(script):
 def test_flatten_removes_only_the_mapped_grouping(script):
     calls, replies = script
     replies.extend([{"response": [[1, 2], []]}, {"response": []}, {"response": [[3]]}])
-    result = Local(concurrency=1).prompt.map(
-        "Group the numbers", list[list[int]], context=["a", "b", "c"], tools=[], flatten=True
+    result = (
+        Local(concurrency=1)
+        .prompt.map(
+            ["a", "b", "c"],
+            list[list[int]],
+            instructions="Group the numbers",
+            tools=[],
+            flatten=True,
+        )
+        .outputs()
     )
     assert result == [[1, 2], [], [3]]
     assert len(calls) == 3
@@ -113,8 +121,11 @@ def test_keyed_mapping_runs_fresh_per_context(script):
     calls, replies = script
     replies.extend(TextPart(str(i)) for i in range(3))
     ai = Local(concurrency=1)
-    assert ai.prompt.map("Find", context={"a": "x", "b": "x"}, tools=[]) == {"a": "0", "b": "1"}
-    assert ai.prompt("Find", context="x", tools=[]) == "2"
+    assert ai.prompt.map({"a": "x", "b": "x"}, instructions="Find", tools=[]) == {
+        "a": "0",
+        "b": "1",
+    }
+    assert ai.prompt("x", instructions="Find", tools=[]) == "2"
     assert len(calls) == 3 and ai.stats.hits == 0
 
 
@@ -174,13 +185,13 @@ def test_tool_errors_do_not_leak_or_repeat(script):
         {"tools": [], "max_turns": 0},
         {"tools": [], "agent_retries": -1},
         {"tools": [], "decision_model": "unused"},
-        {"tools": [], "context": Source(id="q", version="1", text="data", account="two")},
+        {"tools": [], "inputs": Source(id="q", version="1", text="data", account="two")},
     ],
 )
 def test_invalid_configuration(script, options):
     calls, _ = script
     with pytest.raises(ConfigurationError):
-        Local(account="one").prompt("Find", **options)
+        Local(account="one").prompt(instructions="Find", **options)
     assert not calls
 
 
@@ -197,7 +208,7 @@ def test_asset_metadata_includes_both_turns(script):
 
     _, replies = script
     replies.extend([ToolCallPart("lookup", {}), TextPart("done")])
-    asset = AI.asset.prompt("Find", tools=[lookup], name="answer")
+    asset = AI.asset.prompt(instructions="Find", tools=[lookup], name="answer")
     run = dg.materialize_to_memory([asset], resources={"ai": Local()})
     assert run.output_for_node("answer") == "done"
     metadata = run.asset_materializations_for_node("answer")[0].metadata
@@ -221,7 +232,7 @@ def test_cross_account_tool_result_never_reaches_model(script):
 def test_insufficient_batch_allowance_precedes_any_calls(script):
     calls, _ = script
     with pytest.raises(BudgetExceeded):
-        Local(max_requests=1).prompt.map("Find", context=["a", "a"], tools=[])
+        Local(max_requests=1).prompt.map(["a", "a"], instructions="Find", tools=[])
     assert not calls
 
 

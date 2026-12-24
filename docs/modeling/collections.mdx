@@ -6,25 +6,52 @@ icon: "layer-group"
 
 import { Mapping } from "/snippets/data.mdx"
 
-By default, Dagster AI applies an operation to its entire input. That’s useful when a collection belongs together, as when we want a single summary of a conversation. Often, though, each item needs its own result.
-
-Every operation has a `.map()` method for that case. It applies the operation independently to each item in a list or dictionary. By default, a list comes back in its original order and a dictionary keeps its original keys. Dagster AI can [run calls in parallel or batch them together](#concurrency-and-retries) without changing which result belongs to which input.
+A conversation can have one summary, even when it contains a dozen messages. For a separate summary of each message, use `ai.summarize.map(messages)`. Every operation has a `.map()` method.
 
 ## One result per input
 
-For an inbox of unrelated requests, `ai.classify.map(messages, teams)` chooses a team for each message. The messages vary from call to call. The list of available teams stays the same.
+For an inbox of unrelated requests, `ai.classify.map(messages, teams)` chooses a team for each message. The messages vary from call to call. The available teams stay the same.
 
 <Mapping />
 
-Even when some messages take longer to classify than others, the list of teams still lines up with the messages. It can go straight into a [DataFrame](/recipes/dataframes) as a new column or pair with the [original records](/recipes/records) using `zip(..., strict=True)`.
+Mapping over a list or generator returns a `MapResults` collection. Each `MappedResult` pairs an `input` with its `output`, in input order. The pairs stay in order even when [requests run in parallel](#concurrency-and-retries).
 
-Mapped results also feed straight into another mapped operation. After `redacted = ai.redact.map(messages)`, a call to `ai.label.map(redacted, topics)` produces one list of topics per original message. If the second message has no matching topics, the second result is an empty list. The rest of the results stay in place.
+```python
+from dagster_ai import AI
+
+ai = AI()
+messages = ["I was charged twice.", "I got a security alert."]
+teams = ai.classify.map(messages, ["Billing", "Security"])
+
+for result in teams:
+    print(result.input, result.output)
+
+print(teams.outputs())
+```
+
+```text Output
+I was charged twice. Billing
+I got a security alert. Security
+['Billing', 'Security']
+```
+
+Use `.outputs()` for a plain list of values, for example to fill a [DataFrame column](/recipes/dataframes). Use `.inputs()` for a list of the corresponding inputs. For Boolean results, `any(answers.outputs())` tests the answers themselves.
 
 When the whole list belongs in one decision, `ai.classify(messages, teams)` sends the messages together. For an external model, [field permissions](/operations/configuration#record-fields) must allow the collection with `AI(field_inputs={"classify": ["items"]})`. Mapping over individual strings needs no such permission.
 
+## Chaining maps
+
+Pass mapped results directly to the next operation. Dagster AI reads each result’s `output`. The new pair records just that step.
+
+For example, `cleaned = ai.redact.map(messages)` pairs each original message with its masked text. Passing those results to `ai.label.map` pairs the **masked text** with its labels. A single call like `ai.label(cleaned[0], labels)` also sees just the masked text.
+
+<Note>
+The first collection still contains the original messages. To save only masked text, return `ai.redact.map(messages).outputs()` from the asset.
+</Note>
+
 ## Flattening results
 
-When you chain two `.map()` calls, the first can produce a nested list. For example, `ai.label.map` finds a list of issues in each support message. If you pass those lists straight to `ai.classify.map`, it picks one team per message.
+When you chain maps, the first operation can produce a list for each input. For example, `ai.label.map` finds a list of issues in each message. Passing those lists to `ai.classify.map` picks one team per message.
 
 To pick a team **for each issue**, pass `flatten=True` to the first map.
 
@@ -38,18 +65,25 @@ labels = ["charged twice", "security alert"]
 issues = ai.label.map(messages, labels, flatten=True)
 teams = ai.classify.map(issues, ["Billing", "Security"])
 
-print(issues)
-print(teams)
+print(issues[0].input)
+print(issues[1].input)
+for result in teams:
+    print(result.input, result.output)
 ```
 
 ```text Output
-['charged twice', 'security alert', 'charged twice']
-['Billing', 'Security', 'Billing']
+I was charged twice and got a security alert.
+I was charged twice and got a security alert.
+charged twice Billing
+security alert Security
+charged twice Billing
 ```
 
-The first map still reads two messages. Flattening removes one level from its output, turning `list[list[str]]` into `list[str]`. The second map now sees three issues, in order, including both reports of a duplicate charge.
+The first message produced two issues, so it appears twice in `issues.inputs()`. The second map gets three issues and records each issue alongside the team that owns it.
 
-For dictionary inputs, `flatten=True` combines results in insertion order and drops the keys. Keep the default if you need to know which input produced each result.
+If you already have grouped results, `grouped.flatten()` does the same thing without calling a model. It removes one level of lists, keeps duplicates in order and skips empty groups. Keep `grouped` when it matters which messages had no issues.
+
+For a dictionary, `flatten=True` pairs each item with the corresponding input value in insertion order. Omit `flatten=True` to keep the dictionary keys.
 
 ## Grouped extraction
 
@@ -70,7 +104,7 @@ Sometimes the operation itself needs a list. A forecast needs a whole history, f
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow objects across frames | Track them separately in each video |
 
-Most operations map over their first argument. [Prompt](/functions/prompt) and [sample](/functions/sample) map over `context`, keeping the instruction fixed. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
+Most operations map over their first argument. For example, `ai.prompt.map(projects, instructions="Find the latest release")` runs the same task for each project. [Sample](/functions/sample) maps over `context`. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
 
 <span id="keep-results-by-key" />
 
@@ -84,32 +118,23 @@ That distinction matters when each message is itself a dictionary. Passing a dic
 
 ## Mapping in Dagster
 
-The [asset shortcut](/dagster/assets#working-with-a-collection) works the same way. `AI.asset.classify.map` defines one asset containing all the predictions. Its output keeps the positions or keys from the upstream asset.
+The [asset shortcut](/dagster/assets#working-with-a-collection) works the same way. `AI.asset.classify.map` defines one asset containing all the predictions. It accepts `flatten=True` whenever the corresponding Python map does.
+
+In a custom `@dg.asset` function, annotate an upstream collection with `MapResults` from `dagster_ai`. Dagster accepts the bare class as a runtime asset type. Use parameterized types such as `MapResults[str, bool]` in ordinary Python functions.
 
 When two assets run at different times, the same ticket ID can refer to different versions of a message. Including the revision in the key lets a downstream join detect when one prediction is out of date.
 
 ## Result shapes
 
-By default, mapping over a list or generator returns one result per input. An empty input gives an empty list, and a single item gives a one-element list. With a dictionary, each key points to the complete result for its value. For keys of type `K` and labels of type `T`, `label.map` returns `dict[K, list[T]]`.
+For inputs of type `I` and an operation returning `T`, the mapped result is `MapResults[I, T]`. Indexing gives a single `MappedResult[I, T]`. The same types apply to the output of an [asset shortcut](/dagster/assets#the-asset-shortcut).
 
-| Operation | One call | With `.map()` by default |
+| Call on `list[str]` | Mapped result | `.outputs()` |
 | --- | --- | --- |
-| `classify`, `cast` | `T` | `list[T]` |
-| `decide` | `bool` | `list[bool]` |
-| [`sentiment`](/functions/sentiment) | `str` | `list[str]` |
-| `score`, `sentiment` with `mode="score"` | `float` | `list[float]` |
-| `label`, `extract`, `sample`, `rank` | `list[T]` | `list[list[T]]` |
-| `prompt` with `result_type=T` | `T` | `list[T]` |
-| `prompt` with `result_type=list[T]` | `list[T]` | `list[list[T]]` |
-| `prompt`, `summarize`, `redact` on text | `str` | `list[str]` |
-| `embed` | `Vector` | `list[Vector]` |
-| `estimate` | `Estimate` | `list[Estimate]` |
-| `forecast` | `list[float]` | `list[list[float]]` |
-| `parse` | `Document` | `list[Document]` |
-| `locate` on text | `list[Citation]` | `list[list[Citation]]` |
-| `locate` on an image | `Box` | `list[Box]` |
-| `segment` | `list[Mask]` | `list[list[Mask]]` |
-| `track` | `list[Track]` | `list[list[Track]]` |
+| `ai.decide.map(messages, question)` | `MapResults[str, bool]` | `list[bool]` |
+| `ai.label.map(messages, labels)` | `MapResults[str, list[str]]` | `list[list[str]]` |
+| `ai.label.map(messages, labels, flatten=True)` | `MapResults[str, str]` | `list[str]` |
+
+For a dictionary of type `dict[K, I]`, the default result is `dict[K, T]`. Each key points directly to its output.
 
 ## Concurrency and retries
 
@@ -127,7 +152,7 @@ Dagster AI can reuse a [cached answer](/operations/cache) for an unchanged input
 Adapters without [batch support](/providers/custom#batching-requests) process uncached requests individually. The client can split a batch to stay within `max_bytes`. Before each stage of work, it checks the [remaining budget](/operations/costs) for the requests that stage needs. A [failed batch](/operations/failures) raises by default, but a retry can reuse answers the client has already validated and cached.
 
 <Note>
-Code that relied on implicit batching in earlier versions needs `.map` for one result per row. For instance, `ai.label(tickets, topics)` becomes `ai.label.map(tickets, topics)`.
+Upgrading from a version where `.map()` returned a list? Use `.map(...).outputs()` wherever Python code expects that list. Chained Dagster AI operations can take the collection directly.
 </Note>
 
 [Build your first pipeline](/start/pipeline) to see how several operations can share the same input in Python and Dagster.

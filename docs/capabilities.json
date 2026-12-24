@@ -296,12 +296,12 @@
         "dagster_ai.ops.prompt",
         "dagster_ai.prompt"
       ],
-      "signature": "ai.prompt(prompt, result_type=str, *, context=None, model=None, decision_model=None, tools=None, max_turns=8, agent_retries=1)",
+      "signature": "ai.prompt(inputs=None, result_type=str, *, instructions=None, model=None, decision_model=None, tools=None, max_turns=8, agent_retries=1)",
       "summary": "ai.prompt is for open-ended, agentic work that produces a typed result.",
       "unit": "object",
       "result": "str",
       "model": "General-purpose LLM or decision model",
-      "map_over": "context",
+      "map_over": "inputs",
       "asset": "AI.asset.prompt",
       "docs": "/functions/prompt",
       "component": {
@@ -324,7 +324,7 @@
         ],
         "docs": "/dagster/component-settings#prompt"
       },
-      "alternate": "str, type[T] → T"
+      "alternate": "input, type[T] → T"
     },
     "rank": {
       "kind": "operation",

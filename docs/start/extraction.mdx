@@ -54,7 +54,7 @@ def tickets(ai: AI):
         "Where can I see my billing history? pat@example.com",
         "Does pricing include a security review? 202-555-0148",
     ]
-    return ai.redact.map(inbox)
+    return ai.redact.map(inbox).outputs()
 
 
 ticket_topics = AI.asset.label.map(
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     )
     for ticket in result.output_for_node("tickets"):
         print(ticket)
-    topics = result.output_for_node("ticket_topics")
+    topics = result.output_for_node("ticket_topics").outputs()
     counts = Counter(topic for labels in topics for topic in labels)
     print(dict(counts))
 ```

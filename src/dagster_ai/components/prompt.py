@@ -29,5 +29,7 @@ class PromptComponent(TypedColumn):
         return value
 
     def evaluate(self, context, ai, texts, *, target):
-        values = ai.prompt.map(self.prompt, result_type=target, context=texts, **self.models())
+        values = ai.prompt.map(
+            texts, result_type=target, instructions=self.prompt, **self.models()
+        ).outputs()
         return [(column_value(value),) for value in values]

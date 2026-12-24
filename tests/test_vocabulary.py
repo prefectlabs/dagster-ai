@@ -52,8 +52,11 @@ def test_marvin_cardinality():
     ai = AI(llm=WRITER)
     assert cast("NYC", Location, llm=WRITER) == Location("New York", "New York")
     assert ai.cast("three hundred dollars", float) == 300.0
-    assert ai.cast.map(["NYC", "NYC"], instructions="City and state") == ["New York, New York"] * 2
-    assert summarize.map(["One. Two.", "Three. Four."], llm=WRITER) == ["One.", "Three."]
+    assert (
+        ai.cast.map(["NYC", "NYC"], instructions="City and state").outputs()
+        == ["New York, New York"] * 2
+    )
+    assert summarize.map(["One. Two.", "Three. Four."], llm=WRITER).outputs() == ["One.", "Three."]
     assert ai.summarize("One. Two.") == "One."
     with pytest.raises(InvalidResponse, match="exactly one"):
         ai.cast("no match", int)
@@ -74,11 +77,11 @@ def test_implicit_evidence_and_map():
     ]
     ai = AI(llm=WRITER)
     options = {"instructions": "Only monetary amounts"}
-    groups = ai.extract.map(iter(sources), float, **options)
+    groups = ai.extract.map(iter(sources), float, **options).outputs()
     assert groups == [[80.0, 15.0], [], [30.0]]
     assert ai.extract(sources, float, **options) == [80.0, 15.0, 30.0]
     assert ai.stats.calls == ai.stats.hits == 3
-    assert extract.map(sources, float, llm=WRITER, **options) == groups
+    assert extract.map(sources, float, llm=WRITER, **options).outputs() == groups
     assert extract("support@example.com", instructions="email addresses", llm=WRITER) == [
         "support@example.com"
     ]
@@ -87,11 +90,11 @@ def test_implicit_evidence_and_map():
     assert Citation(**entry["citations"][1][0]).verify(sources[0])
     assert len(last["citations"]) == 1
     assert ai.extract(sources, Charge, **options)[0].model_dump() == {"amount": 80.0}
-    assert ai.extract.map([], Charge) == []
+    assert ai.extract.map([], Charge).outputs() == []
     with pytest.raises(Unresolved):
         ai.extract("two costs $10 and $10", float, **options)
     assert ai.manifest(float)[1] == empty
-    assert ai.extract.map(["bad"], float) == [[]]
+    assert ai.extract.map(["bad"], float).outputs() == [[]]
 
 
 def test_instructions_reach_the_generator_and_cache():
@@ -115,7 +118,10 @@ def test_return_supplied_objects_even_on_cache_hits():
     result = ai.classify("billing", updated, key=lambda t: t["team"], details=True)
     assert result.value is updated[0] and result.cached and ai.stats.calls == 1
     assert "secret" not in str(ai.trace)
-    assert ai.label.map(["billing", "none"], teams, key=lambda t: t["team"]) == [[teams[0]], []]
+    assert ai.label.map(["billing", "none"], teams, key=lambda t: t["team"]).outputs() == [
+        [teams[0]],
+        [],
+    ]
     assert classify("billing", Team, decision_model=MODEL) is Team.BILLING
     assert label("support", Team, decision_model=MODEL) == [Team.SUPPORT]
     assert ai.classify("support", Literal["billing", "support"]) == "support"
@@ -211,7 +217,9 @@ def test_rubric_score_never_generated():
 
     ai = AI(llm=WRITER, decision_model=MODEL)
     assert score("outage", ["routine", "degraded", "outage"], decision_model=MODEL) == 2.0
-    result = ai.score.map(["hello", "outage"], ["routine", "degraded", "outage"], details=True)
+    result = ai.score.map(
+        ["hello", "outage"], ["routine", "degraded", "outage"], details=True
+    ).outputs()
     assert [d.value for d in result] == [0.0, 2.0]
     assert result[1].probabilities == {"0": 0.0, "1": 0.0, "2": 1.0}
     assert ai.cast("outage", Reviewed).severity == 2.0
@@ -270,14 +278,14 @@ def test_field_fallback_requires_opt_in_for_low_confidence():
 def test_cast_list_preserves_batch_boundaries_and_order():
     ai = AI(llm=WRITER)
     assert ai.cast("one, TWO, three", list[int]) == [1, 2, 3]
-    assert ai.cast.map(["two, one", "three"], list[int]) == [[2, 1], [3]]
-    assert ai.cast.map([], list[float]) == []
+    assert ai.cast.map(["two, one", "three"], list[int]).outputs() == [[2, 1], [3]]
+    assert ai.cast.map([], list[float]).outputs() == []
     assert ai.stats.generations == 3
 
 
 def test_cast_uses_decisions_for_affirmation_and_optional_values():
     ai = AI(decision_model=MODEL)
-    assert ai.cast.map(["yes", "no"], bool) == [True, False]
+    assert ai.cast.map(["yes", "no"], bool).outputs() == [True, False]
     assert ai.cast("unsure", bool | None) is None
     assert ai.cast("billing", Team | None) == Team.BILLING
     assert ai.cast("unsure billing", Team | None, min_confidence=0.9) is None

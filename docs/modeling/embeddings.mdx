@@ -114,7 +114,7 @@ from dagster_ai import AI
 
 ai = AI()
 
-docs = ai.embed.map(["billing history", "security review"])
+docs = ai.embed.map(["billing history", "security review"]).outputs()
 query = ai.embed("past invoices", input_type="query")
 
 print(query.similarity(docs[0]) > query.similarity(docs[1]))

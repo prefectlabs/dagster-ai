@@ -148,7 +148,7 @@ reply = {"speaker": "Nia", "evidence": "I’ll send the quote."}
 question = "Did the speaker commit to sending the quote?"
 
 print(ai.decide(reply, question))
-print(ai.decide.map([reply], question))
+print(ai.decide.map([reply], question).outputs())
 ```
 
 ```text Output
@@ -184,7 +184,7 @@ ai = AI()
 replies = ["I can’t do it.", "I’m unsure.", "I’ll send it."]
 question = "Did the speaker agree to send it?"
 
-answers = ai.decide.map(replies, question, nullable=True)
+answers = ai.decide.map(replies, question, nullable=True).outputs()
 
 print(answers)
 ```
@@ -241,7 +241,7 @@ items = [
     ),
 ]
 
-answers = ai.decide.map(items, details=True, on_error="record")
+answers = ai.decide.map(items, details=True, on_error="record").outputs()
 for answer in answers:
     print(answer.identity, answer.value, answer.error)
 ```

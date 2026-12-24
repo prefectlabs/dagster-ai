@@ -22,5 +22,5 @@ class SummarizeComponent(ColumnAsset):
     def evaluate(self, context, ai, texts):
         summaries = ai.summarize.map(
             texts, instructions=self.instructions, model=self.model_id or None
-        )
+        ).outputs()
         return [(s,) for s in summaries]

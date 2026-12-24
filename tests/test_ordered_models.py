@@ -67,7 +67,7 @@ def test_mapped_questions_use_field_models_before_selecting_a_default():
         revision="1",
     )
     ai = AI(field_models={"Ticket.confirmed": DECIDE})
-    assert ai.decide.map([item], details=True)[0].model == DECIDE
+    assert ai.decide.map([item], details=True)[0].output.model == DECIDE
 
 
 def test_field_specific_cast_groups_are_disjoint():
@@ -98,7 +98,7 @@ def test_field_specific_cast_groups_are_disjoint():
         vendor="Acme", total=40, paid=False
     )
     assert (
-        ai.cast.map(["Acme $40", "Acme $40"], Invoice, model="writer")
+        ai.cast.map(["Acme $40", "Acme $40"], Invoice, model="writer").outputs()
         == [Invoice(vendor="Acme", total=40, paid=False)] * 2
     )
     with pytest.raises(ConfigurationError, match="unknown decision"):
@@ -213,7 +213,7 @@ def test_unknown_decision_id_cannot_claim_compatibility():
 
 def test_boolean_prompt_does_not_inherit_cast_override():
     ai = AI(models=[DECIDE], operation_models={"cast": CLAIRIC})
-    assert ai.prompt("Is this affirmative?", result_type=bool, context="yes") is True
+    assert ai.prompt("yes", result_type=bool, instructions="Is this affirmative?") is True
     assert ai.stats.requests == {DECIDE: 1}
 
 

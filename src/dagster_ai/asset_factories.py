@@ -228,19 +228,19 @@ class _PromptOptions(_GenerationOptions, total=False):
 class _Prompt(Protocol):
     def __call__(
         self,
-        prompt: str,
+        inputs: Upstream | None = ...,
         result_type: TypeForm[Any] = ...,
         *,
-        context: Upstream | None = ...,
+        instructions: str,
         name: str,
         **kw: Unpack[_PromptOptions],
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        prompt: str,
+        inputs: Upstream,
         result_type: TypeForm[Any] = ...,
         *,
-        context: Upstream,
+        instructions: str,
         name: str,
         flatten: bool = ...,
         **kw: Unpack[_PromptOptions],
@@ -442,7 +442,7 @@ class AssetFactories:
 
 
 def _factory(operation_name, operation, *, mapped):
-    public = operation.mapped if mapped else operation.single
+    public = operation.mapped if mapped else operation.asset
     over = operation.over
     optional = public.parameters[over].default is None
     # Operation arguments take precedence, e.g. locate's description.

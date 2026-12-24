@@ -20,7 +20,7 @@ Start with the column you want to add. Its shape tells you which [operation](/fu
 
 For one input column, pass the Series directly. For several, select the columns and call `.to_dict("records")` to make one dictionary per row. This also lets you leave out identifiers, private fields and any existing answers you want to compare against.
 
-**Keep the rows in the same order between prediction and assignment.** The list from `.map()` follows input order. Pandas assigns a list by position, even when the index is unsorted. If you filter out missing inputs first, assign to that subset and join the results back by a unique row ID.
+**Keep the rows in the same order between prediction and assignment.** Call `.outputs()` on the [mapped results](/modeling/collections) to get a list in input order. Pandas assigns a list by position, even when the index is unsorted. If you filter out missing inputs first, assign to that subset and join the results back by a unique row ID.
 
 ## Comparing categories
 
@@ -42,7 +42,7 @@ df = pd.DataFrame(
 )
 choices = ["dining", "office", "travel", "other"]
 
-predictions = ai.classify.map(df["item"], choices)
+predictions = ai.classify.map(df["item"], choices).outputs()
 reviewed = df.assign(category=predictions)
 
 print(reviewed["category"].to_dict())
@@ -80,11 +80,11 @@ df = pd.DataFrame(
 )
 choices = ["dining", "office", "travel", "other"]
 reviewed = df.assign(
-    category=ai.classify.map(df["item"], choices),
+    category=ai.classify.map(df["item"], choices).outputs(),
     justified=lambda frame: ai.decide.map(
         frame[["category", "memo"]].to_dict("records"),
         question="Does the memo explain a business purpose for this category?",
-    ),
+    ).outputs(),
 )
 
 print(reviewed["category"].to_dict())

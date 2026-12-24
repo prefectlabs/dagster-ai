@@ -50,5 +50,5 @@ class RedactComponent(ColumnAsset):
             question=self.question or None,
             model=self.model_id or None,
             threshold=self.threshold,
-        )
+        ).outputs()
         return [(text,) for text in clean]

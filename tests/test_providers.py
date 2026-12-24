@@ -204,7 +204,7 @@ def test_jev_batches_questions_per_state_and_caches_individually(transport, conc
     )
     a, b = _checks()
     assert ai.decide.map({"a": a, "b": b}) == {"a": True, "b": False}
-    assert ai.decide.map([b, a]) == [False, True]
+    assert ai.decide.map([b, a]).outputs() == [False, True]
     assert ai.stats.calls == 1 and ai.stats.hits == 2 and ai.stats.tokens == 11
     assert ai.stats.judgments == {"invoice": 1, "receipt": 1}
     assert sum(event.get("decisions", 0) for event in ai.trace) == 2
@@ -224,14 +224,14 @@ def test_jev_never_combines_different_rows_or_projections(transport, change):
     ai = _jev_client()
     a, b = _checks()
     replies.extend([response({"q": {"type": "noul", "noul": 0.95}}) for _ in range(2)])
-    assert ai.decide.map([a, replace(b, **change)]) == [True, True]
+    assert ai.decide.map([a, replace(b, **change)]).outputs() == [True, True]
     assert len(requests) == 2
 
 
 def test_jev_separates_independent_rows(transport):
     ai, requests, replies = transport
     replies.extend([response({"q": {"type": "noul", "noul": 0.95}}) for _ in range(2)])
-    assert ai.decide.map(["a", "b"], "Send?") == [True, True]
+    assert ai.decide.map(["a", "b"], "Send?").outputs() == [True, True]
     assert sorted(req["json"]["state"]["text"] for _, req in requests) == ["a", "b"]
 
 
@@ -244,7 +244,7 @@ def test_jev_shared_question_retry_is_one_attempt_for_the_group(transport):
             response({"q0": {"type": "noul", "noul": 1.0}, "q1": {"type": "noul", "noul": 0.0}}),
         ]
     )
-    assert ai.decide.map(_checks()) == [True, False]
+    assert ai.decide.map(_checks()).outputs() == [True, False]
     assert len(requests) == ai.stats.calls == 2
 
 
@@ -450,7 +450,7 @@ def test_pydantic_ai_offline_test_model():
 
     ai = AI(generator="test")
     with models.override_allow_model_requests(False):
-        annotated = ai.prompt("Write notes", Notes, context={"id": 7})
+        annotated = ai.prompt({"id": 7}, Notes, instructions="Write notes")
     assert annotated.notes
     assert ai.stats.generations == 1
 
@@ -525,7 +525,7 @@ def test_prompt_uses_native_text_and_separates_data(transport, data):
             },
         )
     )
-    assert ai.prompt(instruction, context=data) == "A river of rows"
+    assert ai.prompt(data, instructions=instruction) == "A river of rows"
     body = requests[0][1]["json"]
     assert not body.get("tools")
     assert len(requests) == 1
@@ -543,7 +543,7 @@ def test_prompt_routes_boolean_to_jev_without_llm(transport):
     ai, requests, replies = transport
     replies.append(response({"q": {"type": "noul", "noul": 0.5}}))
     question = "Did the customer agree to the offer?"
-    assert ai.prompt(question, result_type=bool | None, context="Maybe") is None
+    assert ai.prompt("Maybe", result_type=bool | None, instructions=question) is None
     assert requests[0][1]["json"]["questions"]["q"]["instructions"] == question
     assert ai.stats.generations == 0 and ai.stats.calls == 1
 
@@ -580,7 +580,7 @@ def test_structured_decision_wire_contract(transport):
     grants = ["item", "price", "memo"]
     ai = AI(**options, field_inputs={"Order.meal": grants, "decide": grants})
     replies.extend([response({"q": {"type": "noul", "noul": 0.93}}) for _ in range(2)])
-    (result,) = ai.decide.map([item], details=True)
+    (result,) = ai.decide.map([item], details=True).outputs()
     assert ai.decide(state, item.question) is True
     assert len(requests) == 2
     for _, request in requests:
@@ -614,7 +614,7 @@ def test_embedding_batch_order_cache_and_usage(transport):
     assert docs["a"] == docs["c"] and docs["b"] != docs["a"]
     assert requests[0][1]["json"]["input"] == ["one", "two"]
     assert ai.stats.tokens == 7
-    assert ai.embed.map(["two", "three"])[0] == docs["b"]
+    assert ai.embed.map(["two", "three"])[0].output == docs["b"]
     assert len(requests) == 2 and ai.stats.hits == 1 and ai.stats.tokens == 14
 
 
@@ -639,7 +639,7 @@ def test_embedding_batch_limit(transport):
     ai = ai.model_copy(update={"concurrency": 1, "max_requests": 2})
     replies.extend([embedding_response([[1.0]] * 32), embedding_response([[2.0]])])
     inputs = [f"doc {i}" for i in range(33)]
-    vectors = ai.embed.map(inputs)
+    vectors = ai.embed.map(inputs).outputs()
     assert len(vectors) == 33 and vectors[-1] != vectors[0]
     assert len(requests) == 2
     assert requests[0][1]["json"]["input"] == inputs[:32]

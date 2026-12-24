@@ -9,7 +9,7 @@ You can build a pipeline by passing the result of one operation to the next. The
 
 <CompositionFigure />
 
-In this [reading list pipeline](/functions/prompt#build-a-reading-list), `ai.prompt.map` finds the latest posts on each project’s blog. Then `ai.decide` checks each post for release news.
+In this [reading list pipeline](/functions/prompt#build-a-reading-list), `ai.prompt.map` finds the latest posts on each project’s blog. Then `ai.decide.map` checks each post for release news.
 
 **When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again.
 
