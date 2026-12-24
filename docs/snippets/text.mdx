@@ -1,9 +1,9 @@
 export const CompositionFigure = () => (
   <div className="ai-figure composition-figure">
-    <svg viewBox="0 0 588 150" role="img" aria-label="Prompt finds projects. A mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
+    <svg viewBox="0 0 588 150" role="img" aria-label="Given a list of project names, a mapped prompt gathers recent posts for each project. Decide evaluates each post for release news.">
       {[
-        ["ai.prompt", "Find projects", "list[str]"],
-        ["ai.prompt.map", "Read each blog", "list[Post] per project"],
+        ["projects", "Project names", "list[str]"],
+        ["ai.prompt.map", "Read each blog", "list[Post]"],
         ["ai.decide.map", "Release news?", "bool per post"]
       ].map(([op, task, output], i) => (
         <g key={op} transform={`translate(${90 + i * 204} 0)`}>
@@ -20,13 +20,13 @@ export const CompositionFigure = () => (
 
 export const PromptFigure = () => (
   <div className="ai-figure prompt-figure">
-    <svg viewBox="0 0 580 172" role="img" aria-label="One ai.prompt call searches for projects with active engineering blogs and returns a list of names such as Dagster, Prefect and FastMCP.">
+    <svg viewBox="0 0 580 172" role="img" aria-label="Given Dagster, ai.prompt finds the official blog and returns the five most recent posts as a list of Post records.">
       <text className="caption" x="86" y="24">Task</text>
       <rect className="sheet" x="4" y="46" width="164" height="102" rx="11" />
       <text x="86" textAnchor="middle" y="79">
-        <tspan x="86">Find projects</tspan>
-        <tspan x="86" dy="22">with active</tspan>
-        <tspan x="86" dy="22">engineering blogs</tspan>
+        <tspan x="86">Find Dagster’s</tspan>
+        <tspan x="86" dy="22">five latest</tspan>
+        <tspan x="86" dy="22">blog posts</tspan>
       </text>
       <path className="route draw" pathLength="1" d="M175 97 H201 M195 91 l6 6 -6 6" />
       <text className="value" x="290" y="24">ai.prompt</text>
@@ -37,14 +37,16 @@ export const PromptFigure = () => (
         <rect x="231" y="112" width="16" height="19" rx="3" />
         <path d="M235 117 h8 m-8 5 h8 m-8 5 h5" />
       </g>
-      <text x="257" y="76" className="heading">Search</text>
-      <text x="257" y="128" className="heading">Read blogs</text>
+      <text x="257" y="76" className="heading">Find blog</text>
+      <text x="257" y="128" className="heading">Read posts</text>
       <path className="route draw" style={{"--delay":"0.35s"}} pathLength="1" d="M239 87 V105 M235 101 l4 4 4 -4" />
       <path className="route draw" style={{"--delay":"0.8s"}} pathLength="1" d="M378 97 H404 M398 91 l6 6 -6 6" />
-      <text className="caption" x="494" y="24">list[str]</text>
-      <path className="brackets" d="M423 46 h-10 v102 h10 M565 46 h10 v102 h-10" />
-      {["Dagster", "Prefect", "FastMCP"].map((name, i) => (
-        <text key={name} className="highlight-answer heading" textAnchor="middle" x="494" y={72 + i * 31} style={{"--delay":(0.7 + i * 0.14)+"s"}}>{name}</text>
+      <text className="caption" x="494" y="24">list[Post]</text>
+      {[4, 3, 2, 1, 0].map(i => (
+        <rect key={i} className="sheet" x={422 + i * 6} y={63 - i * 5} width="120" height="88" rx="8" />
+      ))}
+      {["title", "url", "published"].map((field, i) => (
+        <text key={field} className="highlight-answer heading" textAnchor="middle" x="482" y={89 + i * 23} style={{"--delay":(0.7 + i * 0.14)+"s"}}>{field}</text>
       ))}
     </svg>
   </div>

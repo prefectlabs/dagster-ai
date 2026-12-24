@@ -5,13 +5,13 @@ icon: "puzzle-piece"
 
 import { CompositionFigure } from "/snippets/text.mdx"
 
-You can build a pipeline by passing the result of one operation to the next. The Python types tell you how the pieces fit together. For example, if one operation returns a `list[str]` of project names, you can run the next operation once per name.
+You can build a pipeline by passing the result of one operation to the next. The Python types tell you how the pieces fit together. For example, given a `list[str]` of project names, you can run a prompt once per name.
 
 <CompositionFigure />
 
-In this [reading list pipeline](/functions/prompt#build-a-reading-list), one prompt finds projects with active blogs and a second reads each blog’s latest posts. Then `ai.decide` checks each post for release news.
+In this [reading list pipeline](/functions/prompt#build-a-reading-list), `ai.prompt.map` finds the latest posts on each project’s blog. Then `ai.decide` checks each post for release news.
 
-**When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again. If all you need is a list of projects, stop after the first prompt.
+**When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again.
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />

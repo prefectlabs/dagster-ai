@@ -51,14 +51,11 @@ async def prompt_example(messages, info):
             )
         else:
             part = ToolCallPart("ship_date", {"order_id": "A102"})
-    elif info.output_tools and "Find three open-source projects" in info.instructions:
-        projects = ["Dagster", "Prefect", "FastMCP"]
-        part = ToolCallPart(info.output_tools[0].name, {"response": projects})
     elif info.output_tools:
         project = json.loads(messages[0].parts[0].content)["text"]
         slug = project.lower().replace(" ", "-")
         topics = {
-            "dagster": ["release", "guide"],
+            "dagster": ["release", "guide", "assets", "testing", "schedules"],
             "prefect": [],
             "fastmcp": ["news", "tips"],
         }
@@ -120,11 +117,14 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
             resources={"ai": AI()},
         )
         posts = run.output_for_node("posts")
-        assert len(posts) == 4
+        assert len(posts) == 7
         assert all(isinstance(post, namespace["Post"]) for post in posts)
         assert list(run.output_for_node("announcements")) == [
             "https://example.org/dagster/release",
             "https://example.org/dagster/guide",
+            "https://example.org/dagster/assets",
+            "https://example.org/dagster/testing",
+            "https://example.org/dagster/schedules",
             "https://example.org/fastmcp/news",
             "https://example.org/fastmcp/tips",
         ]
