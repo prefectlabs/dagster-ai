@@ -42,7 +42,7 @@ async def prompt_example(messages, info):
         if isinstance(last, ToolReturnPart):
             part = ToolCallPart(info.output_tools[0].name, {"response": [last.content]})
         else:
-            part = ToolCallPart("lookup_project", {"name": "Pillow"})
+            part = ToolCallPart("lookup_project", {"name": "Dagster"})
     elif info.function_tools:
         last = messages[-1].parts[0]
         if isinstance(last, ToolReturnPart):
@@ -52,15 +52,15 @@ async def prompt_example(messages, info):
         else:
             part = ToolCallPart("ship_date", {"order_id": "A102"})
     elif info.output_tools and "Find three open-source projects" in info.instructions:
-        projects = ["NumPy", "SciPy", "Matplotlib"]
+        projects = ["Dagster", "Dagster AI", "FastMCP"]
         part = ToolCallPart(info.output_tools[0].name, {"response": projects})
     elif info.output_tools:
         project = json.loads(messages[0].parts[0].content)["text"]
         slug = project.lower().replace(" ", "-")
         topics = {
-            "numpy": ["release", "guide"],
-            "scipy": [],
-            "matplotlib": ["news", "tips"],
+            "dagster": ["release", "guide"],
+            "dagster-ai": [],
+            "fastmcp": ["news", "tips"],
         }
         posts = [
             dict(
@@ -111,7 +111,7 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
     namespace = {"__name__": "__main__"}
     exec(compile(padded, str(page), "exec"), namespace)
     if page.stem == "prompt" and "packages" in namespace:
-        assert namespace["packages"] == ["pillow"]
+        assert namespace["packages"] == ["dagster"]
     if page.stem == "prompt" and "ShippingReply" in namespace:
         assert namespace["reply"].scheduled.isoformat() == "2026-06-18"
     if page.stem == "prompt" and "announcements" in namespace:
@@ -123,10 +123,10 @@ def test_example(page, match, tmp_path, monkeypatch, capsys):
         assert len(posts) == 4
         assert all(isinstance(post, namespace["Post"]) for post in posts)
         assert list(run.output_for_node("announcements")) == [
-            "https://example.org/numpy/release",
-            "https://example.org/numpy/guide",
-            "https://example.org/matplotlib/news",
-            "https://example.org/matplotlib/tips",
+            "https://example.org/dagster/release",
+            "https://example.org/dagster/guide",
+            "https://example.org/fastmcp/news",
+            "https://example.org/fastmcp/tips",
         ]
     if "local_embedder" in namespace:
         calls = []

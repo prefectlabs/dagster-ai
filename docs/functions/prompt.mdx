@@ -16,23 +16,23 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you’re building a reading list about scientific computing. You know the topic, but you haven’t picked the blogs to follow. Give the agent web access and ask for a list of projects.
+Suppose you’re building a reading list about Dagster. You want to follow other projects from the same team, too. Give the agent web access and ask it to find those projects.
 
 ```python inline {7-13}
 from dagster_ai import AI
 from dagster_ai.tools import WEB
 
 ai = AI()
-topic = "scientific computing"
+project = "Dagster"
 
 projects = ai.prompt(
-    "Find three open-source projects in this field with active engineering blogs. "
-    "Return just the project names.",
+    "Find three open-source projects maintained by the team behind this one. "
+    "Include the original project first. Return just the names.",
     list[str],
-    context=topic,
+    context=project,
     tools=WEB,
 )
-print(projects)  # ['NumPy', 'SciPy', 'Matplotlib']
+print(projects)  # ['Dagster', 'Dagster AI', 'FastMCP']
 ```
 
 Keep the prompt small. Once you have project names, you can [run a second prompt for each project](#build-a-reading-list) to collect recent posts. A separate [decision](/functions/decide) can pick out the posts that announce a release. Now you can change what counts as interesting without repeating the research.
@@ -149,7 +149,7 @@ attributes:
 
 The first argument describes the task. Put the data that changes from one run to the next in `context`. The optional second argument specifies the Python type the next step needs.
 
-With tools, a Pydantic AI agent works on one result at a time. For the reading list, it can search for projects, visit a promising site and check whether the blog is still active. The next step in your pipeline gets a `list[str]` of project names. You can inspect that list or use it again without keeping the conversation.
+With tools, a Pydantic AI agent works on one result at a time. For the reading list, it can look up Dagster, find the team behind it and check which projects the team maintains. The next step in your pipeline gets a `list[str]` of project names. You can inspect that list or use it again without keeping the conversation.
 
 ## Tools
 
@@ -211,16 +211,16 @@ from dagster_ai.tools import WEB
 
 def lookup_project(name: str) -> str | None:
     """Return a project's PyPI package name from the public catalog."""
-    packages = {"Pillow": "pillow", "scikit-learn": "scikit-learn"}
+    packages = {"Dagster": "dagster", "Checkmate": "checkmate-py"}
     return packages.get(name)
 
 ai = AI()
 packages = ai.prompt(
-    "Read the latest release notes for this project. "
-    "Call lookup_project for each Python library mentioned in the notes. "
+    "Find the latest release notes for this project. "
+    "Call lookup_project for this project and any libraries mentioned in the notes. "
     "Return the distinct PyPI package names you found in the catalog.",
     list[str],
-    context="Pillow",
+    context="Dagster",
     tools=WEB + [lookup_project],
 )
 ```
@@ -256,10 +256,10 @@ from dagster_ai.tools import WEB
 ai = AI()
 versions = ai.prompt.map(
     "Find the latest stable release on PyPI. Return just the version.",
-    context={"imaging": "pillow", "validation": "pydantic"},
+    context={"pipelines": "dagster", "tools": "fastmcp"},
     tools=WEB,
 )
-print(versions["imaging"])
+print(versions["pipelines"])
 ```
 
 Both runs can use web search. They have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
@@ -285,17 +285,17 @@ class Post(BaseModel):
 @dg.asset
 def projects(ai: AI) -> list[str]:
     return ai.prompt(
-        "Find three open-source projects in this field with active engineering blogs. "
-        "Return just the project names.",
+        "Find three open-source projects maintained by the team behind this one. "
+        "Include the original project first. Return just the names.",
         list[str],
-        context="scientific computing",
+        context="Dagster",
         tools=WEB,
     )
 
 @dg.asset
 def posts(ai: AI, projects: list[str]) -> list[Post]:
     return ai.prompt.map(
-        "Find the five latest posts on this project's official blog. "
+        "Find the five latest blog posts about this project on the team's official sites. "
         "Use original publication dates, skip duplicate links and order newest first.",
         list[Post],
         context=projects,
@@ -313,7 +313,7 @@ defs = dg.Definitions(assets=[projects, posts, announcements], resources={"ai": 
 
 Each prompt returns a `list[Post]` for one project. [`flatten=True`](/modeling/collections#flattening-results) combines those lists so `announcements` can make one decision per URL. Each decision receives only a title and summary. To evaluate only new posts, filter against your stored URLs when building `evidence`.
 
-**What if the agent finds fewer than five posts?** A list can be short or empty. If you need to distinguish an inactive blog from a failed lookup, ask for a record with `posts: list[Post]`, `sources: list[HttpUrl]` and `issue: str | None`. Ask the agent to describe any gaps in `issue`. Check those records before making decisions. If a tool raises an unhandled error, the mapped call fails.
+**What if the agent finds fewer than five posts?** A list can be short or empty. If you need to distinguish a lack of recent posts from a failed lookup, ask for a record with `posts: list[Post]`, `sources: list[HttpUrl]` and `issue: str | None`. Ask the agent to describe any gaps in `issue`. Check those records before making decisions. If a tool raises an unhandled error, the mapped call fails.
 
 **What does the type guarantee?** A valid `HttpUrl` tells you that the value is a URL. The model can still miss an article or give the wrong date. If you need proof that a page contains a particular quote, save the page and [extract a citation](/modeling/fields#structured-records) from that version.
 
