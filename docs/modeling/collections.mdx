@@ -24,30 +24,30 @@ When the whole list belongs in one decision, `ai.classify(messages, teams)` send
 
 ## Flattening results
 
-When one call returns a list, pass `flatten=True` to `.map()` to combine the results into a single list. For example, `ai.label.map` can give you the topics for each message or all the topic mentions across your inbox.
+When you chain two `.map()` calls, the first can produce a nested list. For example, `ai.label.map` finds a list of issues in each support message. If you pass those lists straight to `ai.classify.map`, it picks one team per message.
+
+To pick a team **for each issue**, pass `flatten=True` to the first map.
 
 ```python
 from dagster_ai import AI
 
 ai = AI()
-messages = ["Send pricing and security details.", "Thanks!", "Has pricing changed?"]
-topics = ["pricing", "security"]
+messages = ["I was charged twice and got a security alert.", "I was charged twice."]
+labels = ["charged twice", "security alert"]
 
-by_message = ai.label.map(messages, topics)
-mentions = ai.label.map(messages, topics, flatten=True)
+issues = ai.label.map(messages, labels, flatten=True)
+teams = ai.classify.map(issues, ["Billing", "Security"])
 
-print(by_message)
-print(mentions)
+print(issues)
+print(teams)
 ```
 
 ```text Output
-[['pricing', 'security'], [], ['pricing']]
-['pricing', 'security', 'pricing']
+['charged twice', 'security alert', 'charged twice']
+['Billing', 'Security', 'Billing']
 ```
 
-Both calls label each message independently. The empty list for “Thanks!” contributes no topics to `mentions`. The two mentions of `"pricing"` stay in their original order.
-
-Flattening joins one level of **output**. If one call returns `list[T]`, mapping over a sequence gives you `list[list[T]]` by default or `list[T]` with `flatten=True`. The next `.map()` then runs once per item.
+The first map still reads two messages. Flattening removes one level from its output, turning `list[list[str]]` into `list[str]`. The second map now sees three issues, in order, including both reports of a duplicate charge.
 
 For dictionary inputs, `flatten=True` combines results in insertion order and drops the keys. Keep the default if you need to know which input produced each result.
 
