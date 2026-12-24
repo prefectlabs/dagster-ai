@@ -1,7 +1,10 @@
 [project]
 name = "dagster-ai"
-version = "0.1.0.dev0"
-description = "AI operations for data pipelines in Dagster"
+dynamic = ["version"]
+description = "A standard library of small AI operations for data pipelines."
+authors = [{ name = "Jeremiah Lowin" }]
+license = "Apache-2.0"
+readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "dagster==1.13.33",
@@ -17,12 +20,24 @@ gliner2 = ["gliner2[local]>=2.2,<3"]
 calon = ["calon @ git+https://github.com/extraordinarylab/calon.git@0e4e6587b14c179c034568a8ece7877ce6c70673"]
 typesafe = ["pydantic-ai-slim[typesafe]>=2.81,<3", "typesafe-sdk>=0.7.6,<1"]
 
+[project.urls]
+Repository = "https://github.com/prefectlabs/dagster-ai"
+
 [project.entry-points."dagster_dg_cli.registry_modules"]
 dagster_ai = "dagster_ai"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "uv-dynamic-versioning>=0.7.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
+vcs = "git"
+style = "pep440"
+bump = true
+fallback-version = "0.0.0"
 
 [tool.hatch.metadata]
 # CalOn distributes its package directly from its repository.
