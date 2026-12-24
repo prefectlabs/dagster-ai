@@ -52,14 +52,14 @@ async def prompt_example(messages, info):
         else:
             part = ToolCallPart("ship_date", {"order_id": "A102"})
     elif info.output_tools and "Find three open-source projects" in info.instructions:
-        projects = ["Dagster", "Dagster AI", "FastMCP"]
+        projects = ["Dagster", "Prefect", "FastMCP"]
         part = ToolCallPart(info.output_tools[0].name, {"response": projects})
     elif info.output_tools:
         project = json.loads(messages[0].parts[0].content)["text"]
         slug = project.lower().replace(" ", "-")
         topics = {
             "dagster": ["release", "guide"],
-            "dagster-ai": [],
+            "prefect": [],
             "fastmcp": ["news", "tips"],
         }
         posts = [
