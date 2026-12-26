@@ -9,6 +9,14 @@
     "light": "#7DD3FC",
     "dark": "#E54594"
   },
+  "navbar": {
+    "links": [
+      {
+        "type": "github",
+        "href": "https://github.com/prefectlabs/dagster-ai"
+      }
+    ]
+  },
   "navigation": {
     "groups": [
       {
