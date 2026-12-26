@@ -98,7 +98,7 @@ Each call draws a new batch. If you already have the names and want a `City` for
   </ParamField>
 
   <ParamField body="n" type="int" default="1">
-    Positive number of items to create per input. A response with a different count raises `InvalidResponse`.
+    Positive number of items to create. A response with a different count raises `InvalidResponse`.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
@@ -110,7 +110,7 @@ Each call draws a new batch. If you already have the names and want a `City` for
   </ParamField>
 
   <ParamField body="context" type="object" default="None">
-    Optional text, `Source` or JSON-serializable data. Mapping creates a separate list of examples for each context.
+    Background for the examples, such as a product description. It can be text, a `Source` or any JSON-serializable value. When mapping, every item shares it.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -199,16 +199,16 @@ With `n=1`, the model has no other items in the batch to compare against. Dagste
 
 ## Mapping
 
-[`ai.sample.map`](/modeling/collections) draws `n` examples for each context. With a dictionary, the keys identify each batch. Two contexts and three examples per context give you six examples in all.
+[`ai.sample.map`](/modeling/collections) draws `n` examples for each item in its first argument. The instructions and any `context` stay the same. With a dictionary, the keys identify each batch. Two topics and three examples per topic give you six examples in all.
 
 ```python
 from dagster_ai import AI
 
 ai = AI()
 cases = ai.sample.map(
+    {"billing": "Duplicate charges", "access": "Expired invitations"},
     n=3,
     instructions="Write a short customer question about this topic.",
-    context={"billing": "Duplicate charges", "access": "Expired invitations"},
 )
 print(len(cases["billing"]))  # 3
 ```

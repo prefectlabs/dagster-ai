@@ -19,7 +19,7 @@ from .inputs import DecisionInput
 from .models import NATIVE_CAPABILITIES, guidance
 from .operations import Operation, bounded, collection, list_result, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
-from .prompting import prompt_source, text_result
+from .prompting import prompt_source, text_result, with_context
 from .redaction import Redactor, derived, review
 from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, choose, supports
 from .runtime import Runtime
@@ -396,26 +396,26 @@ class AI(dg.ConfigurableResource):
 
     @operation(signatures.Redact)
     def redact(
-        self, inputs, *, terms=(), detector=None, question=None, model=None, threshold=None
+        self, data, *, terms=(), detector=None, question=None, model=None, threshold=None
     ) -> list:
         """Mask recognized patterns locally before storing or modeling the result."""
         if any(
             not isinstance(x, (str, Source))
             or (isinstance(x, Source) and self.account and x.account != self.account)
-            for x in inputs
+            for x in data
         ):
             raise ConfigurationError("expected text or a source in the current account")
         if (
-            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in inputs)
+            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in data)
             > self.max_bytes
         ):
             raise BudgetExceeded("input limit")
         rules = self._redactor(terms)
         counts: Counter[str] = Counter()
-        previews = [rules.preview(x, counts) for x in inputs]
+        previews = [rules.preview(x, counts) for x in data]
         cleaned = review(
             self,
-            inputs,
+            data,
             previews,
             counts,
             detector=detector,
@@ -423,7 +423,7 @@ class AI(dg.ConfigurableResource):
             model=model,
             threshold=threshold,
         )
-        result = [derived(item, text) for item, text in zip(inputs, cleaned, strict=True)]
+        result = [derived(item, text) for item, text in zip(data, cleaned, strict=True)]
         record_redactions(counts)
         return result
 
@@ -514,7 +514,7 @@ class AI(dg.ConfigurableResource):
     @operation(signatures.Decide, batch=decision_batch)
     def decide(
         self,
-        inputs,
+        data,
         question=None,
         *,
         instructions="",
@@ -528,7 +528,7 @@ class AI(dg.ConfigurableResource):
     ):
         """Return a Boolean. With nullable=True, abstentions and uncertain answers return None."""
         return self._direct(
-            inputs,
+            data,
             "decide",
             criteria(question, instructions),
             model=model,
@@ -543,7 +543,7 @@ class AI(dg.ConfigurableResource):
     @operation(signatures.Classify, batch=decision_batch)
     def classify(
         self,
-        inputs,
+        data,
         choices,
         *,
         instructions="",
@@ -563,7 +563,7 @@ class AI(dg.ConfigurableResource):
             if key is not None or min_confidence is not None:
                 raise ConfigurationError("use threshold for a Boolean classification")
             return self._direct(
-                inputs,
+                data,
                 "decide",
                 criteria(question, instructions),
                 model=model or self.operation_models.get("classify"),
@@ -577,11 +577,11 @@ class AI(dg.ConfigurableResource):
         if threshold is not None:
             raise ConfigurationError("use min_confidence for a categorical classification")
         return self._choose(
-            inputs,
+            data,
             "classify",
             choices,
             key,
-            criteria(question, instructions, inputs, "Select exactly one option"),
+            criteria(question, instructions, data, "Select exactly one option"),
             model=model,
             details=details,
             nullable=nullable,
@@ -596,7 +596,7 @@ class AI(dg.ConfigurableResource):
     )
     def label(
         self,
-        inputs,
+        data,
         labels,
         *,
         instructions="",
@@ -611,11 +611,11 @@ class AI(dg.ConfigurableResource):
     ):
         """Return every applicable label in vocabulary order, including an empty list."""
         return self._choose(
-            inputs,
+            data,
             "label",
             labels,
             key,
-            criteria(question, instructions, inputs, "Which labels apply?"),
+            criteria(question, instructions, data, "Which labels apply?"),
             model=model,
             details=details,
             fallback=fallback,
@@ -627,7 +627,7 @@ class AI(dg.ConfigurableResource):
     @operation(signatures.Score, batch=decision_batch)
     def score(
         self,
-        inputs,
+        data,
         levels,
         *,
         instructions="",
@@ -644,9 +644,9 @@ class AI(dg.ConfigurableResource):
         if len(levels) < 2:
             raise ConfigurationError("score requires at least two levels")
         return self._direct(
-            inputs,
+            data,
             "score",
-            criteria(question, instructions, inputs, "Score against these ordered levels"),
+            criteria(question, instructions, data, "Score against these ordered levels"),
             levels,
             model=model,
             details=details,
@@ -659,7 +659,7 @@ class AI(dg.ConfigurableResource):
     @operation(signatures.Sentiment, batch=decision_batch)
     def sentiment(
         self,
-        inputs,
+        data,
         *,
         mode: signatures.SentimentMode = "label",
         instructions="",
@@ -689,7 +689,7 @@ class AI(dg.ConfigurableResource):
         else:
             raise ConfigurationError("sentiment mode must be label, binary or score")
         answers = self._direct(
-            inputs,
+            data,
             "score" if mode == "score" else "classify",
             criteria(task + question, instructions),
             options,
@@ -722,16 +722,16 @@ class AI(dg.ConfigurableResource):
 
     @operation()
     def embed(
-        self, inputs: list[Input | Chunk], *, model=None, input_type="document"
+        self, data: list[Input | Chunk], *, model=None, input_type="document"
     ) -> list[Vector]:
         if input_type not in ("document", "query"):
             raise ConfigurationError("input_type must be document or query")
         name, _ = choose(self, "embed", model)
-        sources = self._sources([x.source if isinstance(x, Chunk) else x for x in inputs])
+        sources = self._sources([x.source if isinstance(x, Chunk) else x for x in data])
         step = Step("embed", "embed", name, ("text",), input_type)
         jobs = []
         spans = []
-        for x, source in zip(inputs, sources, strict=True):
+        for x, source in zip(data, sources, strict=True):
             start, end = (x.start, x.end) if isinstance(x, Chunk) else (0, len(source.text))
             if not 0 <= start <= end <= len(source.text):
                 raise ConfigurationError("invalid span")
@@ -902,17 +902,17 @@ class AI(dg.ConfigurableResource):
 
     @operation(
         signatures.Locate,
-        flatten_if=lambda args: not any(isinstance(i, Image) for i in args["inputs"]),
+        flatten_if=lambda args: not any(isinstance(i, Image) for i in args["data"]),
     )
-    def locate(self, inputs, description, *, model=None):
+    def locate(self, data, description, *, model=None):
         """Locate text spans with Perplexity Decider 1.3 or an image box with TypeSafe Jev
         1.14.0. Configure a model for the input type.
         """
-        if all(isinstance(item, Image) for item in inputs):
+        if all(isinstance(item, Image) for item in data):
             return self.runtime.run(
-                specialists.box(self, image, description, model) for image in inputs
+                specialists.box(self, image, description, model) for image in data
             )
-        sources, sizes = self._source_groups(inputs)
+        sources, sizes = self._source_groups(data)
         results = self.runtime.run(
             specialists.spans(self, source, description, model) for source in sources
         )
@@ -925,7 +925,7 @@ class AI(dg.ConfigurableResource):
 
     @operation(signatures.Rank, many=True)
     def rank(
-        self, inputs, *, instructions=None, query=None, key=None, k=None, details=False, model=None
+        self, data, *, instructions=None, query=None, key=None, k=None, details=False, model=None
     ):
         """Order the original items by instructions or relevance to a query.
 
@@ -934,16 +934,16 @@ class AI(dg.ConfigurableResource):
         to select the text each model sees. details=True includes the original
         index and the score when the model supplies one.
         """
-        return ranking.rank(self, inputs, instructions, query, key, k, details, model)
+        return ranking.rank(self, data, instructions, query, key, k, details, model)
 
     @operation(signatures.EstimateQuantity)
     def estimate(
-        self, inputs: list[signatures.Document], question: str, *, bounds, model=None
+        self, data: list[signatures.Document], question: str, *, bounds, model=None
     ) -> list[Estimate]:
         """Predict p10, median and p90 within bounds. Requires Cloudflare Clairic
         (cloudflare:@cf/cloudflare/clairic) or a registered quantile adapter.
         """
-        sources = self._sources([self._document(item) for item in inputs])
+        sources = self._sources([self._document(item) for item in data])
         return self.runtime.run(
             specialists.estimate(self, source, question, bounds, model) for source in sources
         )
@@ -989,7 +989,7 @@ class AI(dg.ConfigurableResource):
         )
 
     @operation(signatures.Extract, many=True)
-    def extract(self, inputs, output=str, *, instructions="", model=None, **kwargs) -> list:
+    def extract(self, data, output=str, *, instructions="", model=None, **kwargs) -> list:
         """Find all matches in a document or a collection of versioned sources."""
         plan = compile_plan(
             self,
@@ -998,7 +998,7 @@ class AI(dg.ConfigurableResource):
             instructions=instructions,
             **generation_options(model, kwargs),
         )
-        sources, sizes = self._source_groups(inputs)
+        sources, sizes = self._source_groups(data)
         batches = [({"text": s.text}, [s.account, s.id, s.version], s) for s in sources]
         groups = self._generate(plan, batches)
         entries: list[tuple[dict, list]] = []
@@ -1061,7 +1061,7 @@ class AI(dg.ConfigurableResource):
         return self.classify.map(inputs, item, instructions=instructions, **kwargs).outputs()
 
     @operation(signatures.Cast, flatten_if=lambda args: list_result(args.get("target")))
-    def cast(self, inputs, target=str, *, instructions="", model=None, **kwargs):
+    def cast(self, data, target=str, *, instructions="", model=None, **kwargs):
         """Interpret each input as one value. Closed types always use a decision model."""
         target, nullable = unwrap(target)
         many = get_origin(target) is list
@@ -1070,7 +1070,7 @@ class AI(dg.ConfigurableResource):
         item = get_args(target)[0] if many else target
         if target is bool or finite(item):
             return self._closed_value(
-                inputs,
+                data,
                 item,
                 many=many,
                 nullable=nullable,
@@ -1088,13 +1088,14 @@ class AI(dg.ConfigurableResource):
             instructions=instructions,
             **generation_options(model, kwargs),
         )
-        sources = self._sources([self._document(value) for value in inputs])
+        sources = self._sources([self._document(value) for value in data])
         batches = [({"text": s.text}, [s.account, s.id, s.version], None) for s in sources]
         return self._structured(plan, batches, many=False)
 
-    @operation(signatures.Sample, over="context", many=True)
+    @operation(signatures.Sample, many=True, generates=True)
     def sample(
         self,
+        data,
         target=str,
         n=1,
         instructions="",
@@ -1109,7 +1110,7 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("vary_by must describe how the examples should differ")
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
-        if n > self.max_rows or n * len(context) > self.max_rows:
+        if n > self.max_rows or n * len(data) > self.max_rows:
             raise BudgetExceeded("example count exceeds max_rows")
         if not isinstance(instructions, str):
             raise ConfigurationError("instructions must be a string")
@@ -1123,7 +1124,7 @@ class AI(dg.ConfigurableResource):
             generator=model,
             decision_model=decision_model,
         )
-        _, inputs = self._contexts(context)
+        _, inputs = self._contexts(data, context)
         return self._structured(plan, inputs, many=True)
 
     def _document(self, value):
@@ -1143,11 +1144,25 @@ class AI(dg.ConfigurableResource):
             account=sources[0].account if sources else self.account,
         )
 
-    def _contexts(self, contexts):
-        sources = self._sources([prompt_source(self, value) for value in contexts])
+    def _contexts(self, items, context=None):
+        """Prepare each mapped item, along with the context they all share."""
+        shared = None if context is None else prompt_source(self, context)
+        sources = []
+        for item in items:
+            if shared is None:
+                sources.append(prompt_source(self, item))
+            elif item is None:
+                sources.append(shared)
+            else:
+                sources.append(with_context(prompt_source(self, item), shared))
+        sources = self._sources(sources)
         return sources, [
-            ({"text": s.text} if value is not None else {}, [s.account, s.id, s.version], None)
-            for s, value in zip(sources, contexts, strict=True)
+            (
+                {"text": s.text} if item is not None or shared is not None else {},
+                [s.account, s.id, s.version],
+                None,
+            )
+            for s, item in zip(sources, items, strict=True)
         ]
 
     def _structured(self, plan, inputs, *, many, prompting=False):
@@ -1166,15 +1181,16 @@ class AI(dg.ConfigurableResource):
 
     @operation(
         signatures.Prompt,
-        shorthand="instructions",
+        generates=True,
         flatten_if=lambda args: list_result(args.get("result_type")),
     )
     def prompt(
         self,
-        inputs=None,
+        data,
+        instructions,
         result_type=str,
         *,
-        instructions,
+        context=None,
         model=None,
         decision_model=None,
         tools: list[Tool] | None = None,
@@ -1183,15 +1199,14 @@ class AI(dg.ConfigurableResource):
     ):
         """Run a small, open-ended task and return a typed result.
 
+        Say what to do in instructions and pass any background as context.
         Import WEB from dagster_ai.tools for web access, or pass a list of
         functions so an agent can look up data. Omit tools for ordinary field
-        routing. Ask a question directly, or pass data first and describe
-        the task with instructions. prompt.map applies the same instructions
-        to each input.
+        routing. prompt.map runs the same instructions once for each item.
         """
         if not isinstance(instructions, str) or not instructions.strip():
-            raise ConfigurationError("supply a question or nonempty instructions")
-        sources, inputs = self._contexts(inputs)
+            raise ConfigurationError("supply nonempty instructions")
+        sources, inputs = self._contexts(data, context)
         if tools is not None:
             from .agents import run_prompts
 
@@ -1249,11 +1264,11 @@ class AI(dg.ConfigurableResource):
 
     @operation()
     def summarize(
-        self, inputs: list[signatures.Document], *, instructions="", model=None
+        self, data: list[signatures.Document], *, instructions="", model=None
     ) -> list[str]:
         """Write one summary per input with an explicit language model."""
         return self.cast.map(
-            inputs,
+            data,
             str,
             model=choose(self, "summarize", model)[0],
             instructions=(

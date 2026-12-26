@@ -213,7 +213,7 @@ def test_unknown_decision_id_cannot_claim_compatibility():
 
 def test_boolean_prompt_does_not_inherit_cast_override():
     ai = AI(models=[DECIDE], operation_models={"cast": CLAIRIC})
-    assert ai.prompt("yes", result_type=bool, instructions="Is this affirmative?") is True
+    assert ai.prompt("Is this affirmative?", context="yes", result_type=bool) is True
     assert ai.stats.requests == {DECIDE: 1}
 
 

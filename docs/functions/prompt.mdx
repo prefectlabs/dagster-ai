@@ -16,9 +16,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you want the five latest posts from the Dagster blog. You know the project name. With web access, the agent can find the official blog, check publication dates and fill in a `Post` for each article.
+Suppose you want the five latest posts from the Dagster blog. With web access, the agent can find the official blog, check publication dates and fill in a `Post` for each article.
 
-```python inline {14-19}
+```python inline {14-18}
 from datetime import date
 
 from pydantic import BaseModel, HttpUrl
@@ -33,9 +33,8 @@ class Post(BaseModel):
 ai = AI()
 
 posts = ai.prompt(
-    "Dagster",
+    "Find the five most recent posts on the official Dagster blog.",
     list[Post],
-    instructions="Find the five most recent posts on the project's official blog.",
     tools=WEB,
 )
 print(len(posts))  # 5
@@ -53,7 +52,7 @@ Dagster AI focuses on short tasks within data pipelines and leaves complex agent
 
 **Work with an existing input**
 
-You can also ask for a plain text result and omit the tools. Here the email already contains everything needed to write a subject line. In the [Dagster Component](/dagster/component-settings#prompt), each row supplies a different email. Tools are available in Python, including Python assets.
+When you already have something to work with, pass it as [`context`](/functions/basics#instructions-context-and-data) alongside the task. You can also ask for a plain text result and omit the tools. Here the email already contains everything needed to write a subject line. In the [Dagster Component](/dagster/component-settings#prompt), each row supplies a different email. Tools are available in Python, including Python assets.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -64,7 +63,7 @@ from dagster_ai import AI
 ai = AI()
 email = "Exports are delayed. We expect a fix by noon."
 
-subject = ai.prompt(email, instructions="Write a subject line.")
+subject = ai.prompt("Write a subject line.", context=email)
 print(subject)  # Exports are delayed
 ```
 
@@ -76,7 +75,7 @@ from dagster_ai import AI
 
 # The upstream asset "email" supplies the email body.
 subject = AI.asset.prompt(
-    "email", instructions="Write a subject line.", name="subject"
+    "Write a subject line.", context="email", name="subject"
 )
 ```
 
@@ -86,7 +85,7 @@ from dagster_ai import AI
 
 @dg.asset
 def subject(email: str, ai: AI):
-    return ai.prompt(email, instructions="Write a subject line.")
+    return ai.prompt("Write a subject line.", context=email)
 ```
 
 </Tab>
@@ -114,16 +113,16 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="object" default="None">
-    A question to answer, or data to use with `instructions`. The data can be text, a `Source` or a JSON-serializable value.
+  <ParamField body="instructions" type="str" required>
+    What to do. A question works too, such as `ai.prompt("What is a partition?")`.
   </ParamField>
 
   <ParamField body="result_type" type="type[T]" default="str">
     Python type of the answer. The default is text. Use a record type for one validated object or a list type for zero or more items.
   </ParamField>
 
-  <ParamField body="instructions" type="str" default="None">
-    What to do with the input. Required for asset shortcuts and mapped calls, where all items share one task. Omit it for a single question like `ai.prompt("What is a partition?")`.
+  <ParamField body="context" type="object" default="None">
+    Background for the task, such as an email or a record. It can be text, a `Source` or any JSON-serializable value. When mapping, every item shares it.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -147,15 +146,15 @@ attributes:
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="prompt" input="inputs" optional={true} hasDescription={true} />
+  <AssetParameters operation="prompt" input="context" optional={true} hasDescription={true} />
   <ComponentKeys operation="prompt" />
 </OperationCard>
 
 ## How it works
 
-In the blog example, `"Dagster"` tells the agent which project to look up. The `instructions` tell it what to find. The second argument, `list[Post]`, describes what the next step needs. Changing the project leaves the task and the result type alone.
+In the blog example, the first argument says what to do and the second, `list[Post]`, describes what the next step needs.
 
-Keep data in the first argument, especially when it comes from a customer or an external source. Dagster AI sends it separately from the instructions.
+Pass changing or external text as `context`, especially when it comes from a customer. Dagster AI sends it separately from the instructions and tells the model to treat it as evidence. Text you format into the instructions loses that protection.
 
 With tools, a Pydantic AI agent works on one result at a time. For example, if the blog index shows only article titles, the agent can open individual posts to find their publication dates. Your code gets a `list[Post]` that you can sort, save or pass to another operation.
 
@@ -196,10 +195,10 @@ class ShippingReply(BaseModel):
 
 ai = AI()
 reply = ai.prompt(
-    "Any news on order A102?",
-    ShippingReply,
-    instructions="Look up the shipping date and draft a short reply. "
+    "Look up the shipping date and draft a short reply. "
     "If there is no date, leave scheduled empty and say we're checking.",
+    ShippingReply,
+    context="Any news on order A102?",
     tools=[ship_date],
 )
 print(reply.scheduled)
@@ -213,7 +212,7 @@ The function controls what the model can read. In an application, bind it to the
 
 Suppose a release note mentions a project by name, but your pipeline tracks PyPI packages. The package name can differ from the project name. Give the agent a function that can read your catalog alongside the web tools.
 
-```python inline {16}
+```python inline {15}
 from dagster_ai import AI
 from dagster_ai.tools import WEB
 
@@ -224,11 +223,10 @@ def lookup_project(name: str) -> str | None:
 
 ai = AI()
 packages = ai.prompt(
-    "Dagster",
-    list[str],
-    instructions="Find the latest release notes for this project. "
-    "Call lookup_project for this project and any libraries mentioned in the notes. "
+    "Find the latest release notes for Dagster. "
+    "Call lookup_project for Dagster and any libraries mentioned in the notes. "
     "Return the distinct PyPI package names you found in the catalog.",
+    list[str],
     tools=WEB + [lookup_project],
 )
 ```
@@ -274,11 +272,7 @@ for result in versions:
 
 The runs have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
 
-Use `ai.prompt(projects, instructions="…")` for a single task involving all three projects. In an asset shortcut the first argument identifies the upstream asset that supplies the list.
-
-<Note>
-In earlier versions, `ai.prompt("Summarize", context=email)` took the task first. The equivalent call is now `ai.prompt(email, instructions="Summarize")`. For a batch, pass `emails` first to `ai.prompt.map`.
-</Note>
+Use `ai.prompt("…", context=projects)` for a single task involving all three projects. In an asset shortcut, `.map()` takes the upstream asset that supplies the list as its first argument.
 
 ### Build a reading list
 
@@ -363,9 +357,9 @@ class Brief(BaseModel):
 ai = AI()
 
 brief = ai.prompt(
-    "Invoice exports are delayed. Billing is on it.",
+    "Prepare an incident brief.",
     result_type=Brief,
-    instructions="Prepare an incident brief.",
+    context="Invoice exports are delayed. Billing is on it.",
 )
 
 print(brief.subject)
@@ -401,9 +395,9 @@ from dagster_ai import AI
 ai = AI()
 
 answer = ai.prompt(
-    "I'm unsure.",
+    "Did the customer agree to the change?",
     result_type=bool | None,
-    instructions="Did the customer agree to the change?",
+    context="I'm unsure.",
 )
 
 print(answer, ai.stats.generations)

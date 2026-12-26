@@ -26,9 +26,9 @@ def incident_brief(incident_update, ai: AI) -> Brief:
     """Route the incident and write a subject line."""
     audience = incident_update["audience"]
     return ai.prompt(
-        incident_update["message"],
+        f"Write a subject for {audience} and pick a team.",
+        context=incident_update["message"],
         result_type=Brief,
-        instructions=f"Write a subject for {audience} and pick a team.",
     )
 
 

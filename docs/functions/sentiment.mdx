@@ -61,7 +61,7 @@ def rating(review: str, ai: AI):
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | number | record | sequence" required>
+  <ParamField body="data" type="str | number | record | sequence" required>
     The evidence for one judgment. [Record inputs](/functions/decide#record-inputs) can include context alongside the text.
   </ParamField>
 
@@ -98,7 +98,7 @@ def rating(review: str, ai: AI):
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="sentiment" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="sentiment" input="data" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

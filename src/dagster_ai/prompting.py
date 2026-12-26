@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from pydantic_core import PydanticSerializationError, to_jsonable_python
 
 from .inputs import input_account
-from .types import ConfigurationError, InvalidResponse, Source
+from .types import ConfigurationError, InvalidResponse, Source, digest
 
 if TYPE_CHECKING:
     from .client import AI
@@ -30,6 +30,19 @@ def prompt_source(ai: "AI", context: object) -> Source:
     if ai.require_redaction:
         ai.runtime.guard.check(data)
     return Source.local(text).model_copy(update={"account": account})
+
+
+def with_context(item: Source, context: Source) -> Source:
+    """Pair one item with the shared context as a single piece of evidence."""
+    if item.account and context.account and item.account != context.account:
+        raise ConfigurationError("account mismatch")
+    text = json.dumps({"context": context.text, "data": item.text}, ensure_ascii=False)
+    return Source(
+        id=digest([item.id, context.id]),
+        version=digest([item.version, context.version]),
+        account=item.account or context.account,
+        text=text,
+    )
 
 
 def text_result(value: object) -> str:

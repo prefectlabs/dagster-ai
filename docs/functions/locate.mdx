@@ -62,7 +62,7 @@ def matches(terms: str, ai: AI):
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Document | Image" required>
+  <ParamField body="data" type="str | Source | Document | Image" required>
     A string, a versioned `Source`, a [parsed document](/functions/parse) or an `Image` containing encoded bytes. The text form also accepts a collection of sources with distinct IDs.
   </ParamField>
 
@@ -75,7 +75,7 @@ def matches(terms: str, ai: AI):
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="locate" input="inputs" optional={false} hasDescription={false} />
+  <AssetParameters operation="locate" input="data" optional={false} hasDescription={false} />
 </OperationCard>
 
 ## How it works

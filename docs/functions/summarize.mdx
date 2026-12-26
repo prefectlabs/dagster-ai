@@ -71,7 +71,7 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Document" required>
+  <ParamField body="data" type="str | Source | Document" required>
     Text to condense. Dagster AI joins multiple documents in order and summarizes them together.
   </ParamField>
 
@@ -84,7 +84,7 @@ attributes:
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="summarize" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="summarize" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="summarize" />
 </OperationCard>
 

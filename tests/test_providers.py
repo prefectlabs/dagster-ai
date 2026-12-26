@@ -450,7 +450,7 @@ def test_pydantic_ai_offline_test_model():
 
     ai = AI(generator="test")
     with models.override_allow_model_requests(False):
-        annotated = ai.prompt({"id": 7}, Notes, instructions="Write notes")
+        annotated = ai.prompt("Write notes", Notes, context={"id": 7})
     assert annotated.notes
     assert ai.stats.generations == 1
 
@@ -525,7 +525,7 @@ def test_prompt_uses_native_text_and_separates_data(transport, data):
             },
         )
     )
-    assert ai.prompt(data, instructions=instruction) == "A river of rows"
+    assert ai.prompt(instruction, context=data) == "A river of rows"
     body = requests[0][1]["json"]
     assert not body.get("tools")
     assert len(requests) == 1
@@ -543,7 +543,7 @@ def test_prompt_routes_boolean_to_jev_without_llm(transport):
     ai, requests, replies = transport
     replies.append(response({"q": {"type": "noul", "noul": 0.5}}))
     question = "Did the customer agree to the offer?"
-    assert ai.prompt("Maybe", result_type=bool | None, instructions=question) is None
+    assert ai.prompt(question, context="Maybe", result_type=bool | None) is None
     assert requests[0][1]["json"]["questions"]["q"]["instructions"] == question
     assert ai.stats.generations == 0 and ai.stats.calls == 1
 

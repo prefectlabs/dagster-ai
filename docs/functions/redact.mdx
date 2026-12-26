@@ -74,7 +74,7 @@ The Component masks the `question` column and copies `id` unchanged. Only those 
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source" required>
+  <ParamField body="data" type="str | Source" required>
     Text to mask. The result has the same type. A modified source gets a new version.
   </ParamField>
 
@@ -99,7 +99,7 @@ The Component masks the `question` column and copies `id` unchanged. Only those 
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="redact" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="redact" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="redact" />
 </OperationCard>
 

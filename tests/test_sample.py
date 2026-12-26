@@ -42,17 +42,17 @@ def test_sample_independent_draws_across_workers(draws, monkeypatch):
 
 def test_equal_contexts_get_independent_samples(draws):
     ai, requests = draws
-    assert ai.sample.map(int, n=2, context={"a": "same", "b": "same"}) == {"a": [1, 1], "b": [2, 2]}
+    assert ai.sample.map({"a": "same", "b": "same"}, int, n=2) == {"a": [1, 1], "b": [2, 2]}
     assert len(requests) == 2
     assert all("shortlist" not in r.question for r in requests)
 
 
 def test_flatten_keeps_the_sample_count_per_context(draws):
     ai, requests = draws
-    assert ai.sample.map(int, n=2, context=["a", "b"], flatten=True).outputs() == [1, 1, 2, 2]
+    assert ai.sample.map(["a", "b"], int, n=2, flatten=True).outputs() == [1, 1, 2, 2]
     assert len(requests) == 2
     with pytest.raises(BudgetExceeded):
-        ai.with_limits(max_rows=3).sample.map(int, n=2, context=["a", "b"], flatten=True)
+        ai.with_limits(max_rows=3).sample.map(["a", "b"], int, n=2, flatten=True)
     assert len(requests) == 2
 
 
@@ -63,7 +63,7 @@ def test_sample_respects_count_and_routing(draws):
     assert ai.sample(int, n=2, instructions=task) == [1, 1]
     assert task in requests[0].question
     with pytest.raises(BudgetExceeded):
-        ai.sample.map(int, n=2, context=["a", "b"])
+        ai.sample.map(["a", "b"], int, n=2)
     assert len(requests) == 1
 
 
@@ -87,7 +87,7 @@ def test_sample_asset(draws):
 def test_default_variation_and_explicit_dimensions(draws):
     ai, requests = draws
     ai.sample(int, n=3)
-    ai.sample.map(int, n=3, context=["x", "y"], vary_by="sign and order of magnitude")
+    ai.sample.map(["x", "y"], int, n=3, vary_by="sign and order of magnitude")
     assert "meaningfully distinguish" in requests[0].question
     assert "most famous" in requests[0].question
     assert all("invent plausible details" in r.question for r in requests)

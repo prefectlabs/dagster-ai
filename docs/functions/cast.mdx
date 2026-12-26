@@ -70,7 +70,7 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Document" required>
+  <ParamField body="data" type="str | Source | Document" required>
     Text to convert. A list of documents produces one value for the whole collection.
   </ParamField>
 
@@ -107,7 +107,7 @@ attributes:
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="cast" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="cast" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="cast" />
 </OperationCard>
 

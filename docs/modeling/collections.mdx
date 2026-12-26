@@ -104,7 +104,7 @@ Sometimes the operation itself needs a list. A forecast needs a whole history, f
 | [Forecast](/functions/forecast) | One forecast from a history | One forecast per history |
 | [Track](/functions/track) | Follow objects across frames | Track them separately in each video |
 
-Most operations map over their first argument. For example, `ai.prompt.map(projects, instructions="Find the latest release")` runs the same task for each project. [Sample](/functions/sample) maps over `context`. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
+The first argument of `.map()` is always the list or dictionary to map over. For example, `ai.prompt.map(projects, instructions="Find the latest release")` runs the same task for each project. For a [different question or model per row](/functions/decide#different-questions), `ai.decide.map` accepts a collection of `DecisionInput` objects.
 
 <span id="keep-results-by-key" />
 

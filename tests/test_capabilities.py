@@ -57,7 +57,7 @@ def test_discovery_preserves_differences_between_calls_and_components():
     assert describe("sentiment")["alternate"] == "str → float"
     assert describe("classify")["result"] == "T"
     assert describe("classify")["component"]["mode"] == "column"
-    assert describe("sample")["map_over"] == "context"
+    assert describe("sample")["map_over"] == "data"
     assert "output_type" in describe("extract")["component"]["required"]
     for name in ("sentiment", "rank"):
         assert describe(name)["component"] is None

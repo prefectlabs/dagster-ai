@@ -408,7 +408,7 @@ class Review(BaseModel):
 @pytest.mark.parametrize(
     "run",
     [
-        lambda ai: ai.prompt([MEAL], instructions="Write a title"),
+        lambda ai: ai.prompt("Write a title", context=[MEAL]),
         lambda ai: ai.prompt.map(["good", {"row": MEAL}], instructions="Write a title"),
         lambda ai: ai.sample(int, context=Review(check=MEAL)),
         lambda ai: ai.decide(Review(check=MEAL), BUSINESS),
