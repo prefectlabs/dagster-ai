@@ -274,10 +274,6 @@ The runs have separate conversations and share the client’s remaining budget. 
 
 Use `ai.prompt("…", context=projects)` for a single task involving all three projects. In an asset shortcut, `.map()` takes the upstream asset that supplies the list as its first argument.
 
-<Note>
-In earlier versions, `ai.prompt(email, instructions="Summarize")` took the input first. The equivalent call is now `ai.prompt("Summarize", context=email)`. Calls to `ai.prompt.map` are unchanged.
-</Note>
-
 ### Build a reading list
 
 To follow several blogs, map the same prompt over a list of project names. Save the posts as a Dagster asset so you can ask new questions about them without fetching them again.
