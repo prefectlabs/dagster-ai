@@ -57,8 +57,8 @@ def test_annotated_list_result_infers_flatten_support():
 
 def test_mapped_signatures_show_shared_options_and_require_inputs():
     assert signature(dai.decide.map).parameters["on_error"].default == "raise"
-    assert signature(AI().prompt).parameters["inputs"].default is None
-    assert signature(AI().prompt.map).parameters["inputs"].default is Parameter.empty
+    assert next(iter(signature(AI().prompt).parameters)) == "instructions"
+    assert signature(AI().prompt.map).parameters["data"].default is Parameter.empty
     assert signature(AI().prompt.map).parameters["instructions"].default is Parameter.empty
 
 
@@ -89,9 +89,14 @@ def test_map_matches_one_call_and_retains_empty_and_singleton_shapes(
         options = {**SETTINGS, **options}
 
     def run(fn, data):
-        if name == "sample":
+        # Generative operations take data only when mapped.
+        if name in ("prompt", "sample") and fn.__name__ != f"{name}.map":
+            if name == "prompt":
+                return fn(options["instructions"], context=data, **without_instructions)
             return fn(*args, context=data, **options)
         return fn(data, *args, **options)
+
+    without_instructions = {k: v for k, v in options.items() if k != "instructions"}
 
     assert run(operation.map, {}) == {}
     assert run(operation.map, {(42, 1): value}) == {(42, 1): run(operation, value)}
@@ -225,7 +230,7 @@ def test_classify_collection_and_each_member_have_different_requests():
     rows = [Message(text="one"), Message(text="two")]
     assert ai.classify(rows, choices) == "group"
     assert requests[0].state == {"items": [{"text": "one"}, {"text": "two"}]}
-    assert ai.classify.map(inputs=rows, choices=choices).outputs() == ["single", "single"]
+    assert ai.classify.map(data=rows, choices=choices).outputs() == ["single", "single"]
     assert sorted(r.state["text"] for r in requests[1:]) == ["one", "two"]
     assert all(r.options == tuple(choices) for r in requests)
     assert ai.classify.map([rows, rows[:1]], choices).outputs() == ["group", "group"]
@@ -345,7 +350,7 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
         lambda ai: ai.classify.map(["one", "two"], ["a", "b"]),
         lambda ai: ai.embed.map(["one", "two"]),
         lambda ai: ai.sample.map(
-            n=1, instructions="Questions", context=["one", "two"], model="fixture:examples-v1"
+            ["one", "two"], n=1, instructions="Questions", model="fixture:examples-v1"
         ),
         lambda ai: ai.extract.map(["one", "two"], int, instructions="All numbers"),
     ],
@@ -370,7 +375,7 @@ def test_prompt_contexts_do_not_cross_during_nested_decisions():
 
 def test_mapped_prompt_reuses_the_same_requests_as_single_calls():
     ai = AI(**SETTINGS, max_requests=2)
-    assert ai.prompt("yes", bool, instructions="Agreed?")
+    assert ai.prompt("Agreed?", bool, context="yes")
     assert ai.prompt.map(["yes", "no", "yes"], bool, instructions="Agreed?").outputs() == [
         True,
         False,

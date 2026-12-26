@@ -21,12 +21,12 @@ def test_namespace_covers_every_operation():
     assert operations.keys() == vars(AI.asset).keys() == AssetFactories.__annotations__.keys()
     for name, operation in operations.items():
         factory = getattr(AI.asset, name)
-        for call, public in [(factory, operation.asset), (factory.map, operation.mapped)]:
+        for call, public in [(factory, operation.single), (factory.map, operation.mapped)]:
             sig = signature(call)
             assert sig.return_annotation is dg.AssetsDefinition
             assert sig.parameters["name"].kind == sig.parameters["name"].KEYWORD_ONLY
             for key, param in public.parameters.items():
-                if key != operation.over:
+                if key not in (operation.over, "context"):
                     assert sig.parameters[key] == param
 
 
@@ -133,6 +133,27 @@ def test_prompt_can_run_without_upstream_asset():
     ai = AI(generator="test")
     run = dg.materialize_to_memory([note], resources={"ai": ai})
     assert run.output_for_node("note") == ai.prompt("Write a greeting")
+
+
+def test_prompt_assets_take_context_and_mapped_data_from_upstream():
+    @dg.asset
+    def topics():
+        return ["billing", "exports"]
+
+    @dg.asset
+    def audience():
+        return "customers"
+
+    note = AI.asset.prompt("Write a greeting", context=audience, name="note")
+    notes = AI.asset.prompt.map(
+        topics, instructions="Write a greeting", context=audience, name="notes"
+    )
+    assert note.dependency_keys == {audience.key}
+    assert notes.dependency_keys == {topics.key, audience.key}
+    run = dg.materialize_to_memory(
+        [topics, audience, note, notes], resources={"ai": AI(generator="test")}
+    )
+    assert run.output_for_node("notes").inputs() == ["billing", "exports"]
 
 
 def test_eager_calls_preserve_collection_semantics():

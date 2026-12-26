@@ -67,7 +67,8 @@ def operation_info(name, route):
         "aliases": aliases,
         "signature": f"ai.{name}{sig}".replace("<class 'str'>", "str"),
         "summary": summary.group().replace("`", ""),
-        "unit": inputs[over],
+        # Generative operations take data only when mapped.
+        "unit": inputs.get(over, "object"),
         "result": fields["signature"].split(" → ")[1],
         "model": fields["model"],
         "map_over": over,

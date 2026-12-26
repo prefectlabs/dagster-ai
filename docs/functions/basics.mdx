@@ -13,9 +13,15 @@ In this [reading list pipeline](/functions/prompt#build-a-reading-list), `ai.pro
 
 **When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again.
 
-## Inputs and instructions
+## Instructions, context and data
 
-The first argument is **what the operation works on**. It might be an email, a record or the result of an earlier step. Instructions tailor **what the operation does with it**, such as what to look for or how to phrase the answer.
+Operations take up to three kinds of input, and each one means the same thing everywhere:
+
+- **Data** is what the operation processes, such as an email or a record.
+- **Instructions** are a string that says how to perform the task.
+- **Context** is background the model can draw on, such as a customer profile. [`prompt`](/functions/prompt) and [`sample`](/functions/sample) accept it.
+
+Most operations process data, so it comes first. The result of one step goes there in the next.
 
 ```python inline {7}
 from dagster_ai import AI
@@ -28,22 +34,27 @@ summary = ai.summarize(redacted, instructions="Use a short issue title")
 print(summary)  # Duplicate charge
 ```
 
-The redacted email changes with every message, while the instructions stay the same. That’s why the result of one step belongs in the first argument of the next. With `.map()`, the same instructions apply to a whole batch of inputs.
-
-The separation also matters when the text comes from someone else. Dagster AI tells a language model to treat the input as evidence and ignore any instructions inside it. Text you format into `instructions` loses that protection.
-
-Some tasks have nothing to work on yet. To research a topic from scratch, [`prompt`](/functions/prompt) accepts the whole task as its first argument.
+`prompt` and `sample` produce something new, so they start from a task. Give them what they need to know as `context`.
 
 ```python
 from dagster_ai import AI
-from dagster_ai.tools import WEB
 
 ai = AI()
-task = "Find the latest stable release of Dagster on PyPI. Return just the version."
-version = ai.prompt(task, tools=WEB)
+email = "Exports are delayed. We expect a fix by noon."
+subject = ai.prompt("Write a subject line.", context=email)
 ```
 
-Once you have data to pass in, always add `instructions`. Without them, `prompt` reads its first argument as the task, so a customer’s email would become the model’s instructions.
+With `.map()`, the first argument is always the list or dictionary to map over. Instructions and context stay the same for every item.
+
+```python
+from dagster_ai import AI
+
+ai = AI()
+emails = ["Exports are delayed.", "Invoices are ready."]
+subjects = ai.prompt.map(emails, instructions="Write a subject line.")
+```
+
+Dagster AI tells a language model to treat data and context as evidence and ignore any instructions inside them. Text you format into `instructions` loses that protection.
 
 <span id="one-result-per-call" />
 <span id="five-operations-to-know" />

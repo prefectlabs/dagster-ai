@@ -59,7 +59,7 @@ def days(invoice: str, ai: AI):
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Document" required>
+  <ParamField body="data" type="str | Source | Document" required>
     Text or documents to base the prediction on. The model considers multiple documents together.
   </ParamField>
 
@@ -76,7 +76,7 @@ def days(invoice: str, ai: AI):
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="estimate" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="estimate" input="data" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

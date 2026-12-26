@@ -72,7 +72,7 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Chunk" required>
+  <ParamField body="data" type="str | Source | Chunk" required>
     Text to represent as one vector. A source or chunk keeps its document ID, version and character range on the result.
   </ParamField>
 
@@ -85,7 +85,7 @@ attributes:
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="embed" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="embed" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="embed" />
 </OperationCard>
 

@@ -78,7 +78,7 @@ attributes:
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | number | record | sequence" required>
+  <ParamField body="data" type="str | number | record | sequence" required>
     One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
   </ParamField>
 
@@ -123,7 +123,7 @@ attributes:
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="label" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="label" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="label" />
 </OperationCard>
 

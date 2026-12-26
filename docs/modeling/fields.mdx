@@ -82,7 +82,7 @@ SCHEMAS = {"Amount": Amount}
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="str | Source | Document" required>
+  <ParamField body="data" type="str | Source | Document" required>
     Text or documents to search. A list of strings is joined with newlines. A collection of versioned sources keeps the documents separate.
   </ParamField>
 
@@ -119,7 +119,7 @@ SCHEMAS = {"Amount": Amount}
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="extract" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="extract" input="data" optional={false} hasDescription={true} />
   <ComponentKeys operation="extract" />
 </OperationCard>
 

@@ -519,8 +519,10 @@ def test_operation_guide_layout(name, page):
 
     card = intro.split("## API reference", 1)[1].strip()
     assert "<PythonParameters>" in card
-    input_key = vars(AI)[name].over
     factory = inspect.signature(getattr(AI.asset, name))
+    # Generative operations take data only when mapped, so their card describes context.
+    over = vars(AI)[name].over
+    input_key = over if over in factory.parameters else "context"
     optional = factory.parameters[input_key].default is None
     has_description = "description" not in inspect.signature(getattr(AI, name)).parameters
     assert (

@@ -43,10 +43,8 @@ def verify_flattened_results(ai: AI, flag: bool) -> None:
     assert_type(ai.extract.map(rows, int, flatten=True), MapResults[str, int])
     assert_type(ai.extract.map(by_id, instructions="Emails", flatten=True), MapResults[str, str])
     assert_type(ai.cast.map(by_id, list[int], flatten=True), MapResults[str, int])
-    assert_type(ai.sample.map(Candidate, context=rows, flatten=True), MapResults[str, Candidate])
-    assert_type(
-        ai.sample.map(instructions="Cities", context=rows, flatten=True), MapResults[str, str]
-    )
+    assert_type(ai.sample.map(rows, Candidate, flatten=True), MapResults[str, Candidate])
+    assert_type(ai.sample.map(rows, instructions="Cities", flatten=True), MapResults[str, str])
     assert_type(
         ai.forecast.map([[1.0]], horizon=1, flatten=True), MapResults[Iterable[float], float]
     )
@@ -209,9 +207,7 @@ def verify_prompt(ai: AI) -> None:
 def verify_examples(ai: AI, source: Source) -> None:
     from dagster_ai import cast, sample
 
-    assert_type(
-        ai.sample.map(int, context=["a", "b"], vary_by="magnitude"), MapResults[str, list[int]]
-    )
+    assert_type(ai.sample.map(["a", "b"], int, vary_by="magnitude"), MapResults[str, list[int]])
     assert_type(AI.asset.sample(int, n=3, vary_by="magnitude", name="numbers"), dg.AssetsDefinition)
 
     assert_type(ai.sample(int, n=3), list[int])
@@ -297,8 +293,8 @@ def verify_explicit_map(ai: AI) -> None:
         ai.prompt.map(rows, result_type=bool | None, instructions="Agreed?"),
         MapResults[str, bool | None],
     )
-    assert_type(sample.map(Candidate, context=rows), MapResults[str, list[Candidate]])
-    assert_type(ai.sample.map(instructions="Examples", context=rows), MapResults[str, list[str]])
+    assert_type(sample.map(rows, Candidate), MapResults[str, list[Candidate]])
+    assert_type(ai.sample.map(rows, instructions="Examples"), MapResults[str, list[str]])
 
 
 def verify_mapped_inputs(ai: AI, projects: list[str]) -> None:

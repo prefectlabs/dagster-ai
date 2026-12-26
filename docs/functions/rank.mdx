@@ -56,7 +56,7 @@ def best_matches(titles: list[str], ai: AI):
 >
   <PythonParameters>
 
-  <ParamField body="inputs" type="Iterable[T]" required>
+  <ParamField body="data" type="Iterable[T]" required>
     Items to compare. Strings, sources and passages work directly. Other objects need a `key` function.
   </ParamField>
 
@@ -85,7 +85,7 @@ def best_matches(titles: list[str], ai: AI):
   </ParamField>
 
   </PythonParameters>
-  <AssetParameters operation="rank" input="inputs" optional={false} hasDescription={true} />
+  <AssetParameters operation="rank" input="data" optional={false} hasDescription={true} />
 </OperationCard>
 
 ## How it works

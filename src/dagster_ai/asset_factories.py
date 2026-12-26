@@ -54,7 +54,7 @@ class _Mapped(Protocol):
 class _Classify(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         choices: Sequence | TypeForm[Any],
         *,
         name: str,
@@ -65,7 +65,7 @@ class _Classify(_Mapped, Protocol):
 class _Label(Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         labels: Sequence | TypeForm[Any],
         *,
         name: str,
@@ -73,7 +73,7 @@ class _Label(Protocol):
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         labels: Sequence | TypeForm[Any],
         *,
         name: str,
@@ -85,7 +85,7 @@ class _Label(Protocol):
 class _Score(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         levels: Sequence[str],
         *,
         name: str,
@@ -98,7 +98,7 @@ class _Score(_Mapped, Protocol):
 class _Sentiment(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         name: str,
         mode: SentimentMode = ...,
@@ -110,7 +110,7 @@ class _Sentiment(_Mapped, Protocol):
 class _Decide(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         question: str | None = ...,
         *,
         name: str,
@@ -123,7 +123,7 @@ class _Decide(_Mapped, Protocol):
 class _Redact(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         name: str,
         terms: Iterable[str] = ...,
@@ -138,7 +138,7 @@ class _Redact(_Mapped, Protocol):
 class _Embed(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         name: str,
         input_type: str = ...,
@@ -150,7 +150,7 @@ class _Embed(_Mapped, Protocol):
 class _Summarize(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         name: str,
         instructions: str = ...,
@@ -186,11 +186,11 @@ class _CastOptions(_StructuredOptions, total=False):
 
 class _Extract(Protocol):
     def __call__(
-        self, inputs: Upstream, output: type = ..., *, name: str, **kw: Unpack[_StructuredOptions]
+        self, data: Upstream, output: type = ..., *, name: str, **kw: Unpack[_StructuredOptions]
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         output: type = ...,
         *,
         name: str,
@@ -202,7 +202,7 @@ class _Extract(Protocol):
 class _Cast(Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         target: TypeForm[Any] = ...,
         *,
         name: str,
@@ -210,7 +210,7 @@ class _Cast(Protocol):
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         target: TypeForm[Any] = ...,
         *,
         name: str,
@@ -228,19 +228,20 @@ class _PromptOptions(_GenerationOptions, total=False):
 class _Prompt(Protocol):
     def __call__(
         self,
-        inputs: Upstream | None = ...,
+        instructions: str,
         result_type: TypeForm[Any] = ...,
         *,
-        instructions: str,
+        context: Upstream | None = ...,
         name: str,
         **kw: Unpack[_PromptOptions],
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         result_type: TypeForm[Any] = ...,
         *,
         instructions: str,
+        context: Upstream | None = ...,
         name: str,
         flatten: bool = ...,
         **kw: Unpack[_PromptOptions],
@@ -261,12 +262,13 @@ class _Sample(Protocol):
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
+        data: Upstream,
         target: type = ...,
         n: int = ...,
-        instructions: str = ...,
         *,
+        instructions: str = ...,
         vary_by: str | None = ...,
-        context: Upstream,
+        context: Upstream | None = ...,
         name: str,
         flatten: bool = ...,
         **kw: Unpack[_GenerationOptions],
@@ -276,7 +278,7 @@ class _Sample(Protocol):
 class _Estimate(_Mapped, Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         question: str,
         *,
         bounds: tuple[float, float],
@@ -317,7 +319,7 @@ class _Parse(_Mapped, Protocol):
 class _Locate(Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         description: str,
         *,
         name: str,
@@ -326,7 +328,7 @@ class _Locate(Protocol):
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         description: str,
         *,
         name: str,
@@ -383,7 +385,7 @@ class _Track(Protocol):
 class _Rank(Protocol):
     def __call__(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -396,7 +398,7 @@ class _Rank(Protocol):
     ) -> dg.AssetsDefinition: ...
     def map(
         self,
-        inputs: Upstream,
+        data: Upstream,
         *,
         query: str | None = ...,
         instructions: str | None = ...,
@@ -442,21 +444,29 @@ class AssetFactories:
 
 
 def _factory(operation_name, operation, *, mapped):
-    public = operation.mapped if mapped else operation.asset
+    public = operation.mapped if mapped else operation.single
     over = operation.over
-    optional = public.parameters[over].default is None
+    # Data and context both name upstream assets. Only context is optional.
+    sources = {
+        parameter: key
+        for parameter, key in ((over, "value"), ("context", "background"))
+        if parameter in public.parameters
+    }
     # Operation arguments take precedence, e.g. locate's description.
     options = _Options.__annotations__.keys() - public.parameters.keys()
 
     def define(*args, name: str, **kwargs) -> dg.AssetsDefinition:
         config = {key: kwargs.pop(key) for key in options if key in kwargs}
         bound = public.bind(*args, **kwargs)
-        upstream = bound.arguments.pop(over, None)
         ins = {}
-        if upstream is not None:
-            ins["value"] = dg.AssetIn(key=dg.AssetKey.from_coercible_or_definition(upstream))
-        elif not optional:
-            raise TypeError(f"expected an upstream asset for {over!r}")
+        upstream_inputs = {}
+        for parameter, key in sources.items():
+            upstream = bound.arguments.pop(parameter, None)
+            if upstream is not None:
+                ins[key] = dg.AssetIn(key=dg.AssetKey.from_coercible_or_definition(upstream))
+                upstream_inputs[parameter] = key
+            elif parameter == over:
+                raise TypeError(f"expected an upstream asset for {over!r}")
         kinds = set(config.pop("kinds", None) or ())
         prefix = "dagster/kind/"
         tagged = {k.removeprefix(prefix) for k in config.get("tags") or {} if k.startswith(prefix)}
@@ -472,14 +482,17 @@ def _factory(operation_name, operation, *, mapped):
         )
         def compute(context, **inputs):
             call = getattr(context.resources.ai, operation_name)
-            arguments = {**bound.arguments, over: inputs.get("value")}
-            resolved = BoundArguments(public, arguments)
+            values = {parameter: inputs[key] for parameter, key in upstream_inputs.items()}
+            resolved = BoundArguments(public, {**bound.arguments, **values})
             return (call.map if mapped else call)(*resolved.args, **resolved.kwargs)
 
         return compute
 
     params = dict(public.parameters)
-    params[over] = params[over].replace(annotation=Upstream | None if optional else Upstream)
+    if over in params:
+        params[over] = params[over].replace(annotation=Upstream)
+    if "context" in params:
+        params["context"] = params["context"].replace(annotation=Upstream | None)
     extra = [p for p in params.values() if p.kind == Parameter.VAR_KEYWORD]
     params = {k: p for k, p in params.items() if p not in extra}
     params["name"] = Parameter("name", Parameter.KEYWORD_ONLY, annotation=str)

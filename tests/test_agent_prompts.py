@@ -71,9 +71,9 @@ def test_one_agent_owns_whole_typed_output(script):
     post = dict(url="https://example.com/a", published="2026-04-01", live=True, kind="release")
     replies.extend([ToolCallPart("read", {"slug": "a"}), {"response": [post]}])
     ai = Local(decision_model="unused")
-    assert ai.prompt(
-        {"site": "example.com"}, list[Post], tools=[read], instructions="Find posts"
-    ) == [Post(**post)]
+    assert ai.prompt("Find posts", list[Post], context={"site": "example.com"}, tools=[read]) == [
+        Post(**post)
+    ]
     assert fetched == ["a"]
     assert "available evidence" in calls[0][1].instructions
     last = calls[1][0][-1].parts[0]
@@ -125,7 +125,7 @@ def test_keyed_mapping_runs_fresh_per_context(script):
         "a": "0",
         "b": "1",
     }
-    assert ai.prompt("x", instructions="Find", tools=[]) == "2"
+    assert ai.prompt("Find", context="x", tools=[]) == "2"
     assert len(calls) == 3 and ai.stats.hits == 0
 
 
@@ -185,7 +185,7 @@ def test_tool_errors_do_not_leak_or_repeat(script):
         {"tools": [], "max_turns": 0},
         {"tools": [], "agent_retries": -1},
         {"tools": [], "decision_model": "unused"},
-        {"tools": [], "inputs": Source(id="q", version="1", text="data", account="two")},
+        {"tools": [], "context": Source(id="q", version="1", text="data", account="two")},
     ],
 )
 def test_invalid_configuration(script, options):

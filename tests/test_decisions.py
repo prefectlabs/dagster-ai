@@ -154,9 +154,7 @@ def test_nested_model_accounts_are_checked_before_context_serialization(judge):
     ai, calls = judge
     local = ai.for_partition("alpha")
     with pytest.raises(ConfigurationError, match="account mismatch"):
-        local.prompt(
-            {"order": ScopedModel(account="beta", item="tea")}, bool, instructions=QUESTION
-        )
+        local.prompt(QUESTION, bool, context={"order": ScopedModel(account="beta", item="tea")})
     assert not calls
 
 
