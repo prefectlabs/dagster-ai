@@ -52,7 +52,9 @@ async def prompt_example(messages, info):
         else:
             part = ToolCallPart("ship_date", {"order_id": "A102"})
     elif info.output_tools:
-        project = json.loads(messages[0].parts[0].content)["text"]
+        content = messages[0].parts[0].content
+        # A task without separate input names the project in its instructions.
+        project = json.loads(content)["text"] if content.startswith("{") else "Dagster"
         slug = project.lower().replace(" ", "-")
         topics = {
             "dagster": ["release", "guide", "assets", "testing", "schedules"],
@@ -92,7 +94,7 @@ def examples():
 def test_example(page, match, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     code = match["code"]
-    if page.stem == "prompt":
+    if page.stem in {"basics", "prompt"}:
         infer = models.infer_model
 
         def local(model, *args, **kwargs):
@@ -308,6 +310,13 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
         assert [run.output_for_node(key) for key in outputs] == expected
 
 
+def readme_example(heading):
+    section = (ROOT / "README.md").read_text().split(f"{heading}\n")[1]
+    match = EXAMPLES.search(section)
+    assert match
+    return match["code"]
+
+
 def test_readme_python_operations(capsys):
     page = ROOT / "README.md"
     text = page.read_text()
@@ -344,12 +353,43 @@ def test_asset_guide_standalone_examples(filename):
     assert kinds == ({"AI"} if filename == "shortcut.py" else set())
 
 
-def test_readme_with_an_existing_asset():
-    """Run the published example exactly as a reader adding assets to a project would."""
-    page = ROOT / "README.md"
+def test_readme_agent_example(monkeypatch):
+    posts = [
+        {"title": f"Post {n}", "url": f"https://example.org/{n}", "published": "2026-05-03"}
+        for n in range(5)
+    ]
+
+    async def respond(messages, info):
+        assert any(t.kind == "web_search" for t in info.model_request_parameters.native_tools)
+        assert "official Dagster blog" in str(messages[0])
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"response": posts})])
+
+    monkeypatch.setattr(models, "infer_model", lambda *_, **__: FunctionModel(respond))
+    code = readme_example("## Agents and research")
+    namespace = {"__name__": "__main__"}
+    exec(compile(code, "README.md", "exec"), namespace)
+    assert len(namespace["posts"]) == 5
+    assert all(isinstance(post, namespace["Post"]) for post in namespace["posts"])
+
+
+def test_readme_dagster_example():
     namespace = {}
-    code = EXAMPLES.search(page.read_text().split("### Labeling and embedding a batch")[1])["code"]
-    exec(compile(code, str(page), "exec"), namespace)
+    exec(compile(readme_example("## Native Dagster support"), "README.md", "exec"), namespace)
+    run = namespace["defs"].resolve_implicit_global_asset_job_def().execute_in_process()
+    assert run.output_for_node("support_ticket") == {
+        "team": "Billing",
+        "orders": [4821],
+        "summary": "Duplicate charge",
+    }
+
+
+def test_mapped_assets_with_an_existing_asset():
+    """Mapped shortcuts can refer to an asset defined elsewhere by its key."""
+    key = dg.AssetKey("tickets")
+    ticket_topics = AI.asset.label.map(
+        key, ["billing", "pricing", "security"], name="ticket_topics"
+    )
+    ticket_embeddings = AI.asset.embed.map(key, name="ticket_embeddings")
 
     @dg.asset
     def tickets():
@@ -357,7 +397,7 @@ def test_readme_with_an_existing_asset():
 
     ai = AI(decision_model="fixture:decisions-v1", embedding_model="fixture:tickets-v1")
     result = dg.materialize_to_memory(
-        [tickets, namespace["ticket_topics"], namespace["ticket_embeddings"]],
+        [tickets, ticket_topics, ticket_embeddings],
         resources={"ai": ai},
     )
     assert result.output_for_node("ticket_topics").outputs() == [

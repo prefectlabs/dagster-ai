@@ -16,9 +16,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you want the five latest posts from the Dagster blog. You know the project name. With web access, the agent can find the official blog, check publication dates and fill in a `Post` for each article.
+Suppose you want the five latest posts from the Dagster blog. With web access, the agent can find the official blog, check publication dates and fill in a `Post` for each article.
 
-```python inline {14-19}
+```python inline {14-18}
 from datetime import date
 
 from pydantic import BaseModel, HttpUrl
@@ -33,9 +33,8 @@ class Post(BaseModel):
 ai = AI()
 
 posts = ai.prompt(
-    "Dagster",
+    "Find the five most recent posts on the official Dagster blog.",
     list[Post],
-    instructions="Find the five most recent posts on the project's official blog.",
     tools=WEB,
 )
 print(len(posts))  # 5
@@ -53,7 +52,7 @@ Dagster AI focuses on short tasks within data pipelines and leaves complex agent
 
 **Work with an existing input**
 
-You can also ask for a plain text result and omit the tools. Here the email already contains everything needed to write a subject line. In the [Dagster Component](/dagster/component-settings#prompt), each row supplies a different email. Tools are available in Python, including Python assets.
+When you already have something to work with, pass it as the [first argument](/functions/basics#inputs-and-instructions) and describe the task with `instructions`. You can also ask for a plain text result and omit the tools. Here the email already contains everything needed to write a subject line. In the [Dagster Component](/dagster/component-settings#prompt), each row supplies a different email. Tools are available in Python, including Python assets.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -115,7 +114,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="inputs" type="object" default="None">
-    A question to answer, or data to use with `instructions`. The data can be text, a `Source` or a JSON-serializable value.
+    Data to work on, with the task in `instructions`. For a task with no input, pass the task itself and omit `instructions`. The data can be text, a `Source` or a JSON-serializable value.
   </ParamField>
 
   <ParamField body="result_type" type="type[T]" default="str">
@@ -213,7 +212,7 @@ The function controls what the model can read. In an application, bind it to the
 
 Suppose a release note mentions a project by name, but your pipeline tracks PyPI packages. The package name can differ from the project name. Give the agent a function that can read your catalog alongside the web tools.
 
-```python inline {16}
+```python inline {15}
 from dagster_ai import AI
 from dagster_ai.tools import WEB
 
@@ -224,11 +223,10 @@ def lookup_project(name: str) -> str | None:
 
 ai = AI()
 packages = ai.prompt(
-    "Dagster",
-    list[str],
-    instructions="Find the latest release notes for this project. "
-    "Call lookup_project for this project and any libraries mentioned in the notes. "
+    "Find the latest release notes for Dagster. "
+    "Call lookup_project for Dagster and any libraries mentioned in the notes. "
     "Return the distinct PyPI package names you found in the catalog.",
+    list[str],
     tools=WEB + [lookup_project],
 )
 ```
