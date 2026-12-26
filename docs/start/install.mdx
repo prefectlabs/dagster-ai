@@ -25,18 +25,12 @@ The [first pipeline](/start/pipeline) uses these defaults. Hosted requests may i
 
 ## Add the library to an existing project
 
-From your project directory, point `uv` at your local copy of the repository.
+From your project directory, add the package from PyPI.
 
 ```bash inline
-uv add /path/to/dagster-ai
+uv add dagster-ai
 ```
 
 The package name is `dagster-ai`. Import the resource with `from dagster_ai import AI`. To follow examples that import `customer_intelligence`, use the full checkout as described above.
 
 You can use Dagster AI with open source Dagster. The similarly named [Dagster+ AI](https://dagster.io/docs/guides/labs/dagster-ai) helps diagnose pipeline failures.
-
-## Update an earlier checkout
-
-Sync the environment again and restart Dagster to load the new package. If you’re upgrading from an earlier module name, update Python imports to `dagster_ai` and [Component YAML](/dagster/component-settings#extract) to `dagster_ai.ExtractComponent`. Rematerialize assets that stored Python objects under the old name before running their dependents.
-
-If you also changed embedding models, [rebuild your stored vectors](/modeling/embeddings#model-compatibility) even when the input text is unchanged.

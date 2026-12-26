@@ -72,7 +72,7 @@ For a local model, [register the loaded implementation](/providers/custom) under
 | Operation | Setup |
 | --- | --- |
 | [Extract relationships](/modeling/fields#relationships-with-gliner2) | Install `dagster-ai[gliner2]` and import `GLiNER2Relations` from `dagster_ai.models.gliner2`. |
-| [Extract events](/modeling/fields#events-with-calon) | Install `dagster-ai[calon]` and import `CalOnEvents` from `dagster_ai.models.calon`. |
+| [Extract events](/modeling/fields#events-with-calon) | [Install CalOn from its repository](/modeling/fields#events-with-calon) and import `CalOnEvents` from `dagster_ai.models.calon`. |
 | [Forecast](/functions/forecast) | Import `SeasonalNaive` or `TimesFM` from `dagster_ai.models.local`. `SeasonalNaive` needs only a period. `TimesFM` takes a loaded [TimesFM 3](https://github.com/google-research/timesfm) engine with `predict_batch` and NumPy. |
 | [Segment](/functions/segment) and [track](/functions/track) | `Sam3` from `dagster_ai.models.local` takes a [Transformers SAM 3 video model](https://huggingface.co/docs/transformers/en/model_doc/sam3_video) and processor. Install PyTorch, NumPy, Pillow and Transformers on the worker. |
 

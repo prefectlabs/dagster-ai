@@ -18,4 +18,4 @@ directory_type = "project"
 root_module = "customer_intelligence"
 
 [dependency-groups]
-dev = ["dagster-webserver==1.13.33", "dagster-dg-cli==1.13.33"]
+dev = ["dagster-webserver>=1.13.33", "dagster-dg-cli>=1.13.33"]

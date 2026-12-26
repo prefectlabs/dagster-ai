@@ -268,7 +268,13 @@ The adapter takes a loaded [GLiNER2 engine](https://github.com/fastino-ai/GLiNER
 
 For a hiring event, [CalOn](https://github.com/extraordinarylab/calon) finds the word that signals the hire and identifies the employer and employee. Each string field names a role, and a field description clarifies any role whose name needs extra context. A missing or repeated role raises `Unresolved`.
 
-This adapter requires the `dagster-ai[calon]` extra (or `uv sync --extra calon` from a repository checkout).
+CalOn isn't published on PyPI, so Dagster AI can't install it for you. Add it to your project from its repository, pinned to the commit Dagster AI was built against.
+
+```bash
+uv add "calon @ git+https://github.com/extraordinarylab/calon.git@0e4e6587b14c179c034568a8ece7877ce6c70673"
+```
+
+With pip, use `pip install` with the same quoted requirement. Then load a CalOn engine as its [README](https://github.com/extraordinarylab/calon) describes and pass it to `CalOnEvents`.
 
 ```python inline {3,12,18}
 from pydantic import BaseModel, Field
