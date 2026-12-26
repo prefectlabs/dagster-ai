@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from .results import MappedResult, MapResults, Rows, Value
 from .telemetry import count_rows, observed
-from .types import BudgetExceeded, ConfigurationError, InvalidResponse
+from .types import BudgetExceeded, ConfigurationError, InvalidResponse, exceeds
 
 K = TypeVar("K")
 T = TypeVar("T")
@@ -58,8 +58,8 @@ class Mapped(Protocol[Item, Result]):
 
 def bounded(values, limit):
     """Read at most one item beyond the row limit, even for streaming inputs."""
-    rows = list(islice(values, limit + 1))
-    if len(rows) > limit:
+    rows = list(values if limit is None else islice(values, limit + 1))
+    if exceeds(len(rows), limit):
         raise BudgetExceeded("row limit")
     return rows
 

@@ -148,11 +148,11 @@ def test_scoring_is_stable_and_reuses_scores():
     assert ai.stats.hits == 3
 
 
-def test_rank_preflights_all_groups():
+def test_rank_limits_and_checks_all_groups():
     ai = Client(models=["judge"], max_requests=2)
     with pytest.raises(BudgetExceeded):
         ai.rank.map([["critical"], ["a", "b"]], query="urgent")
-    assert ai.stats.calls == 0
+    assert ai.stats.calls == 2
     protected = Client(models=["writer"], require_redaction=True)
     with pytest.raises(SensitiveDataError):
         protected.rank.map([["x", "y"], ["name@example.com"]], query="urgent")

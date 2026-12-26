@@ -6,7 +6,7 @@ icon: "sliders"
 
 An `AI` client holds the settings shared by a group of operations. A pipeline can choose its models, permissions and [request limits](/operations/costs) in one place. Changing the default classifier also applies to classifications inside a [structured record](/modeling/fields#decision-fields).
 
-Calls on the same client share a [prediction cache](/operations/cache) and count against the same budget. A [standalone function](/functions/overview) creates a fresh client for each call. That includes `.map()`, which uses one client for the entire collection.
+Calls on the same client share a [prediction cache](/operations/cache) and count against the same limits. A [standalone function](/functions/overview) creates a fresh client for each call. That includes `.map()`, which uses one client for the entire collection.
 
 In Dagster, the client doubles as a [resource](/dagster/assets#resources). Workers can share the same configuration while each client instance keeps its own usage counters and, by default, its own in-memory cache.
 
@@ -186,7 +186,7 @@ Organization, account and permissions separate cached predictions. A partitioned
 
 ## Execution limits
 
-A single operation may make several requests against one client’s limits. The [budget check](/operations/costs#client-limits) accounts for planned retries and fallbacks before starting a stage.
+A single operation may make several requests against one client’s limits. The row, byte, request, token and cost [limits](/operations/costs#client-limits) are off unless you set them.
 
 <ParamField body="concurrency" type="int" default="4">
   Maximum number of model requests the client can run at once.
@@ -200,24 +200,24 @@ A single operation may make several requests against one client’s limits. The 
   Number of additional attempts after a transient request failure.
 </ParamField>
 
-<ParamField body="max_rows" type="int" default="1000">
+<ParamField body="max_rows" type="int" default="None">
   Maximum inputs or results in a batch. For separate questions about the same record, the client counts distinct row identities.
 </ParamField>
 
-<ParamField body="max_bytes" type="int" default="1000000">
+<ParamField body="max_bytes" type="int" default="None">
   Size limit in bytes for input data and individual serialized requests. Large provider batches may be split to stay within the limit.
 </ParamField>
 
-<ParamField body="max_requests" type="int" default="1000">
+<ParamField body="max_requests" type="int" default="None">
   Maximum number of model calls over the lifetime of this client. Retries count toward the limit. Cache hits do not.
 </ParamField>
 
 <ParamField body="output_tokens" type="int" default="4096">
-  Maximum output allowance for one generation. The client includes it when reserving tokens for a request.
+  Maximum output for one generation, sent to the provider with each request.
 </ParamField>
 
-<ParamField body="max_tokens" type="int" default="1000000">
-  Cumulative token budget for the client. The client reserves estimated usage before dispatch.
+<ParamField body="max_tokens" type="int" default="None">
+  Once providers have reported this many tokens, the client sends no more requests.
 </ParamField>
 
 <ParamField body="max_cost" type="float" default="None">

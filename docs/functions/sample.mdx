@@ -219,7 +219,7 @@ To pass all six questions to another operation, add [`flatten=True`](/modeling/c
 
 The [language model](/operations/configuration#selecting-models) writes the open fields in one batch. For mixed records, [decision models](/modeling/fields#decision-fields) evaluate Boolean and category fields on each example. Those decisions can reuse cached predictions. Set `operation_models["sample"]` to choose a writer specifically for sampling.
 
-The total number of requested items must fit within [`max_rows`](/operations/costs#client-limits). Each batch also has to fit in one model response. If the provider cuts off the answer, try a smaller `n`.
+If you set [`max_rows`](/operations/costs#client-limits), the total number of requested items must fit within it. Each batch also has to fit in one model response. If the provider cuts off the answer, try a smaller `n`.
 
 ## Typed examples
 

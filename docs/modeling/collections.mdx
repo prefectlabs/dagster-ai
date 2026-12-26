@@ -149,7 +149,7 @@ Dagster AI can reuse a [cached answer](/operations/cache) for an unchanged input
 | [Decide](/functions/decide#different-questions) with TypeSafe Jev | Several questions can share a request when the row identity, revision, evidence and model match. Different rows use separate requests. |
 | [Classify](/functions/classify) or [label](/functions/label) with Jev | One request per distinct uncached input. A label request asks about all the labels together. |
 
-Adapters without [batch support](/providers/custom#batching-requests) process uncached requests individually. The client can split a batch to stay within `max_bytes`. Before each stage of work, it checks the [remaining budget](/operations/costs) for the requests that stage needs. A [failed batch](/operations/failures) raises by default, but a retry can reuse answers the client has already validated and cached.
+Adapters without [batch support](/providers/custom#batching-requests) process uncached requests individually. The client can split a batch to stay within `max_bytes`. Any [client limits](/operations/costs) you set are checked before each request. A [failed batch](/operations/failures) raises by default, but a retry can reuse answers the client has already validated and cached.
 
 <Note>
 Upgrading from a version where `.map()` returned a list? Use `.map(...).outputs()` wherever Python code expects that list. Chained Dagster AI operations can take the collection directly.

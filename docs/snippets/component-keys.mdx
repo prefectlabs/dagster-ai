@@ -62,7 +62,7 @@ export const ComponentKeys = ({ operation }) => {
     "sample": [
       ["instructions", "string", "required", "Description of the items to generate, including any context they need."],
       ["vary_by", "string", "", "How the examples should differ. Leave empty for the model to choose."],
-      ["n", "integer", 1, "Exact number of items to sample, from 1 to the resource’s max_rows limit."],
+      ["n", "integer", 1, "Exact number of items to sample, at least 1 and within the resource’s max_rows limit if set."],
       ["result_type", "string", "str", "Type of each item. Accepts str, int, float, list[str], list[int], list[float] or a name in the project’s SCHEMAS registry. Records need at least one open field."]
     ],
     "label": [

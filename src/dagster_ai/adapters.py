@@ -32,9 +32,6 @@ class Adapter:
     def check(self) -> None:
         """Validate dependencies on a cache miss without making a request."""
 
-    def reservation(self, request: Request, size: int) -> int:
-        return size + request.max_tokens
-
     def invoke(self, request: Request) -> Reply:
         raise NotImplementedError
 

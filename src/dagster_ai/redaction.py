@@ -19,6 +19,7 @@ from .types import (
     Request,
     Source,
     digest,
+    exceeds,
 )
 
 if TYPE_CHECKING:
@@ -280,7 +281,7 @@ def review(
             for line in text.splitlines(keepends=True):
                 if line.strip():
                     lines += 1
-                    if lines > ai.max_rows:
+                    if exceeds(lines, ai.max_rows):
                         raise BudgetExceeded("redaction line limit")
                     end = offset + len(line.splitlines()[0])
                     schedule(step, i, offset, end)

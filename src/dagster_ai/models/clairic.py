@@ -34,11 +34,6 @@ class Clairic(Remote):
             if not os.getenv(env):
                 raise ConfigurationError(f"{self.revision}: set {env} on the worker")
 
-    def reservation(self, request, size):
-        # The provider can bill the entire input again for each text field.
-        passes = len(properties(request.schema)) if request.operation == "fields" else 1
-        return passes * (size + request.max_tokens)
-
     async def run(self, request):
         from pydantic_ai.providers.cloudflare import CloudflareProvider
 

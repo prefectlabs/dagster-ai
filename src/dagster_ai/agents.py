@@ -26,6 +26,7 @@ from .types import (
     InvalidResponse,
     TransientError,
     digest,
+    exceeds,
 )
 
 
@@ -105,7 +106,6 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
         raise ConfigurationError("unsupported prompt result type") from None
     if runtime.guard:
         runtime.guard.check((task, schema))
-    runtime.check_agent_batch(len(inputs))
 
     async def run(state, identity):
         async with asyncio.timeout(ai.timeout):
@@ -180,6 +180,6 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
         max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
     ) as workers:
         values = list(workers.map(execute, inputs))
-    if sum(len(v) if isinstance(v, list) else 1 for v in values) > ai.max_rows:
+    if exceeds(sum(len(v) if isinstance(v, list) else 1 for v in values), ai.max_rows):
         raise BudgetExceeded("prompt result limit")
     return values

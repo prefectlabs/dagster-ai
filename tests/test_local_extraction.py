@@ -91,11 +91,11 @@ def test_batched_relations_preserve_occurrences_keys_and_misses():
     assert ai.stats.hits == 1
 
 
-def test_batch_budget_before_inference():
+def test_request_limit_counts_batched_inference():
     engine = Relations()
     with pytest.raises(BudgetExceeded):
-        client(engine, max_requests=1).extract.map(["a", "b", "c"], Purchase)
-    assert not engine.calls
+        client(engine, max_requests=1, concurrency=1).extract.map(["a", "b", "c"], Purchase)
+    assert len(engine.calls) == 1
 
 
 def test_route_by_record_type():

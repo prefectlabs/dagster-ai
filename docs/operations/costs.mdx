@@ -36,30 +36,31 @@ The same client statistics include unresolved decisions, errors, token totals an
 
 ## Client limits
 
-Row and byte limits control how much work a client can accept. Request and token budgets constrain how much of that work the client can send to models.
+A new client has no limits. Set any of these when you want the client to stop.
 
-| Setting | Default | Scope |
-| --- | ---: | --- |
-| `max_rows` | 1,000 | Inputs and results per batch |
-| `max_bytes` | 1,000,000 | Source text, input records and individual serialized requests |
-| `max_requests` | 1,000 | Adapter invocations per client |
-| `output_tokens` | 4,096 | Output allowance for each generation |
-| `max_tokens` | 1,000,000 | Cumulative token reservation per client |
-| `max_cost` | `None` | Optional ceiling on estimated cumulative cost |
+| Setting | Stops when |
+| --- | --- |
+| `max_rows` | A batch has more inputs or results |
+| `max_bytes` | Source text, an input record or one serialized request is larger |
+| `max_requests` | This many adapter invocations have been sent |
+| `max_tokens` | Providers have reported this many tokens |
+| `max_cost` | The next request would take estimated cost past it |
 
-A new client starts with a fresh allowance, including clients created with `for_partition` or `with_limits`. Shared limits across workers and runs need separate enforcement.
+```python inline {3}
+from dagster_ai import AI
 
-The client checks the budget in stages. During extraction, it can only count the decisions needed for each record after the LLM has found the records. Before starting a stage, the client checks the cache and reserves enough requests, tokens and estimated cost for the remaining work, including possible retries and fallbacks.
+ai = AI(max_tokens=200_000, max_requests=500)
+```
 
-If the remaining budget can’t cover the stage, the client sends none of its requests. When a stage finishes, it releases any unused allowance.
+The client checks a limit before it sends each request and raises `BudgetExceeded` when one has been reached. A response that has already arrived is returned to you, so requests in flight can finish past `max_tokens`. A batch can stop partway through, and answers that finished are kept in the [cache](/operations/cache) if you use one.
 
-Identical requests in a [mapped operation](/modeling/collections) can share an answer while keeping their places in the result. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
+Token counts come from what providers report. Calls that report no usage aren’t counted. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
 
-By default, the client estimates token use by adding the serialized request size in bytes to the output allowance. If reported usage exceeds the reservation, `BudgetExceeded` can arrive after the provider has run the request.
+Each client counts separately, including clients created with `for_partition` or `with_limits`. To cap spending across workers and runs, set limits with your provider.
 
 ## Agent turns
 
-A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model requests. The client counts each turn against `max_requests` and reserves tokens for its conversation so far, including tool results. Later requests depend on what the agent finds, so a run can exhaust its budget after earlier turns have succeeded. A mapped call shares the client’s remaining allowance across all contexts. External tools can have their own charges and rate limits.
+A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model requests, and each counts against the same limits. `max_turns` bounds a single run. External tools can have their own charges and rate limits.
 
 ## Unknown prices
 

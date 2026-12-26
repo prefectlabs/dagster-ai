@@ -27,6 +27,7 @@ from .types import (
     TransientError,
     Unresolved,
     digest,
+    exceeds,
 )
 
 
@@ -107,24 +108,11 @@ def _resolved(reply, step, threshold, cutoff):
 
 
 @dataclass
-class _Budget:
-    requests: int = 0
-    tokens: int = 0
-    cost: Decimal = Decimal(0)
-
-    def add(self, other: "_Budget", times: int = 1) -> None:
-        self.requests += other.requests * times
-        self.tokens += other.tokens * times
-        self.cost += other.cost * times
-
-
-@dataclass
 class _Route:
     name: str
     adapter: Adapter
     request: Request
     cached: dict | None
-    budget: _Budget | None = None
     batch: "_Batch | None" = None
     fields: tuple[str, ...] = ()
 
@@ -137,7 +125,7 @@ class _Batch:
     keys: list[str]
     attempts: dict[int, Future] = field(default_factory=dict)
 
-    def answer(self, runtime, step, key, retry, trace, reservation):
+    def answer(self, runtime, step, key, retry, trace):
         # Whichever worker reaches this attempt first owns it. The others
         # never wait for a queued job on their own worker pool.
         with runtime.lock:
@@ -145,7 +133,7 @@ class _Batch:
             future = self.attempts.setdefault(retry, Future())
         if first:
             try:
-                response = runtime._attempt(self.route, step, trace, reservation)
+                response = runtime._attempt(self.route, step, trace)
                 if not isinstance(response.value, list) or len(response.value) != len(self.keys):
                     raise InvalidResponse("expected one result per batch member")
                 answers = {
@@ -179,38 +167,36 @@ class Runtime:
         self.lock = threading.RLock()
         self.trace = []
         self.pool = ThreadPoolExecutor(max_workers=client.concurrency)
-        # Dispatched attempts plus capacity held by in-flight stages.
-        self.allocated = _Budget()
+        # Totals that the client's optional limits are checked against.
+        self.sent = 0
+        self.used_tokens = 0
+        self.spent = Decimal(0)
 
-    def capacity(self, budget):
+    def admit(self, cost: float | None):
+        """Stop the next request once a configured limit is reached.
+
+        Only counts what has happened: requests sent, tokens the provider reported and
+        prices the adapter declares. A finished response is never rejected.
+        """
         ai = self.client
-        if self.allocated.requests + budget.requests > ai.max_requests:
-            raise BudgetExceeded("request limit")
-        if self.allocated.tokens + budget.tokens > ai.max_tokens:
-            raise BudgetExceeded("token allowance")
-        if ai.max_cost is not None and self.allocated.cost + budget.cost > Decimal(
-            str(ai.max_cost)
-        ):
-            raise BudgetExceeded("unknown price or cost limit")
+        with self.lock:
+            if ai.max_requests is not None and self.sent >= ai.max_requests:
+                raise BudgetExceeded("request limit")
+            if ai.max_tokens is not None and self.used_tokens >= ai.max_tokens:
+                raise BudgetExceeded("token limit")
+            if ai.max_cost is not None:
+                if cost is None:
+                    raise BudgetExceeded("unknown price or cost limit")
+                if self.spent + Decimal(str(cost)) > Decimal(str(ai.max_cost)):
+                    raise BudgetExceeded("unknown price or cost limit")
+            self.sent += 1
+            self.spent += Decimal(str(cost or 0))
 
-    def estimate(self, adapter, req):
-        adapter.check()
-        size = _payload_size(req)
-        if size > self.client.max_bytes:
-            raise BudgetExceeded("payload limit")
-        if self.client.max_cost is not None and adapter.estimated_cost is None:
-            raise BudgetExceeded("unknown price or cost limit")
-        tokens = adapter.reservation(req, size)
-        return _Budget(1, tokens, Decimal(str(adapter.estimated_cost or 0)))
-
-    def _attempt(self, route: _Route, step, trace, reservation):
+    def _attempt(self, route: _Route, step, trace):
         adapter, name, req = route.adapter, route.name, route.request
         estimate = adapter.estimated_cost
-        if route.budget is None:
-            raise BudgetExceeded("unreserved request")
         with self.lock:
-            # Only capacity left over after dispatch is refundable.
-            reservation.add(route.budget, -1)
+            self.admit(estimate)
             fields = route.fields or (step.field,) * (
                 len(step.options) if step.operation == "label" else 1
             )
@@ -234,8 +220,6 @@ class Runtime:
                 input_tokens=0 if used == 0 else reply.input_tokens,
                 output_tokens=0 if used == 0 else reply.output_tokens,
             )
-            if used is not None and used > route.budget.tokens:
-                raise BudgetExceeded("usage exceeded reservation")
             return reply
         except ContextError as error:
             if self.guard or isinstance(step, RedactionStep):
@@ -265,6 +249,7 @@ class Runtime:
     def _record_tokens(self, trace):
         stats = self.stats
         with self.lock:
+            self.used_tokens += trace.get("tokens") or 0
             for metric in ("input_tokens", "output_tokens", "tokens"):
                 prior, delta = getattr(stats, metric), trace.get(metric)
                 setattr(stats, metric, None if prior is None or delta is None else prior + delta)
@@ -310,7 +295,7 @@ class Runtime:
         return _Route(name, adapter, req, self.store.get("cache", req.key) if job.cache else None)
 
     def _preflight(self, jobs, retry_uncertain, threshold, cutoff):
-        """Pin the authorized routes and cache snapshots used to price the stage."""
+        """Pin the authorized routes and cache snapshots used by the stage."""
         unique = {}
         keys = []
         groups: dict[tuple[str, str, str, int | None], list[_Route]] = {}
@@ -356,7 +341,7 @@ class Runtime:
                 request=replace(request, key=digest(member_keys)),
                 fields=tuple(unique[k][0].step.field for k in member_keys),
             )
-            if _payload_size(shared.request) > self.client.max_bytes:
+            if exceeds(_payload_size(shared.request), self.client.max_bytes):
                 middle = len(members) // 2
                 combine(members[:middle])
                 combine(members[middle:])
@@ -371,11 +356,12 @@ class Runtime:
             for start in range(0, len(members), size):
                 combine(members[start : start + size])
 
-        budget = _Budget()
+        # Check every request before sending any of them.
         for route in dispatches:
-            route.budget = self.estimate(route.adapter, route.request)
-            budget.add(route.budget, self.client.retries + 1)
-        return keys, unique, budget
+            route.adapter.check()
+            if exceeds(_payload_size(route.request), self.client.max_bytes):
+                raise BudgetExceeded("payload limit")
+        return keys, unique
 
     def run(
         self,
@@ -392,7 +378,7 @@ class Runtime:
         ai = self.client
         threshold = ai.threshold if threshold is None else threshold
         cutoff = ai.min_confidence if min_confidence is None else min_confidence
-        keys, unique, remaining = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        keys, unique = self._preflight(jobs, retry_uncertain, threshold, cutoff)
         if not keys:
             return []
 
@@ -401,7 +387,6 @@ class Runtime:
             return self._call(
                 job,
                 routes,
-                remaining,
                 details=details,
                 threshold=threshold,
                 cutoff=cutoff,
@@ -410,30 +395,22 @@ class Runtime:
                 with_revision=with_revision,
             )
 
-        with self.lock:
-            self.capacity(remaining)
-            self.allocated.add(remaining)
-        try:
-            if len(unique) == 1 or ai.concurrency == 1:
-                results = {k: execute(entry) for k, entry in unique.items()}
-            else:
-                with ThreadPoolExecutor(
-                    max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
-                ) as workers:
-                    results = dict(zip(unique, workers.map(execute, unique.values()), strict=True))
-            # Later stages can mutate generated records. Repeated rows need independent copies.
-            if len(unique) != len(keys):
-                return [deepcopy(results[key]) for key in keys]
-            return list(results.values())
-        finally:
-            with self.lock:
-                self.allocated.add(remaining, -1)
+        if len(unique) == 1 or ai.concurrency == 1:
+            results = {k: execute(entry) for k, entry in unique.items()}
+        else:
+            with ThreadPoolExecutor(
+                max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
+            ) as workers:
+                results = dict(zip(unique, workers.map(execute, unique.values()), strict=True))
+        # Later stages can mutate generated records. Repeated rows need independent copies.
+        if len(unique) != len(keys):
+            return [deepcopy(results[key]) for key in keys]
+        return list(results.values())
 
     def _call(
         self,
         job: Job,
         routes,
-        reservation,
         *,
         threshold,
         cutoff,
@@ -465,9 +442,9 @@ class Runtime:
                         with self.lock:
                             self.stats.hits += 1
                     elif route.batch is not None:
-                        reply = route.batch.answer(self, step, key, retry, trace, reservation)
+                        reply = route.batch.answer(self, step, key, retry, trace)
                     else:
-                        reply = self._attempt(route, step, trace, reservation)
+                        reply = self._attempt(route, step, trace)
                     if isinstance(step, RedactionStep):
                         step.check_reply(reply, job.state["text"])
                     if self.guard:
@@ -561,19 +538,11 @@ class Runtime:
                 sink.events.append(trace)
             self.store.put("trace", uuid4().hex, trace)
 
-    def check_agent_batch(self, count):
-        # Each run will need at least one turn, even with repeated inputs.
-        with self.lock:
-            self.capacity(_Budget(count, count * self.client.output_tokens))
-        if count and self.client.max_cost is not None:
-            raise BudgetExceeded("unknown agent price")
-
     @contextmanager
     def agent_turn(self, name, revision, source, schema, size):
-        """Reserve a turn once its inputs (including any tool results) are known."""
-        if size > self.client.max_bytes:
+        """Record one model request made by an agent."""
+        if exceeds(size, self.client.max_bytes):
             raise BudgetExceeded("prompt payload limit")
-        budget = _Budget(1, size + self.client.output_tokens)
         started = time.monotonic()
         trace = dict(
             key=uuid4().hex,
@@ -586,13 +555,10 @@ class Runtime:
             hit=False,
         )
         with self.lock:
-            self.capacity(budget)
-            self.allocated.add(budget)
+            self.admit(None)
             self._dispatch(trace, name, ("generate",), "generate", None)
         try:
             yield trace
-            if trace.get("tokens", 0) > budget.tokens:
-                raise BudgetExceeded("usage exceeded reservation")
         except BaseException as error:
             trace["error"] = type(error).__name__
             with self.lock:

@@ -36,6 +36,7 @@ from .types import (
     Unresolved,
     Vector,
     digest,
+    exceeds,
     vocabulary,
 )
 
@@ -150,10 +151,10 @@ class AI(dg.ConfigurableResource):
     concurrency: int = 4
     retries: int = 0
     timeout: float = 30.0
-    max_rows: int = 1000
-    max_requests: int = 1000
-    max_bytes: int = 1000000
-    max_tokens: int = 1000000
+    max_rows: int | None = None
+    max_requests: int | None = None
+    max_bytes: int | None = None
+    max_tokens: int | None = None
     output_tokens: int = 4096
     max_cost: float | None = None
     _runtime: Runtime | None = PrivateAttr(default=None)
@@ -289,13 +290,18 @@ class AI(dg.ConfigurableResource):
                 not 0.5 < self.threshold <= 1
                 or (self.min_confidence is not None and not 0 <= self.min_confidence <= 1)
                 or (self.generator and self.llm and self.generator != self.llm)
-                or min(self.concurrency, self.timeout, self.max_rows, self.output_tokens) < 1e-9
+                or min(self.concurrency, self.timeout, self.output_tokens) < 1e-9
+                or (self.max_rows is not None and self.max_rows < 1)
                 or not math.isfinite(self.timeout)
                 or (
                     self.max_cost is not None
                     and (not math.isfinite(self.max_cost) or self.max_cost < 0)
                 )
-                or min(self.retries, self.max_bytes, self.max_tokens, self.max_requests) < 0
+                or self.retries < 0
+                or any(
+                    limit is not None and limit < 0
+                    for limit in (self.max_bytes, self.max_tokens, self.max_requests)
+                )
                 or not self.tenant
                 or not self.authority
             ):
@@ -376,7 +382,7 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("duplicate sources")
         if strict and len({s.account for s in sources}) > 1:
             raise ConfigurationError("use a separate batch for each account")
-        if sum(len(s.text.encode()) for s in sources) > self.max_bytes:
+        if exceeds(sum(len(s.text.encode()) for s in sources), self.max_bytes):
             raise BudgetExceeded("input limit")
         if self.require_redaction:
             guard = self.runtime.guard
@@ -405,10 +411,8 @@ class AI(dg.ConfigurableResource):
             for x in data
         ):
             raise ConfigurationError("expected text or a source in the current account")
-        if (
-            sum(len((x.text if isinstance(x, Source) else x).encode()) for x in data)
-            > self.max_bytes
-        ):
+        size = sum(len((x.text if isinstance(x, Source) else x).encode()) for x in data)
+        if exceeds(size, self.max_bytes):
             raise BudgetExceeded("input limit")
         rules = self._redactor(terms)
         counts: Counter[str] = Counter()
@@ -784,7 +788,7 @@ class AI(dg.ConfigurableResource):
                 raise InvalidResponse("malformed generated facts") from None
             if source is None and not many and len(parsed) != 1:
                 raise InvalidResponse("expected exactly one record")
-            if len(parsed) > self.max_rows:
+            if exceeds(len(parsed), self.max_rows):
                 raise BudgetExceeded("candidate limit")
             for index, row in enumerate(parsed):
                 if evidence:
@@ -833,7 +837,7 @@ class AI(dg.ConfigurableResource):
         return combined
 
     def _assemble(self, plan, entries, *, prompt_texts=None):
-        if len(entries) > self.max_rows:
+        if exceeds(len(entries), self.max_rows):
             raise BudgetExceeded("result limit")
         for row, _ in entries:
             for path in sorted(plan.containers, key=lambda p: p.count(".")):
@@ -856,7 +860,7 @@ class AI(dg.ConfigurableResource):
                         jobs.append(
                             (replace(step, field=qualified), state, [identity, indices], obj, key)
                         )
-            if len(jobs) > self.max_rows * len(plan.steps):
+            if self.max_rows is not None and len(jobs) > self.max_rows * len(plan.steps):
                 raise BudgetExceeded("nested fan-out")
             answers = self.runtime.run(
                 (Job(step, state, identity) for step, state, identity, _, _ in jobs),
@@ -893,7 +897,7 @@ class AI(dg.ConfigurableResource):
                     explicit_ids.add(source.id)
             documents.extend(group)
             sizes.append(len(group))
-            if len(documents) > self.max_rows:
+            if exceeds(len(documents), self.max_rows):
                 raise BudgetExceeded("row limit")
         sources = self._sources(documents)
         if len({s.account for s in sources}) > 1:
@@ -916,7 +920,7 @@ class AI(dg.ConfigurableResource):
         results = self.runtime.run(
             specialists.spans(self, source, description, model) for source in sources
         )
-        if sum(map(len, results)) > self.max_rows:
+        if exceeds(sum(map(len, results)), self.max_rows):
             raise BudgetExceeded("span limit")
         groups = iter(results)
         return [
@@ -1110,7 +1114,7 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("vary_by must describe how the examples should differ")
         if type(n) is not int or n < 1:
             raise ConfigurationError("n must be a positive integer")
-        if n > self.max_rows or n * len(data) > self.max_rows:
+        if exceeds(n, self.max_rows) or exceeds(n * len(data), self.max_rows):
             raise BudgetExceeded("example count exceeds max_rows")
         if not isinstance(instructions, str):
             raise ConfigurationError("instructions must be a string")

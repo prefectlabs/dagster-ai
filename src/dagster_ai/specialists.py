@@ -24,6 +24,7 @@ from .types import (
     Source,
     Unresolved,
     digest,
+    exceeds,
 )
 
 
@@ -141,7 +142,7 @@ def _binary(ai, data):
         raise ConfigurationError("binary inputs cannot be checked by the text redaction guard")
     if not isinstance(data, bytes) or not data:
         raise ConfigurationError("expected nonempty bytes")
-    if len(data) > ai.max_bytes:
+    if exceeds(len(data), ai.max_bytes):
         raise BudgetExceeded("input limit")
     return base64.b64encode(data).decode("ascii")
 
@@ -154,7 +155,7 @@ def box(ai, image, description, model):
 def spans(ai, source, description, model):
     def validate(value):
         spans = _spans.validate_python(value, strict=True)
-        if len(spans) > ai.max_rows:
+        if exceeds(len(spans), ai.max_rows):
             raise BudgetExceeded("span limit")
         found = {}
         for span in spans:
@@ -191,7 +192,7 @@ def forecast(ai, history, horizon, model):
         raise ConfigurationError("expected a nonempty series of finite numbers")
     if type(horizon) is not int or horizon < 1:
         raise ConfigurationError("expected a positive horizon")
-    if horizon > ai.max_rows:
+    if exceeds(horizon, ai.max_rows):
         raise BudgetExceeded("forecast horizon exceeds max_rows")
 
     def validate(value):
@@ -216,7 +217,7 @@ def parse(ai, pdf, model):
         pages = _pages.validate_python(value, strict=True)
         if not pages or any(p.index != i for i, p in enumerate(pages)):
             raise InvalidResponse("missing or unordered pages")
-        if len(pages) > ai.max_rows:
+        if exceeds(len(pages), ai.max_rows):
             raise BudgetExceeded("page limit")
         text = "\n\n".join(p.markdown for p in pages)
         return Document(
@@ -231,7 +232,7 @@ def vision(ai, inputs, question, model, *, track):
     frames = _items(ai, inputs) if track else [inputs]
     if not frames or any(not isinstance(i, Image) for i in frames):
         raise ConfigurationError("expected Image inputs")
-    if sum(len(i.data) for i in frames) > ai.max_bytes:
+    if exceeds(sum(len(i.data) for i in frames), ai.max_bytes):
         raise BudgetExceeded("frame bytes exceed max_bytes")
     state = {"frames": [_binary(ai, i.data) for i in frames]}
 
@@ -246,7 +247,7 @@ def vision(ai, inputs, question, model, *, track):
             result = tracks
         else:
             result = masks = _masks.validate_python(value, strict=True)
-        if len(result) > ai.max_rows:
+        if exceeds(len(result), ai.max_rows):
             raise BudgetExceeded("object limit")
         if len({(m.width, m.height) for m in masks}) > 1:
             raise InvalidResponse("inconsistent mask dimensions")

@@ -29,6 +29,11 @@ class InvalidResponse(ExecutionError):
     pass
 
 
+def exceeds(value: float, limit: float | None) -> bool:
+    """Whether a value is over an optional client limit."""
+    return limit is not None and value > limit
+
+
 class BudgetExceeded(ExecutionError):
     pass
 

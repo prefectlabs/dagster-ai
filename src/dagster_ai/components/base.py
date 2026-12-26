@@ -11,7 +11,7 @@ from dagster.components.resolved.form_config import ComponentFormConfig
 from pydantic import model_validator
 
 from ..client import AI
-from ..types import BudgetExceeded, ConfigurationError, InvalidResponse
+from ..types import BudgetExceeded, ConfigurationError, InvalidResponse, exceeds
 
 
 def control(label: str, **options):
@@ -155,7 +155,7 @@ class ColumnAsset(UpstreamAsset):
         def compute(ctx, ai, rows):
             if not isinstance(rows, (list, tuple)):
                 raise ConfigurationError("Expected an ordered list of row mappings")
-            if len(rows) > ai.max_rows:
+            if exceeds(len(rows), ai.max_rows):
                 raise BudgetExceeded("input row limit")
             texts, result = [], []
             for index, row in enumerate(rows):

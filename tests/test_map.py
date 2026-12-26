@@ -347,7 +347,7 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
     [
         lambda ai: ai.prompt.map(["one", "two"], instructions="Write a title"),
         lambda ai: ai.summarize.map(["one", "two"]),
-        lambda ai: ai.classify.map(["one", "two"], ["a", "b"]),
+        lambda ai: ai.classify.map(["one", "two"], ["billing", "other"]),
         lambda ai: ai.embed.map(["one", "two"]),
         lambda ai: ai.sample.map(
             ["one", "two"], n=1, instructions="Questions", model="fixture:examples-v1"
@@ -355,11 +355,11 @@ def test_repeated_questions_are_bounded_even_for_one_identity():
         lambda ai: ai.extract.map(["one", "two"], int, instructions="All numbers"),
     ],
 )
-def test_each_stage_preflights_the_whole_map_including_retries(run):
-    ai = AI(**SETTINGS, retries=1, max_requests=3)
+def test_request_limit_is_exact_across_a_map(run):
+    ai = AI(**SETTINGS, max_requests=1)
     with pytest.raises(BudgetExceeded, match="request"):
         run(ai)
-    assert ai.stats.calls == 0
+    assert ai.stats.calls == 1
 
 
 def test_prompt_contexts_do_not_cross_during_nested_decisions():
@@ -384,19 +384,19 @@ def test_mapped_prompt_reuses_the_same_requests_as_single_calls():
     assert ai.stats.calls == 2 and ai.stats.hits == 1
 
 
-def test_cached_low_confidence_reserves_fallback_before_other_misses():
+def test_fallback_counts_against_the_request_limit():
     ai = AI(**SETTINGS, max_requests=2)
     choices = ["billing", "support"]
     ai.classify("unsure billing", choices)
     with pytest.raises(BudgetExceeded):
         ai.classify.map(
-            ["other", "unsure billing"],
+            ["billing question", "unsure billing"],
             choices,
             fallback="fixture:local-routing-v3",
             min_confidence=0.8,
             retry_uncertain=True,
         )
-    assert ai.stats.calls == 1
+    assert ai.stats.calls == 2
 
 
 def test_keys_stay_out_of_requests_and_cache_identity():
