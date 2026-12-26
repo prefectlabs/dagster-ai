@@ -59,7 +59,7 @@ By default, the client estimates token use by adding the serialized request size
 
 ## Agent turns
 
-A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model requests. The client counts each turn against `max_requests` and reserves tokens for its conversation so far, including tool results. Later requests depend on what the agent finds, so a run can exhaust its budget after earlier turns have succeeded. A mapped call shares the client’s remaining allowance across all contexts. External tools can have their own charges and rate limits.
+A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model requests. The client counts each turn against `max_requests` and reserves tokens for its conversation so far, including tool results. Later requests depend on what the agent finds, so a run can exhaust its budget after earlier turns have succeeded. A mapped call shares the client’s remaining allowance across all contexts. Web search and URL fetching run on the provider’s side, and the pages they read count as input tokens that can’t be estimated beforehand. The client charges those turns their reported usage, and `max_tokens` still limits the total. External tools can have their own charges and rate limits.
 
 ## Unknown prices
 

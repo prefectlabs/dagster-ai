@@ -569,7 +569,7 @@ class Runtime:
             raise BudgetExceeded("unknown agent price")
 
     @contextmanager
-    def agent_turn(self, name, revision, source, schema, size):
+    def agent_turn(self, name, revision, source, schema, size, *, provider_tools=False):
         """Reserve a turn once its inputs (including any tool results) are known."""
         if size > self.client.max_bytes:
             raise BudgetExceeded("prompt payload limit")
@@ -591,8 +591,16 @@ class Runtime:
             self._dispatch(trace, name, ("generate",), "generate", None)
         try:
             yield trace
-            if trace.get("tokens", 0) > budget.tokens:
-                raise BudgetExceeded("usage exceeded reservation")
+            excess = (trace.get("tokens") or 0) - budget.tokens
+            if excess > 0:
+                if not provider_tools:
+                    raise BudgetExceeded("usage exceeded reservation")
+                # Search results and fetched pages are added by the provider, so they can't
+                # be reserved in advance. Charge what the turn actually used.
+                with self.lock:
+                    extra = _Budget(tokens=excess)
+                    self.capacity(extra)
+                    self.allocated.add(extra)
         except BaseException as error:
             trace["error"] = type(error).__name__
             with self.lock:
