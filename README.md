@@ -2,9 +2,9 @@
 
 A standard library of small AI operations for data pipelines.
 
-Dagster AI is a standalone Python library for building applications and data pipelines with LLMs. It packages common AI tasks as small, typed operations that work across compatible models and providers. Its [first-class integration with Dagster](docs/dagster/assets.mdx) lets each operation run as an asset alongside the rest of the pipeline.
+Dagster AI is a standalone Python library for building applications and data pipelines with LLMs. It packages common AI tasks as small, typed operations that work across compatible models and providers. Its [first-class integration with Dagster](https://dagster-ai.mintlify.site/dagster/assets) lets each operation run as an asset alongside the rest of the pipeline.
 
-![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](docs/images/operations.gif)
+![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/operations.gif)
 
 The full documentation is at [dagster-ai.mintlify.site](https://dagster-ai.mintlify.site).
 
@@ -13,7 +13,7 @@ The full documentation is at [dagster-ai.mintlify.site](https://dagster-ai.mintl
 Dagster AI supports Python 3.11–3.13.
 
 ```bash
-uv add "dagster-ai @ git+https://github.com/prefectlabs/dagster-ai"
+uv add dagster-ai
 ```
 
 Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and `AI()` chooses a default model for you. Hosted model calls may incur charges.
@@ -22,7 +22,7 @@ Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and `AI()` chooses a default model f
 
 Each operation returns a typed Python result that you can pass to the next one. Here, a support email becomes a ticket with an assigned team, a list of order numbers and a short summary. `redact` masks the sender’s address locally, so the model never sees it.
 
-![A redacted email feeds classify, summarize and extract. Their results form a ticket for Billing with the summary “Duplicate charge” and order number 4821.](docs/images/overview.gif)
+![A redacted email feeds classify, summarize and extract. Their results form a ticket for Billing with the summary “Duplicate charge” and order number 4821.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/overview.gif)
 
 ```python
 from dagster_ai import AI
@@ -74,7 +74,7 @@ posts = ai.prompt(
 )
 ```
 
-`WEB` provides search and page fetching. Your own Python functions work as tools too, so an agent can look up an order or query an internal service. The [prompt guide](docs/functions/prompt.mdx) covers both.
+`WEB` provides search and page fetching. Your own Python functions work as tools too, so an agent can look up an order or query an internal service. The [prompt guide](https://dagster-ai.mintlify.site/functions/prompt) covers both.
 
 ## Native Dagster support
 
@@ -107,11 +107,11 @@ defs = dg.Definitions(
 )
 ```
 
-![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](docs/images/email-lineage.png)
+![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/email-lineage.png)
 
 Dagster stores each output, so you can change the summary instructions and rerun only the summary and the ticket. Each AI asset records its model calls, elapsed time and available token counts.
 
-You can also call the `AI` resource inside your own [Python assets](docs/dagster/assets.mdx), or configure many of the operations in YAML with [Dagster Components](COMPONENTS.md).
+You can also call the `AI` resource inside your own [Python assets](https://dagster-ai.mintlify.site/dagster/assets), or configure many of the operations in YAML with [Dagster Components](https://dagster-ai.mintlify.site/dagster/catalog).
 
 ## Operations
 
@@ -119,20 +119,20 @@ Choose an operation by the result you need. `classify` picks one of your choices
 
 | Family | Operations |
 | --- | --- |
-| Prompt | [`prompt`](docs/functions/prompt.mdx) |
-| Decisions | [`classify`](docs/functions/classify.mdx), [`decide`](docs/functions/decide.mdx), [`label`](docs/functions/label.mdx), [`score`](docs/functions/score.mdx), [`sentiment`](docs/functions/sentiment.mdx) |
-| Transformations | [`cast`](docs/functions/cast.mdx), [`extract`](docs/modeling/fields.mdx), [`sample`](docs/functions/sample.mdx), [`summarize`](docs/functions/summarize.mdx), [`rank`](docs/functions/rank.mdx), [`redact`](docs/functions/redact.mdx) |
-| Specialized operations | [`embed`](docs/modeling/embeddings.mdx), [`parse`](docs/functions/parse.mdx), [`locate`](docs/functions/locate.mdx), [`estimate`](docs/functions/estimate.mdx), [`forecast`](docs/functions/forecast.mdx), [`segment`](docs/functions/segment.mdx), [`track`](docs/functions/track.mdx) |
+| Prompt | [`prompt`](https://dagster-ai.mintlify.site/functions/prompt) |
+| Decisions | [`classify`](https://dagster-ai.mintlify.site/functions/classify), [`decide`](https://dagster-ai.mintlify.site/functions/decide), [`label`](https://dagster-ai.mintlify.site/functions/label), [`score`](https://dagster-ai.mintlify.site/functions/score), [`sentiment`](https://dagster-ai.mintlify.site/functions/sentiment) |
+| Transformations | [`cast`](https://dagster-ai.mintlify.site/functions/cast), [`extract`](https://dagster-ai.mintlify.site/modeling/fields), [`sample`](https://dagster-ai.mintlify.site/functions/sample), [`summarize`](https://dagster-ai.mintlify.site/functions/summarize), [`rank`](https://dagster-ai.mintlify.site/functions/rank), [`redact`](https://dagster-ai.mintlify.site/functions/redact) |
+| Specialized operations | [`embed`](https://dagster-ai.mintlify.site/modeling/embeddings), [`parse`](https://dagster-ai.mintlify.site/functions/parse), [`locate`](https://dagster-ai.mintlify.site/functions/locate), [`estimate`](https://dagster-ai.mintlify.site/functions/estimate), [`forecast`](https://dagster-ai.mintlify.site/functions/forecast), [`segment`](https://dagster-ai.mintlify.site/functions/segment), [`track`](https://dagster-ai.mintlify.site/functions/track) |
 
-Common operations can be imported directly, as in `from dagster_ai import classify`. The full set is in `dagster_ai.ops`. Most operations use a general-purpose LLM, and the specialized ones need a compatible model. The [operation guide](docs/functions/overview.mdx) compares their return types and model requirements.
+Common operations can be imported directly, as in `from dagster_ai import classify`. The full set is in `dagster_ai.ops`. Most operations use a general-purpose LLM, and the specialized ones need a compatible model. The [operation guide](https://dagster-ai.mintlify.site/functions/overview) compares their return types and model requirements.
 
-You can [configure models and providers](docs/operations/configuration.mdx) once for a whole pipeline, or override them for a single operation.
+You can [configure models and providers](https://dagster-ai.mintlify.site/operations/configuration) once for a whole pipeline, or override them for a single operation.
 
 ## Learn more
 
-- [Build your first pipeline](docs/start/pipeline.mdx) in Python and Dagster.
-- [Browse the recipes](docs/recipes.mdx) for DataFrames, document search and human review.
-- [Connect a coding agent](docs/reference/discovery.mdx) to the [operation index](docs/capabilities.json), a JSON file with every signature and return type.
+- [Build your first pipeline](https://dagster-ai.mintlify.site/start/pipeline) in Python and Dagster.
+- [Browse the recipes](https://dagster-ai.mintlify.site/recipes) for DataFrames, document search and human review.
+- [Connect a coding agent](https://dagster-ai.mintlify.site/reference/discovery) to the [operation index](https://github.com/prefectlabs/dagster-ai/blob/main/docs/capabilities.json), a JSON file with every signature and return type.
 
 Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.
 
@@ -156,7 +156,7 @@ Keep the preview running while you read. Open the URL Mintlify prints, usually [
 <details>
 <summary>Run the tests and build the package</summary>
 
-The [offline tests](docs/dagster/testing.mdx) run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process. They require no provider credentials.
+The [offline tests](https://dagster-ai.mintlify.site/dagster/testing) run the README and documentation examples, verify model routing, and check that an agent can read approved data in a fresh process. They require no provider credentials.
 
 ```bash
 uv sync --locked --all-packages
@@ -169,6 +169,6 @@ uv run python scripts/replay.py
 uv build --wheel --out-dir work/dist
 ```
 
-The replay runs 120 synthetic cases twice. One pipeline receives a list of candidate tasks. The other extracts that list from transcripts. See [Decisions](DECISIONS.md) for assumptions and limits.
+The replay runs 120 synthetic cases twice. One pipeline receives a list of candidate tasks. The other extracts that list from transcripts.
 
 </details>

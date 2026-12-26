@@ -25,7 +25,8 @@ class CalOnEvents(Extractor):
         if not callable(getattr(self.engine, "extract_events", None)):
             raise ConfigurationError(
                 "CalOnEvents requires a loaded CalOn engine with extract_events. "
-                "Install dagster-ai[calon] and pass the loaded model as engine=."
+                "See https://dagster-ai.mintlify.site/modeling/fields#events-with-calon "
+                "to install CalOn, then pass the loaded model as engine=."
             )
 
     def predict(self, state):

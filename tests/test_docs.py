@@ -413,17 +413,23 @@ def test_mapped_assets_with_an_existing_asset():
         assert metadata["ai/generation_calls"].value == 0
 
 
-def test_readme_paths_resolve():
-    readme = (ROOT / "README.md").read_text()
-    for url in re.findall(r"\]\(([^)]+)\)", readme):
-        if url.startswith("http"):
-            continue
-        path, _, anchor = url.partition("#")
-        target = ROOT / (path or "README.md")
-        assert target.is_file(), url
-        if anchor:
-            headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
-            assert anchor in {h.lower().replace(" ", "-") for h in headings}, url
+def test_readme_links_work_outside_the_repository():
+    """PyPI shows the README, so every link is absolute and points at a real file."""
+    sources = {
+        "https://dagster-ai.mintlify.site/": ("docs/", ".mdx"),
+        "https://github.com/prefectlabs/dagster-ai/blob/main/": ("", ""),
+        "https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/": ("", ""),
+    }
+    for url in re.findall(r"\]\(([^)]+)\)", (ROOT / "README.md").read_text()):
+        assert url.startswith(("https://", "http://localhost")), url
+        address, _, anchor = url.partition("#")
+        for site, (folder, suffix) in sources.items():
+            if address.startswith(site):
+                target = ROOT / f"{folder}{address.removeprefix(site)}{suffix}"
+                assert target.is_file(), url
+                if anchor:
+                    headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
+                    assert anchor in {h.lower().replace(" ", "-") for h in headings}, url
 
 
 def test_all_python_examples_collected():
@@ -471,7 +477,7 @@ def test_operation_families_match_sidebar_and_readme():
         row = next(line for line in readme.splitlines() if line.startswith(f"| {title} |"))
         assert pages == sidebar_pages, title
         for name, path in links:
-            assert f"[`{name}`](docs/{path}.mdx)" in row
+            assert f"[`{name}`](https://dagster-ai.mintlify.site/{path})" in row
             assert callable(getattr(AI, name).map)
             seen.append(name)
     assert sorted(seen) == sorted(OPERATIONS)
