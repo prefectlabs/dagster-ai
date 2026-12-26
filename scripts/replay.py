@@ -9,7 +9,7 @@ from customer_intelligence.models import Commitment
 from customer_intelligence.pipeline import select, track
 from pydantic import BaseModel
 
-from dagster_ai import AI, Citation, Source
+from dagster_ai import AI, Citation, Source, Unresolved
 
 
 class Known(BaseModel):
@@ -66,16 +66,21 @@ def replay(mixed):
     )
     for known, source, messages, status in cases():
         start = time.perf_counter()
-        if mixed:
-            rows = ai.extract(source, Commitment)
-        else:
-            accepted = ai.decide(
-                known.model_dump(mode="json", include={"owner", "task", "evidence"}),
-                question="Did the owner explicitly agree to this task?",
-                nullable=True,
-            )
-            rows = [Commitment(**known.model_dump(), accepted=accepted)]
-        tracked = track(ai, rows, messages)
+        rows, tracked = [], []
+        # The pipeline refuses evidence or a status it can't cite. Measure that here.
+        try:
+            if mixed:
+                rows = ai.extract(source, Commitment)
+            else:
+                accepted = ai.decide(
+                    known.model_dump(mode="json", include={"owner", "task", "evidence"}),
+                    question="Did the owner explicitly agree to this task?",
+                    nullable=True,
+                )
+                rows = [Commitment(**known.model_dump(), accepted=accepted)]
+            tracked = track(ai, rows, messages)
+        except Unresolved:
+            result["blocked_cases"] += 1
         times.append((time.perf_counter() - start) * 1000)
         result["candidates"] += 1
         result["found"] += bool(rows)
@@ -93,6 +98,7 @@ def replay(mixed):
         result["uncertain_status"] += sum(row.status == "uncertain" for row in tracked)
         result["matched_expected_status"] += len(tracked) == 1 and tracked[0].status == status
     return {
+        "blocked_cases": 0,
         **result,
         "requests": ai.stats.calls,
         "generations": ai.stats.generations,
