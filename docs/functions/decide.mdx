@@ -265,4 +265,4 @@ The [cache key](/operations/cache#cache-invalidation) includes the row identity,
 
 Jev can answer several questions about the same evidence in one request. With [`ai.decide.map`](#different-questions), the row identity, revision, evidence and Jev model must all match. In the example above, only the second question includes the deadline, so Jev receives two requests. Questions with a fallback always run separately.
 
-The client caches each answer independently, so editing one question only reruns that question. It [reserves capacity](/operations/costs) for the entire batch after grouping requests. The [materialization event](/dagster/metadata) counts model calls and individual decisions separately.
+The client caches each answer independently, so editing one question only reruns that question. A grouped request counts once against [client limits](/operations/costs). The [materialization event](/dagster/metadata) counts model calls and individual decisions separately.

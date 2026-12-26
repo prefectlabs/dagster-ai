@@ -59,7 +59,7 @@ def support(item, status, updates):
 
 
 def track(ai, items, updates):
-    if len(updates) > ai.max_rows or len(items) > ai.max_rows:
+    if ai.max_rows is not None and max(len(updates), len(items)) > ai.max_rows:
         raise BudgetExceeded("row limit")
     if len({u.id for u in updates}) != len(updates):
         raise ValueError("duplicate updates")

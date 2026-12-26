@@ -19,15 +19,15 @@ A model can also finish its work and still be unsure of the answer. That distinc
 | Timeout or temporary outage | `TransientError` | Retry within the configured limits |
 | Recognized sensitive data on a protected call | `SensitiveDataError` | [Redact](/functions/redact) or omit the field before retrying |
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
-| Allowance exhausted | `BudgetExceeded` | Reduce the batch or review the allowance |
+| A client limit was reached | `BudgetExceeded` | Reduce the batch or raise the limit |
 
-`TransientError` identifies retryable failures. Its parent `ExecutionError` also covers malformed responses and exhausted budgets. The broader `ContextError` covers all three, along with invalid configuration, sensitive data and unresolved decisions. The [troubleshooting guide](/reference/troubleshooting) covers specific failures.
+`TransientError` identifies retryable failures. Its parent `ExecutionError` also covers malformed responses and reached limits. The broader `ContextError` covers all three, along with invalid configuration, sensitive data and unresolved decisions. The [troubleshooting guide](/reference/troubleshooting) covers specific failures.
 
 A [prompt with tools](/functions/prompt#how-a-run-ends) can ask the model to correct an invalid answer inside the same run. Dagster AI does not automatically replay the run after a tool fails. A Dagster step retry may call those tools again.
 
 ## Batch limits
 
-Before a batch stage starts, Dagster AI checks the known cache misses against the client’s [remaining allowance](/operations/costs#client-limits). If they exceed the request limit, the whole stage fails before any of its requests go out. For example, labeling two different uncached inputs takes two requests.
+When a client has a [limit](/operations/costs#client-limits), a batch runs until it reaches it and then raises `BudgetExceeded`. For example, labeling two different uncached inputs takes two requests, so a client limited to one sends the first and stops.
 
 ```python inline {7}
 from dagster_ai import AI, BudgetExceeded
@@ -41,7 +41,7 @@ except BudgetExceeded:
 ```
 
 ```text Output
-Requests sent: 0
+Requests sent: 1
 ```
 
 ## Retries and fallback

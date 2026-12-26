@@ -295,7 +295,7 @@ def test_disallowed(spies):
 
 @pytest.mark.parametrize(
     "limits",
-    [{"max_cost": 1.0}, {"max_requests": 0}, {"max_tokens": 10}, {"max_bytes": 1}, {"max_rows": 1}],
+    [{"max_cost": 1.0}, {"max_requests": 0}, {"max_tokens": 0}, {"max_bytes": 1}, {"max_rows": 1}],
 )
 def test_budgets(spies, limits):
     cls, calls, _ = spies
@@ -388,15 +388,15 @@ def test_change_question_only_replays_decision():
     assert ai.stats.generations == 1 and ai.stats.calls == 7
 
 
-def test_preflight_stage_limits(spies):
+def test_request_limit_stops_the_next_call(spies):
     cls, calls, _ = spies
     client = cls(decision_model="special", max_requests=2)
-    with pytest.raises(BudgetExceeded):
+    with pytest.raises(BudgetExceeded, match="request limit"):
         client.cast(PROMISE, Reviewed)
     with pytest.raises(ConfigurationError):
         client.with_limits(max_requests=3)
     assert client.with_limits(max_requests=1).max_requests == 1
-    assert not calls
+    assert len(calls) == 2
 
 
 def test_invalid_first_stage_does_not_publish(spies):
@@ -433,3 +433,26 @@ def test_unknown_label_in_nullable_schema(spies):
     answers["label"] = {"pricing": 0.2, "security": 0.99}
     ai = cls(decision_model="special")
     assert ai.cast(PROMISE, Nullable).topics is None and ai.stats.unresolved == 1
+
+
+def test_client_has_no_limits_by_default():
+    ai = AI()
+    limits = (ai.max_rows, ai.max_bytes, ai.max_requests, ai.max_tokens, ai.max_cost)
+    assert limits == (None,) * 5
+
+
+def test_token_limit_keeps_the_finished_answer_and_stops_the_next_call():
+    class Heavy(DecisionAdapter):
+        def invoke(self, request):
+            return Reply(key=request.key, value=True, tokens=50_000)
+
+    class Client(AI):
+        def adapters(self):
+            return {"heavy": Heavy("v1")}
+
+    ai = Client(decision_model="heavy", max_tokens=100)
+
+    assert ai.decide("first", question="?") is True
+    with pytest.raises(BudgetExceeded, match="token limit"):
+        ai.decide("second", question="?")
+    assert ai.stats.calls == 1

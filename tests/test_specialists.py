@@ -141,7 +141,7 @@ def test_specialist_mapping(name, values, args, options):
     limited = Seasonal(**settings, max_requests=1)
     with pytest.raises(BudgetExceeded, match="request"):
         getattr(limited, name).map(values, *args, **options)
-    assert limited.stats.calls == 0
+    assert limited.stats.calls == 1
 
 
 def test_timesfm_batches_uncached_histories_and_restores_each_key():

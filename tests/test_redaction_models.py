@@ -127,11 +127,11 @@ def test_rejects_invalid_configuration_without_calls(opts):
 
 
 @pytest.mark.parametrize("limit", [{"max_rows": 2}, {"max_requests": 3}])
-def test_line_and_detector_preflight_is_atomic(limit):
+def test_line_and_detector_limits(limit):
     ai = AI(decision_model=POLICY, **limit)
     with pytest.raises(BudgetExceeded):
         ai.redact(TICKET, detector=DETECTOR, question=QUESTION)
-    assert ai.stats.calls == 0
+    assert ai.stats.calls == limit.get("max_requests", 0)
 
 
 def test_external_decision_denied_before_local_detector_dispatch():

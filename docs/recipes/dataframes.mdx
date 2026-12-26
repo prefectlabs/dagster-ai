@@ -102,6 +102,6 @@ The model receives only `category` and `memo` for the second prediction. Evaluat
 
 For warehouse data, filter to a partition, select the columns you need and read a bounded batch into pandas. Keep a stable row ID so you can write results back by key. Both `to_dict("records")` and [`.map()`](/modeling/collections) build lists in memory.
 
-Set `max_rows` on the client to bound each map. All the maps share the same [request budget](/operations/costs). For example, two predictions for each of three rows can take six requests before retries or fallbacks.
+Set `max_rows` on the client to bound each map. All the maps share the same [client limits](/operations/costs). For example, two predictions for each of three rows can take six requests before retries or fallbacks.
 
 To enforce which keys a decision receives, configure `field_inputs` on the client. For an external decision model, approve the record fields and configure [provider access](/operations/privacy#provider-access).

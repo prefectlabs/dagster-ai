@@ -9,6 +9,7 @@ from pydantic import BaseModel, HttpUrl
 from pydantic_ai import models
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.usage import RequestUsage
 
 from dagster_ai import (
     AI,
@@ -142,7 +143,7 @@ def test_next_turn_obeys_limits(script, settings, options):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("settings", [{"max_bytes": 1}, {"max_tokens": 1}, {"max_cost": 1}])
+@pytest.mark.parametrize("settings", [{"max_bytes": 1}, {"max_tokens": 0}, {"max_cost": 1}])
 def test_limits_before_first_request(script, settings):
     calls, _ = script
     with pytest.raises(BudgetExceeded):
@@ -229,11 +230,12 @@ def test_cross_account_tool_result_never_reaches_model(script):
     assert len(calls) == 1
 
 
-def test_insufficient_batch_allowance_precedes_any_calls(script):
-    calls, _ = script
+def test_mapped_prompt_stops_at_the_request_limit(script):
+    calls, replies = script
+    replies.append(TextPart("done"))
     with pytest.raises(BudgetExceeded):
-        Local(max_requests=1).prompt.map(["a", "a"], instructions="Find", tools=[])
-    assert not calls
+        Local(max_requests=1, concurrency=1).prompt.map(["a", "a"], instructions="Find", tools=[])
+    assert len(calls) == 1
 
 
 def test_async_tool_with_oversized_result(script):
@@ -279,3 +281,22 @@ def test_web_composes_with_a_function_without_modifying_the_shared_list(script):
     assert calls[1][1].function_tools == []
     for _, info in calls:
         assert any(t.kind == "web_search" for t in info.model_request_parameters.native_tools)
+
+
+def test_provider_search_results_can_be_large(monkeypatch):
+    async def complete(messages, info):
+        usage = RequestUsage(input_tokens=5_000_000)
+        return ModelResponse(parts=[TextPart("done")], usage=usage)
+
+    infer = models.infer_model
+
+    def local(model, *args, **kwargs):
+        if model == "test":
+            return FunctionModel(complete)
+        return infer(model, *args, **kwargs)
+
+    monkeypatch.setattr(models, "infer_model", local)
+    ai = Local()
+
+    assert ai.prompt("Find", tools=WEB) == "done"
+    assert ai.stats.tokens == 5_000_000

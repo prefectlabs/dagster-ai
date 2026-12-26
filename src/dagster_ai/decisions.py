@@ -11,7 +11,7 @@ from pydantic_core import PydanticSerializationError
 from .inputs import DecisionInput, input_account
 from .plan import Job
 from .routing import choose
-from .types import BudgetExceeded, ConfigurationError, Source
+from .types import BudgetExceeded, ConfigurationError, Source, exceeds
 
 
 class _Dataclass(Protocol):
@@ -138,14 +138,14 @@ def decision_batch(values, ai):
             # Even an empty evidence record costs two bytes. Bound streams
             # that keep supplying questions for the same row.
             questions += 1
-            if 2 * questions > ai.max_bytes:
+            if exceeds(2 * questions, ai.max_bytes):
                 raise BudgetExceeded("input limit")
             if value.identity not in identities:
                 identities.add(value.identity)
                 count += 1
         else:
             count += 1
-        if count > ai.max_rows:
+        if exceeds(count, ai.max_rows):
             raise BudgetExceeded("row limit")
         rows.append(value)
     return rows, count
@@ -181,7 +181,7 @@ def decision_jobs(ai, inputs, base, retry_uncertain, *, model=None):
         if retry_uncertain and not step.fallback:
             raise ConfigurationError("retry_uncertain requires a fallback decision model")
         size += length
-        if size > ai.max_bytes:
+        if exceeds(size, ai.max_bytes):
             raise BudgetExceeded("input limit")
         step = replace(step, inputs=tuple(state))
         if not isinstance(item, (str, Source)):

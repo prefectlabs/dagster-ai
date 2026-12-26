@@ -138,7 +138,7 @@ attributes:
   </ParamField>
 
   <ParamField body="max_turns" type="int" default="8">
-    Maximum model turns per agent run, including the first response and any corrections. Each input gets this allowance, subject to the shared client budget.
+    Maximum model turns per agent run, including the first response and any corrections. Each input gets this allowance, subject to any client limits.
   </ParamField>
 
   <ParamField body="agent_retries" type="int" default="1">
@@ -243,7 +243,7 @@ Each run gets up to eight turns by default. A turn may request several functions
 | --- | --- |
 | Valid response | The requested Python value, including an empty list if the schema permits it |
 | Invalid response after validation retries | `InvalidResponse` |
-| Turn or usage limit reached | `BudgetExceeded` |
+| Turn or client limit reached | `BudgetExceeded` |
 | Run timeout | `TransientError` |
 | Unhandled Python tool failure | `ExecutionError` |
 
@@ -270,7 +270,7 @@ for result in versions:
     print(result.input, result.output)
 ```
 
-The runs have separate conversations and share the client’s remaining budget. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
+The runs have separate conversations and share any client limits. For a Python tool that uses a database connection, make sure it supports concurrent calls or use `AI(concurrency=1)`.
 
 Use `ai.prompt("…", context=projects)` for a single task involving all three projects. In an asset shortcut, `.map()` takes the upstream asset that supplies the list as its first argument.
 
@@ -335,7 +335,7 @@ The agent receives the complete output schema. Per-field routing, decision thres
 
 ### When you already have an agent
 
-Use `ai.prompt` when you want Dagster AI to select the model, manage the budget, map over inputs and report usage on the asset. If you already have a [Pydantic AI agent](https://pydantic.dev/docs/ai/core-concepts/agents/) with custom dependencies, message history or streaming, call its `run` method directly inside an async Dagster asset. You own the model settings, permissions and usage reporting for that call.
+Use `ai.prompt` when you want Dagster AI to select the model, apply client limits, map over inputs and report usage on the asset. If you already have a [Pydantic AI agent](https://pydantic.dev/docs/ai/core-concepts/agents/) with custom dependencies, message history or streaming, call its `run` method directly inside an async Dagster asset. You own the model settings, permissions and usage reporting for that call.
 
 ## Typed results
 
