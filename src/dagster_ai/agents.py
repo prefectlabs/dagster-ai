@@ -56,8 +56,7 @@ class _MeteredModel(WrapperModel):
         if self.runtime.guard:
             self.runtime.guard.check(payload)
         size = len(json.dumps(payload, ensure_ascii=False).encode())
-        turn = self.runtime.agent_turn(*self.route, size, provider_tools=bool(params.native_tools))
-        with turn as trace:
+        with self.runtime.agent_turn(*self.route, size) as trace:
             response = await super().request(messages, model_settings, params)
             functions = {t.name for t in params.function_tools}
             trace.update(

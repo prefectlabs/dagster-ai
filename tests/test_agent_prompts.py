@@ -9,7 +9,6 @@ from pydantic import BaseModel, HttpUrl
 from pydantic_ai import models
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
-from pydantic_ai.usage import RequestUsage
 
 from dagster_ai import (
     AI,
@@ -141,43 +140,6 @@ def test_next_turn_obeys_limits(script, settings, options):
     with pytest.raises(BudgetExceeded):
         Local(**settings).prompt("Find", tools=[read], **options)
     assert len(calls) == 1
-
-
-def reply_with_usage(monkeypatch, input_tokens):
-    async def complete(messages, info):
-        usage = RequestUsage(input_tokens=input_tokens)
-        return ModelResponse(parts=[TextPart("done")], usage=usage)
-
-    infer = models.infer_model
-
-    def local(model, *args, **kwargs):
-        if model == "test":
-            return FunctionModel(complete)
-        return infer(model, *args, **kwargs)
-
-    monkeypatch.setattr(models, "infer_model", local)
-
-
-def test_provider_tool_results_may_exceed_the_turn_reservation(monkeypatch):
-    reply_with_usage(monkeypatch, 50_000)
-    ai = Local()
-
-    assert ai.prompt("Find", tools=WEB) == "done"
-    assert ai.stats.tokens == 50_000
-
-
-def test_provider_tool_results_still_count_against_max_tokens(monkeypatch):
-    reply_with_usage(monkeypatch, 50_000)
-
-    with pytest.raises(BudgetExceeded, match="token allowance"):
-        Local(max_tokens=20_000).prompt("Find", tools=WEB)
-
-
-def test_turn_without_provider_tools_keeps_its_reservation(monkeypatch):
-    reply_with_usage(monkeypatch, 50_000)
-
-    with pytest.raises(BudgetExceeded, match="exceeded reservation"):
-        Local().prompt("Find", tools=[])
 
 
 @pytest.mark.parametrize("settings", [{"max_bytes": 1}, {"max_tokens": 1}, {"max_cost": 1}])
