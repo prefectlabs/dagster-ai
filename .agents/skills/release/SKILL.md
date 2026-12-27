@@ -5,7 +5,8 @@ description: Cut a Dagster AI release end to end. Use when the maintainer says "
 
 # Cutting a release
 
-A Dagster AI release is a GitHub release on `main` titled `v<version>: <pun>`. Publishing
+A Dagster AI release is a GitHub release on `main` titled `v<version>: <pun>`. A prerelease
+such as `v0.2.0a1` is titled with its tag alone and gets no pun. Publishing
 it creates the tag and runs `publish.yml`, which builds `dagster-ai`, verifies it, and
 uploads it to PyPI through the `pypi` environment. The version comes from the tag, so there is nothing to bump.
 PyPI files are immutable, so a bad release gets a follow-up patch, never a re-tag.
@@ -56,7 +57,7 @@ the direct link to that item with one line on what approving it does.
 
    Open the README's links and the docs site signed out. A failure stops the release.
 
-4. **Propose titles.** Offer several and recommend one. The name matters: it is a pun
+4. **Propose titles.** Skip this for a prerelease. Offer several and recommend one. The name matters: it is a pun
    on what this release contains, two to four words, a familiar phrase bent toward the
    main theme ("Cache Me If You Can", "Trust, but Proxy", "Hooked on a Feeling"). A pun
    on the project's name alone is not enough. Data pipelines, assets and AI all
@@ -98,6 +99,7 @@ the direct link to that item with one line on what approving it does.
 
 ## Gotchas
 
-- The publish workflow skips prereleases, so a release marked as one never reaches PyPI.
+- Prereleases upload to PyPI like any release. Tag them with a PEP 440 version such as
+  `v0.2.0a1`, pass `--prerelease`, and keep the notes short.
 - Without `--notes-start-tag`, a prerelease tag can become the start of the change list
   and silently shorten it.
