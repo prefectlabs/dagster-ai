@@ -10,7 +10,7 @@ The full documentation is at [dagster-ai.mintlify.site](https://dagster-ai.mintl
 
 ## Installation
 
-Dagster AI supports Python 3.11–3.14.
+Dagster AI requires Python 3.11 or later.
 
 ```bash
 uv add dagster-ai
