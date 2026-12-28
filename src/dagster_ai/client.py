@@ -234,7 +234,9 @@ class AI(dg.ConfigurableResource):
 
     def _check_access(self, name: str, field: str, *, external: bool) -> None:
         if self.allowed_models is not None and name not in self.allowed_models:
-            raise ConfigurationError(f"{field}: provider denied for {name}")
+            raise ConfigurationError(
+                f"{field}: {name} is not in allowed_models. Add it there to permit it."
+            )
         if not external:
             return
         if self.allow_external is False:
@@ -244,7 +246,11 @@ class AI(dg.ConfigurableResource):
             and name not in self._configured_models()
             and name not in (self._default_models() or ())
         ):
-            raise ConfigurationError(f"{field}: provider denied or unregistered model {name}")
+            hint = " allow_external=True alone does not permit it." if self.allow_external else ""
+            raise ConfigurationError(
+                f"{field}: {name} is not configured on this client.{hint} "
+                "Add it to models, or set allowed_models to every model the client may use."
+            )
 
     def adapters(self) -> dict[str, Adapter]:
         return {}

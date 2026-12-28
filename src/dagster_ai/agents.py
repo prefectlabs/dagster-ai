@@ -15,7 +15,7 @@ from pydantic_core import to_jsonable_python
 
 from .adapters import StructuredGenerator
 from .inputs import input_account
-from .providers import _tokens
+from .providers import _tokens, missing_setting
 from .routing import choose
 from .telemetry import capture
 from .types import (
@@ -165,7 +165,9 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
             raise TransientError("temporary prompt failure") from None
         except exceptions.UnexpectedModelBehavior:
             raise InvalidResponse("invalid prompt response") from None
-        except (ImportError, exceptions.UserError):
+        except (ImportError, exceptions.UserError) as exc:
+            if setting := missing_setting(exc):
+                raise ConfigurationError(f"prompt: set {setting} on the worker") from None
             raise ConfigurationError(
                 "check provider, credentials, tool support and output type"
             ) from None

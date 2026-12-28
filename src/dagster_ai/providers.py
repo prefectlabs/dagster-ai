@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import re
 from functools import lru_cache, partial
 from typing import Annotated, get_args
 
@@ -323,6 +324,14 @@ async def _run(name: str, request: Request) -> Reply:
             )
 
 
+def missing_setting(error: Exception) -> str | None:
+    """Name the environment variable Pydantic AI asked for, without repeating its message."""
+    if not isinstance(error, exceptions.UserError):
+        return None
+    found = re.search(r"\b[Ss]et the (`[A-Z][A-Z0-9_]+`(?: or `[A-Z][A-Z0-9_]+`)*)", str(error))
+    return found[1].replace("`", "") if found else None
+
+
 def invoke(name: str, request: Request) -> Reply:
     """The synchronous runtime invokes each call in a worker with its own event loop."""
     try:
@@ -340,7 +349,9 @@ def invoke(name: str, request: Request) -> Reply:
         if exc.status_code in (408, 429) or exc.status_code >= 500:
             raise TransientError("temporary provider failure") from None
         raise InvalidResponse("provider rejected request") from None
-    except (ImportError, exceptions.UserError, ValueError):
+    except (ImportError, exceptions.UserError, ValueError) as exc:
+        if setting := missing_setting(exc):
+            raise ConfigurationError(f"{name}: set {setting} on the worker") from None
         raise ConfigurationError(
             "check Pydantic AI model ID, provider package and credentials"
         ) from None

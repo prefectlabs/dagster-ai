@@ -122,8 +122,46 @@ def test_explicit_model_outside_default_ids_handles_structured_decisions(wire, m
 
 def test_call_override_cannot_expand_client_permissions(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "dummy")
-    with pytest.raises(ConfigurationError, match="denied"):
+    with pytest.raises(ConfigurationError, match="not configured on this client"):
         AI(models=[ANTHROPIC]).classify("x", ["a", "b"], model=OPENAI)
+
+
+def test_unconfigured_model_explains_how_to_permit_it():
+    with pytest.raises(ConfigurationError, match="allow_external=True alone.*allowed_models"):
+        AI(allow_external=True).decide("x", "ok?", model=OPENAI)
+    with pytest.raises(ConfigurationError) as error:
+        AI(models=[ANTHROPIC]).decide("x", "ok?", model=OPENAI)
+    assert "allow_external" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("model", "variable"),
+    [
+        (OPENAI, "OPENAI_API_KEY"),
+        (ANTHROPIC, "ANTHROPIC_API_KEY"),
+        ("typesafe:jev-latest", "TYPESAFE_API_KEY"),
+        ("vercel:openai/gpt-4o", "VERCEL_AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN"),
+    ],
+)
+def test_missing_key_is_named(monkeypatch, model, variable):
+    for name in variable.split(" or "):
+        monkeypatch.delenv(name, raising=False)
+    ai = AI(allow_external=True, allowed_models=[model])
+    with pytest.raises(ConfigurationError, match=f"{model}: set {variable} on the worker"):
+        ai.decide("x", "ok?", model=model)
+
+
+@pytest.mark.parametrize("options", [{}, {"tools": []}])
+def test_missing_key_is_named_for_prompts(options):
+    ai = AI(allow_external=True, allowed_models=[OPENAI])
+    with pytest.raises(ConfigurationError, match="set OPENAI_API_KEY on the worker"):
+        ai.prompt("x", model=OPENAI, **options)
+
+
+def test_missing_key_is_named_for_embeddings():
+    ai = AI(allow_external=True, allowed_models=[EMBEDDING])
+    with pytest.raises(ConfigurationError, match="set OPENAI_API_KEY on the worker"):
+        ai.embed("x", model=EMBEDDING)
 
 
 def test_explicit_embedding_deployment_outside_catalog(wire, monkeypatch):
