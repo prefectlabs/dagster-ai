@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 704 210" width="1408" height="420" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="title desc" stroke-linejoin="round" stroke-linecap="round">
   <title id="title">One message, three AI operations</title>
-  <desc id="desc">Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.</desc>
+  <desc id="desc">Dagster AI turns "The dog ate my DAG." into negative sentiment, the labels dogs and excuses, and an embedding vector.</desc>
   <style>
     svg {
       --paper: #fff;
@@ -82,8 +82,8 @@
     <g id="quote">
       <path fill="var(--paper)" stroke="var(--outline)" stroke-width="1.3" d="M-59 -33H59Q76 -33 76 -16V16Q76 33 59 33H-31L-47 46V33H-59Q-76 33 -76 16V-16Q-76 -33 -59 -33Z"/>
       <text text-anchor="middle">
-        <tspan x="0" y="-5">My agent</tspan>
-        <tspan x="0" y="16">actually worked!</tspan>
+        <tspan x="0" y="-5">The dog</tspan>
+        <tspan x="0" y="16">ate my DAG.</tspan>
       </text>
     </g>
     <g id="operation">
@@ -118,21 +118,21 @@
       </g>
     </g>
     <g id="output-sentiment" class="tone" transform="translate(-453 -39)">
-      <rect class="tint" x="453" y="23" width="109" height="32" rx="8" fill="var(--lavender)"/>
+      <rect class="tint" x="453" y="23" width="115" height="32" rx="8" fill="var(--lavender)"/>
       <g transform="translate(473 39)" stroke="currentColor" stroke-width="1.5" fill="none">
         <circle r="8"/>
-        <path d="M-2.6 -2v.6M2.6 -2v.6M-3 2Q0 5.5 3 2"/>
+        <path d="M-2.6 -2v.6M2.6 -2v.6M-3 4Q0 .5 3 4"/>
       </g>
-      <text class="answer" x="491" y="44.5">positive</text>
+      <text class="answer" x="491" y="44.5">negative</text>
     </g>
     <g id="output-topics" class="label" transform="translate(-453 -97)">
       <g class="tint" fill="var(--blush)">
-        <rect x="453" y="81" width="78" height="32" rx="8"/>
-        <rect x="537" y="81" width="64" height="32" rx="8"/>
+        <rect x="453" y="81" width="62" height="32" rx="8"/>
+        <rect x="521" y="81" width="86" height="32" rx="8"/>
       </g>
       <g class="answer" text-anchor="middle">
-        <text x="492" y="102.5">agents</text>
-        <text x="569" y="102.5">relief</text>
+        <text x="484" y="102.5">dogs</text>
+        <text x="564" y="102.5">excuses</text>
       </g>
     </g>
     <g id="output-vector" class="embed" transform="translate(-453 -155)">

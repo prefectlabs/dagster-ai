@@ -4,7 +4,7 @@ A standard library of small AI operations for data pipelines.
 
 Dagster AI is a standalone Python library for building applications and data pipelines with LLMs. It packages common AI tasks as small, typed operations that work across compatible models and providers. Its [first-class integration with Dagster](https://dagster-ai.mintlify.site/dagster/assets) lets each operation run as an asset alongside the rest of the pipeline.
 
-![Dagster AI turns "My agent actually worked!" into positive sentiment, the labels agents and relief, and an embedding vector.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/operations.gif)
+![Dagster AI turns "The dog ate my DAG." into negative sentiment, the labels dogs and excuses, and an embedding vector.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/operations.gif)
 
 The full documentation is at [dagster-ai.mintlify.site](https://dagster-ai.mintlify.site).
 
