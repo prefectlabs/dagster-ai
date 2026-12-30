@@ -1,6 +1,7 @@
 name: Live tests
 
-# Calls real models, so it runs on main and by hand. Pull requests can't read the key.
+# Spends money. Both triggers need write access to this repository. Never add a pull request,
+# issue or comment trigger, because anyone can cause those.
 on:
   push:
     branches: [main]

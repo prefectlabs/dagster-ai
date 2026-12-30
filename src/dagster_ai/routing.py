@@ -129,9 +129,15 @@ def choose(
         ai.route(name, work, label)
         return name, work
     hint = guidance(capability)
+    setting = ""
+    if capability in DECISIONS:
+        setting = "decision_model or "
+        if ai.llm or ai.generator:
+            hint = "llm is not used for decisions."
     raise ConfigurationError(
         f"{label}: no compatible model. "
         + (hint + " " if hint else "")
         + (reason + ". " if reason else "")
-        + f"Pass model=, set operation_models['{operation}'] or configure models in priority order."
+        + f"Pass model=, set {setting}operation_models['{operation}'] "
+        "or configure models in priority order."
     )

@@ -185,6 +185,16 @@ def test_access_policy_can_authorize_only_explicit_overrides(wire, monkeypatch):
     assert [host for host, _ in requests] == ["api.anthropic.com"]
 
 
+@pytest.mark.parametrize("operation", ["classify", "match"])
+def test_llm_alone_points_decisions_to_decision_model(monkeypatch, operation):
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
+    message = (
+        rf"llm is not used for decisions.*set decision_model or operation_models\['{operation}'\]"
+    )
+    with pytest.raises(ConfigurationError, match=message):
+        getattr(AI(llm=OPENAI), operation)("x", ["a", "b"])
+
+
 def test_rank_with_explicit_llm_outside_installed_catalog(wire, monkeypatch):
     requests, replies = wire
     monkeypatch.setenv("OPENAI_API_KEY", "dummy")
