@@ -127,7 +127,7 @@ def test_first_model_incompatible_with_schema():
 
 def test_model_list_cannot_expand_access_policy():
     ai = AI(models=["perplexity:pplx-decider-v1.3", SPECIAL], allowed_models=[SPECIAL])
-    with pytest.raises(ConfigurationError, match="denied"):
+    with pytest.raises(ConfigurationError, match="not in allowed_models"):
         ai.locate("Net 30", "terms")
     assert not ai.trace
 

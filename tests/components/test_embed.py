@@ -75,7 +75,7 @@ def test_invalid_bindings(options):
 
 
 def test_model_must_be_allowed(run_component):
-    with pytest.raises(ConfigurationError, match="denied"):
+    with pytest.raises(ConfigurationError, match="not in allowed_models"):
         run_component(
             embed(model_id="fixture:hash-v1"),
             AI(allowed_models=["fixture:tickets-v1"]),
