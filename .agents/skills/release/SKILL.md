@@ -37,6 +37,28 @@ Leave advisory IDs and details out of public text until then.
    `gh release view <tag>` on each. Until this project has a few of its own, use
    `gh release view --repo PrefectHQ/fastmcp`.
 
+   `.github/release.yml` groups the generated list by PR label. Anything under
+   **Other Changes** has no label yet. Read each of those PRs, give it one of the labels
+   below, and run the preview again:
+
+   ```bash
+   gh api repos/prefectlabs/dagster-ai/issues/<number>/labels -f 'labels[]=<label>'
+   ```
+
+   | Label | Use it for |
+   |---|---|
+   | `operation` | a new `ai.*` operation |
+   | `feature` | something users couldn't do before |
+   | `enhancement` | an improvement to something that exists |
+   | `bug` | a fix |
+   | `documentation` | a change to the README or docs only |
+   | `dependencies` | a dependency upgrade |
+   | `ignore in release notes` | CI, tests, release tooling, version bumps |
+
+   Add `breaking change` as well when code or saved data from `v<prev>` needs a change.
+   Breaking an API that was never released doesn't count. Use `security` for a fix only
+   after its advisory is public.
+
 2. **Classify the changes.** Sort every user-facing change into fixes, tightenings,
    loosenings, new defaults, new capabilities, and dependency changes. Compare
    `pyproject.toml` and the public `__all__` with `v<prev>`, since a dropped dependency
