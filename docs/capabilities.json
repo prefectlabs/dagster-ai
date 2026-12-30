@@ -166,7 +166,27 @@
       "map_over": "data",
       "asset": "AI.asset.estimate",
       "docs": "/functions/estimate",
-      "component": null
+      "component": {
+        "type": "dagster_ai.EstimateComponent",
+        "mode": "column",
+        "summary": "Predict a number and a range of likely values per row.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "question",
+          "bounds"
+        ],
+        "optional": [
+          "high_column",
+          "low_column",
+          "model_id",
+          "output_column",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#estimate"
+      }
     },
     "extract": {
       "kind": "operation",
@@ -216,7 +236,23 @@
       "map_over": "history",
       "asset": "AI.asset.forecast",
       "docs": "/functions/forecast",
-      "component": null
+      "component": {
+        "type": "dagster_ai.ForecastComponent",
+        "mode": "one input or a collection",
+        "summary": "Predict the next values in a series.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "horizon"
+        ],
+        "optional": [
+          "map",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#forecast"
+      }
     },
     "label": {
       "kind": "operation",
@@ -270,7 +306,23 @@
       "map_over": "data",
       "asset": "AI.asset.locate",
       "docs": "/functions/locate",
-      "component": null,
+      "component": {
+        "type": "dagster_ai.LocateComponent",
+        "mode": "one input or a collection",
+        "summary": "Find passages in text or an object in an image.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "description"
+        ],
+        "optional": [
+          "map",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#locate"
+      },
       "alternate": "Image, str → Box"
     },
     "parse": {
@@ -287,7 +339,22 @@
       "map_over": "pdf",
       "asset": "AI.asset.parse",
       "docs": "/functions/parse",
-      "component": null
+      "component": {
+        "type": "dagster_ai.ParseComponent",
+        "mode": "one input or a collection",
+        "summary": "Read the pages and text of a PDF.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key"
+        ],
+        "optional": [
+          "map",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#parse"
+      }
     },
     "prompt": {
       "kind": "operation",
@@ -341,7 +408,26 @@
       "map_over": "data",
       "asset": "AI.asset.rank",
       "docs": "/functions/rank",
-      "component": null
+      "component": {
+        "type": "dagster_ai.RankComponent",
+        "mode": "ranked rows",
+        "summary": "Order rows by relevance to a query or by a priority.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "instructions",
+          "k",
+          "model_id",
+          "partitions",
+          "query",
+          "resource_key",
+          "score_column"
+        ],
+        "docs": "/dagster/component-settings#rank"
+      }
     },
     "redact": {
       "kind": "operation",
@@ -470,7 +556,23 @@
       "map_over": "image",
       "asset": "AI.asset.segment",
       "docs": "/functions/segment",
-      "component": null
+      "component": {
+        "type": "dagster_ai.SegmentComponent",
+        "mode": "one input or a collection",
+        "summary": "Outline each matching object in an image.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "description"
+        ],
+        "optional": [
+          "map",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#segment"
+      }
     },
     "sentiment": {
       "kind": "operation",
@@ -487,7 +589,30 @@
       "map_over": "data",
       "asset": "AI.asset.sentiment",
       "docs": "/functions/sentiment",
-      "component": null,
+      "component": {
+        "type": "dagster_ai.SentimentComponent",
+        "mode": "column",
+        "summary": "Judge how positive or negative each row sounds.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column"
+        ],
+        "optional": [
+          "confidence_column",
+          "fallback",
+          "instructions",
+          "min_confidence",
+          "mode",
+          "model_id",
+          "nullable",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "retry_uncertain"
+        ],
+        "docs": "/dagster/component-settings#sentiment"
+      },
       "alternate": "str → float"
     },
     "summarize": {
@@ -538,7 +663,23 @@
       "map_over": "frames",
       "asset": "AI.asset.track",
       "docs": "/functions/track",
-      "component": null
+      "component": {
+        "type": "dagster_ai.TrackComponent",
+        "mode": "one input or a collection",
+        "summary": "Follow objects through the frames of a video.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "description"
+        ],
+        "optional": [
+          "map",
+          "model_id",
+          "partitions",
+          "resource_key"
+        ],
+        "docs": "/dagster/component-settings#track"
+      }
     }
   }
 }

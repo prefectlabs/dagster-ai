@@ -8,7 +8,7 @@ import { Components } from "/snippets/assets.mdx"
 
 A Dagster AI **Component** defines an asset by configuring an [operation](/functions/overview) in YAML or the Dagster+ editor. The configuration names the work to do and the asset that will hold the result.
 
-Most Components apply the operation to one text column and add the result to each row. The [search pipeline](/recipes/component-search) uses two of them side by side. Both read the same questions. One adds topic labels and the other adds embeddings, so Dagster can refresh them independently.
+Every [operation](/functions/overview) has a Component. Most apply the operation to one text column and add the result to each row. The [search pipeline](/recipes/component-search) uses two of them side by side. Both read the same questions. One adds topic labels and the other adds embeddings, so Dagster can refresh them independently.
 
 <Components />
 
@@ -24,15 +24,24 @@ For **tables**, a column Component takes a list of dictionaries, one per row. Th
 | All matching categories | [Label](/dagster/component-settings#label) |
 | A yes-or-no answer | [Decide](/dagster/component-settings#decide) |
 | A numeric rating | [Score](/dagster/component-settings#score) |
+| A positive, neutral or negative tone | [Sentiment](/dagster/component-settings#sentiment) |
+| A predicted number with a range | [Estimate](/dagster/component-settings#estimate) |
 | Text converted to a specified type | [Cast](/dagster/component-settings#cast) |
 | A shorter version of the text | [Summarize](/dagster/component-settings#summarize) |
 | A custom response | [Prompt](/dagster/component-settings#prompt) |
 | A vector for semantic search | [Embed](/dagster/component-settings#embed) |
 | A copy with sensitive text masked | [Redact](/dagster/component-settings#redact) |
+| The same rows in order of relevance or priority | [Rank](/dagster/component-settings#rank) |
 
 Most column Components keep the input fields. [Redact](/dagster/component-settings#redact) keeps only the cleaned text and explicitly selected fields.
 
 For **documents**, [Extract](/dagster/component-settings#extract) reads versioned sources and produces one record per match. A downstream Python asset can [enrich each record independently](/recipes/records).
+
+[Parse](/dagster/component-settings#parse) turns PDFs into documents, and [Locate](/dagster/component-settings#locate) finds passages in them.
+
+For **images and video**, [Locate](/dagster/component-settings#locate) finds an object in a photo, [Segment](/dagster/component-settings#segment) outlines each match and [Track](/dagster/component-settings#track) follows objects across frames.
+
+For a **series of numbers**, [Forecast](/dagster/component-settings#forecast) predicts the next values.
 
 For **synthetic data**, [Sample](/dagster/component-settings#sample) creates a batch of examples without an upstream asset. A pipeline can use those examples to test a downstream step before production data arrives.
 
@@ -51,7 +60,7 @@ attributes:
   instructions: Write one sentence for the status page.
 ```
 
-Column Components preserve row order. When an input is null, the Component skips the model call for that row and writes null to the output. Combining multiple inputs or adding custom logic around an operation calls for a [Python asset](/dagster/assets).
+Most column Components preserve row order. [Rank](/dagster/component-settings#rank) changes it. When an input is null, the Component skips the model call for that row and writes null to the output. Combining multiple inputs or adding custom logic around an operation calls for a [Python asset](/dagster/assets).
 
 ## Configure the models
 

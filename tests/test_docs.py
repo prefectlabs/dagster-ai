@@ -280,7 +280,10 @@ def test_welcome_pipeline_matches_python_operations():
     ],
 )
 def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monkeypatch):
-    """Exercise both asset forms for the guides without a Component example."""
+    """Compare the Python, asset and Component examples in each guide."""
+    import yaml
+
+    import dagster_ai
     from dagster_ai import Image
 
     monkeypatch.chdir(tmp_path)
@@ -308,6 +311,34 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
         assert all(asset.dependency_keys == {upstream.key} for asset in assets)
         run = dg.materialize_to_memory([upstream, *assets], resources={"ai": ai})
         assert [run.output_for_node(key) for key in outputs] == expected
+
+    tabs = page.read_text().split("</Tabs>", 1)[0]
+    spec = yaml.safe_load(re.search(r"```yaml inline\n(.*?)```", tabs, re.S)[1])
+    cls = getattr(dagster_ai, spec["type"].removeprefix("dagster_ai."))
+    component = cls.resolve_from_dict(spec["attributes"])
+    column = getattr(component, "input_column", None)
+    if operation == "rank":
+        sample = [{column: title} for title in sample]
+        expected = [[{column: title} for title in expected[0]]]
+    elif column:
+        sample = [{column: sample}]
+
+    @dg.asset(key=component.upstream_asset_key)
+    def source():
+        return sample
+
+    [asset] = component.build_defs(dg.ComponentTree.for_test().load_context).assets
+    run = dg.materialize_to_memory([source, asset], resources={"ai": ai})
+    result = run.output_for_node(asset.op.name)
+    if operation == "sentiment":
+        assert result[0]["tone"] == expected[0]
+    elif operation == "estimate":
+        days = expected[0]
+        assert result == [
+            {column: ns[input_name], "days": days.median, "p10": days.p10, "p90": days.p90}
+        ]
+    else:
+        assert result == expected[0]
 
 
 def readme_example(heading):
@@ -516,12 +547,9 @@ def test_operation_guide_layout(name, page):
     assert f"AI.asset.{name}(" in shortcut["code"]
     assert "@dg.asset" in direct["code"] and "ai: AI" in direct["code"]
     assert f"ai.{name}(" in direct["code"]
-    if "Dagster Component" in tabs:
-        assert "Component" in explanation
-        assert tabs == ["Python", "Dagster asset", "Dagster Component"]
-        assert f'<ComponentKeys operation="{name}" />' in intro
-    else:
-        assert len(tabs) == 2 and "<ComponentKeys" not in intro
+    assert "Component" in explanation
+    assert tabs == ["Python", "Dagster asset", "Dagster Component"]
+    assert f'<ComponentKeys operation="{name}" />' in intro
 
     card = intro.split("## API reference", 1)[1].strip()
     assert "<PythonParameters>" in card

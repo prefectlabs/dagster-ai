@@ -4,14 +4,15 @@ import asyncio
 import os
 
 import httpx2
+from genai_prices import Usage
 from pydantic_ai import exceptions, models
 
-from ..adapters import Adapter
+from ..adapters import ListedAdapter
+from ..pricing import price
 from ..types import ConfigurationError, InvalidResponse, Reply, TransientError
 
 
-class Remote(Adapter):
-    external = True
+class Remote(ListedAdapter):
     key_env = ""
     endpoint = ""
 
@@ -22,7 +23,11 @@ class Remote(Adapter):
     def invoke(self, request):
         models.check_allow_model_requests()
         try:
-            return asyncio.run(self.run(request))
+            reply = asyncio.run(self.run(request))
+            if reply.input_tokens is None:
+                return reply
+            usage = Usage(input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+            return reply.model_copy(update={"cost": price(self.model_id, usage, reply.revision)})
         except (TimeoutError, httpx2.TransportError):
             raise TransientError("temporary provider failure") from None
         except (KeyError, AttributeError, TypeError, ValueError):
@@ -105,6 +110,10 @@ class Cohere(Remote):
         )
         if not isinstance(result["results"], list):
             raise InvalidResponse("expected ranked documents")
+        # Cohere bills reranking by input tokens alone.
+        billed = result.get("meta", {}).get("billed_units", {}).get("input_tokens")
+        if billed is not None:
+            result["usage"] = {"input_tokens": billed, "output_tokens": 0}
         return answer(
             request,
             result,
@@ -132,7 +141,7 @@ class Mistral(Remote):
             "pages_processed", len(pages)
         ) != len(pages):
             raise InvalidResponse("incomplete OCR result")
-        return answer(
+        reply = answer(
             request,
             result,
             [
@@ -140,3 +149,5 @@ class Mistral(Remote):
                 for p in pages
             ],
         )
+        cost = price(self.model_id, Usage(input_document_pages=len(pages)), reply.revision)
+        return reply.model_copy(update={"cost": cost})

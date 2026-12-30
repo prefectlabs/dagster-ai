@@ -5,11 +5,14 @@ icon: "draw-polygon"
 
 import { Segment } from "/snippets/media.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Segment />
 
 `ai.segment` identifies the pixels that belong to each matching object in an image. It returns one mask per object, useful for measuring its area or separating it from the background.
+
+The [Dagster Component](/dagster/component-settings#segment) saves the masks as an asset.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -50,6 +53,19 @@ def masks(photo: Image, ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.SegmentComponent
+attributes:
+  asset_key: masks
+  upstream_asset_key: photo
+  description: parcel
+```
+
+The `photo` asset supplies one `Image`. For a list or dictionary of images, set `map: true`.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -74,6 +90,7 @@ def masks(photo: Image, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="segment" input="image" optional={false} hasDescription={false} />
+  <ComponentKeys operation="segment" />
 </OperationCard>
 
 ## How it works

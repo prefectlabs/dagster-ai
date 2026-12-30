@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from dagster_ai.signatures import SentimentMode
+
 from .registry import COMPONENTS
 
 SNIPPET = Path(__file__).parents[2] / "docs/snippets/component-keys.mdx"
@@ -12,6 +14,9 @@ TYPES = {
     bool: "boolean",
     list[str]: "list of strings",
     float | None: "number | null",
+    int | None: "integer | null",
+    list[float]: "list of numbers",
+    SentimentMode: "label | binary | score",
 }
 
 

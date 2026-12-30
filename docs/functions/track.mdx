@@ -5,11 +5,14 @@ icon: "film"
 
 import { Track } from "/snippets/media.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Track />
 
 `ai.track` follows objects through a sequence of video frames. Each object gets a track with an ID that stays the same across frames. That makes it possible to count distinct objects or measure how long each stays in view.
+
+The [Dagster Component](/dagster/component-settings#track) saves the tracks for a video as an asset.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -49,6 +52,19 @@ def tracks(frames: list[Image], ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.TrackComponent
+attributes:
+  asset_key: tracks
+  upstream_asset_key: frames
+  description: parcel
+```
+
+The `frames` asset supplies one video as a list of `Image` objects. For a list or dictionary of videos, set `map: true`.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -73,6 +89,7 @@ def tracks(frames: list[Image], ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="track" input="frames" optional={false} hasDescription={false} />
+  <ComponentKeys operation="track" />
 </OperationCard>
 
 ## How it works

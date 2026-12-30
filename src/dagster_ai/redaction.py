@@ -179,6 +179,7 @@ class SpanDetector(DecisionAdapter):
     """Bind a local function returning (start, exclusive end, category) for each match."""
 
     capabilities = frozenset({"detect"})
+    estimated_cost: float | None = 0
     detect: Callable[[str], Iterable[Span]] = field(repr=False, compare=False)
 
     def invoke(self, request: Request) -> Reply:
@@ -191,6 +192,7 @@ class PrivacyFilter(DecisionAdapter):
     """Bind a local, preconfigured opf.OPF engine. Never persist OPF's text or placeholders."""
 
     capabilities = frozenset({"detect"})
+    estimated_cost: float | None = 0
     engine: Any = field(repr=False, compare=False)
     _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 

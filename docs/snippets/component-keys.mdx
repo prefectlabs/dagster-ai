@@ -91,6 +91,51 @@ export const ComponentKeys = ({ operation }) => {
     "summarize": [
       ["output_column", "string", "summary", "New column for each row’s summary."],
       ["instructions", "string", "", "Guidance on the audience, length or facts to preserve."]
+    ],
+    "sentiment": [
+      ["output_column", "string", "sentiment", "New column for the label or score."],
+      ["mode", "label | binary | score", "label", "label allows negative, neutral or positive. binary allows only negative or positive. score writes a number from −1 to 1."],
+      ["instructions", "string", "", "Additional criteria, such as which aspect of the text to evaluate."]
+    ],
+    "estimate": [
+      ["question", "string", "required", "Quantity to predict for each row, including its unit."],
+      ["bounds", "list of numbers", "required", "Lowest and highest possible values, in that order. All three predictions fall within them."],
+      ["output_column", "string", "median", "New column for the median prediction."],
+      ["low_column", "string", "p10", "New column for the 10th percentile. Empty omits the column."],
+      ["high_column", "string", "p90", "New column for the 90th percentile. Empty omits the column."],
+      ["model_id", "string", "", "Overrides the resource’s model for estimates."]
+    ],
+    "rank": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies the rows to order."],
+      ["input_column", "string", "required", "Text column to compare. Rows with a null input go last."],
+      ["query", "string", "", "Search text. The best matches come first. Set either query or instructions."],
+      ["instructions", "string", "", "Ordering rule. Set either query or instructions."],
+      ["k", "integer | null", null, "Maximum number of rows to return. Every row with text still takes part in the comparison."],
+      ["score_column", "string", "", "New column for the model’s score, or null when the model reports only an order. Empty omits the column."],
+      ["model_id", "string", "", "Overrides the resource’s ranking model."]
+    ],
+    "forecast": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies a series of numbers, oldest first."],
+      ["horizon", "integer", "required", "Number of future periods to predict, at least 1."]
+    ],
+    "parse": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies the contents of a PDF as bytes."]
+    ],
+    "locate": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies text, a Source, a Document or an Image."],
+      ["description", "string", "required", "What to look for."]
+    ],
+    "segment": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies an Image."],
+      ["description", "string", "required", "Objects to outline. Each match gets its own mask."]
+    ],
+    "track": [
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies the frames of a video as a list of Image objects."],
+      ["description", "string", "required", "Objects to follow throughout the video."]
+    ],
+    "value": [
+      ["map", "boolean", false, "Runs the operation separately on each item in a list or dictionary, like .map() in Python. The results keep the same order or keys. By default the upstream value is a single input."],
+      ["model_id", "string", "", "Overrides the resource’s model for this operation."]
     ]
   };
   const components = {
@@ -104,7 +149,15 @@ export const ComponentKeys = ({ operation }) => {
     "prompt": ["dagster_ai.PromptComponent", ["asset", "column", "prompt", "typed", "fields", "resource"]],
     "redact": ["dagster_ai.RedactComponent", ["asset", "column", "redact", "resource"]],
     "score": ["dagster_ai.ScoreComponent", ["asset", "column", "score", "confidence", "review", "decision", "resource"]],
-    "summarize": ["dagster_ai.SummarizeComponent", ["asset", "column", "summarize", "writer", "resource"]]
+    "summarize": ["dagster_ai.SummarizeComponent", ["asset", "column", "summarize", "writer", "resource"]],
+    "sentiment": ["dagster_ai.SentimentComponent", ["asset", "column", "sentiment", "confidence", "review", "decision", "resource"]],
+    "estimate": ["dagster_ai.EstimateComponent", ["asset", "column", "estimate", "resource"]],
+    "rank": ["dagster_ai.RankComponent", ["asset", "rank", "resource"]],
+    "forecast": ["dagster_ai.ForecastComponent", ["asset", "forecast", "value", "resource"]],
+    "parse": ["dagster_ai.ParseComponent", ["asset", "parse", "value", "resource"]],
+    "locate": ["dagster_ai.LocateComponent", ["asset", "locate", "value", "resource"]],
+    "segment": ["dagster_ai.SegmentComponent", ["asset", "segment", "value", "resource"]],
+    "track": ["dagster_ai.TrackComponent", ["asset", "track", "value", "resource"]]
   };
   const [type, names] = components[operation];
   return (

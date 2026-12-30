@@ -171,13 +171,15 @@ class Runtime:
         self.sent = 0
         self.used_tokens = 0
         self.spent = Decimal(0)
+        self.unpriced = False
 
-    def admit(self, cost: float | None):
+    def admit(self, name: str, adapter: Adapter):
         """Stop the next request once a configured limit is reached.
 
-        Only counts what has happened: requests sent, tokens the provider reported and
+        Only counts what has happened: requests sent, usage the provider reported and
         prices the adapter declares. A finished response is never rejected.
         """
+        cost = adapter.estimated_cost
         ai = self.client
         with self.lock:
             if ai.max_requests is not None and self.sent >= ai.max_requests:
@@ -185,10 +187,16 @@ class Runtime:
             if ai.max_tokens is not None and self.used_tokens >= ai.max_tokens:
                 raise BudgetExceeded("token limit")
             if ai.max_cost is not None:
-                if cost is None:
-                    raise BudgetExceeded("unknown price or cost limit")
-                if self.spent + Decimal(str(cost)) > Decimal(str(ai.max_cost)):
-                    raise BudgetExceeded("unknown price or cost limit")
+                if not adapter.priced():
+                    raise BudgetExceeded(
+                        f"max_cost is set and there is an unknown price for {name}"
+                    )
+                if self.unpriced:
+                    raise BudgetExceeded("max_cost is set and a response omitted its usage")
+                limit = Decimal(str(ai.max_cost))
+                # Listed prices are only known afterward, so the last request can pass the limit.
+                if self.spent >= limit if cost is None else self.spent + Decimal(str(cost)) > limit:
+                    raise BudgetExceeded("cost limit")
             self.sent += 1
             self.spent += Decimal(str(cost or 0))
 
@@ -196,7 +204,7 @@ class Runtime:
         adapter, name, req = route.adapter, route.name, route.request
         estimate = adapter.estimated_cost
         with self.lock:
-            self.admit(estimate)
+            self.admit(name, adapter)
             fields = route.fields or (step.field,) * (
                 len(step.options) if step.operation == "label" else 1
             )
@@ -215,7 +223,9 @@ class Runtime:
                 used = reply.input_tokens + reply.output_tokens
                 if reply.tokens is not None and reply.tokens != used:
                     raise InvalidResponse("inconsistent token counts")
-            trace.update(
+            self.record_usage(
+                trace,
+                cost=reply.cost,
                 tokens=used,
                 input_tokens=0 if used == 0 else reply.input_tokens,
                 output_tokens=0 if used == 0 else reply.output_tokens,
@@ -228,7 +238,7 @@ class Runtime:
         except Exception:
             raise ExecutionError("provider or response failure") from None
         finally:
-            self._record_tokens(trace)
+            self._total(trace)
 
     def _dispatch(self, trace, name, fields, operation, estimate):
         trace.update(
@@ -240,17 +250,24 @@ class Runtime:
         stats.requests[name] = stats.requests.get(name, 0) + 1
         for field_name in fields:
             stats.judgments[field_name] = stats.judgments.get(field_name, 0) + 1
-        stats.estimated_cost = (
-            None
-            if estimate is None or stats.estimated_cost is None
-            else stats.estimated_cost + estimate
-        )
 
-    def _record_tokens(self, trace):
+    def record_usage(self, trace, *, cost=None, **tokens):
+        """Add what a response reported. A price declared by the adapter takes precedence."""
+        trace.update(tokens)
+        if trace["estimated_cost"] is not None:
+            return
+        trace["estimated_cost"] = cost
+        with self.lock:
+            if cost is None:
+                self.unpriced = True
+            else:
+                self.spent += Decimal(str(cost))
+
+    def _total(self, trace):
         stats = self.stats
         with self.lock:
             self.used_tokens += trace.get("tokens") or 0
-            for metric in ("input_tokens", "output_tokens", "tokens"):
+            for metric in ("input_tokens", "output_tokens", "tokens", "estimated_cost"):
                 prior, delta = getattr(stats, metric), trace.get(metric)
                 setattr(stats, metric, None if prior is None or delta is None else prior + delta)
 
@@ -539,7 +556,7 @@ class Runtime:
             self.store.put("trace", uuid4().hex, trace)
 
     @contextmanager
-    def agent_turn(self, name, revision, source, schema, size):
+    def agent_turn(self, name, adapter, source, schema, size):
         """Record one model request made by an agent."""
         if exceeds(size, self.client.max_bytes):
             raise BudgetExceeded("prompt payload limit")
@@ -549,14 +566,14 @@ class Runtime:
             field="prompt",
             operation="generate",
             model=name,
-            revision=revision,
+            revision=adapter.revision,
             source=source,
             schema=schema,
             hit=False,
         )
         with self.lock:
-            self.admit(None)
-            self._dispatch(trace, name, ("generate",), "generate", None)
+            self.admit(name, adapter)
+            self._dispatch(trace, name, ("generate",), "generate", adapter.estimated_cost)
         try:
             yield trace
         except BaseException as error:
@@ -565,5 +582,5 @@ class Runtime:
                 self.stats.errors += 1
             raise
         finally:
-            self._record_tokens(trace)
+            self._total(trace)
             self._record_trace(trace, started)

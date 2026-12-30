@@ -5,11 +5,14 @@ icon: "chart-line"
 
 import { Forecast } from "/snippets/predictions.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Forecast />
 
 `ai.forecast` predicts the next values in a series of evenly spaced observations. The `horizon` sets the number of periods to predict. With daily order counts, a horizon of three gives a forecast for each of the next three days.
+
+The [Dagster Component](/dagster/component-settings#forecast) saves the predictions as an asset.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -51,6 +54,19 @@ def next_days(orders: list[int], ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.ForecastComponent
+attributes:
+  asset_key: next_days
+  upstream_asset_key: orders
+  horizon: 3
+```
+
+The `orders` asset supplies one series. For a list or dictionary of series, set `map: true`.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -75,6 +91,7 @@ def next_days(orders: list[int], ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="forecast" input="history" optional={false} hasDescription={true} />
+  <ComponentKeys operation="forecast" />
 </OperationCard>
 
 ## How it works
