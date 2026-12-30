@@ -27,6 +27,6 @@ def ai(request):
         pytest.fail("Set OPENAI_API_KEY or ANTHROPIC_API_KEY to run the live tests")
     if not os.environ.get(KEYS[request.param]):
         pytest.skip(f"{KEYS[request.param]} is not set")
-    client = AI(llm=request.param, max_cost=0.25)
+    client = AI(models=[request.param], max_cost=0.25)
     yield client
     print(f"\n{request.param}: ${client.stats.estimated_cost}, {client.stats.tokens} tokens")
