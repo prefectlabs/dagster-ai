@@ -7,7 +7,7 @@ license = "Apache-2.0"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "dagster>=1.13.33",
+    "dagster>=1.13.14",
     "genai-prices>=0.3,<1",
     "httpx2>=2.18,<3",
     "pydantic>=2.11,<3",
