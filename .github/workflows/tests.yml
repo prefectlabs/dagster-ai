@@ -48,6 +48,6 @@ jobs:
         with:
           version: "0.11.7"
       - run: uv sync --locked --all-packages --no-editable
-      - run: uv pip install dagster==1.13.33 dagster-webserver==1.13.33 dagster-dg-cli==1.13.33
+      - run: uv pip install dagster==1.13.14 dagster-webserver==1.13.14 dagster-dg-cli==1.13.14
       - name: Run tests against the oldest supported Dagster
         run: .venv/bin/python -m pytest -q
