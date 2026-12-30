@@ -193,6 +193,24 @@ attributes:
   map: true
 ```
 
+## Match
+
+[Match](/functions/match) uses a **decision model** to look up each row in a second table. `candidates_asset_key` names the asset that supplies that table, and `candidates_column` holds the text to compare. The new column holds the value from `candidates_id_column`, or the matching text when that setting is empty.
+
+A row without a match gets null. An uncertain answer fails the asset by default. With `nullable`, it also becomes null, and `confidence_column` helps tell the two apart. Candidates with null text are skipped.
+
+```yaml defs.yaml
+type: dagster_ai.MatchComponent
+attributes:
+  asset_key: matched_charges
+  upstream_asset_key: charges
+  input_column: memo
+  candidates_asset_key: vendors
+  candidates_column: name
+  candidates_id_column: id
+  output_column: vendor_id
+```
+
 ## Parse
 
 [Parse](/functions/parse) uses an **OCR model** to turn PDF bytes into a `Document` with Markdown for each page. A [Locate](#locate) Component can read the saved documents directly.

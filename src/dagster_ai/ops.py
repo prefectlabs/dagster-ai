@@ -14,6 +14,7 @@ extract = AI.extract
 forecast = AI.forecast
 label = AI.label
 locate = AI.locate
+match = AI.match
 parse = AI.parse
 prompt = AI.prompt
 rank = AI.rank
@@ -36,6 +37,7 @@ __all__ = [
     "sample",
     "label",
     "locate",
+    "match",
     "parse",
     "prompt",
     "rank",

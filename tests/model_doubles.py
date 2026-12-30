@@ -371,11 +371,19 @@ def example_reply(name, request):
             "It keeps crashing.": ("negative", 0.8),
             "Fast and easy!": ("positive", 0.95),
             "I was charged twice.": ("billing", 0.95),
+            "AWS EMEA": ("Amazon Web Services", 0.95),
+            "DELTA 0062341 ATLANTA": ("Delta Air Lines", 0.9),
+            "DELTA": ("Delta Air Lines", 0.6),
+            "JOES PIZZA NYC": ("None of these", 0.95),
             "I upgraded yesterday but my account still says Free.": (
                 ("billing", 0.6) if name.startswith("openai:") else ("support", 0.95)
             ),
         }
         prediction = predictions.get(request.state.get("text"))
+        if prediction and "None of these" in request.options:
+            # The match can be in another group of a long list.
+            choice, confidence = prediction
+            prediction = (choice if choice in request.options else "None of these", confidence)
         if prediction and prediction[0] in request.options:
             choice, confidence = prediction
             return Reply(key=request.key, value=choice, confidence=confidence, tokens=0)

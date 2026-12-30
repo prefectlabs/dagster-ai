@@ -11,13 +11,13 @@ from typing import ClassVar, Literal, TypeVar, get_args, get_origin
 import dagster as dg
 from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_validator
 
-from . import ranking, signatures, specialists
+from . import matching, ranking, signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
 from .models import NATIVE_CAPABILITIES, guidance
-from .operations import Operation, bounded, collection, list_result, operation
+from .operations import Operation, _input, bounded, collection, list_result, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
 from .prompting import prompt_source, text_result, with_context
 from .redaction import Redactor, derived, review
@@ -437,6 +437,15 @@ class AI(dg.ConfigurableResource):
         record_redactions(counts)
         return result
 
+    def _check_outcomes(self, details, on_error, min_confidence):
+        if on_error not in ("raise", "record") or (on_error == "record" and not details):
+            raise ConfigurationError("on_error='record' requires details=True")
+        if min_confidence is not None and (
+            type(min_confidence) not in (int, float)
+            or not (self.min_confidence or 0) <= min_confidence <= 1
+        ):
+            raise ConfigurationError("min_confidence must tighten a choice or score cutoff")
+
     def _direct(
         self,
         inputs,
@@ -456,20 +465,15 @@ class AI(dg.ConfigurableResource):
     ):
         if type(nullable) is not bool or (nullable and op not in {"decide", "classify"}):
             raise ConfigurationError("nullable requires a Boolean flag on decide or classify")
-        if on_error not in ("raise", "record") or (on_error == "record" and not details):
-            raise ConfigurationError("on_error='record' requires details=True")
         if threshold is not None and (
             op not in {"label", "decide"}
             or type(threshold) not in (int, float)
             or not self.threshold <= threshold <= 1
         ):
             raise ConfigurationError("threshold must tighten a Boolean cutoff")
-        if min_confidence is not None and (
-            op not in {"classify", "score"}
-            or type(min_confidence) not in (int, float)
-            or not (self.min_confidence or 0) <= min_confidence <= 1
-        ):
-            raise ConfigurationError("min_confidence must tighten a choice or score cutoff")
+        if min_confidence is not None and op not in {"classify", "score"}:
+            raise ConfigurationError("min_confidence requires a choice or score")
+        self._check_outcomes(details, on_error, min_confidence)
         step = Step(
             field or op,
             op,
@@ -596,6 +600,39 @@ class AI(dg.ConfigurableResource):
             details=details,
             nullable=nullable,
             fallback=fallback,
+            min_confidence=min_confidence,
+            retry_uncertain=retry_uncertain,
+            on_error=on_error,
+        )
+
+    @operation(signatures.Match, batch=decision_batch)
+    def match(
+        self,
+        data,
+        candidates,
+        *,
+        instructions="",
+        key=None,
+        group_size=100,
+        details=False,
+        model=None,
+        fallback="",
+        min_confidence=None,
+        retry_uncertain=None,
+        on_error="raise",
+    ):
+        """Find the candidate that refers to the same thing as the input, or None."""
+        self._check_outcomes(details, on_error, min_confidence)
+        return matching.match(
+            self,
+            data,
+            _input(candidates),
+            question=criteria(matching.QUESTION, instructions),
+            key=key,
+            group_size=group_size,
+            model=model,
+            fallback=fallback,
+            details=details,
             min_confidence=min_confidence,
             retry_uncertain=retry_uncertain,
             on_error=on_error,

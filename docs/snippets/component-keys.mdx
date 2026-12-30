@@ -105,6 +105,14 @@ export const ComponentKeys = ({ operation }) => {
       ["high_column", "string", "p90", "New column for the 90th percentile. Empty omits the column."],
       ["model_id", "string", "", "Overrides the resource’s model for estimates."]
     ],
+    "match": [
+      ["candidates_asset_key", "string", "required", "Key of the asset that supplies the table to search, as a list of rows."],
+      ["candidates_column", "string", "required", "Text column to compare in the candidate table. Rows with a null value are skipped."],
+      ["candidates_id_column", "string", "", "Candidate column to copy into the result. Empty copies the matching text."],
+      ["output_column", "string", "match", "New column for the match. Null means no candidate matched."],
+      ["group_size", "integer", 100, "Maximum number of candidates in one question. Longer tables are split into groups."],
+      ["instructions", "string", "", "What counts as the same thing."]
+    ],
     "rank": [
       ["upstream_asset_key", "string", "required", "Key of a different asset that supplies the rows to order."],
       ["input_column", "string", "required", "Text column to compare. Rows with a null input go last."],
@@ -152,6 +160,7 @@ export const ComponentKeys = ({ operation }) => {
     "summarize": ["dagster_ai.SummarizeComponent", ["asset", "column", "summarize", "writer", "resource"]],
     "sentiment": ["dagster_ai.SentimentComponent", ["asset", "column", "sentiment", "confidence", "review", "decision", "resource"]],
     "estimate": ["dagster_ai.EstimateComponent", ["asset", "column", "estimate", "resource"]],
+    "match": ["dagster_ai.MatchComponent", ["asset", "column", "match", "confidence", "review", "decision", "resource"]],
     "rank": ["dagster_ai.RankComponent", ["asset", "rank", "resource"]],
     "forecast": ["dagster_ai.ForecastComponent", ["asset", "forecast", "value", "resource"]],
     "parse": ["dagster_ai.ParseComponent", ["asset", "parse", "value", "resource"]],

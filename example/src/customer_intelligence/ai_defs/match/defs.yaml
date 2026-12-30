@@ -1,0 +1,9 @@
+type: dagster_ai.MatchComponent
+attributes:
+  asset_key: matched_charges
+  upstream_asset_key: charges
+  input_column: memo
+  candidates_asset_key: vendors
+  candidates_column: name
+  candidates_id_column: id
+  output_column: vendor_id
