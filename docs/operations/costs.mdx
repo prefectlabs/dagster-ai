@@ -34,6 +34,24 @@ print(ai.stats.judgments)
 
 The same client statistics include unresolved decisions, errors, token totals and estimated cost. [Dagster metadata](/dagster/metadata) aggregates usage for one asset output across multiple clients.
 
+## Cost in dollars
+
+`stats.estimated_cost` adds up the price of each response in US dollars. The client multiplies the usage a provider reports by its list price, including discounts for cached input. Reading an answer from the cache costs nothing.
+
+```python inline
+from dagster_ai import AI
+
+ai = AI()
+ai.summarize("Billing history is in Settings. Security reviews cost extra.")
+print(ai.stats.estimated_cost)
+```
+
+Prices come from [genai-prices](https://github.com/pydantic/genai-prices), which is installed with Dagster AI and works offline. It covers the default models and the built-in [specialists](/providers/specialists). Upgrade it with `uv lock --upgrade-package genai-prices` when a model is newer than your installed price list.
+
+The total is an estimate. It uses list prices, and some tool charges may be missing from the usage a provider reports. Your provider’s bill is the final record.
+
+Models that run on your own hardware through a built-in adapter, such as `SeasonalNaive` or `PrivacyFilter`, count as zero.
+
 ## Client limits
 
 A new client has no limits. Set any of these when you want the client to stop.
@@ -44,7 +62,7 @@ A new client has no limits. Set any of these when you want the client to stop.
 | `max_bytes` | Source text, an input record or one serialized request is larger |
 | `max_requests` | This many adapter invocations have been sent |
 | `max_tokens` | Providers have reported this many tokens |
-| `max_cost` | The next request would take estimated cost past it |
+| `max_cost` | Responses have cost this many dollars, or the next request has a declared price that would go past it |
 
 ```python inline {3}
 from dagster_ai import AI
@@ -52,9 +70,9 @@ from dagster_ai import AI
 ai = AI(max_tokens=200_000, max_requests=500)
 ```
 
-The client checks a limit before it sends each request and raises `BudgetExceeded` when one has been reached. A response that has already arrived is returned to you, so requests in flight can finish past `max_tokens`. A batch can stop partway through, and answers that finished are kept in the [cache](/operations/cache) if you use one.
+The client checks a limit before it sends each request and raises `BudgetExceeded` when one has been reached. A response that has already arrived is returned to you, so requests in flight can finish past `max_tokens` or `max_cost`. A batch can stop partway through, and answers that finished are kept in the [cache](/operations/cache) if you use one.
 
-Token counts come from what providers report. Calls that report no usage aren’t counted. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
+Token counts and costs come from what providers report. Calls that report no tokens aren’t counted toward `max_tokens`, and a failed request adds nothing toward `max_cost` unless you declared its price. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
 
 Each client counts separately, including clients created with `for_partition` or `with_limits`. To cap spending across workers and runs, set limits with your provider.
 
@@ -64,6 +82,22 @@ A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model r
 
 ## Unknown prices
 
-Setting `max_cost` blocks calls with unknown prices. An adapter can provide `estimated_cost` per invocation. Built-in Pydantic AI integrations leave the price unknown. Missing usage also leaves the token total unknown.
+A fine-tuned model, a private endpoint or a very new model may have no list price. Its calls still run, and `estimated_cost` becomes `None`. A request that fails or reports no usage has the same effect.
+
+Setting `max_cost` blocks a model with no known price before its first request. It also stops the client after a response that omits its usage, since the remaining budget can no longer be measured.
+
+To supply a price yourself, register the model with a cost per request. That price also replaces the list price when you have a negotiated rate. Use zero for a model you host.
+
+```python inline {6}
+from dagster_ai import AI, StructuredGenerator
+
+class TeamAI(AI):
+    def adapters(self):
+        return {
+            "writer": StructuredGenerator("ollama:llama3.3", estimated_cost=0),
+        }
+
+ai = TeamAI(llm="writer", max_cost=5)
+```
 
 An SDK can retry internally, particularly for embeddings, so billing records may show more requests than the client observed. Spending limits at the provider cover those requests too.

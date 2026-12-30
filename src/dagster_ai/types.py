@@ -178,6 +178,7 @@ class Reply(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
     tokens: int | None = Field(default=None, ge=0)
+    cost: float | None = Field(default=None, ge=0)  # US dollars
     revision: str = ""
     finish: str = "complete"
 

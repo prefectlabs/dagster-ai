@@ -221,7 +221,7 @@ A single operation may make several requests against one client’s limits. The 
 </ParamField>
 
 <ParamField body="max_cost" type="float" default="None">
-  Ceiling on estimated cumulative cost. Setting a ceiling [blocks calls with unknown prices](/operations/costs#unknown-prices).
+  Once responses have cost this many US dollars, the client sends no more requests. Setting a ceiling [blocks calls with unknown prices](/operations/costs#unknown-prices).
 </ParamField>
 
 `ai.with_limits(max_requests=4)` creates a client with fresh counters. It can tighten a configured ceiling but cannot raise it. A budget shared across workers or runs requires separate enforcement.

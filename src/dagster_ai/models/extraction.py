@@ -28,6 +28,7 @@ class Extractor(Adapter):
     """Bind a loaded local model to one flat record shape."""
 
     capabilities = frozenset({"extract"})
+    estimated_cost: float | None = 0
     engine: Any = field(repr=False, compare=False)
     output: type[BaseModel]
     _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
