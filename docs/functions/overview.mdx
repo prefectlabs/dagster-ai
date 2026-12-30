@@ -28,10 +28,11 @@ A decision asks a model to choose from a set of answers or place a value on a sc
 | [`classify`](/functions/classify) | One of the supplied choices | `T` | [Per row](/dagster/component-settings#classify) |
 | [`decide`](/functions/decide) | A yes-or-no answer | `bool` | [Per row](/dagster/component-settings#decide) |
 | [`label`](/functions/label) | All applicable choices, in the order supplied | `list[T]` | [Per row](/dagster/component-settings#label) |
+| [`match`](/functions/match) | The entry in a list that refers to the same thing | `T` or `None` | [Two tables](/dagster/component-settings#match) |
 | [`score`](/functions/score) | A rating on an ordered scale | `float` | [Per row](/dagster/component-settings#score) |
 | [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or `float` with `mode="score"` | [Per row](/dagster/component-settings#sentiment) |
 
-[Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero and an empty list of labels are all valid results. For operations that support `details=True`, `Decision.resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
+[Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero, an empty list of labels and no match are all valid results. For operations that support `details=True`, `resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
 
 ## Transformations
 

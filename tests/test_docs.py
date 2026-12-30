@@ -341,6 +341,51 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
         assert result == expected[0]
 
 
+def test_match_guide_tabs():
+    """Compare the Python, asset and Component examples, which read two inputs."""
+    import yaml
+
+    from dagster_ai import MatchComponent
+
+    page = (DOCS / "functions/match.mdx").read_text().split("</Tabs>", 1)[0]
+    standalone, shortcut, direct = EXAMPLES.finditer(page)
+    ns = {}
+    exec(standalone["code"], ns)
+    assert ns["vendor"] == "Amazon Web Services"
+
+    @dg.asset
+    def charge():
+        return ns["charge"]
+
+    @dg.asset
+    def vendors():
+        return ns["vendors"]
+
+    for example in (shortcut, direct):
+        definitions = {}
+        exec(example["code"], definitions)
+        matched = definitions["vendor"]
+        assert matched.dependency_keys == {charge.key, vendors.key}
+        run = dg.materialize_to_memory([charge, vendors, matched], resources={"ai": AI()})
+        assert run.output_for_node("vendor") == ns["vendor"]
+
+    spec = yaml.safe_load(re.search(r"```yaml inline\n(.*?)```", page, re.S)[1])
+    component = MatchComponent.resolve_from_dict(spec["attributes"])
+    assets = component.build_defs(dg.ComponentTree.for_test().load_context).assets
+
+    @dg.asset(name="charges")
+    def charge_rows():
+        return [{"memo": ns["charge"]}]
+
+    @dg.asset(name="vendors")
+    def vendor_rows():
+        return [{"name": text} for text in ns["vendors"]]
+
+    run = dg.materialize_to_memory([charge_rows, vendor_rows, *assets], resources={"ai": AI()})
+    [row] = run.output_for_node("matched_charges")
+    assert row["vendor"] == ns["vendor"]
+
+
 def readme_example(heading):
     section = (ROOT / "README.md").read_text().split(f"{heading}\n")[1]
     match = EXAMPLES.search(section)

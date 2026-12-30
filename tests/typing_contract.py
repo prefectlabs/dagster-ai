@@ -154,6 +154,18 @@ def verify_operations(ai: AI, source: Source) -> None:
     assert_type(ai.sentiment.map({1: "text"}, mode="score"), dict[int, float])
 
 
+def verify_match(ai: AI, source: Source, vendors: list[Candidate]) -> None:
+    from dagster_ai import Match, match
+
+    assert_type(ai.match(source, vendors, key=lambda v: str(v)), Candidate | None)
+    assert_type(match("text", ["a"]), str | None)
+    assert_type(match("text", ["a"], details=True), Match[str])
+    assert_type(ai.match.map(["text"], ["a"]), MapResults[str, str | None])
+    assert_type(ai.match.map([source], ["a"], details=True), MapResults[Source, Match[str]])
+    assert_type(match.map({1: "text"}, ["a"]), dict[int, str | None])
+    assert_type(AI.asset.match.map("charges", "vendors", name="matched"), dg.AssetsDefinition)
+
+
 def verify_redaction(ai: AI, source: Source) -> None:
     from dagster_ai import redact
 

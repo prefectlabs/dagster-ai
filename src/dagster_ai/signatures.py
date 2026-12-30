@@ -24,6 +24,7 @@ from .specialists import Box, Estimate, Image, Mask, Track
 from .specialists import Document as ParsedDocument
 from .tools import Tool
 from .types import Citation, Decision, Source
+from .types import Match as Matched
 
 K = TypeVar("K")
 V = TypeVar("V")
@@ -1495,6 +1496,97 @@ class Locate(Protocol):
     def map(
         self, data: Iterable[Doc], description: str, *, flatten: bool, **kw
     ) -> MapResults[Doc, list[Citation]] | MapResults[Doc, Citation]: ...
+
+
+class Match(Protocol):
+    @overload
+    def __call__(
+        self,
+        data: Value[Evidence],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> Candidate | None: ...
+    @overload
+    def __call__(
+        self,
+        data: Value[Evidence],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> Matched[Candidate]: ...
+    @overload
+    def map(
+        self,
+        data: Mapping[K, Value[E]],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> dict[K, Candidate | None]: ...
+    @overload
+    def map(
+        self,
+        data: Mapping[K, Value[E]],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> dict[K, Matched[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        data: Iterable[MappedResult[Any, E]],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> MapResults[E, Candidate | None]: ...
+    @overload
+    def map(
+        self,
+        data: Iterable[MappedResult[Any, E]],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Matched[Candidate]]: ...
+    @overload
+    def map(
+        self,
+        data: Iterable[E],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[False] = ...,
+        on_error: RaiseOnly = ...,
+        **kw,
+    ) -> MapResults[E, Candidate | None]: ...
+    @overload
+    def map(
+        self,
+        data: Iterable[E],
+        candidates: Value[Iterable[Candidate]],
+        *,
+        key: Callable[[Candidate], str] | None = ...,
+        details: Literal[True],
+        on_error: ErrorMode = ...,
+        **kw,
+    ) -> MapResults[E, Matched[Candidate]]: ...
 
 
 class Rank(Protocol):

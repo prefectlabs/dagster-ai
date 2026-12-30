@@ -11,6 +11,7 @@ from .components.estimate import EstimateComponent
 from .components.forecast import ForecastComponent
 from .components.label import LabelComponent
 from .components.locate import LocateComponent
+from .components.match import MatchComponent
 from .components.parse import ParseComponent
 from .components.prompt import PromptComponent
 from .components.rank import RankComponent
@@ -29,6 +30,7 @@ from .ops import (
     embed,
     extract,
     label,
+    match,
     prompt,
     rank,
     redact,
@@ -52,6 +54,7 @@ from .types import (
     Decision,
     ExecutionError,
     InvalidResponse,
+    Match,
     Reply,
     Request,
     Source,
@@ -78,6 +81,8 @@ __all__ = [
     "Track",
     "rank",
     "AI",
+    "match",
+    "Match",
     "prompt",
     "sample",
     "redact",
@@ -133,6 +138,7 @@ __all__ += [
     "EstimateComponent",
     "ForecastComponent",
     "LocateComponent",
+    "MatchComponent",
     "ParseComponent",
     "RankComponent",
     "SegmentComponent",

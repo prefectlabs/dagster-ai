@@ -109,15 +109,22 @@ class UpstreamAsset(AIAsset):
             raise ValueError("Output and upstream assets must be different")
         return self
 
+    def lookups(self) -> dict[str, str]:
+        """Keys of other assets to load, by the argument that receives each value."""
+        return {}
+
     def build_defs(self, context: dg.ComponentLoadContext) -> dg.Definitions:
         transform = self.bind(context)
 
         @dg.asset(
             **self.asset_options(context),
-            ins={"upstream": dg.AssetIn(key=key(self.upstream_asset_key))},
+            ins={
+                name: dg.AssetIn(key=key(path))
+                for name, path in {"upstream": self.upstream_asset_key, **self.lookups()}.items()
+            },
         )
-        def transformed(context, upstream):
-            return transform(context, self.resource(context), upstream)
+        def transformed(context, upstream, **lookups):
+            return transform(context, self.resource(context), upstream, **lookups)
 
         return dg.Definitions(assets=[transformed])
 
@@ -199,7 +206,7 @@ class ColumnAsset(UpstreamAsset):
         names = self.output_names()
         parameters = self.parameters(context)
 
-        def compute(ctx, ai, rows):
+        def compute(ctx, ai, rows, **lookups):
             values = column_text(rows, self.input_column, ai)
             texts = [value for value in values if value is not None]
             result = []
@@ -209,7 +216,7 @@ class ColumnAsset(UpstreamAsset):
                     raise ConfigurationError(f"Output column already exists at row {index}")
                 result.append(projected)
 
-            outputs = iter(self.evaluate(ctx, ai, texts, **parameters))
+            outputs = iter(self.evaluate(ctx, ai, texts, **parameters, **lookups))
             for row, text in zip(result, values, strict=True):
                 cells = (None,) * len(names) if text is None else next(outputs, None)
                 if cells is None or len(cells) != len(names):

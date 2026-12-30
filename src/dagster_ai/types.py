@@ -226,3 +226,14 @@ class Decision(Generic[V]):
     @property
     def resolved(self) -> bool:
         return self.value is not None
+
+
+@dataclass(frozen=True)
+class Match(Decision[V]):
+    """The matching candidate and its position. A resolved match can find no candidate."""
+
+    index: int | None = None
+
+    @property
+    def resolved(self) -> bool:
+        return self.reason is None and self.error is None

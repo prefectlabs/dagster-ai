@@ -325,6 +325,49 @@
       },
       "alternate": "Image, str → Box"
     },
+    "match": {
+      "kind": "operation",
+      "aliases": [
+        "AI.match",
+        "dagster_ai.ops.match",
+        "dagster_ai.match"
+      ],
+      "signature": "ai.match(data, candidates, *, instructions='', key=None, group_size=100, details=False, model=None, fallback='', min_confidence=None, retry_uncertain=None, on_error='raise')",
+      "summary": "ai.match finds the entry in a list that refers to the same thing as the input, or returns None when there isn’t one.",
+      "unit": "str | number | record | sequence",
+      "result": "T | None",
+      "model": "Decision model or LLM",
+      "map_over": "data",
+      "asset": "AI.asset.match",
+      "docs": "/functions/match",
+      "component": {
+        "type": "dagster_ai.MatchComponent",
+        "mode": "column",
+        "summary": "Find the row of another table that refers to the same thing.",
+        "required": [
+          "asset_key",
+          "upstream_asset_key",
+          "input_column",
+          "candidates_asset_key",
+          "candidates_column"
+        ],
+        "optional": [
+          "candidates_id_column",
+          "confidence_column",
+          "fallback",
+          "group_size",
+          "instructions",
+          "min_confidence",
+          "model_id",
+          "nullable",
+          "output_column",
+          "partitions",
+          "resource_key",
+          "retry_uncertain"
+        ],
+        "docs": "/dagster/component-settings#match"
+      }
+    },
     "parse": {
       "kind": "operation",
       "aliases": [

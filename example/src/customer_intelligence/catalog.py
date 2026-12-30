@@ -125,6 +125,17 @@ def reviews():
 
 
 @dg.asset
+def charges():
+    return [{"memo": s} for s in ["AWS EMEA", "DELTA 0062341 ATLANTA", "JOES PIZZA NYC"]]
+
+
+@dg.asset
+def vendors():
+    names = ["Amazon", "Amazon Web Services", "Delta Air Lines", "Delta Dental"]
+    return [{"id": i, "name": name} for i, name in enumerate(names, start=1)]
+
+
+@dg.asset
 def survey():
     return [{"response": "three hundred dollars"}]
 
@@ -164,6 +175,8 @@ defs = dg.Definitions.merge(
             inbox,
             call_notes,
             survey,
+            charges,
+            vendors,
             reviews,
             incidents,
             replies,

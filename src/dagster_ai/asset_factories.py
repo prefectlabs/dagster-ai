@@ -62,6 +62,20 @@ class _Classify(_Mapped, Protocol):
     ) -> dg.AssetsDefinition: ...
 
 
+class _Match(_Mapped, Protocol):
+    def __call__(
+        self,
+        data: Upstream,
+        candidates: Upstream | Sequence,
+        *,
+        key: Callable | None = ...,
+        group_size: int = ...,
+        min_confidence: float | None = ...,
+        name: str,
+        **kw: Unpack[_DecisionOptions],
+    ) -> dg.AssetsDefinition: ...
+
+
 class _Label(Protocol):
     def __call__(
         self,
@@ -416,6 +430,7 @@ class AssetFactories:
     """Define assets that run with the project's ai resource at materialization."""
 
     classify: _Classify
+    match: _Match
     label: _Label
     score: _Score
     sentiment: _Sentiment
@@ -447,9 +462,14 @@ def _factory(operation_name, operation, *, mapped):
     public = operation.mapped if mapped else operation.single
     over = operation.over
     # Data and context both name upstream assets. Only context is optional.
+    # Candidates can be an upstream asset or a list in the definition.
     sources = {
         parameter: key
-        for parameter, key in ((over, "value"), ("context", "background"))
+        for parameter, key in (
+            (over, "value"),
+            ("context", "background"),
+            ("candidates", "candidates"),
+        )
         if parameter in public.parameters
     }
     # Operation arguments take precedence, e.g. locate's description.
@@ -461,6 +481,8 @@ def _factory(operation_name, operation, *, mapped):
         ins = {}
         upstream_inputs = {}
         for parameter, key in sources.items():
+            if parameter == "candidates" and not isinstance(bound.arguments[parameter], Upstream):
+                continue
             upstream = bound.arguments.pop(parameter, None)
             if upstream is not None:
                 ins[key] = dg.AssetIn(key=dg.AssetKey.from_coercible_or_definition(upstream))
@@ -493,6 +515,8 @@ def _factory(operation_name, operation, *, mapped):
         params[over] = params[over].replace(annotation=Upstream)
     if "context" in params:
         params["context"] = params["context"].replace(annotation=Upstream | None)
+    if "candidates" in params:
+        params["candidates"] = params["candidates"].replace(annotation=Upstream | Sequence)
     extra = [p for p in params.values() if p.kind == Parameter.VAR_KEYWORD]
     params = {k: p for k, p in params.items() if p not in extra}
     params["name"] = Parameter("name", Parameter.KEYWORD_ONLY, annotation=str)

@@ -87,6 +87,8 @@ def test_saved_catalog_and_edited_labels(editor):
         catalog.incidents,
         catalog.replies,
         catalog.reviews,
+        catalog.charges,
+        catalog.vendors,
         catalog.survey,
         catalog.call_notes,
     ]
@@ -99,6 +101,8 @@ def test_saved_catalog_and_edited_labels(editor):
     assert first.output_for_node("ticket_topics")[1]["topics"] == ["pricing", "security"]
     assert [row["tone"] for row in first.output_for_node("review_tone")] == ["positive", "negative"]
     assert first.output_for_node("incident_queue")[0]["report"].startswith("Outage")
+    matched = first.output_for_node("matched_charges")
+    assert [row["vendor_id"] for row in matched] == [2, 3, None]
     promise = first.output_for_node("promises")[0]
     assigned = first.output_for_node("assigned_promises")[0]
     assert assigned.team == "security"

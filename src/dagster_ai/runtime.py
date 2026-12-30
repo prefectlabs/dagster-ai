@@ -373,11 +373,14 @@ class Runtime:
         min_confidence=None,
         record_errors=False,
         with_revision=False,
+        use_cutoff=True,
     ):
         """Preflight and execute one stage, then restore input order and multiplicity."""
         ai = self.client
         threshold = ai.threshold if threshold is None else threshold
         cutoff = ai.min_confidence if min_confidence is None else min_confidence
+        if not use_cutoff:
+            cutoff = None
         keys, unique = self._preflight(jobs, retry_uncertain, threshold, cutoff)
         if not keys:
             return []

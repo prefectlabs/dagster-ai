@@ -58,6 +58,7 @@
               "functions/classify",
               "functions/decide",
               "functions/label",
+              "functions/match",
               "functions/score",
               "functions/sentiment"
             ],

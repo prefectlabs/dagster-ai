@@ -26,7 +26,7 @@ def test_namespace_covers_every_operation():
             assert sig.return_annotation is dg.AssetsDefinition
             assert sig.parameters["name"].kind == sig.parameters["name"].KEYWORD_ONLY
             for key, param in public.parameters.items():
-                if key not in (operation.over, "context"):
+                if key not in (operation.over, "context", "candidates"):
                     assert sig.parameters[key] == param
 
 

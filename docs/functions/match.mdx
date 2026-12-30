@@ -1,0 +1,211 @@
+---
+title: "Match"
+icon: "link"
+---
+
+import { Match } from "/snippets/choices.mdx"
+import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
+import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
+
+<Match />
+
+`ai.match` finds the entry in a list that refers to the same thing as the input, or returns `None` when there isn’t one. It can recognize a vendor on a card statement or a customer whose name is written differently in two systems.
+
+The [Dagster Component](/dagster/component-settings#match) looks up each row of one table in another. For a table of charges, it can add the ID of the matching vendor.
+
+<Tabs sync={false}>
+<Tab title="Python">
+
+```python inline {7}
+from dagster_ai import AI
+
+ai = AI()
+vendors = ["Amazon", "Amazon Web Services", "Delta Air Lines", "Delta Dental"]
+charge = "AWS EMEA"
+
+vendor = ai.match(charge, vendors)
+print(vendor)  # Amazon Web Services
+```
+
+</Tab>
+<Tab title="Dagster asset">
+
+```python The asset shortcut
+from dagster_ai import AI
+
+# "charge" and "vendors" are upstream asset keys.
+vendor = AI.asset.match("charge", "vendors", name="vendor")
+```
+
+```python Using the AI resource directly
+import dagster as dg
+from dagster_ai import AI
+
+@dg.asset
+def vendor(charge: str, vendors: list[str], ai: AI):
+    return ai.match(charge, vendors)
+```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.MatchComponent
+attributes:
+  asset_key: matched_charges
+  upstream_asset_key: charges
+  input_column: memo
+  candidates_asset_key: vendors
+  candidates_column: name
+  output_column: vendor
+```
+
+</Tab>
+</Tabs>
+
+## API reference
+
+<OperationCard
+  signature="str, list[T] → T | None"
+  model="Decision model or LLM"
+>
+  <PythonParameters>
+
+  <ParamField body="data" type="str | number | record | sequence" required>
+    The thing to look up. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
+  </ParamField>
+
+  <ParamField body="candidates" type="list[T]" required>
+    The entries to search. Strings work directly. Other objects need a `key` function. In an [asset shortcut](/dagster/assets#the-asset-shortcut), this can be a list or an upstream asset.
+  </ParamField>
+
+  <ParamField body="instructions" type="str" default="''">
+    What counts as the same thing, such as whether to treat a subsidiary as its parent company.
+  </ParamField>
+
+  <ParamField body="key" type="Callable" default="None">
+    Selects the text the model reads from each candidate. The result is still the original object.
+  </ParamField>
+
+  <ParamField body="group_size" type="int" default="100">
+    Maximum number of candidates in one question. [Longer lists](#long-lists) are split into groups.
+  </ParamField>
+
+  <ParamField body="details" type="bool" default="False">
+    Returns a `Match[T]` with the candidate, its zero-based `index`, the confidence, the model and the reason for any unresolved answer.
+  </ParamField>
+
+  <ParamField body="model" type="str" default="None">
+    A compatible model for this call. It overrides the [client’s selection order](/operations/configuration#selecting-models).
+  </ParamField>
+
+  <ParamField body="fallback" type="str" default="''">
+    Second decision model to try when a transient failure exhausts the configured retries.
+  </ParamField>
+
+  <ParamField body="min_confidence" type="float" default="None">
+    Minimum [reported confidence](/functions/classify#uncertain-choices) from 0 to 1 for a match or for no match. The client has no cutoff by default. A call may tighten an existing cutoff.
+  </ParamField>
+
+  <ParamField body="retry_uncertain" type="bool" default="None">
+    Extends fallback to abstentions and predictions below the cutoff. Both models use the same cutoff. The client default is off.
+  </ParamField>
+
+  <ParamField body="on_error" type="str" default="'raise'">
+    `"record"` requires `details=True` and keeps an inference failure as a match with an error code. Configuration, redaction and budget errors always raise.
+  </ParamField>
+
+  </PythonParameters>
+  <AssetParameters operation="match" input="data" optional={false} hasDescription={true} />
+  <ComponentKeys operation="match" />
+</OperationCard>
+
+## How it works
+
+The model sees the input and the candidates, and picks the one that refers to the same thing or answers that none do. It can use what it knows. “AWS EMEA” and “Amazon Web Services” have no words in common, but a model can recognize the abbreviation.
+
+[`ai.classify`](/functions/classify) sorts an input into categories. `ai.match` looks for one particular thing, so similar or related entries don’t count and having no match is a normal result. To put a list in order of relevance, use [`ai.rank`](/functions/rank).
+
+## Mapping
+
+[Mapping](/modeling/collections) with `ai.match.map(charges, vendors)` looks up each charge in the same list of vendors. Two charges can match the same vendor.
+
+```python inline {7}
+from dagster_ai import AI
+
+ai = AI()
+charges = ["AWS EMEA", "DELTA 0062341 ATLANTA", "JOES PIZZA NYC"]
+vendors = ["Amazon", "Amazon Web Services", "Delta Air Lines", "Delta Dental"]
+
+matches = ai.match.map(charges, vendors).outputs()
+print(matches)
+```
+
+```text Output
+['Amazon Web Services', 'Delta Air Lines', None]
+```
+
+With a dictionary of inputs, each match keeps the key of its input. That makes it easy to join the results back to a table.
+
+## Configuration and compatible models
+
+`match` runs on any model that supports [classification](/functions/classify#configuration-and-compatible-models), including the default LLMs. The [client’s `decision_model`](/operations/configuration#selecting-models) applies, and `operation_models["match"]` overrides it for this operation. For records, `field_inputs["match"]` lists the fields the model may read.
+
+## Matching records
+
+For records, a `key` function selects the text to compare. Only that text goes to the model, and the result is the original record with its ID and other fields.
+
+```python inline {9}
+from dagster_ai import AI
+
+ai = AI()
+vendors = [
+    {"id": 118, "name": "Amazon"},
+    {"id": 212, "name": "Amazon Web Services"},
+]
+
+vendor = ai.match("AWS EMEA", vendors, key=lambda v: v["name"])
+print(vendor)
+```
+
+```text Output
+{'id': 212, 'name': 'Amazon Web Services'}
+```
+
+If a name alone could be ambiguous, include more in the text, as in `key=lambda v: f"{v['name']}, {v['city']}"`. When different records share the same text and the model picks it, the match is unresolved.
+
+## Long lists
+
+A list with more than `group_size` candidates is split into groups. The model looks for a match in each group in parallel, then chooses among the picks in a final question. With 500 vendors and the default size of 100, one charge takes up to six requests.
+
+Every candidate is read for every input, so tokens grow with both lists. If you already know which candidates are possible, such as the vendors in one country, pass only those.
+
+Each group has its own [cache entry](/operations/cache). Adding vendors to the end of the list leaves the earlier groups unchanged.
+
+## Uncertain matches
+
+`None` means the model found no match. An uncertain answer raises `Unresolved` instead. With `details=True`, `resolved` tells the two apart, so uncertain matches can go to [review](/recipes/human-review).
+
+```python inline {8,12}
+from dagster_ai import AI
+
+ai = AI()
+vendors = ["Amazon", "Amazon Web Services", "Delta Air Lines", "Delta Dental"]
+
+answers = ai.match.map(
+    ["AWS EMEA", "JOES PIZZA NYC", "DELTA"], vendors,
+    min_confidence=0.8, details=True,
+).outputs()
+
+for answer in answers:
+    print(answer.value if answer.resolved else answer.reason)
+```
+
+```text Output
+Amazon Web Services
+None
+low confidence
+```
+
+In a long list, the cutoff applies to the final question. When no group has a match, it applies to the least confident group.

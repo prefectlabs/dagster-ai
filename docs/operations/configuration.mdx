@@ -91,7 +91,7 @@ A role groups operations by the kind of work they need. An entry in `operation_m
 </ParamField>
 
 <ParamField body="decision_model" type="str" default="None">
-  Model for yes-or-no questions, classification, labeling, [sentiment](/functions/sentiment) and scoring, including decisions inside records.
+  Model for yes-or-no questions, classification, labeling, [matching](/functions/match), [sentiment](/functions/sentiment) and scoring, including decisions inside records.
 </ParamField>
 
 <ParamField body="embedding_model" type="str" default="None">
@@ -127,7 +127,7 @@ A call can tighten a client cutoff. A lower cutoff raises `ConfigurationError`. 
 </ParamField>
 
 <ParamField body="min_confidence" type="float" default="None">
-  Minimum reported confidence from 0 to 1 for [classification](/functions/classify#uncertain-choices), [sentiment](/functions/sentiment) and [scoring](/functions/score#score-and-confidence). By default, any valid answer is accepted. Setting a minimum leaves answers without confidence unresolved.
+  Minimum reported confidence from 0 to 1 for [classification](/functions/classify#uncertain-choices), [matching](/functions/match#uncertain-matches), [sentiment](/functions/sentiment) and [scoring](/functions/score#score-and-confidence). By default, any valid answer is accepted. Setting a minimum leaves answers without confidence unresolved.
 </ParamField>
 
 <ParamField body="fallbacks" type="dict[str, str]" default="{}">

@@ -58,3 +58,37 @@ export const Choices = ({ multiple = false }) => {
     </div>
   );
 };
+
+export const Match = () => {
+  const vendors = ["Amazon", "Amazon Web Services", "Delta Air Lines"];
+  return (
+    <div className="ai-figure">
+      <svg viewBox="0 0 460 166" role="img"
+        aria-label="Match pairs the charge “AWS EMEA” with Amazon Web Services, one of three vendors in a list.">
+        {vendors.map((name, i) => {
+          const chosen = i === 1;
+          const end = (i - 1) * 52;
+          return (
+            <g key={name} transform="translate(0 83)" className={chosen ? "choice selected" : "choice"}>
+              <path className={chosen ? "route draw" : "alternative"} pathLength="1"
+                d={`M${chosen ? 142 : 167} 0 H167 C206 0 194 ${end} 231 ${end} H243`} />
+              <g transform={`translate(243 ${end})`}>
+                <rect className="option" width="200" height="40" y="-20" rx="10" />
+                <text x="16" y="5.5">{name}</text>
+                {chosen && <g className="reveal">
+                  <circle cx="198" r="10" fill="var(--accent)" />
+                  <path d="M193.5 0 l3 3 6 -6" fill="none" stroke="var(--paper)" strokeWidth="2" />
+                </g>}
+              </g>
+            </g>
+          );
+        })}
+        <g transform="translate(18 61)">
+          <rect className="sheet" width="124" height="44" rx="10" />
+          <text x="62" y="27.5" textAnchor="middle" fontSize="15">AWS EMEA</text>
+          <circle cx="124" cy="22" r="4" fill="var(--accent)" />
+        </g>
+      </svg>
+    </div>
+  );
+};
