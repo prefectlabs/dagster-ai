@@ -24,6 +24,7 @@ from dagster_ai import (
     pack,
     rank,
 )
+from dagster_ai.models import native
 from dagster_ai.models.local import SeasonalNaive, TimesFM
 from dagster_ai.ops import estimate, forecast, locate, parse, segment, track
 
@@ -107,7 +108,7 @@ def test_estimate_batch():
 
 class Seasonal(AI):
     def adapters(self):
-        return {"weekly": SeasonalNaive("v1", period=2, estimated_cost=0)}
+        return {"weekly": SeasonalNaive("v1", period=2)}
 
 
 @pytest.mark.parametrize(
@@ -312,12 +313,17 @@ def test_decider_native_spans(wire):
             },
         )
     ]
-    assert ai.stats.tokens == 32
+    assert ai.stats.tokens == 32 and ai.stats.estimated_cost == pytest.approx(30 * 0.02e-6)
 
 
 def test_cohere_joint_request(wire):
     ai, requests, replies = wire
-    replies.append({"results": [{"index": 1, "relevance_score": 0.95}]})
+    replies.append(
+        {
+            "results": [{"index": 1, "relevance_score": 0.95}],
+            "meta": {"billed_units": {"input_tokens": 192}},
+        }
+    )
     assert ai.rank(["first", "second"], query="target", k=1, model=RANKER) == ["second"]
     assert requests == [
         (
@@ -330,6 +336,7 @@ def test_cohere_joint_request(wire):
             },
         )
     ]
+    assert ai.stats.tokens == 192 and ai.stats.estimated_cost == pytest.approx(192 * 0.02e-6)
 
 
 def test_mistral_ocr(wire):
@@ -337,6 +344,8 @@ def test_mistral_ocr(wire):
     replies.append({"pages": [{"index": 0, "markdown": "A"}, {"index": 1, "markdown": "B"}]})
     assert ai.parse(b"%PDF-test").source.text == "A\n\nB"
     assert requests[0][1]["document"]["document_url"].startswith("data:application/pdf;base64,")
+    # OCR is billed by the page: $4 per thousand.
+    assert ai.stats.estimated_cost == pytest.approx(0.008)
 
 
 def test_jev_image_request(wire):
@@ -356,6 +365,7 @@ def test_jev_image_request(wire):
     )
     assert ai.locate(Image(PNG), "bus").bottom == 1
     assert requests[0][1]["questions"]["q"]["type"] == "box"
+    assert ai.stats.estimated_cost == pytest.approx(2 * 0.042e-6)
 
 
 def test_clairic_fields_and_decisions(wire):
@@ -470,3 +480,15 @@ def test_cached_ranking_does_not_require_credentials(wire, monkeypatch):
     assert ai.stats.hits == 1 and len(requests) == 1
     with pytest.raises(ConfigurationError, match="COHERE_API_KEY"):
         ai.rank(["B"], query="q")
+
+
+@pytest.mark.parametrize("model", [JEV, CLAIRIC, DECIDER, RANKER, OCR])
+def test_specialists_have_a_listed_price(model):
+    adapter = native(model, "box" if model == JEV else "")
+    assert adapter is not None and adapter.priced()
+
+
+def test_models_on_your_own_hardware_cost_nothing():
+    ai = Seasonal(models=["weekly"], max_cost=0)
+    assert ai.forecast([1, 2], horizon=2) == [1, 2]
+    assert ai.stats.estimated_cost == 0

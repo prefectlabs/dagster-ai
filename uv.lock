@@ -719,6 +719,7 @@ name = "dagster-ai"
 source = { editable = "." }
 dependencies = [
     { name = "dagster" },
+    { name = "genai-prices" },
     { name = "httpx2" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim", extra = ["anthropic", "openai"] },
@@ -751,6 +752,7 @@ dev = [
 requires-dist = [
     { name = "dagster", specifier = ">=1.13.33" },
     { name = "gliner2", extras = ["local"], marker = "extra == 'gliner2'", specifier = ">=2.2,<3" },
+    { name = "genai-prices", specifier = ">=0.3,<1" },
     { name = "httpx2", specifier = ">=2.18,<3" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pydantic-ai-slim", extras = ["anthropic", "openai"], specifier = ">=2.81,<3" },
