@@ -15,6 +15,7 @@ class SeasonalNaive(Adapter):
     """Repeat the last complete season, a deterministic forecast baseline."""
 
     capabilities = frozenset({"forecast"})
+    estimated_cost: float | None = 0
     period: int
 
     def __post_init__(self):
@@ -35,6 +36,7 @@ class TimesFM(Adapter):
     """Bind a preloaded TimesFM 3 forecaster with predict_batch support."""
 
     capabilities = frozenset({"forecast"})
+    estimated_cost: float | None = 0
     engine: Any = field(repr=False, compare=False)
     _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
@@ -77,6 +79,7 @@ class Sam3(Adapter):
     """Use a preloaded Transformers Sam3VideoModel and Sam3VideoProcessor."""
 
     capabilities = frozenset({"segment", "track"})
+    estimated_cost: float | None = 0
     model: Any = field(repr=False, compare=False)
     processor: Any = field(repr=False, compare=False)
     _lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)

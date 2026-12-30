@@ -15,7 +15,7 @@ from pydantic_core import to_jsonable_python
 
 from .adapters import StructuredGenerator
 from .inputs import input_account
-from .providers import _tokens
+from .providers import _usage
 from .routing import choose
 from .telemetry import capture
 from .types import (
@@ -33,10 +33,10 @@ from .types import (
 class _MeteredModel(WrapperModel):
     """Check each new message before the next request, including local tool results."""
 
-    def __init__(self, model, runtime, name, revision, source, schema):
+    def __init__(self, model, runtime, name, adapter, source, schema):
         super().__init__(model)
         self.runtime = runtime
-        self.route = (name, revision, digest(source), schema)
+        self.route = (name, adapter, digest(source), schema)
         self.account = source[0]
 
     async def request(self, messages, model_settings, model_request_parameters):
@@ -60,8 +60,16 @@ class _MeteredModel(WrapperModel):
         with self.runtime.agent_turn(*self.route, size) as trace:
             response = await super().request(messages, model_settings, params)
             functions = {t.name for t in params.function_tools}
+            self.runtime.record_usage(
+                trace,
+                **_usage(
+                    self.route[1].model_id,
+                    response.usage,
+                    response.model_name,
+                    response.provider_details,
+                ),
+            )
             trace.update(
-                **_tokens(response.usage),
                 reported_revision=response.model_name,
                 tool_calls=sum(
                     isinstance(part, NativeToolCallPart)
@@ -112,9 +120,7 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
             provider = models.infer_model(binding.revision)
             if isinstance(provider, DecisionModel):
                 raise ConfigurationError("agent prompts require a language model")
-            wrapped = _MeteredModel(
-                provider, runtime, name, binding.revision, identity, digest(schema)[:16]
-            )
+            wrapped = _MeteredModel(provider, runtime, name, binding, identity, digest(schema)[:16])
             agent = Agent(
                 wrapped,
                 output_type=target,

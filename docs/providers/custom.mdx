@@ -60,7 +60,9 @@ For generation, subclass `Generator`. The request schema describes a batch with 
 
 For embeddings, subclass `Embedder` and return a nonempty list of finite numbers.
 
-Copy the request key into the reply and respect the timeout and maximum token count. Successful replies default to `finish="complete"`. Report input, output and total tokens when available. Leave unknown usage and [estimated cost](/operations/costs#unknown-prices) unset.
+Copy the request key into the reply and respect the timeout and maximum token count. Successful replies default to `finish="complete"`. Report input, output and total tokens when available. Leave unknown usage and cost unset.
+
+Set `estimated_cost` on the adapter when every request has the same price in dollars. When the price depends on the response, set `Reply.cost` and override `priced()` to return `True`, which lets the adapter run under [`max_cost`](/operations/costs#unknown-prices).
 
 ## Specialized operations
 

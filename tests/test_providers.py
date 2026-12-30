@@ -10,11 +10,13 @@ from pydantic_ai import models
 
 from dagster_ai import (
     AI,
+    BudgetExceeded,
     ConfigurationError,
     DecisionInput,
     ExecutionError,
     InvalidResponse,
     Source,
+    StructuredGenerator,
     TransientError,
 )
 from dagster_ai.tools import WEB, WEB_FETCH, WEB_SEARCH
@@ -100,7 +102,7 @@ def test_jev_wire_contract(transport):
         and request["headers"]["Authorization"] == "Bearer dummy-secret"
     )
     assert [q["type"] for q in request["json"]["questions"].values()] == ["noul", "noul"]
-    assert ai.stats.tokens == 33 and ai.stats.estimated_cost is None
+    assert ai.stats.tokens == 33 and ai.stats.estimated_cost == pytest.approx(30 * 0.042e-6)
     assert ai.trace[1]["confidence"] == 0.2 and ai.trace[1]["probabilities"]["a"] == 0.6
     assert ai.trace[0]["p_yes"] == 0.9 and "dummy-secret" not in str(ai.trace)
 
@@ -748,3 +750,126 @@ def test_web_search_and_typed_list_in_one_request(transport):
     assert ai.prompt("Find recent articles", list[Article], tools=WEB) == [Article(**article)]
     assert len(requests) == ai.stats.calls == 1
     assert ai.trace[0]["tool_calls"] == 1
+
+
+def text_response(tokens=1_000_000, model="gpt-4o-mini"):
+    usage = {"prompt_tokens": tokens, "completion_tokens": 0, "total_tokens": tokens}
+    return httpx.Response(
+        200,
+        json={
+            "id": "text",
+            "created": 1,
+            "model": model,
+            "object": "chat.completion",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": "Done"},
+                }
+            ],
+            **({"usage": usage} if tokens else {}),
+        },
+    )
+
+
+@pytest.fixture
+def priced(transport):
+    """A million input tokens of gpt-4o-mini cost $0.15."""
+    _, requests, replies = transport
+
+    def client(model=WRITER, **options):
+        return AI(llm=model, allow_external=True, allowed_models=[model], **options)
+
+    return client, requests, replies
+
+
+def test_generation_is_priced_and_a_cache_hit_is_free(priced):
+    client, _, replies = priced
+    replies.append(text_response())
+    ai = client()
+    ai.prompt("one")
+    ai.prompt("one")
+    assert ai.stats.hits == 1 and ai.stats.estimated_cost == pytest.approx(0.15)
+
+
+def test_embeddings_are_priced(transport):
+    ai, _, replies = transport
+    replies.append(embedding_response([[1.0]]))
+    ai.embed("text")
+    assert ai.stats.estimated_cost == pytest.approx(7 * 0.02e-6)
+
+
+def test_unrecognized_reported_model_uses_the_requested_price(priced):
+    client, _, replies = priced
+    replies.append(text_response(model="internal-snapshot"))
+    ai = client()
+    ai.prompt("one")
+    assert ai.stats.estimated_cost == pytest.approx(0.15)
+
+
+def test_max_cost_stops_after_reported_spending_reaches_it(priced):
+    client, requests, replies = priced
+    replies.extend([text_response(), text_response()])
+    ai = client(max_cost=0.2)
+    ai.prompt("one")
+    # The second response takes spending past the limit and is still returned.
+    assert ai.prompt("two") == "Done"
+    with pytest.raises(BudgetExceeded, match="cost limit"):
+        ai.prompt("three")
+    assert ai.prompt("two") == "Done"
+    assert len(requests) == 2 and ai.stats.estimated_cost == pytest.approx(0.3)
+
+
+def test_max_cost_counts_agent_turns(priced):
+    client, requests, replies = priced
+    replies.append(text_response())
+    ai = client(max_cost=0.1)
+    assert ai.prompt("one", tools=[]) == "Done"
+    with pytest.raises(BudgetExceeded, match="cost limit"):
+        ai.prompt("two", tools=[])
+    assert len(requests) == 1 and ai.stats.estimated_cost == pytest.approx(0.15)
+
+
+@pytest.mark.parametrize("options", [{}, {"tools": []}])
+def test_max_cost_blocks_unlisted_models_before_the_request(priced, options):
+    client, requests, _ = priced
+    model = "openai-chat:my-finetune"
+    with pytest.raises(BudgetExceeded, match="unknown price for openai-chat:my-finetune"):
+        client(model, max_cost=1).prompt("one", **options)
+    assert not requests
+
+
+@pytest.mark.parametrize("options", [{}, {"tools": []}])
+def test_max_cost_stops_when_a_response_omits_usage(priced, options):
+    client, requests, replies = priced
+    replies.append(text_response(tokens=0))
+    ai = client(max_cost=1)
+    assert ai.prompt("one", **options) == "Done"
+    with pytest.raises(BudgetExceeded, match="usage"):
+        ai.prompt("two", **options)
+    assert len(requests) == 1 and ai.stats.estimated_cost is None
+
+
+def test_max_cost_allows_retrying_a_failed_request(priced):
+    client, requests, replies = priced
+    replies.extend([httpx.Response(503), text_response()])
+    assert client(max_cost=1, retries=1).prompt("one") == "Done"
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize("options", [{}, {"tools": []}])
+def test_declared_price_overrides_the_listed_price(priced, options):
+    _, requests, replies = priced
+
+    class Negotiated(AI):
+        def adapters(self):
+            return {"writer": StructuredGenerator(WRITER, estimated_cost=0.01)}
+
+    replies.append(text_response())
+    ai = Negotiated(llm="writer", max_cost=0.015, allow_external=True, allowed_models=["writer"])
+    ai.prompt("one", **options)
+    assert ai.stats.estimated_cost == 0.01
+    with pytest.raises(BudgetExceeded, match="cost limit"):
+        ai.prompt("two", **options)
+    assert len(requests) == 1
