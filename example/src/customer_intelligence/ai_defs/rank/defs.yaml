@@ -1,0 +1,6 @@
+type: dagster_ai.RankComponent
+attributes:
+  asset_key: incident_queue
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Put the incident affecting the most customers first.

@@ -8,9 +8,10 @@ from typing import Annotated, Any, ClassVar
 import dagster as dg
 import yaml
 from dagster.components.resolved.form_config import ComponentFormConfig
-from pydantic import model_validator
+from pydantic import AfterValidator, model_validator
 
 from ..client import AI
+from ..results import MapResults
 from ..types import BudgetExceeded, ConfigurationError, InvalidResponse, exceeds
 
 
@@ -125,6 +126,52 @@ class UpstreamAsset(AIAsset):
         """Resolve project-owned settings once when definitions load."""
 
 
+def column_text(rows, column: str, ai: AI) -> list[str | None]:
+    """Check every row before the first request and return its text or null."""
+    if not isinstance(rows, (list, tuple)):
+        raise ConfigurationError("Expected an ordered list of row mappings")
+    if exceeds(len(rows), ai.max_rows):
+        raise BudgetExceeded("input row limit")
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping) or column not in row:
+            raise ConfigurationError(f"Missing input column at row {index}")
+        if row[column] is not None and not isinstance(row[column], str):
+            raise ConfigurationError(f"Expected text or null at row {index}")
+    return [row[column] for row in rows]
+
+
+def require_text(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Enter a nonempty description")
+    return value
+
+
+class ValueAsset(UpstreamAsset):
+    """Pass the upstream value to an operation, with the same choice of call or map as Python."""
+
+    map: Annotated[bool, control("Process each item separately")] = False
+    model_id: Annotated[str, control("Model override", advanced=True)] = ""
+
+    def settings(self) -> dict[str, Any]:
+        return {}
+
+    def bind(self, context):
+        def compute(ctx, ai, value):
+            operation = getattr(ai, self.operation().lower())
+            call = operation.map if self.map else operation
+            result = call(value, **self.settings(), model=self.model_id or None)
+            return result.outputs() if isinstance(result, MapResults) else result
+
+        return compute
+
+
+class DescribedAsset(ValueAsset):
+    description: Annotated[str, AfterValidator(require_text), control("What to find")]
+
+    def settings(self):
+        return {"description": self.description}
+
+
 class ColumnAsset(UpstreamAsset):
     """Transform a text column in a concrete, ordered batch of named rows."""
 
@@ -153,34 +200,21 @@ class ColumnAsset(UpstreamAsset):
         parameters = self.parameters(context)
 
         def compute(ctx, ai, rows):
-            if not isinstance(rows, (list, tuple)):
-                raise ConfigurationError("Expected an ordered list of row mappings")
-            if exceeds(len(rows), ai.max_rows):
-                raise BudgetExceeded("input row limit")
-            texts, result = [], []
+            values = column_text(rows, self.input_column, ai)
+            texts = [value for value in values if value is not None]
+            result = []
             for index, row in enumerate(rows):
-                if not isinstance(row, Mapping) or self.input_column not in row:
-                    raise ConfigurationError(f"Missing input column at row {index}")
-                value = row[self.input_column]
-                if value is not None and not isinstance(value, str):
-                    raise ConfigurationError(f"Expected text or null at row {index}")
                 projected = self.project(row)
                 if any(c in projected for c in names):
                     raise ConfigurationError(f"Output column already exists at row {index}")
                 result.append(projected)
-                if value is not None:
-                    texts.append(value)
 
             outputs = iter(self.evaluate(ctx, ai, texts, **parameters))
-            for row, original in zip(result, rows, strict=True):
-                values = (
-                    (None,) * len(names)
-                    if original[self.input_column] is None
-                    else next(outputs, None)
-                )
-                if values is None or len(values) != len(names):
+            for row, text in zip(result, values, strict=True):
+                cells = (None,) * len(names) if text is None else next(outputs, None)
+                if cells is None or len(cells) != len(names):
                     raise InvalidResponse("Incomplete column result")
-                row.update(zip(names, values, strict=True))
+                row.update(zip(names, cells, strict=True))
             if next(outputs, None) is not None:
                 raise InvalidResponse("Unexpected extra column result")
             ctx.add_output_metadata(

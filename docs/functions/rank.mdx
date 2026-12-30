@@ -5,11 +5,14 @@ icon: "arrow-down-wide-short"
 
 import { Rank } from "/snippets/search.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Rank />
 
 `ai.rank` orders a collection by relevance to a query or by a priority described in words. It returns the original items in the new order, including any fields the model never saw.
+
+The [Dagster Component](/dagster/component-settings#rank) reorders the rows of a table by the text in one column.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -44,6 +47,21 @@ from dagster_ai import AI
 def best_matches(titles: list[str], ai: AI):
     return ai.rank(titles, query="export invoices", k=2)
 ```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.RankComponent
+attributes:
+  asset_key: best_articles
+  upstream_asset_key: articles
+  input_column: title
+  query: export invoices
+  k: 2
+```
+
+The `articles` asset supplies a list of rows with a `title` column. The two best matches keep all their columns.
 
 </Tab>
 </Tabs>
@@ -86,6 +104,7 @@ def best_matches(titles: list[str], ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="rank" input="data" optional={false} hasDescription={true} />
+  <ComponentKeys operation="rank" />
 </OperationCard>
 
 ## How it works

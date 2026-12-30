@@ -278,6 +278,25 @@ def test_unknown_price_blocks_the_call_when_cost_is_limited(client):
     assert not calls
 
 
+def test_adapter_can_report_the_cost_of_each_response():
+    class Metered(DecisionAdapter):
+        def priced(self):
+            return True
+
+        def invoke(self, request):
+            return Reply(key=request.key, value=True, cost=0.3)
+
+    class Client(AI):
+        def adapters(self):
+            return {"metered": Metered("v1")}
+
+    ai = Client(decision_model="metered", max_cost=0.5)
+    assert ai.decide("one", DINING) and ai.decide("two", DINING)
+    assert ai.stats.estimated_cost == pytest.approx(0.6)
+    with pytest.raises(BudgetExceeded, match="cost limit"):
+        ai.decide("three", DINING)
+
+
 def test_only_reachable_fallback_misses_need_capacity(client, tmp_path):
     cls, calls = client
     config = dict(cache_path=str(tmp_path / "db"), decision_model="uncertain")

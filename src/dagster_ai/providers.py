@@ -33,6 +33,7 @@ from .adapters import (
     PydanticEmbedder,
     StructuredGenerator,
 )
+from .pricing import price
 from .routing import DECISIONS
 from .types import ConfigurationError, InvalidResponse, Reply, Request, TransientError
 
@@ -91,7 +92,7 @@ def resolve(name: str, role: type[Adapter], field: str) -> Adapter:
     raise ConfigurationError(f"{field}: incompatible Pydantic AI model for {role.__name__}")
 
 
-def _tokens(usage):
+def _usage(name, usage, reported, context=None):
     # Pydantic AI returns a zero-initialized Usage object even for absent usage.
     if not usage.total_tokens:
         return {}
@@ -99,10 +100,12 @@ def _tokens(usage):
         input_tokens=usage.input_tokens,
         output_tokens=usage.output_tokens,
         tokens=usage.total_tokens,
+        # A gateway can report what it charged.
+        cost=price(name, usage, reported, context) if usage.cost is None else float(usage.cost),
     )
 
 
-async def _decide(model: DecisionModel, request: Request) -> Reply:
+async def _decide(name: str, model: DecisionModel, request: Request) -> Reply:
     questions: dict[str, DecisionQuestion]
     if request.operation == "label":
         questions = {
@@ -141,7 +144,7 @@ async def _decide(model: DecisionModel, request: Request) -> Reply:
     reply = partial(
         Reply,
         key=request.key,
-        **_tokens(response.usage),
+        **_usage(name, response.usage, response.model_name),
         revision=response.model_name,
     )
     if request.operation == "label":
@@ -198,7 +201,7 @@ class _Rating(_Labels):
     confidence: Probability
 
 
-async def _structured_decision(model, request: Request) -> Reply:
+async def _structured_decision(name: str, model, request: Request) -> Reply:
     """Ask for estimates explicitly. These are self-reports, not token log probabilities."""
     target, task = {
         "decide": (_Boolean, "Estimate the probability of yes."),
@@ -233,7 +236,7 @@ async def _structured_decision(model, request: Request) -> Reply:
     reply = partial(
         Reply,
         key=request.key,
-        **_tokens(run.usage),
+        **_usage(name, run.usage, run.response.model_name),
         revision=run.response.model_name or model.model_name,
     )
     answer = run.output
@@ -273,14 +276,14 @@ async def _run(name: str, request: Request) -> Reply:
             return Reply(
                 key=request.key,
                 value=vectors if batch else vectors[0],
-                **_tokens(result.usage),
+                **_usage(name, result.usage, result.model_name),
                 revision=result.model_name,
             )
         async with models.infer_model(name) as model:
             if request.operation != "generate":
                 if isinstance(model, DecisionModel):
-                    return await _decide(model, request)
-                return await _structured_decision(model, request)
+                    return await _decide(name, model, request)
+                return await _structured_decision(name, model, request)
             if isinstance(model, DecisionModel):
                 raise ConfigurationError("a decision model cannot generate records")
             structured = bool(request.schema)
@@ -318,7 +321,7 @@ async def _run(name: str, request: Request) -> Reply:
             return Reply(
                 key=request.key,
                 value=value,
-                **_tokens(run.usage),
+                **_usage(name, run.usage, run.response.model_name),
                 revision=run.response.model_name or name,
             )
 

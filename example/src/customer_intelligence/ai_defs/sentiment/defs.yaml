@@ -1,0 +1,6 @@
+type: dagster_ai.SentimentComponent
+attributes:
+  asset_key: review_tone
+  upstream_asset_key: reviews
+  input_column: review
+  output_column: tone

@@ -7,12 +7,20 @@ from .components.cast import CastComponent
 from .components.classify import ClassifyComponent
 from .components.decide import DecideComponent
 from .components.embed import EmbedComponent
+from .components.estimate import EstimateComponent
+from .components.forecast import ForecastComponent
 from .components.label import LabelComponent
+from .components.locate import LocateComponent
+from .components.parse import ParseComponent
 from .components.prompt import PromptComponent
+from .components.rank import RankComponent
 from .components.redact import RedactComponent
 from .components.sample import SampleComponent
 from .components.score import ScoreComponent
+from .components.segment import SegmentComponent
+from .components.sentiment import SentimentComponent
 from .components.summarize import SummarizeComponent
+from .components.track import TrackComponent
 from .inputs import DecisionInput
 from .ops import (
     cast,
@@ -122,6 +130,14 @@ __all__ += [
     "DecideComponent",
     "LabelComponent",
     "RedactComponent",
+    "EstimateComponent",
+    "ForecastComponent",
+    "LocateComponent",
+    "ParseComponent",
+    "RankComponent",
+    "SegmentComponent",
+    "SentimentComponent",
+    "TrackComponent",
     "ExtractComponent",
     "extraction_asset",
     "report",
