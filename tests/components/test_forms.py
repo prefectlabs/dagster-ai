@@ -4,7 +4,7 @@ import pytest
 import yaml
 from dagster.components.resolved.form_schema import split_form_schema
 
-from .registry import COMPONENTS
+from .registry import COMPONENTS, DEMO
 
 pytestmark = pytest.mark.usefixtures("test_bindings")
 
@@ -33,7 +33,7 @@ def test_form_save_and_reopen(component):
     assert component.resolve_from_dict(loaded) == component(**component.example)
 
 
-@pytest.mark.parametrize("component", COMPONENTS)
+@pytest.mark.parametrize("component", DEMO)
 def test_demo_yaml_resolves_like_python(component):
     path = DEFS / component.operation().lower() / "defs.yaml"
     data = yaml.safe_load(path.read_text())
@@ -98,9 +98,6 @@ def test_operation_component_examples():
             r'<Tab title="Dagster Component">\s*```yaml inline\n(.*?)```', text, re.S
         )
         kind = f"dagster_ai.{operation.capitalize()}Component"
-        if kind not in examples:
-            assert not configs
-            continue
         [source] = configs
         data = yaml.safe_load(source)
         assert data["type"] == kind
@@ -118,6 +115,7 @@ def test_operation_component_examples():
         ("functions/decide", "reply", "I’ll send it tomorrow.", "agreed"),
         ("functions/label", "message", "Can you send pricing and security information?", "matches"),
         ("functions/score", "report", "Outage in all regions", "severity"),
+        ("functions/sentiment", "review", "Fast and easy!", "tone"),
         ("functions/cast", "response", "three hundred dollars", "amount"),
         ("functions/summarize", "ticket", "My export is empty. I tried it twice.", "summary"),
         ("functions/redact", "ticket", "Write to me at pat@example.com.", "clean"),

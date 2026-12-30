@@ -21,9 +21,7 @@ def test_catalog_tracks_public_operations_and_components():
     assert published == catalog(), "Regenerate with python scripts/discovery/generate.py"
     entries = published["capabilities"]
     assert set(entries) == set(ops.__all__) == set(discover())
-    assert {entry["component"]["type"] for entry in entries.values() if entry["component"]} == set(
-        COMPONENTS
-    )
+    assert {entry["component"]["type"] for entry in entries.values()} == set(COMPONENTS)
     directory = (DOCS / "functions/overview.mdx").read_text(encoding="utf-8")
     for name, entry in entries.items():
         assert callable(getattr(AI.asset, name))
@@ -31,13 +29,13 @@ def test_catalog_tracks_public_operations_and_components():
         guide = (DOCS / f"{entry['docs'][1:]}.mdx").read_text(encoding="utf-8")
         intro = guide.split("## API reference")[0]
         row = next(line for line in directory.splitlines() if line.startswith(f"| [`{name}`]"))
-        supported = entry["component"] is not None
-        assert ('<Tab title="Dagster Component">' in intro) == supported, name
-        assert (f"](/dagster/component-settings#{name})" in row) == supported, name
-        if component := entry["component"]:
-            route, anchor = component["docs"][1:].split("#")
-            page = (DOCS / f"{route}.mdx").read_text(encoding="utf-8")
-            assert f"## {anchor}\n" in page.casefold()
+        component = entry["component"]
+        assert component, f"{name} needs a Component"
+        assert '<Tab title="Dagster Component">' in intro, name
+        assert f"](/dagster/component-settings#{name})" in row, name
+        route, anchor = component["docs"][1:].split("#")
+        page = (DOCS / f"{route}.mdx").read_text(encoding="utf-8")
+        assert f"## {anchor}\n" in page.casefold()
 
 
 def test_sample_is_the_only_synthetic_data_operation():
@@ -59,11 +57,8 @@ def test_discovery_preserves_differences_between_calls_and_components():
     assert describe("classify")["component"]["mode"] == "column"
     assert describe("sample")["map_over"] == "data"
     assert "output_type" in describe("extract")["component"]["required"]
-    for name in ("sentiment", "rank"):
-        assert describe(name)["component"] is None
-        assert not validate_component(
-            {"type": f"dagster_ai.{name.capitalize()}Component", "attributes": {}}
-        )["valid"]
+    assert describe("rank")["component"]["mode"] == "ranked rows"
+    assert describe("parse")["component"]["mode"] == "one input or a collection"
 
 
 @pytest.mark.parametrize("name", COMPONENTS)

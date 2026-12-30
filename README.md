@@ -111,7 +111,7 @@ defs = dg.Definitions(
 
 Dagster stores each output, so you can change the summary instructions and rerun only the summary and the ticket. Each AI asset records its model calls, elapsed time and available token counts.
 
-You can also call the `AI` resource inside your own [Python assets](https://dagster-ai.mintlify.site/dagster/assets), or configure many of the operations in YAML with [Dagster Components](https://dagster-ai.mintlify.site/dagster/catalog).
+You can also call the `AI` resource inside your own [Python assets](https://dagster-ai.mintlify.site/dagster/assets), or configure any operation in YAML with [Dagster Components](https://dagster-ai.mintlify.site/dagster/catalog).
 
 ## Operations
 

@@ -120,6 +120,11 @@ def incidents():
 
 
 @dg.asset
+def reviews():
+    return [{"review": s} for s in ["Fast and easy!", "It keeps crashing."]]
+
+
+@dg.asset
 def survey():
     return [{"response": "three hundred dollars"}]
 
@@ -155,7 +160,16 @@ tree = dg.ComponentTree.from_module(ai_defs, project_root=Path(__file__).parent)
 defs = dg.Definitions.merge(
     tree.build_defs(),
     dg.Definitions(
-        assets=[inbox, call_notes, survey, incidents, replies, assigned_promises, search_index],
+        assets=[
+            inbox,
+            call_notes,
+            survey,
+            reviews,
+            incidents,
+            replies,
+            assigned_promises,
+            search_index,
+        ],
         resources={"ai": client(), "inbox_io": Inbox()},
     ),
 )

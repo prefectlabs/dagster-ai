@@ -5,11 +5,14 @@ icon: "file-lines"
 
 import { Parse } from "/snippets/media.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Parse />
 
 `ai.parse` turns a PDF into a `Document` with Markdown for every page. Once the file has been parsed, search, summarization and extraction can all work from the same text.
+
+The [Dagster Component](/dagster/component-settings#parse) saves the parsed document as an asset for other steps to read.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -48,6 +51,18 @@ def document(pdf: bytes, ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.ParseComponent
+attributes:
+  asset_key: document
+  upstream_asset_key: pdf
+```
+
+The `pdf` asset supplies the contents of one file. For a list or dictionary of files, set `map: true`.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -68,6 +83,7 @@ def document(pdf: bytes, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="parse" input="pdf" optional={false} hasDescription={true} />
+  <ComponentKeys operation="parse" />
 </OperationCard>
 
 ## How it works

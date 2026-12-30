@@ -27,8 +27,8 @@ def discover(query: str = "") -> dict[str, Any]:
                 entry.get("alternate", ""),
                 entry["asset"],
                 entry["model"],
-                (entry["component"] or {}).get("type", ""),
-                (entry["component"] or {}).get("summary", ""),
+                entry["component"]["type"],
+                entry["component"]["summary"],
             ]
         )
         if all(term in text.casefold() for term in terms):
@@ -36,7 +36,7 @@ def discover(query: str = "") -> dict[str, Any]:
                 "kind": entry["kind"],
                 "summary": entry["summary"],
                 "docs": entry["docs"],
-                "component": entry["component"] and entry["component"]["mode"],
+                "component": entry["component"]["mode"],
             }
             if query in (key.casefold() for key in (name, *entry["aliases"])):
                 exact[name] = matches[name]

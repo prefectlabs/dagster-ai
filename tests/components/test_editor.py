@@ -22,7 +22,7 @@ from dagster.components.scaffold.scaffold import get_scaffolder
 
 from dagster_ai import ConfigurationError, LabelComponent
 
-from .registry import COMPONENTS
+from .registry import COMPONENTS, DEMO, SPECIALIZED
 
 pytestmark = pytest.mark.usefixtures("example_provider")
 
@@ -75,10 +75,10 @@ def test_saved_catalog_and_edited_labels(editor):
     from customer_intelligence import catalog
 
     instance, save, load = editor
-    for component in COMPONENTS:
+    for component in DEMO:
         save(component)
-    keys = {c.example["asset_key"] for c in COMPONENTS}
-    assert len(keys) == 11
+    keys = {c.example["asset_key"] for c in DEMO}
+    assert len(keys) == len(DEMO)
     assert get_app_managed_component_ids(instance.defs_state_storage, LOCATION) == keys
     assets = list(load().assets)
     assert {d.key.to_user_string() for d in assets} == keys
@@ -86,6 +86,7 @@ def test_saved_catalog_and_edited_labels(editor):
         catalog.inbox,
         catalog.incidents,
         catalog.replies,
+        catalog.reviews,
         catalog.survey,
         catalog.call_notes,
     ]
@@ -96,6 +97,8 @@ def test_saved_catalog_and_edited_labels(editor):
     first = dg.materialize([*upstream, *assets, *downstream], **settings)
     assert first.success
     assert first.output_for_node("ticket_topics")[1]["topics"] == ["pricing", "security"]
+    assert [row["tone"] for row in first.output_for_node("review_tone")] == ["positive", "negative"]
+    assert first.output_for_node("incident_queue")[0]["report"].startswith("Outage")
     promise = first.output_for_node("promises")[0]
     assigned = first.output_for_node("assigned_promises")[0]
     assert assigned.team == "security"
@@ -114,6 +117,14 @@ def test_saved_catalog_and_edited_labels(editor):
         "search_index",
     }
     assert "billing history" in catalog.search("past invoices")[0]
+
+
+def test_editor_loads_specialized_components(editor):
+    _, save, load = editor
+    for component in SPECIALIZED:
+        save(component)
+    keys = {c.example["asset_key"] for c in SPECIALIZED}
+    assert {d.key.to_user_string() for d in load().assets} == keys
 
 
 @pytest.mark.parametrize("component", COMPONENTS)

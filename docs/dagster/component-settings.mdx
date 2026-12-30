@@ -15,7 +15,11 @@ The default resource key is `ai`. Leaving `model_id` unset uses the [resource’
 
 Column operations expect an ordered list of dictionaries. Each row must contain `input_column` with a string or null value. The Component skips nulls and writes null to each corresponding output column. The remaining results stay in input order.
 
-Each output column needs a distinct name. The Component normally keeps every input column, so `output_column` needs a new name too. [Redact](#redact) keeps only the columns in `keep_columns` alongside the cleaned text. That lets the cleaned column reuse the input name.
+Each output column needs a distinct name. The Component normally keeps every input column, so `output_column` needs a new name too. [Rank](#rank) moves null rows to the end and keeps every column. [Redact](#redact) keeps only the columns in `keep_columns` alongside the cleaned text. That lets the cleaned column reuse the input name.
+
+### Single inputs and collections
+
+[Forecast](#forecast), [Locate](#locate), [Parse](#parse), [Segment](#segment) and [Track](#track) read the upstream value directly, just as the [asset shortcut](/dagster/assets#the-asset-shortcut) does. By default that value is one input, such as a single PDF. Setting `map` to `true` runs the operation on each item in a list or dictionary, and the results keep the same order or keys. The Component matches [`.map()`](/modeling/collections) in Python.
 
 ### Record types and partitions
 
@@ -109,6 +113,24 @@ attributes:
   space_column: space
 ```
 
+## Estimate
+
+[Estimate](/functions/estimate) predicts a number for each row, such as the days until an invoice is paid. It needs a **model that predicts percentiles**, such as [Cloudflare Clairic](/providers/specialists#cloudflare).
+
+`question` names the quantity and its unit, and `bounds` gives the lowest and highest possible values. The Component writes the median to `output_column` and the ends of the range to `low_column` and `high_column`. The defaults are `median`, `p10` and `p90`.
+
+```yaml defs.yaml
+type: dagster_ai.EstimateComponent
+attributes:
+  asset_key: payment_estimates
+  upstream_asset_key: invoices
+  input_column: terms
+  question: Days until payment
+  bounds:
+  - 0
+  - 120
+```
+
 ## Extract
 
 [Extract](/modeling/fields) finds every matching record in a collection of versioned `Source` objects. A single source can yield several records or none. An **LLM** identifies the records, and **decision models** evaluate any Boolean or categorical fields. Including a `Citation` field lets reviewers trace each record back to the exact words.
@@ -121,6 +143,20 @@ attributes:
   asset_key: promises
   upstream_asset_key: call_notes
   output_type: Commitment
+```
+
+## Forecast
+
+[Forecast](/functions/forecast) predicts the next values in a series of numbers, using a **forecasting model** registered on the AI resource. The upstream asset supplies the observations at even intervals, oldest first, and `horizon` sets the number of periods to predict.
+
+With `map` set to `true`, the upstream asset can supply [several series](#single-inputs-and-collections), such as a dictionary of order counts by warehouse.
+
+```yaml defs.yaml
+type: dagster_ai.ForecastComponent
+attributes:
+  asset_key: order_forecast
+  upstream_asset_key: daily_orders
+  horizon: 7
 ```
 
 ## Label
@@ -142,6 +178,35 @@ attributes:
   output_column: topics
 ```
 
+## Locate
+
+[Locate](/functions/locate) finds what `description` asks for. In text, a source or a parsed document, it returns a list of citations. In an `Image`, it returns one box. Each format needs a [compatible model](/functions/locate#configuration-and-compatible-models).
+
+Without `map`, a list of sources produces one combined list of citations. This example [keeps them separate](#single-inputs-and-collections), with one list per contract.
+
+```yaml defs.yaml
+type: dagster_ai.LocateComponent
+attributes:
+  asset_key: payment_terms
+  upstream_asset_key: contracts
+  description: Payment terms
+  map: true
+```
+
+## Parse
+
+[Parse](/functions/parse) uses an **OCR model** to turn PDF bytes into a `Document` with Markdown for each page. A [Locate](#locate) Component can read the saved documents directly.
+
+This example [processes a collection](#single-inputs-and-collections) of files and returns one document for each.
+
+```yaml defs.yaml
+type: dagster_ai.ParseComponent
+attributes:
+  asset_key: parsed_invoices
+  upstream_asset_key: invoice_files
+  map: true
+```
+
 ## Prompt
 
 [Prompt](/functions/prompt) applies a custom instruction to each row. An **LLM** writes free-form text or fills the open fields of a record. A **decision model** answers Boolean questions and selects categories, including those inside a record.
@@ -156,6 +221,21 @@ attributes:
   input_column: report
   prompt: Write an email subject for the incident.
   output_column: subject
+```
+
+## Rank
+
+[Rank](/functions/rank) puts the rows of a table in order by comparing the text in `input_column`. Set `query` to find the best matches for a search, or `instructions` to describe a priority. An **LLM**, a scoring model or a dedicated ranker can do the comparison.
+
+Each row keeps all its columns. Rows with a null input go last, and `k` limits the number of rows returned. `score_column` saves the score from a [model that reports one](/functions/rank#specialized-models).
+
+```yaml defs.yaml
+type: dagster_ai.RankComponent
+attributes:
+  asset_key: incident_queue
+  upstream_asset_key: incidents
+  input_column: report
+  instructions: Put the incident affecting the most customers first.
 ```
 
 ## Redact
@@ -213,6 +293,36 @@ attributes:
   confidence_column: confidence
 ```
 
+## Segment
+
+[Segment](/functions/segment) uses a **segmentation model** to outline each object that matches `description`. The result for an `Image` is a list of masks.
+
+This example [processes a collection](#single-inputs-and-collections) of photos and returns a separate list of masks for each.
+
+```yaml defs.yaml
+type: dagster_ai.SegmentComponent
+attributes:
+  asset_key: parcel_masks
+  upstream_asset_key: warehouse_photos
+  description: parcel
+  map: true
+```
+
+## Sentiment
+
+[Sentiment](/functions/sentiment) uses a **decision model** to judge how positive or negative each row sounds. `mode` selects three labels (`label`), two labels (`binary`) or a number from −1 to 1 (`score`).
+
+The confidence, fallback and null settings work the same way as in [Classify](#classify).
+
+```yaml defs.yaml
+type: dagster_ai.SentimentComponent
+attributes:
+  asset_key: review_tone
+  upstream_asset_key: reviews
+  input_column: review
+  output_column: tone
+```
+
 ## Summarize
 
 [Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text while keeping the original in the same row for review. `instructions` describes the audience, length or facts the summary should preserve.
@@ -226,4 +336,19 @@ attributes:
   upstream_asset_key: incidents
   input_column: report
   instructions: Write one sentence for the status page.
+```
+
+## Track
+
+[Track](/functions/track) uses a **tracking model** to follow the objects that match `description` through a video. The upstream asset supplies the frames as a list of `Image` objects in playback order.
+
+This example [processes a collection](#single-inputs-and-collections) of videos. Object IDs are local to each one.
+
+```yaml defs.yaml
+type: dagster_ai.TrackComponent
+attributes:
+  asset_key: parcel_tracks
+  upstream_asset_key: dock_videos
+  description: parcel
+  map: true
 ```

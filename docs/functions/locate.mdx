@@ -5,6 +5,7 @@ icon: "location-crosshairs"
 
 import { Locate, Segment } from "/snippets/media.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Locate />
@@ -12,6 +13,8 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 `ai.locate` finds passages in text or predicts the position of an object in an image. Both calls take a description of what to find.
 
 In [text](#text-passages), the model can find any number of passages. Each match includes the words and their position so a reader can see them in context. For an [image](#image-locations), a different model returns one rectangle suitable for cropping.
+
+The [Dagster Component](/dagster/component-settings#locate) handles both formats.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -51,6 +54,19 @@ def matches(terms: str, ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.LocateComponent
+attributes:
+  asset_key: matches
+  upstream_asset_key: terms
+  description: Net 30
+```
+
+The `terms` asset supplies the text to search. For separate results from each item in a collection, set `map: true`.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -76,6 +92,7 @@ def matches(terms: str, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="locate" input="data" optional={false} hasDescription={false} />
+  <ComponentKeys operation="locate" />
 </OperationCard>
 
 ## How it works
