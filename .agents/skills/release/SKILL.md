@@ -74,15 +74,21 @@ Leave advisory IDs and details out of public text until then.
    `gh release list --limit 60` here and in `PrefectHQ/fastmcp` to avoid repeats.
 
 5. **Write the notes** in a file outside the repository, with no heading, because the
-   release title is the heading. A patch gets a sentence or two. A minor release opens
-   with a short overview, in prose, of what the release is: "Dagster AI 0.2 is the
-   matching release", then the main feature and why it matters, then a sentence on the
-   rest. One runnable example and a paragraph per area follow. Add a **Before upgrading**
-   list when a change from step 2 will break setups people already run. While the project
-   has few users, tell the maintainer about smaller changes and leave them out of the
-   notes. Leave out how the
-   release was made: test runs, retries, reverts, and review rounds. When people other
-   than the maintainer contributed, thank them and include the count.
+   release title is the heading. Before drafting, read the published notes of several
+   FastMCP point releases, such as v3.1.0, v3.3.0 and v3.4.0, and match their length.
+
+   A patch gets a sentence or two. A minor release gets one or two short paragraphs,
+   about 60 to 150 words in total. The first sentence names the version and says what the
+   main feature does. The rest lists the other changes with their API names. State each
+   change plainly, in the third person. Leave out code blocks, sample data, scenarios that
+   motivate a feature, and claims about how good or important it is. The docs hold the
+   examples, so link to them.
+
+   Add a **Before upgrading** list when a change from step 2 will break setups people
+   already run. While the project has few users, tell the maintainer about smaller changes
+   and leave them out of the notes. Leave out how the release was made: test runs, retries,
+   reverts, and review rounds. When people other than the maintainer contributed, thank
+   them and include the count.
 
    Get sign-off on the title and notes together before creating anything on GitHub.
 
