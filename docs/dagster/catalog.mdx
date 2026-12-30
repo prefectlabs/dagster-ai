@@ -25,7 +25,7 @@ For **tables**, a column Component takes a list of dictionaries, one per row. Th
 | A yes-or-no answer | [Decide](/dagster/component-settings#decide) |
 | The matching row of another table | [Match](/dagster/component-settings#match) |
 | A numeric rating | [Score](/dagster/component-settings#score) |
-| A positive, neutral or negative tone | [Sentiment](/dagster/component-settings#sentiment) |
+| A positive, neutral, or negative tone | [Sentiment](/dagster/component-settings#sentiment) |
 | A predicted number with a range | [Estimate](/dagster/component-settings#estimate) |
 | Text converted to a specified type | [Cast](/dagster/component-settings#cast) |
 | A shorter version of the text | [Summarize](/dagster/component-settings#summarize) |
@@ -40,7 +40,7 @@ For **documents**, [Extract](/dagster/component-settings#extract) reads versione
 
 [Parse](/dagster/component-settings#parse) turns PDFs into documents, and [Locate](/dagster/component-settings#locate) finds passages in them.
 
-For **images and video**, [Locate](/dagster/component-settings#locate) finds an object in a photo, [Segment](/dagster/component-settings#segment) outlines each match and [Track](/dagster/component-settings#track) follows objects across frames.
+For **images and video**, [Locate](/dagster/component-settings#locate) finds an object in a photo, [Segment](/dagster/component-settings#segment) outlines each match, and [Track](/dagster/component-settings#track) follows objects across frames.
 
 For a **series of numbers**, [Forecast](/dagster/component-settings#forecast) predicts the next values.
 
@@ -65,7 +65,7 @@ Most column Components preserve row order. [Rank](/dagster/component-settings#ra
 
 ## Configure the models
 
-The project registers an [AI resource](/dagster/assets#resources) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project uses `OPENAI_API_KEY` for text, decisions and embeddings.
+The project registers an [AI resource](/dagster/assets#resources) once. Each Component uses the default model for its operation unless its settings specify an override. A project that only summarizes reports needs just an LLM. The sample project uses `OPENAI_API_KEY` for text, decisions, and embeddings.
 
 ```python inline
 import dagster as dg
@@ -79,7 +79,7 @@ In a project that loads its Components as `component_defs`, `dg.Definitions.merg
 
 ## Account partitions
 
-Account partitions isolate work when separate customers share the same pipeline. A partitioned Component automatically [scopes the client to the partition key](/operations/privacy#account-scope), giving each account separate cached predictions, traces and embedding spaces even when inputs are identical.
+Account partitions isolate work when separate customers share the same pipeline. A partitioned Component automatically [scopes the client to the partition key](/operations/privacy#account-scope), giving each account separate cached predictions, traces, and embedding spaces even when inputs are identical.
 
 Partition definitions live in `PARTITIONS` inside `dagster_ai_registry.py` in the top-level package containing the project’s definitions. Those dictionary keys are the names a Component can reference.
 

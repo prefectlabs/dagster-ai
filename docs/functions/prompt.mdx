@@ -16,7 +16,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
   **Use the smallest operation that does the job.** You can reproduce many operations with a prompt, but you’d have to implement some of their checks yourself. For example, [`ai.classify`](/functions/classify) limits the answer to your choices and lets you set a confidence cutoff for human review.
 </Info>
 
-Suppose you want the five latest posts from the Dagster blog. With web access, the agent can find the official blog, check publication dates and fill in a `Post` for each article.
+Suppose you want the five latest posts from the Dagster blog. With web access, the agent can find the official blog, check publication dates, and fill in a `Post` for each article.
 
 ```python inline {14-18}
 from datetime import date
@@ -44,11 +44,11 @@ Keep the prompt small. Once you have the posts, a separate [decision](/functions
 
 **When to use a prompt**
 
-Many Dagster AI operations can do their work in a single request and response. If you already have a blog post and want to turn it into a record, start with [`ai.cast`](/functions/cast). If you need to find the blog, follow links and compare publication dates before you can fill the record, use `ai.prompt` with tools.
+Many Dagster AI operations can do their work in a single request and response. If you already have a blog post and want to turn it into a record, start with [`ai.cast`](/functions/cast). If you need to find the blog, follow links, and compare publication dates before you can fill the record, use `ai.prompt` with tools.
 
-You can choose a reasoning model for any operation that supports it. The model can work through a difficult question in a single response. Tools let an agent **act on intermediate results**. For example, it can read a project’s homepage, learn where the blog lives and use that URL in its next request.
+You can choose a reasoning model for any operation that supports it. The model can work through a difficult question in a single response. Tools let an agent **act on intermediate results**. For example, it can read a project’s homepage, learn where the blog lives, and use that URL in its next request.
 
-Dagster AI focuses on short tasks within data pipelines and leaves complex agent behavior to dedicated frameworks. If the task needs a long-running conversation, persistent memory or custom control over the agent loop, [build your own agent](#when-you-already-have-an-agent) and run it in a Dagster asset.
+Dagster AI focuses on short tasks within data pipelines and leaves complex agent behavior to dedicated frameworks. If the task needs a long-running conversation, persistent memory, or custom control over the agent loop, [build your own agent](#when-you-already-have-an-agent) and run it in a Dagster asset.
 
 **Work with an existing input**
 
@@ -134,7 +134,7 @@ attributes:
   </ParamField>
 
   <ParamField body="tools" type="list[Tool]" default="None">
-    Import `WEB` from [`dagster_ai.tools`](#tools) for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch` or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
+    Import `WEB` from [`dagster_ai.tools`](#tools) for web access or supply a list of Python functions, Pydantic AI `Tool` objects, `WebSearch`, or `WebFetch` capabilities. An empty list runs the agent without tools. Omit the argument for standard field routing and prediction caching.
   </ParamField>
 
   <ParamField body="max_turns" type="int" default="8">
@@ -156,7 +156,7 @@ In the blog example, the first argument says what to do and the second, `list[Po
 
 Pass changing or external text as `context`, especially when it comes from a customer. Dagster AI sends it separately from the instructions and tells the model to treat it as evidence. Text you format into the instructions loses that protection.
 
-With tools, a Pydantic AI agent works on one result at a time. For example, if the blog index shows only article titles, the agent can open individual posts to find their publication dates. Your code gets a `list[Post]` that you can sort, save or pass to another operation.
+With tools, a Pydantic AI agent works on one result at a time. For example, if the blog index shows only article titles, the agent can open individual posts to find their publication dates. Your code gets a `list[Post]` that you can sort, save, or pass to another operation.
 
 ## Tools
 
@@ -172,7 +172,7 @@ For web access, import one of these lists from `dagster_ai.tools`. They use your
 
 Some providers can open links as part of search. `WEB_FETCH` requires a dedicated fetch tool and raises `ConfigurationError` if the model lacks one.
 
-For a custom list, import the `Tool` type from `dagster_ai.tools`. A `list[Tool]` can include Python functions, Pydantic AI `Tool` objects and the `WebSearch` and `WebFetch` capabilities.
+For a custom list, import the `Tool` type from `dagster_ai.tools`. A `list[Tool]` can include Python functions, Pydantic AI `Tool` objects, and the `WebSearch` and `WebFetch` capabilities.
 
 ### Give the agent a Python function
 
@@ -204,7 +204,7 @@ reply = ai.prompt(
 print(reply.scheduled)
 ```
 
-The model sees the function name, description and argument schema. It can request `ship_date(order_id="A102")`. The worker runs your Python function and sends its return value back to the model. The next turn can produce a `ShippingReply` with a Python `date` and a draft message. Your application decides whether to send it.
+The model sees the function name, description, and argument schema. It can request `ship_date(order_id="A102")`. The worker runs your Python function and sends its return value back to the model. The next turn can produce a `ShippingReply` with a Python `date` and a draft message. Your application decides whether to send it.
 
 The function controls what the model can read. In an application, bind it to the authenticated customer and check that the requested order belongs to them. Keep credentials out of the function arguments and return only the fields the task needs. See [tool permissions](/operations/privacy#prompt-tools).
 
@@ -301,7 +301,7 @@ posts = AI.asset.prompt.map(
     list[Post],
     instructions=(
         "Find the five most recent posts on the project's official blog. "
-        "Use original publication dates, skip duplicate links and order newest first."
+        "Use original publication dates, skip duplicate links, and order newest first."
     ),
     tools=WEB,
     flatten=True,
@@ -329,13 +329,13 @@ The `posts` asset pairs each project name with a `Post`. The decision sees just 
 | Call | Who produces the answer? | Prediction cache |
 | --- | --- | --- |
 | Omit `tools` | Dagster AI routes each field to a compatible model | Enabled |
-| Pass a list such as `WEB`, `[ship_date]` or `[]` | One Pydantic AI agent produces the entire result, including Booleans and categories | Bypassed |
+| Pass a list such as `WEB`, `[ship_date]`, or `[]` | One Pydantic AI agent produces the entire result, including Booleans and categories | Bypassed |
 
-The agent receives the complete output schema. Per-field routing, decision thresholds and abstention rules apply to separate decision operations. For example, if you need a confidence cutoff for an announcement, run [`ai.decide`](/functions/decide) on the collected facts. Passing `decision_model=` to an agent prompt raises `ConfigurationError`.
+The agent receives the complete output schema. Per-field routing, decision thresholds, and abstention rules apply to separate decision operations. For example, if you need a confidence cutoff for an announcement, run [`ai.decide`](/functions/decide) on the collected facts. Passing `decision_model=` to an agent prompt raises `ConfigurationError`.
 
 ### When you already have an agent
 
-Use `ai.prompt` when you want Dagster AI to select the model, apply client limits, map over inputs and report usage on the asset. If you already have a [Pydantic AI agent](https://pydantic.dev/docs/ai/core-concepts/agents/) with custom dependencies, message history or streaming, call its `run` method directly inside an async Dagster asset. You own the model settings, permissions and usage reporting for that call.
+Use `ai.prompt` when you want Dagster AI to select the model, apply client limits, map over inputs, and report usage on the asset. If you already have a [Pydantic AI agent](https://pydantic.dev/docs/ai/core-concepts/agents/) with custom dependencies, message history, or streaming, call its `run` method directly inside an async Dagster asset. You own the model settings, permissions, and usage reporting for that call.
 
 ## Typed results
 
@@ -382,7 +382,7 @@ With `tools` omitted, the result type determines which model runs. A prompt that
 | `str` (default), `int`, `float` | One value | LLM |
 | `list[str]` | Zero or more strings | LLM |
 | `bool` | Yes or no | Decision model |
-| `bool \| None` | Yes, no or uncertain | Decision model |
+| `bool \| None` | Yes, no, or uncertain | Decision model |
 | String enum or `Literal` | One choice | Decision model |
 | List of enum or literal choices | Every match | Decision model |
 | Pydantic model or dataclass | One validated record | By field |

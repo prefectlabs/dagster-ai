@@ -13,7 +13,7 @@ Keep enough context to understand a result on its own. A short answer might need
 
 Give the `Source` a stable ID and version. The `chunk` helper splits the text at line breaks and divides long lines into pieces of at most 512 characters by default. Adjust the size to suit your documents.
 
-[Embed each passage](/modeling/embeddings#mapping) and store the vectors. At search time, embed the question as a query. Pass the query vector, stored vectors and authorized sources to [retrieve](/functions/retrieval#passage-selection) to find the closest passages.
+[Embed each passage](/modeling/embeddings#mapping) and store the vectors. At search time, embed the question as a query. Pass the query vector, stored vectors, and authorized sources to [retrieve](/functions/retrieval#passage-selection) to find the closest passages.
 
 ## Transcript search
 
@@ -43,6 +43,6 @@ Marco: Maybe Liv could put together a migration plan?
 
 ## Index updates
 
-Refresh a document’s vectors when its text, version or passage boundaries change. If you switch [embedding spaces](/modeling/embeddings#model-compatibility), rebuild all the vectors you’ll compare. A new query only needs its own embedding.
+Refresh a document’s vectors when its text, version, or passage boundaries change. If you switch [embedding spaces](/modeling/embeddings#model-compatibility), rebuild all the vectors you’ll compare. A new query only needs its own embedding.
 
 In a Dagster pipeline, make the passage index depend on the source documents. The [incremental pipeline](/start/demo) stores speaker turns separately from its decisions, so a change to a task’s status leaves search available. See [how to persist the vectors in DuckDB](/recipes/semantic-search).

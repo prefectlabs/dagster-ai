@@ -111,7 +111,7 @@ dg scaffold defs dagster_ai.EmbedComponent \
 
 The scaffold uses the default column name `embedding`. Set `space_column` to `space` as in the Embed definition above.
 
-Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions` and `ai/vector_space`. The project supplies the [embedding model](/dagster/catalog#configure-the-models) and storage for the resulting rows.
+Saving the configuration defines the asset. Select **Materialize** to compute the vectors. In **Events**, look for `ai/embedding_calls`, `ai/dimensions`, and `ai/vector_space`. The project supplies the [embedding model](/dagster/catalog#configure-the-models) and storage for the resulting rows.
 
 ## Schema checks
 
@@ -145,4 +145,4 @@ print(row["id"], len(row["embedding"]))
 1 3072
 ```
 
-For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources and defines the DuckDB asset in Python.
+For the complete project, see `example/src/customer_intelligence/catalog.py`. It loads the YAML files, registers the resources, and defines the DuckDB asset in Python.

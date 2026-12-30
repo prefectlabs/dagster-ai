@@ -4,7 +4,7 @@ sidebarTitle: "Your first pipeline"
 icon: "play"
 ---
 
-The [support ticket](/welcome#building-a-support-ticket) gets its team, order numbers and summary from a single email. As we refine the wording of the summary, we can keep the team assignment and order numbers from the first run.
+The [support ticket](/welcome#building-a-support-ticket) gets its team, order numbers, and summary from a single email. As we refine the wording of the summary, we can keep the team assignment and order numbers from the first run.
 
 In Python we can keep the results in variables. In Dagster we can save them as assets and pick up where we left off in a later run.
 
@@ -14,7 +14,7 @@ The two programs in the [example project](/start/install#run-the-examples) start
 
 > I was charged twice for order #4821. Reach me at sam@example.com
 
-[`ai.redact`](/functions/redact) recognizes the sender’s email address with a [local regular expression](/functions/redact#built-in-rules) and replaces it with `[EMAIL]`. Three operations then read the same text. [Classification](/functions/classify) picks a team from the supplied names, [extraction](/modeling/fields) finds the order numbers and [summarization](/functions/summarize) gives the ticket a title.
+[`ai.redact`](/functions/redact) recognizes the sender’s email address with a [local regular expression](/functions/redact#built-in-rules) and replaces it with `[EMAIL]`. Three operations then read the same text. [Classification](/functions/classify) picks a team from the supplied names, [extraction](/modeling/fields) finds the order numbers, and [summarization](/functions/summarize) gives the ticket a title.
 
 ```python The ticket function {6-9}
 from dagster_ai import AI
@@ -64,7 +64,7 @@ summary = AI.asset.summarize(
 
 The complete pipeline in `example/support_ticket_assets.py` defines all six assets and provides the [`AI` resource](/dagster/assets#resources) they share. As in Python, the three branches read the same redacted email.
 
-![The email feeds redact. Team, orders and summary each depend on redact and supply one field of support_ticket.](/images/email-lineage.png)
+![The email feeds redact. Team, orders, and summary each depend on redact and supply one field of support_ticket.](/images/email-lineage.png)
 
 Each branch makes a model request on the first run. A local Dagster instance keeps the run history and asset outputs in `example/.state-support`. That includes the original synthetic email. For [private messages](/operations/privacy), redaction can happen inside the first asset, before Dagster saves any text.
 
@@ -77,7 +77,7 @@ DAGSTER_HOME="$PWD/example/.state-support" \
 At the local URL printed in the terminal, **Lineage → Materialize all** runs the six assets in the graph. Each asset has its own event history.
 
 - **support_ticket → Events** shows the assembled ticket under **Ticket**. This example adds the preview explicitly.
-- **summary → Events** shows the [usage Dagster AI records automatically](/dagster/metadata), including the number of model calls, elapsed time and available token counts.
+- **summary → Events** shows the [usage Dagster AI records automatically](/dagster/metadata), including the number of model calls, elapsed time, and available token counts.
 
 ## A different summary
 
@@ -87,7 +87,7 @@ Only `support_ticket` reads the result of `summary`. To compare a short title wi
 2. In **Lineage**, choose **Reload definitions**. Click `summary`, then Shift-click `support_ticket`.
 3. Choose **Materialize selected (2)**.
 
-The **Events** tab on `support_ticket` now shows both versions. Dagster read the redacted email from storage, generated a new summary and assembled the ticket with the original team and order numbers. Only `summary` called a model.
+The **Events** tab on `support_ticket` now shows both versions. Dagster read the redacted email from storage, generated a new summary, and assembled the ticket with the original team and order numbers. Only `summary` called a model.
 
 ![The Events tab for support_ticket shows two runs. In the second ticket, the summary is a sentence and the team and order number are unchanged.](/images/ticket-events.png)
 

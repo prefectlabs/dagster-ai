@@ -85,7 +85,7 @@ def _output(value):
 
 
 def _input(value):
-    # A filtered list, slice or projected record may also contain pairs.
+    # A filtered list, slice, or projected record may also contain pairs.
     # Leave ordinary inputs intact and avoid walking arbitrary object graphs.
     if isinstance(value, MapResults):
         return value.outputs()

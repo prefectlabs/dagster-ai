@@ -78,7 +78,7 @@ SCHEMAS = {"Amount": Amount}
 
 <OperationCard
   signature="str, type[T] → list[T]"
-  model="General-purpose LLM, GLiNER2 or CalOn"
+  model="General-purpose LLM, GLiNER2, or CalOn"
 >
   <PythonParameters>
 
@@ -103,7 +103,7 @@ SCHEMAS = {"Amount": Amount}
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Model for decision fields, such as Booleans, categories and ratings.
+    Model for decision fields, such as Booleans, categories, and ratings.
   </ParamField>
 
   <ParamField body="field_models" type="dict" default="None">
@@ -137,9 +137,9 @@ Searching several documents together produces one list of matches. [Mapping](/mo
 
 ## Configuration and compatible models
 
-[Either default model](/start/install#default-models) or another [general-purpose LLM](/providers/generation) handles free-form instructions, nested records and mixed field types. For relationships and events, [specialized models](#specialized-models) can identify the participants and their positions in the text.
+[Either default model](/start/install#default-models) or another [general-purpose LLM](/providers/generation) handles free-form instructions, nested records, and mixed field types. For relationships and events, [specialized models](#specialized-models) can identify the participants and their positions in the text.
 
-A [decision model](/providers/generation#decision-models) handles Boolean answers, choices and ratings, and both default LLMs support those fields as well. [`ai.plan`](/modeling/routing#inspecting-inputs) shows which fields go to each model before any request runs.
+A [decision model](/providers/generation#decision-models) handles Boolean answers, choices, and ratings, and both default LLMs support those fields as well. [`ai.plan`](/modeling/routing#inspecting-inputs) shows which fields go to each model before any request runs.
 
 ## Structured records
 

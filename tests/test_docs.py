@@ -280,7 +280,7 @@ def test_welcome_pipeline_matches_python_operations():
     ],
 )
 def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monkeypatch):
-    """Compare the Python, asset and Component examples in each guide."""
+    """Compare the Python, asset, and Component examples in each guide."""
     import yaml
 
     import dagster_ai
@@ -342,7 +342,7 @@ def test_operation_asset_examples(operation, input_name, outputs, tmp_path, monk
 
 
 def test_match_guide_tabs():
-    """Compare the Python, asset and Component examples, which read two inputs."""
+    """Compare the Python, asset, and Component examples, which read two inputs."""
     import yaml
 
     from dagster_ai import MatchComponent

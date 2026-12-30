@@ -1,4 +1,4 @@
-"""Rank original Python objects using a native ranker, structured generation or scoring."""
+"""Rank original Python objects using a native ranker, structured generation, or scoring."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ T = TypeVar("T")
 
 @dataclass(frozen=True)
 class Ranked(Generic[T]):
-    """An original item, its zero-based input position and any provider score."""
+    """An original item, its zero-based input position, and any provider score."""
 
     item: T
     index: int
@@ -57,7 +57,7 @@ def _documents(ai, items, key: Callable | None):
             text = value
         else:
             raise ConfigurationError(
-                "rank expects text, Source or Passage. Supply key= for other objects."
+                "rank expects text, Source, or Passage. Supply key= for other objects."
             )
         original = item if isinstance(item, (Source, Passage)) else value
         if isinstance(original, Passage):

@@ -81,7 +81,7 @@ charged twice Billing
 
 The first message produced two issues, so it appears twice in `issues.inputs()`. The second map gets three issues and records each issue alongside the team that owns it.
 
-If you already have grouped results, `grouped.flatten()` does the same thing without calling a model. It removes one level of lists, keeps duplicates in order and skips empty groups. Keep `grouped` when it matters which messages had no issues.
+If you already have grouped results, `grouped.flatten()` does the same thing without calling a model. It removes one level of lists, keeps duplicates in order, and skips empty groups. Keep `grouped` when it matters which messages had no issues.
 
 For a dictionary, `flatten=True` pairs each item with the corresponding input value in insertion order. Omit `flatten=True` to keep the dictionary keys.
 
@@ -146,7 +146,7 @@ Dagster AI can reuse a [cached answer](/operations/cache) for an unchanged input
 | [Extract](/modeling/fields#relationships-with-gliner2) with GLiNER2 | Up to eight documents per call by default. Set `batch_size` on the adapter to change the limit. |
 | [Extract](/modeling/fields#events-with-calon) with CalOn | One call per distinct uncached document. |
 | [Forecast](/functions/forecast) with TimesFM | Uncached histories with the same horizon can share a batch. Each history produces its own forecast. |
-| [Decide](/functions/decide#different-questions) with TypeSafe Jev | Several questions can share a request when the row identity, revision, evidence and model match. Different rows use separate requests. |
+| [Decide](/functions/decide#different-questions) with TypeSafe Jev | Several questions can share a request when the row identity, revision, evidence, and model match. Different rows use separate requests. |
 | [Classify](/functions/classify) or [label](/functions/label) with Jev | One request per distinct uncached input. A label request asks about all the labels together. |
 
 Adapters without [batch support](/providers/custom#batching-requests) process uncached requests individually. The client can split a batch to stay within `max_bytes`. Any [client limits](/operations/costs) you set are checked before each request. A [failed batch](/operations/failures) raises by default, but a retry can reuse answers the client has already validated and cached.

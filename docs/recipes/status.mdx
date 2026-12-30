@@ -17,7 +17,7 @@ Use [`classify.map`](/functions/classify) to compute the new states. Include an 
 
 ## Updating commitments
 
-Only an accepted commitment can change from open to completed or withdrawn. The [customer demo](/start/demo) passes the owner, task and later messages from the same account to the classifier. It includes an uncertain state for conflicting evidence. Python then filters open tasks by deadline.
+Only an accepted commitment can change from open to completed or withdrawn. The [customer demo](/start/demo) passes the owner, task, and later messages from the same account to the classifier. It includes an uncertain state for conflicting evidence. Python then filters open tasks by deadline.
 
 ```python inline {12,17}
 from customer_intelligence.models import Commitment

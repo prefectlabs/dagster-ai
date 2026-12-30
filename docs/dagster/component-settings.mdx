@@ -19,7 +19,7 @@ Each output column needs a distinct name. The Component normally keeps every inp
 
 ### Single inputs and collections
 
-[Forecast](#forecast), [Locate](#locate), [Parse](#parse), [Segment](#segment) and [Track](#track) read the upstream value directly, just as the [asset shortcut](/dagster/assets#the-asset-shortcut) does. By default that value is one input, such as a single PDF. Setting `map` to `true` runs the operation on each item in a list or dictionary, and the results keep the same order or keys. The Component matches [`.map()`](/modeling/collections) in Python.
+[Forecast](#forecast), [Locate](#locate), [Parse](#parse), [Segment](#segment), and [Track](#track) read the upstream value directly, just as the [asset shortcut](/dagster/assets#the-asset-shortcut) does. By default that value is one input, such as a single PDF. Setting `map` to `true` runs the operation on each item in a list or dictionary, and the results keep the same order or keys. The Component matches [`.map()`](/modeling/collections) in Python.
 
 ### Record types and partitions
 
@@ -46,7 +46,7 @@ Setting `partitions` to a name in the same module’s `PARTITIONS` mapping [scop
 
 [Cast](/functions/cast) converts free-form text to one typed value in each row. An **LLM** handles conversions such as “three hundred dollars” to `300.0`, while a **decision model** handles Boolean answers and the choices inside a record.
 
-The built-in values for `result_type` are `str`, `int`, `float`, `bool`, `list[str]`, `list[int]` and `list[float]`. A name from the project’s schema registry selects a Pydantic model instead. Each resulting cell then holds a dictionary.
+The built-in values for `result_type` are `str`, `int`, `float`, `bool`, `list[str]`, `list[int]`, and `list[float]`. A name from the project’s schema registry selects a Pydantic model instead. Each resulting cell then holds a dictionary.
 
 ```yaml defs.yaml
 type: dagster_ai.CastComponent
@@ -100,7 +100,7 @@ attributes:
 
 ## Embed
 
-[Embed](/modeling/embeddings) uses an **embedding model** to add a numeric vector to each row. The optional `space_column` records the model, revision and access scope so another process querying the table can verify compatibility before comparing vectors.
+[Embed](/modeling/embeddings) uses an **embedding model** to add a numeric vector to each row. The optional `space_column` records the model, revision, and access scope so another process querying the table can verify compatibility before comparing vectors.
 
 The shared resource’s `embedding_model` keeps documents and queries on the same model. A model override on the Component also needs to apply to [query vectors](/modeling/embeddings#query-vectors). Two vectors can have the same number of dimensions and still belong to different spaces.
 
@@ -117,7 +117,7 @@ attributes:
 
 [Estimate](/functions/estimate) predicts a number for each row, such as the days until an invoice is paid. It needs a **model that predicts percentiles**, such as [Cloudflare Clairic](/providers/specialists#cloudflare).
 
-`question` names the quantity and its unit, and `bounds` gives the lowest and highest possible values. The Component writes the median to `output_column` and the ends of the range to `low_column` and `high_column`. The defaults are `median`, `p10` and `p90`.
+`question` names the quantity and its unit, and `bounds` gives the lowest and highest possible values. The Component writes the median to `output_column` and the ends of the range to `low_column` and `high_column`. The defaults are `median`, `p10`, and `p90`.
 
 ```yaml defs.yaml
 type: dagster_ai.EstimateComponent
@@ -180,7 +180,7 @@ attributes:
 
 ## Locate
 
-[Locate](/functions/locate) finds what `description` asks for. In text, a source or a parsed document, it returns a list of citations. In an `Image`, it returns one box. Each format needs a [compatible model](/functions/locate#configuration-and-compatible-models).
+[Locate](/functions/locate) finds what `description` asks for. In text, a source, or a parsed document, it returns a list of citations. In an `Image`, it returns one box. Each format needs a [compatible model](/functions/locate#configuration-and-compatible-models).
 
 Without `map`, a list of sources produces one combined list of citations. This example [keeps them separate](#single-inputs-and-collections), with one list per contract.
 
@@ -243,7 +243,7 @@ attributes:
 
 ## Rank
 
-[Rank](/functions/rank) puts the rows of a table in order by comparing the text in `input_column`. Set `query` to find the best matches for a search, or `instructions` to describe a priority. An **LLM**, a scoring model or a dedicated ranker can do the comparison.
+[Rank](/functions/rank) puts the rows of a table in order by comparing the text in `input_column`. Set `query` to find the best matches for a search, or `instructions` to describe a priority. An **LLM**, a scoring model, or a dedicated ranker can do the comparison.
 
 Each row keeps all its columns. Rows with a null input go last, and `k` limits the number of rows returned. `score_column` saves the score from a [model that reports one](/functions/rank#specialized-models).
 
@@ -328,9 +328,9 @@ attributes:
 
 ## Sentiment
 
-[Sentiment](/functions/sentiment) uses a **decision model** to judge how positive or negative each row sounds. `mode` selects three labels (`label`), two labels (`binary`) or a number from −1 to 1 (`score`).
+[Sentiment](/functions/sentiment) uses a **decision model** to judge how positive or negative each row sounds. `mode` selects three labels (`label`), two labels (`binary`), or a number from −1 to 1 (`score`).
 
-The confidence, fallback and null settings work the same way as in [Classify](#classify).
+The confidence, fallback, and null settings work the same way as in [Classify](#classify).
 
 ```yaml defs.yaml
 type: dagster_ai.SentimentComponent
@@ -343,7 +343,7 @@ attributes:
 
 ## Summarize
 
-[Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text while keeping the original in the same row for review. `instructions` describes the audience, length or facts the summary should preserve.
+[Summarize](/functions/summarize) uses an **LLM** to write a shorter version of each text while keeping the original in the same row for review. `instructions` describes the audience, length, or facts the summary should preserve.
 
 For one summary of the entire collection, a Python asset can pass all the texts to [`ai.summarize`](/functions/summarize) together.
 

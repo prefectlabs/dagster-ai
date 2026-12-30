@@ -93,7 +93,7 @@ def _tools(tools):
         elif isinstance(tool, Tool) or callable(tool):
             functions.append(tool)
         else:
-            raise ConfigurationError("expected a callable, Tool, WebSearch or WebFetch")
+            raise ConfigurationError("expected a callable, Tool, WebSearch, or WebFetch")
     return functions, capabilities
 
 
@@ -175,7 +175,7 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
             if setting := missing_setting(exc):
                 raise ConfigurationError(f"prompt: set {setting} on the worker") from None
             raise ConfigurationError(
-                "check provider, credentials, tool support and output type"
+                "check provider, credentials, tool support, and output type"
             ) from None
         except Exception:
             raise ExecutionError("prompt model or tool failed") from None

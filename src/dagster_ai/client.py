@@ -508,7 +508,7 @@ class AI(dg.ConfigurableResource):
         if isinstance(choices, str) or (
             isinstance(choices, type) and not issubclass(choices, Enum)
         ):
-            raise ConfigurationError("expected choices, a Literal or an enum")
+            raise ConfigurationError("expected choices, a Literal, or an enum")
         objects = list(choices)
         options = vocabulary(key(item) if key else item for item in objects)
         lookup = dict(zip(options, objects, strict=True))
@@ -734,7 +734,7 @@ class AI(dg.ConfigurableResource):
             options = ("very negative", "negative", "neutral", "positive", "very positive")
             question = f"Rate the overall sentiment from very negative to very positive. {neutral}"
         else:
-            raise ConfigurationError("sentiment mode must be label, binary or score")
+            raise ConfigurationError("sentiment mode must be label, binary, or score")
         answers = self._direct(
             data,
             "score" if mode == "score" else "classify",
@@ -987,7 +987,7 @@ class AI(dg.ConfigurableResource):
     def estimate(
         self, data: list[signatures.Document], question: str, *, bounds, model=None
     ) -> list[Estimate]:
-        """Predict p10, median and p90 within bounds. Requires Cloudflare Clairic
+        """Predict p10, median, and p90 within bounds. Requires Cloudflare Clairic
         (cloudflare:@cf/cloudflare/clairic) or a registered quantile adapter.
         """
         sources = self._sources([self._document(item) for item in data])

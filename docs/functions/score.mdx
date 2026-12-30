@@ -79,7 +79,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | number | record | sequence" required>
-    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records, and whole collections.
   </ParamField>
 
   <ParamField body="levels" type="Sequence[str]" required>
@@ -95,7 +95,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Decision[float]` with the rating, confidence and model. Some models also report probabilities for each level.
+    Returns a `Decision[float]` with the rating, confidence, and model. Some models also report probabilities for each level.
   </ParamField>
 
   <ParamField body="min_confidence" type="float" default="None">
@@ -115,7 +115,7 @@ attributes:
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>

@@ -32,7 +32,7 @@ A decision asks a model to choose from a set of answers or place a value on a sc
 | [`score`](/functions/score) | A rating on an ordered scale | `float` | [Per row](/dagster/component-settings#score) |
 | [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or `float` with `mode="score"` | [Per row](/dagster/component-settings#sentiment) |
 
-[Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero, an empty list of labels and no match are all valid results. For operations that support `details=True`, `resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
+[Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero, an empty list of labels, and no match are all valid results. For operations that support `details=True`, `resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
 
 ## Transformations
 
@@ -67,7 +67,7 @@ A [custom adapter](/providers/custom#specialized-operations) can supply the same
 
 The full set of operations is available on an `AI` client and in `dagster_ai.ops`. Common functions can also be imported directly from `dagster_ai`. A client shares [configuration](/operations/configuration) and a prediction cache across calls. A standalone function creates a fresh client for each call.
 
-The [machine-readable directory](/reference/discovery) lists the import paths, signatures and available Components for tools that work with this library.
+The [machine-readable directory](/reference/discovery) lists the import paths, signatures, and available Components for tools that work with this library.
 
 *At his request, we’ve left `ai.marvin()` off this list.*
 

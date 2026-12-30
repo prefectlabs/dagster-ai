@@ -4,15 +4,15 @@ sidebarTitle: "Operation discovery"
 icon: "magnifying-glass"
 ---
 
-An editor or coding agent can look up an [operation](/functions/overview), its Python signature and the ways it can run in Dagster.
+An editor or coding agent can look up an [operation](/functions/overview), its Python signature, and the ways it can run in Dagster.
 
 For example, [`classify`](/functions/classify) can make one decision in Python or add a choice to each row through a [Component](/dagster/component-settings#classify). [`rank`](/functions/rank) compares a collection as a whole, and its [Component](/dagster/component-settings#rank) reorders the rows of a table.
 
 ## The operation index
 
-The repository contains a versioned JSON index at `docs/capabilities.json`. Each entry in `capabilities` names the operation, the argument that [`.map()`](/modeling/collections) varies and the type of result. A `component` entry gives the class, input form and configuration keys.
+The repository contains a versioned JSON index at `docs/capabilities.json`. Each entry in `capabilities` names the operation, the argument that [`.map()`](/modeling/collections) varies, and the type of result. A `component` entry gives the class, input form, and configuration keys.
 
-The index comes from the public API, the operation guides and the Component schemas. A tool that only needs those definitions can read the file directly.
+The index comes from the public API, the operation guides, and the Component schemas. A tool that only needs those definitions can read the file directly.
 
 ## Local MCP server
 
@@ -26,7 +26,7 @@ uv run --no-sync --with 'mcp>=2.3,<3' python -m scripts.discovery.server
 
 | Tool | Result |
 | --- | --- |
-| `discover(query)` | Matches by name, alias or keywords. An empty query lists the operations. |
+| `discover(query)` | Matches by name, alias, or keywords. An empty query lists the operations. |
 | `describe(name)` | The full entry for a name returned by `discover`, including links to the reference. |
 | `validate_component(component)` | Whether a parsed `defs.yaml` object with `type` and `attributes` satisfies the Component’s static requirements. |
 

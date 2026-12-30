@@ -1,4 +1,4 @@
-"""Tenant-scoped cache, private trace and atomic current-source manifest."""
+"""Tenant-scoped cache, private trace, and atomic current-source manifest."""
 
 import json
 import sqlite3

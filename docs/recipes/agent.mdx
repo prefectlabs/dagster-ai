@@ -9,13 +9,13 @@ Before returning data to an agent, check both **approval** and **freshness**. Ap
 
 ## Read access
 
-Save each materialization with a run ID and a fingerprint of the inputs, model revisions and policies that affect it. Keep a separate reference to the version that passed your [quality checks](/dagster/testing#prediction-quality). On every read, compare that version with the current inputs and confirm that its run succeeded.
+Save each materialization with a run ID and a fingerprint of the inputs, model revisions, and policies that affect it. Keep a separate reference to the version that passed your [quality checks](/dagster/testing#prediction-quality). On every read, compare that version with the current inputs and confirm that its run succeeded.
 
 Let the host application determine which records the caller may access. Enforce that scope on each operation. A small interface can handle both reads and refreshes.
 
 | Operation | What the agent gets |
 | --- | --- |
-| `read` | Approved rows, input version and run ID, or a reason the data is unavailable |
+| `read` | Approved rows, input version, and run ID, or a reason the data is unavailable |
 | `refresh` | A handle for a run that updates the permitted dataset |
 | `poll` | The state of that handle |
 
@@ -43,7 +43,7 @@ The latest approved version has one open task. The assistant can cite the origin
 
 ## Approved versions
 
-A model can produce a valid row that fails a [quality check](/start/demo#block-incorrect-predictions). The demo’s `LocalIO` manager saves each version in `example/.state/demo.duckdb` with its account, run ID and input fingerprint. The final check updates `approved` only after validating the queue and its upstream acceptance check.
+A model can produce a valid row that fails a [quality check](/start/demo#block-incorrect-predictions). The demo’s `LocalIO` manager saves each version in `example/.state/demo.duckdb` with its account, run ID, and input fingerprint. The final check updates `approved` only after validating the queue and its upstream acceptance check.
 
 The reader verifies that the approved version is current and that its run succeeded. To inspect all staged versions, including ones the agent cannot read, query the demo database while the writer is idle.
 
@@ -58,7 +58,7 @@ The demo coordinates local DuckDB access with a file lock. For distributed write
 
 ## Refresh stale data
 
-If `fresh` is false, ask Dagster to refresh the queue, poll for completion and read again. Keep the same tool instance until the worker finishes. Concurrent requests for the same account and input version share a handle.
+If `fresh` is false, ask Dagster to refresh the queue, poll for completion, and read again. Keep the same tool instance until the worker finishes. Concurrent requests for the same account and input version share a handle.
 
 ```python inline {8,10}
 import time
@@ -79,7 +79,7 @@ def read_current(account, tools: ReminderTools):
     raise TimeoutError(handle)
 ```
 
-A new message requires updated messages, statuses and reminders. A policy change needs only the queue. Missing upstream data requires a rebuild.
+A new message requires updated messages, statuses, and reminders. A policy change needs only the queue. Missing upstream data requires a rebuild.
 
 ## Refresh permissions
 

@@ -80,11 +80,11 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | number | record | sequence" required>
-    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records, and whole collections.
   </ParamField>
 
   <ParamField body="choices" type="Sequence[T] | type[T]" required>
-    Distinct names or objects, a string enum, a string `Literal` or `bool` for a [yes-or-no decision](#boolean-classification).
+    Distinct names or objects, a string enum, a string `Literal`, or `bool` for a [yes-or-no decision](#boolean-classification).
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
@@ -100,7 +100,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Decision[T]` with the choice, confidence, model and reason for any unresolved answer. Its value is `None` when unresolved.
+    Returns a `Decision[T]` with the choice, confidence, model, and reason for any unresolved answer. Its value is `None` when unresolved.
   </ParamField>
 
   <ParamField body="min_confidence" type="float" default="None">
@@ -128,7 +128,7 @@ attributes:
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>
@@ -164,7 +164,7 @@ A pipeline might route clear-cut requests automatically and send the rest to a p
 | [Decision model](#specialized-models) | The provider returns confidence alongside each option’s probability. Gemini Decisions uses the winning probability. Jev adjusts it for the number of choices. |
 | [Custom classifier](/providers/custom#decision-results) | The adapter can return confidence directly. Option probabilities alone leave confidence unset. |
 
-An abstention, missing required confidence or a prediction below the cutoff leaves the choice unresolved. By default the call raises `Unresolved`. With `nullable=True` the result is `None`, which keeps a place for [human review](/recipes/human-review). A call can tighten a client cutoff but cannot lower it.
+An abstention, missing required confidence, or a prediction below the cutoff leaves the choice unresolved. By default the call raises `Unresolved`. With `nullable=True` the result is `None`, which keeps a place for [human review](/recipes/human-review). A call can tighten a client cutoff but cannot lower it.
 
 The slider changes the cutoff while the predictions stay fixed. The same distinction applies to [cached predictions](/operations/cache#cache-invalidation).
 
@@ -248,7 +248,7 @@ Even on a [cache hit](/operations/cache#cache-invalidation), the lookup uses the
 
 ## Specialized models
 
-A decision API can supply a probability for each option as well as a confidence value for the overall choice. Dagster AI applies `min_confidence` to that confidence value. The difference is visible with the same probability distribution of 80%, 15% and 5% and a cutoff of 0.8.
+A decision API can supply a probability for each option as well as a confidence value for the overall choice. Dagster AI applies `min_confidence` to that confidence value. The difference is visible with the same probability distribution of 80%, 15%, and 5% and a cutoff of 0.8.
 
 | Decision API | Calculation | Confidence | Result |
 | --- | --- | --- | --- |

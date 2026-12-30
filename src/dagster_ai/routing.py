@@ -33,7 +33,7 @@ def supports(adapter: Adapter, capability: str) -> bool:
 
 
 def profile(name: str, adapters: dict[str, Adapter]) -> set[str]:
-    """Ask the registered adapter, specialized model or Pydantic AI."""
+    """Ask the registered adapter, specialized model, or Pydantic AI."""
     if name in adapters:
         adapter = adapters[name]
         return {op for op in adapter.capabilities if supports(adapter, op)}

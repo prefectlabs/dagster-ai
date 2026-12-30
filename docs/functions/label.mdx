@@ -79,11 +79,11 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | number | record | sequence" required>
-    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
+    One input to evaluate. External models need [field permissions](/functions/decide#record-inputs) for numbers, records, and whole collections.
   </ParamField>
 
   <ParamField body="labels" type="Sequence[T] | type[T]" required>
-    Distinct names, Python objects, a string enum or a string `Literal`. Their order determines the order of the result.
+    Distinct names, Python objects, a string enum, or a string `Literal`. Their order determines the order of the result.
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
@@ -103,7 +103,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Decision[list[T]]` with the selected labels, model and probability of yes for each label. An unresolved set has no value.
+    Returns a `Decision[list[T]]` with the selected labels, model, and probability of yes for each label. An unresolved set has no value.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -119,7 +119,7 @@ attributes:
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>
@@ -133,7 +133,7 @@ attributes:
 
 The `question` defines what counts as a match. The optional `instructions` can clarify whether a passing mention is enough. Both apply to every label.
 
-Labels can be strings, a string `Literal`, members of a string-valued enum or [Python objects](/functions/classify#classifying-python-objects) with a `key` function. For objects, the model sees each label’s name and Dagster AI returns the matching objects.
+Labels can be strings, a string `Literal`, members of a string-valued enum, or [Python objects](/functions/classify#classifying-python-objects) with a `key` function. For objects, the model sees each label’s name and Dagster AI returns the matching objects.
 
 ## Mapping
 

@@ -20,9 +20,9 @@ Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and `AI()` chooses a default model f
 
 ## Composable operations
 
-Each operation returns a typed Python result that you can pass to the next one. Here, a support email becomes a ticket with an assigned team, a list of order numbers and a short summary. `redact` masks the sender’s address locally, so the model never sees it.
+Each operation returns a typed Python result that you can pass to the next one. Here, a support email becomes a ticket with an assigned team, a list of order numbers, and a short summary. `redact` masks the sender’s address locally, so the model never sees it.
 
-![A redacted email feeds classify, summarize and extract. Their results form a ticket for Billing with the summary “Duplicate charge” and order number 4821.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/overview.gif)
+![A redacted email feeds classify, summarize, and extract. Their results form a ticket for Billing with the summary “Duplicate charge” and order number 4821.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/overview.gif)
 
 ```python
 from dagster_ai import AI
@@ -49,7 +49,7 @@ Every operation also has a `.map()` method for batches. `ai.classify.map(emails,
 
 Some steps need information that isn’t in the input. With `ai.prompt`, an agent can use tools to find it, deciding what to do next from what it has learned so far. You describe the result you need, and the agent’s work still comes back as one typed value.
 
-This agent finds the official Dagster blog, checks publication dates and returns a `Post` for each article.
+This agent finds the official Dagster blog, checks publication dates, and returns a `Post` for each article.
 
 ```python
 from datetime import date
@@ -107,9 +107,9 @@ defs = dg.Definitions(
 )
 ```
 
-![Dagster shows email feeding redact. The team, orders and summary assets feed support_ticket.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/email-lineage.png)
+![Dagster shows email feeding redact. The team, orders, and summary assets feed support_ticket.](https://raw.githubusercontent.com/prefectlabs/dagster-ai/main/docs/images/email-lineage.png)
 
-Dagster stores each output, so you can change the summary instructions and rerun only the summary and the ticket. Each AI asset records its model calls, elapsed time and available token counts.
+Dagster stores each output, so you can change the summary instructions and rerun only the summary and the ticket. Each AI asset records its model calls, elapsed time, and available token counts.
 
 You can also call the `AI` resource inside your own [Python assets](https://dagster-ai.mintlify.site/dagster/assets), or configure any operation in YAML with [Dagster Components](https://dagster-ai.mintlify.site/dagster/catalog).
 
@@ -131,7 +131,7 @@ You can [configure models and providers](https://dagster-ai.mintlify.site/operat
 ## Learn more
 
 - [Build your first pipeline](https://dagster-ai.mintlify.site/start/pipeline) in Python and Dagster.
-- [Browse the recipes](https://dagster-ai.mintlify.site/recipes) for DataFrames, document search and human review.
+- [Browse the recipes](https://dagster-ai.mintlify.site/recipes) for DataFrames, document search, and human review.
 - [Connect a coding agent](https://dagster-ai.mintlify.site/reference/discovery) to the [operation index](https://github.com/prefectlabs/dagster-ai/blob/main/docs/capabilities.json), a JSON file with every signature and return type.
 
 Dagster AI is the successor to [Marvin](https://github.com/PrefectHQ/marvin/blob/2.3.7/README.md#tools), which introduced a small vocabulary of typed Python functions for AI tasks.
