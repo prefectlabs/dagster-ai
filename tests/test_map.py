@@ -400,7 +400,7 @@ def test_fallback_counts_against_the_request_limit():
 
 
 def test_keys_stay_out_of_requests_and_cache_identity():
-    ai = AI(**SETTINGS, require_redaction=True)
+    ai = AI(**SETTINGS)
     teams = ["billing", "security"]
     messages = {"pat@example.com": "Security review", 41: "Billing question"}
     owners = ai.classify.map(messages, teams)

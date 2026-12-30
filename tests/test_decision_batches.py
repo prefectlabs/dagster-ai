@@ -13,7 +13,6 @@ from dagster_ai import (
     DecisionInput,
     InvalidResponse,
     Reply,
-    SensitiveDataError,
     TransientError,
 )
 
@@ -194,18 +193,6 @@ def test_late_denial_prevents_all_calls_even_on_warm_primary(client, tmp_path, p
     with pytest.raises(ConfigurationError):
         cls(**(config | policy)).decide.map(expenses(), on_error="record", details=True)
     assert len(calls) == 1
-
-
-def test_redaction_blocks_nested_evidence_before_dispatch(client):
-    cls, calls = client
-    ai = cls(require_redaction=True)
-    with pytest.raises(SensitiveDataError):
-        ai.decide.map(
-            [MEAL, replace(MEAL, evidence={"item": ["a@example.com"]})],
-            on_error="record",
-            details=True,
-        )
-    assert not calls
 
 
 def test_detailed_failures_and_uncertain_answers_are_distinct():

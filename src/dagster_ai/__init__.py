@@ -40,7 +40,7 @@ from .ops import (
     summarize,
 )
 from .ranking import Ranked
-from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
+from .redaction import PrivacyFilter, SpanDetector
 from .results import MappedResult, MapResults
 from .retrieval import Passage, pack, retrieve
 from .specialists import Box, Document, Estimate, Image, Mask, Page, Track
@@ -86,7 +86,6 @@ __all__ = [
     "prompt",
     "sample",
     "redact",
-    "SensitiveDataError",
     "PrivacyFilter",
     "SpanDetector",
     "Passage",

@@ -54,13 +54,6 @@ class _MeteredModel(WrapperModel):
             ],
             bytes_mode="base64",
         )
-        if self.runtime.guard:
-            # Generated IDs hold no user data, but can look like a card number.
-            sent = [
-                {k: v for k, v in message.items() if k not in ("run_id", "conversation_id")}
-                for message in payload[0]
-            ]
-            self.runtime.guard.check([sent, *payload[1:]])
         size = len(json.dumps(payload, ensure_ascii=False).encode())
         with self.runtime.agent_turn(*self.route, size) as trace:
             response = await super().request(messages, model_settings, params)
@@ -83,8 +76,6 @@ class _MeteredModel(WrapperModel):
                     for part in response.parts
                 ),
             )
-            if self.runtime.guard:
-                self.runtime.guard.check(to_jsonable_python(response.parts, bytes_mode="base64"))
             return response
 
 
@@ -117,8 +108,6 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
         schema = TypeAdapter(target).json_schema()
     except Exception:
         raise ConfigurationError("unsupported prompt result type") from None
-    if runtime.guard:
-        runtime.guard.check((task, schema))
 
     async def run(state, identity):
         async with asyncio.timeout(ai.timeout):
@@ -151,17 +140,13 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
                 )
             if result.response.finish_reason not in (None, "stop", "tool_call"):
                 raise InvalidResponse("incomplete prompt response")
-            if runtime.guard:
-                runtime.guard.check(to_jsonable_python(result.output))
             return result.output
 
     def execute(item):
         state, identity, _ = item
         try:
             return asyncio.run(run(state, identity))
-        except ContextError as exc:
-            if runtime.guard:
-                raise type(exc)("protected prompt failed") from None
+        except ContextError:
             raise
         except exceptions.UsageLimitExceeded:
             raise BudgetExceeded("prompt turn or tool limit") from None

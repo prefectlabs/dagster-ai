@@ -18,7 +18,6 @@ from dagster_ai import (
     ExecutionError,
     Generator,
     InvalidResponse,
-    SensitiveDataError,
     Source,
     StructuredGenerator,
 )
@@ -149,30 +148,6 @@ def test_limits_before_first_request(script, settings):
     with pytest.raises(BudgetExceeded):
         Local(**settings).prompt("Find", tools=[])
     assert not calls
-
-
-def test_guard_checks_tool_results_before_next_turn(script):
-    calls, replies = script
-
-    def lookup() -> str:
-        return "pat@example.com"
-
-    replies.append(ToolCallPart("lookup", {}))
-    ai = Local(require_redaction=True)
-    with pytest.raises(SensitiveDataError):
-        ai.prompt("Find", tools=[lookup])
-    assert len(calls) == 1 and "pat@example.com" not in str(ai.trace)
-
-
-def test_guard_ignores_generated_message_ids(script, monkeypatch):
-    calls, replies = script
-    # A generated ID that reads as a valid card number.
-    monkeypatch.setattr(
-        "pydantic_ai._agent_graph.uuid7", lambda: "01a2c54b-9633-7084-9588-519842530123"
-    )
-    replies.append({"response": 42})
-    assert Local(require_redaction=True).prompt("How many?", int, tools=[]) == 42
-    assert len(calls) == 1
 
 
 def test_tool_errors_do_not_leak_or_repeat(script):

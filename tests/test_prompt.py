@@ -15,7 +15,6 @@ from dagster_ai import (
     Generator,
     InvalidResponse,
     Reply,
-    SensitiveDataError,
     Source,
     Unresolved,
     prompt,
@@ -202,23 +201,6 @@ def test_invalid_routes_and_unsupported_shapes_fail_before_dispatch(options, tar
     with pytest.raises(ConfigurationError):
         ai.prompt(TASK, result_type=target)
     assert ai.stats.calls == 0
-
-
-def test_redaction_guard_covers_instruction_data_and_response(recording):
-    client, requests, answers = recording
-    ai = type(client)(llm="writer", require_redaction=True)
-    secret = "pat@example.com"
-    with pytest.raises(SensitiveDataError):
-        ai.prompt(f"Write about {secret}")
-    for data in ({"email": secret}, {"password": "sensitive"}, [secret]):
-        with pytest.raises(SensitiveDataError):
-            ai.prompt(TASK, context=data)
-    assert not requests
-    answers.extend([secret, "safe"])
-    with pytest.raises(SensitiveDataError):
-        ai.prompt(TASK)
-    assert ai.prompt(TASK) == "safe"
-    assert ai.stats.hits == 0 and secret not in str(ai.trace)
 
 
 def test_source_versions_and_scope(recording):

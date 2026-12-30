@@ -150,10 +150,6 @@ A call can tighten a client cutoff. A lower cutoff raises `ConfigurationError`. 
   `False` blocks remote requests. `True` permits configured hosted models. Either value disables automatic defaults. Any allowlist still applies.
 </ParamField>
 
-<ParamField body="require_redaction" type="bool" default="False">
-  [Rejects recognized sensitive data](/functions/redact#protect-model-calls) before dispatch and checks responses before caching them. Masking text requires a separate redaction call.
-</ParamField>
-
 ### Access scope
 
 Organization, account and permissions separate cached predictions. A partitioned asset can [bind the client to an account](/operations/privacy#account-scope) for each run.

@@ -16,7 +16,6 @@ from dagster_ai import (
     Generator,
     InvalidResponse,
     Reply,
-    SensitiveDataError,
     Source,
     sample,
 )
@@ -215,14 +214,10 @@ def test_sampling_bypasses_shared_prediction_cache(tmp_path):
         assert ai.stats.hits == 0 and ai.stats.generations == 1
 
 
-def test_generation_uses_prompt_privacy_and_account_boundaries():
-    ai = AI(llm=WRITER, account="one", require_redaction=True)
+def test_generation_uses_prompt_account_boundaries():
+    ai = AI(llm=WRITER, account="one")
     with pytest.raises(ConfigurationError, match="account"):
         ai.sample(Question, context=Source(id="x", version="1", text="x", account="two"))
-    with pytest.raises(SensitiveDataError):
-        ai.sample(Question, context={"contact": "pat@example.com"})
-    with pytest.raises(SensitiveDataError):
-        ai.sample(Question, instructions="Write about pat@example.com")
     assert ai.stats.calls == 0
 
 

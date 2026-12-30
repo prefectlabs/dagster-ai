@@ -106,8 +106,6 @@ def _field_step(ai, base, item):
         for s in (item.identity, item.revision, field, item.question)
     ):
         raise ConfigurationError("supply an identity, revision, field, question and record")
-    if ai.require_redaction:
-        ai.runtime.guard.check(field)
     short = ".".join(field.split(".")[-2:])
 
     def setting(mapping, default=None):
