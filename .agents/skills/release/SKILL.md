@@ -15,6 +15,13 @@ Agents prepare the release and stop at a draft. The maintainer picks the title, 
 off on the notes, and publishes. Whenever something is waiting on the maintainer, send
 the direct link to that item with one line on what approving it does.
 
+## Security fixes
+
+A fix for an unpublished vulnerability stays in the advisory's private fork until the
+release that ships it is being cut. Publish the release and the advisory the same day.
+Merging the fix earlier shows people the hole before users have a version to upgrade to.
+Leave advisory IDs and details out of public text until then.
+
 ## Procedure
 
 1. **Preview what's in it.**
@@ -49,8 +56,10 @@ the direct link to that item with one line on what approving it does.
      python -c "import dagster_ai; print(dagster_ai.AI)"
    ```
 
-   Run each README example against that wheel with a real provider key, because the test
-   suite uses stand-in models. Hosted calls cost money, so ask before running them.
+   The default test suite uses stand-in models. `tests/live` calls real ones, and the
+   `Live tests` workflow runs it on `main`, so that must be green too. Add a live test for
+   each new operation before releasing it. By hand, `uv run pytest -m live` needs a
+   provider key and costs money, so ask first, and run any README example it doesn't cover.
    Checkmate builds on this package. From a Checkmate checkout, run
    `uv run --with /tmp/dagster-ai-dist/*.whl pytest tests/integrations/test_dagster_ai.py`
    and mention any break in the notes.
@@ -65,9 +74,13 @@ the direct link to that item with one line on what approving it does.
    `gh release list --limit 60` here and in `PrefectHQ/fastmcp` to avoid repeats.
 
 5. **Write the notes** in a file outside the repository, with no heading, because the
-   release title is the heading. A patch gets a sentence or two. A minor release gets a
-   few paragraphs that lead with what users can now do, one runnable example, and a
-   **Before upgrading** list when anything from step 2 needs action. Leave out how the
+   release title is the heading. A patch gets a sentence or two. A minor release opens
+   with a short overview, in prose, of what the release is: "Dagster AI 0.2 is the
+   matching release", then the main feature and why it matters, then a sentence on the
+   rest. One runnable example and a paragraph per area follow. Add a **Before upgrading**
+   list when a change from step 2 will break setups people already run. While the project
+   has few users, tell the maintainer about smaller changes and leave them out of the
+   notes. Leave out how the
    release was made: test runs, retries, reverts, and review rounds. When people other
    than the maintainer contributed, thank them and include the count.
 
