@@ -55,7 +55,12 @@ class _MeteredModel(WrapperModel):
             bytes_mode="base64",
         )
         if self.runtime.guard:
-            self.runtime.guard.check(payload)
+            # Generated IDs hold no user data, but can look like a card number.
+            sent = [
+                {k: v for k, v in message.items() if k not in ("run_id", "conversation_id")}
+                for message in payload[0]
+            ]
+            self.runtime.guard.check([sent, *payload[1:]])
         size = len(json.dumps(payload, ensure_ascii=False).encode())
         with self.runtime.agent_turn(*self.route, size) as trace:
             response = await super().request(messages, model_settings, params)

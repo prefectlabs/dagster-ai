@@ -164,6 +164,17 @@ def test_guard_checks_tool_results_before_next_turn(script):
     assert len(calls) == 1 and "pat@example.com" not in str(ai.trace)
 
 
+def test_guard_ignores_generated_message_ids(script, monkeypatch):
+    calls, replies = script
+    # A generated ID that reads as a valid card number.
+    monkeypatch.setattr(
+        "pydantic_ai._agent_graph.uuid7", lambda: "01a2c54b-9633-7084-9588-519842530123"
+    )
+    replies.append({"response": 42})
+    assert Local(require_redaction=True).prompt("How many?", int, tools=[]) == 42
+    assert len(calls) == 1
+
+
 def test_tool_errors_do_not_leak_or_repeat(script):
     calls, replies = script
 
