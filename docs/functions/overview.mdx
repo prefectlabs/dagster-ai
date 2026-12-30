@@ -7,7 +7,7 @@ import { MarvinLineage } from "/snippets/marvin.mdx"
 
 Choose an [operation](/functions/basics) by what you need to do and the data you already have. `T` stands for the type of a choice or an item. [Mapping](/modeling/collections#result-shapes) over a list gives one result per item.
 
-Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut). The **Component** column shows which inputs a [Dagster Component](/dagster/catalog) accepts. A dash means the operation has no dedicated Component.
+Every operation also has a [Dagster asset shortcut](/dagster/assets#the-asset-shortcut) and a [Dagster Component](/dagster/catalog) for YAML. The **Component** column shows which inputs the Component accepts.
 
 <span id="prompts-and-generation" />
 
@@ -29,7 +29,7 @@ A decision asks a model to choose from a set of answers or place a value on a sc
 | [`decide`](/functions/decide) | A yes-or-no answer | `bool` | [Per row](/dagster/component-settings#decide) |
 | [`label`](/functions/label) | All applicable choices, in the order supplied | `list[T]` | [Per row](/dagster/component-settings#label) |
 | [`score`](/functions/score) | A rating on an ordered scale | `float` | [Per row](/dagster/component-settings#score) |
-| [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or `float` with `mode="score"` | — |
+| [`sentiment`](/functions/sentiment) | How positive or negative the text sounds | `str` or `float` with `mode="score"` | [Per row](/dagster/component-settings#sentiment) |
 
 [Confidence cutoffs](/functions/classify#uncertain-choices) let the application set uncertain answers aside. A confident `False`, a score of zero and an empty list of labels are all valid results. For operations that support `details=True`, `Decision.resolved` tells the application whether the model reached a decision. [`classify`](/functions/classify#uncertain-choices) and [`decide`](/functions/decide#decision-threshold) also accept `nullable=True` to return `None` for an unresolved answer.
 
@@ -43,7 +43,7 @@ A transformation turns data or instructions into the form your pipeline needs. U
 | [`extract`](/modeling/fields) | All matches for a type or description | `list[T]` | [Documents](/dagster/component-settings#extract) |
 | [`sample`](/functions/sample) | A fresh batch of synthetic examples | `list[T]` | [Instructions only](/dagster/component-settings#sample) |
 | [`summarize`](/functions/summarize) | A shorter version of the input | `str` | [Per row](/dagster/component-settings#summarize) |
-| [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | — |
+| [`rank`](/functions/rank) | The original items in order of relevance or priority | `list[T]` | [Rows](/dagster/component-settings#rank) |
 | [`redact`](/functions/redact) | Sensitive text masked locally using [built-in rules](/functions/redact#built-in-rules) | `str` or `Source` | [Per row](/dagster/component-settings#redact) |
 
 ## Specialized operations
@@ -53,12 +53,12 @@ Each of these tasks needs a model with a particular capability. The [OpenAI defa
 | Operation | Meaning | Returns | Component |
 | --- | --- | --- | --- |
 | [`embed`](/modeling/embeddings) | A vector for similarity search from an [embedding model](/providers/generation#embeddings) | `Vector` | [Per row](/dagster/component-settings#embed) |
-| [`parse`](/functions/parse) | Pages and text from a PDF with [Mistral OCR](/providers/specialists#mistral) | `Document` | — |
-| [`locate`](/functions/locate) | [Passages and their positions](/functions/locate#text-passages) in a document or [one bounding box](/functions/locate#image-locations) in a photo | `list[Citation]` or `Box` | — |
-| [`estimate`](/functions/estimate) | A median and prediction interval from [Cloudflare Clairic](/providers/specialists#cloudflare) | `Estimate` | — |
-| [`forecast`](/functions/forecast) | A prediction for each future period with [SeasonalNaive or TimesFM](/providers/specialists#local-models) | `list[float]` | — |
-| [`segment`](/functions/segment) | One pixel mask per object with [SAM 3](/providers/specialists#local-models) | `list[Mask]` | — |
-| [`track`](/functions/track) | Identities and masks across video frames with [SAM 3](/providers/specialists#local-models) | `list[Track]` | — |
+| [`parse`](/functions/parse) | Pages and text from a PDF with [Mistral OCR](/providers/specialists#mistral) | `Document` | [PDFs](/dagster/component-settings#parse) |
+| [`locate`](/functions/locate) | [Passages and their positions](/functions/locate#text-passages) in a document or [one bounding box](/functions/locate#image-locations) in a photo | `list[Citation]` or `Box` | [Text or images](/dagster/component-settings#locate) |
+| [`estimate`](/functions/estimate) | A median and prediction interval from [Cloudflare Clairic](/providers/specialists#cloudflare) | `Estimate` | [Per row](/dagster/component-settings#estimate) |
+| [`forecast`](/functions/forecast) | A prediction for each future period with [SeasonalNaive or TimesFM](/providers/specialists#local-models) | `list[float]` | [Number series](/dagster/component-settings#forecast) |
+| [`segment`](/functions/segment) | One pixel mask per object with [SAM 3](/providers/specialists#local-models) | `list[Mask]` | [Images](/dagster/component-settings#segment) |
+| [`track`](/functions/track) | Identities and masks across video frames with [SAM 3](/providers/specialists#local-models) | `list[Track]` | [Videos](/dagster/component-settings#track) |
 
 A [custom adapter](/providers/custom#specialized-operations) can supply the same result type for another model.
 

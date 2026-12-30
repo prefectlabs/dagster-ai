@@ -5,11 +5,14 @@ icon: "chart-column"
 
 import { Estimate } from "/snippets/predictions.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Estimate />
 
 `ai.estimate` predicts a number and gives a range of likely values around it. Two estimates can have the same median but very different ranges, so the result helps a program account for uncertainty.
+
+The [Dagster Component](/dagster/component-settings#estimate) makes one prediction per row and writes the median and both ends of the range to separate columns.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -49,6 +52,22 @@ def days(invoice: str, ai: AI):
 ```
 
 </Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.EstimateComponent
+attributes:
+  asset_key: payment_estimates
+  upstream_asset_key: invoices
+  input_column: terms
+  question: Days until payment
+  bounds: [0, 120]
+  output_column: days
+```
+
+The range goes in the `p10` and `p90` columns by default.
+
+</Tab>
 </Tabs>
 
 ## API reference
@@ -77,6 +96,7 @@ def days(invoice: str, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="estimate" input="data" optional={false} hasDescription={true} />
+  <ComponentKeys operation="estimate" />
 </OperationCard>
 
 ## How it works

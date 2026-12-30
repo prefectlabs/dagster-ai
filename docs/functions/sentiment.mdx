@@ -5,11 +5,14 @@ icon: "face-smile"
 
 import { Sentiment } from "/snippets/scales.mdx"
 import { AssetParameters } from "/snippets/asset-parameters.mdx"
+import { ComponentKeys } from "/snippets/component-keys.mdx"
 import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Sentiment />
 
 `ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`. When the strength of the feeling matters, `mode="score"` returns a rating from −1 to 1.
+
+The [Dagster Component](/dagster/component-settings#sentiment) judges each row of a table separately. For a table of reviews, it adds one label or score per review.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -48,6 +51,20 @@ def tone(review: str, ai: AI):
 def rating(review: str, ai: AI):
     return ai.sentiment(review, mode="score")
 ```
+
+</Tab>
+<Tab title="Dagster Component">
+
+```yaml inline
+type: dagster_ai.SentimentComponent
+attributes:
+  asset_key: review_tone
+  upstream_asset_key: reviews
+  input_column: review
+  output_column: tone
+```
+
+For ratings from −1 to 1, set `mode: score`.
 
 </Tab>
 </Tabs>
@@ -99,6 +116,7 @@ def rating(review: str, ai: AI):
 
   </PythonParameters>
   <AssetParameters operation="sentiment" input="data" optional={false} hasDescription={true} />
+  <ComponentKeys operation="sentiment" />
 </OperationCard>
 
 ## How it works

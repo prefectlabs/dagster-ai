@@ -7,7 +7,7 @@ from pathlib import Path
 
 import dagster_ai
 from dagster_ai import AI
-from dagster_ai.components.base import ColumnAsset
+from dagster_ai.components.base import ColumnAsset, ValueAsset
 from dagster_ai.routing import OPERATIONS
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
@@ -22,11 +22,13 @@ COMPONENTS = {
 
 def component_info(name):
     component_type = f"dagster_ai.{name.capitalize()}Component"
-    component = COMPONENTS.get(component_type)
-    if component is None:
-        return None
+    component = COMPONENTS[component_type]
     if issubclass(component, ColumnAsset):
         mode = "column"
+    elif issubclass(component, ValueAsset):
+        mode = "one input or a collection"
+    elif component is dagster_ai.RankComponent:
+        mode = "ranked rows"
     elif component is dagster_ai.ExtractComponent:
         mode = "versioned sources"
     elif component is dagster_ai.SampleComponent:
