@@ -233,10 +233,10 @@ class Operation:
         self.execute = execute
 
     def __get__(self, client, owner):
-        return _BoundOperation(self, client, owner)
+        return BoundOperation(self, client, owner)
 
 
-class _BoundOperation:
+class BoundOperation:
     def __init__(self, operation, client, owner):
         self.operation = operation
         self.client = client
@@ -259,6 +259,7 @@ class _BoundOperation:
     def map(self):
         """Preserve groups by default. For list results, flatten=True joins one level."""
         mapped = partial(self._run, True)
+        mapped.bound = self
         mapped.__name__ = self.__name__ + ".map"
         mapped.__doc__ = self.__doc__
         mapped.__signature__ = self.operation.mapped

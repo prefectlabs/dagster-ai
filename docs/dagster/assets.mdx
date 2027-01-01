@@ -180,7 +180,7 @@ In the [human review recipe](/recipes/human-review), Dagster runs the assets and
 
 A saved asset lets Dagster skip an entire step. When that step does need to run again, the [prediction cache](/operations/cache) can save work within it. Adding one new ticket can take just one more classification if the client can reuse the other answers.
 
-For [local reruns](/operations/cache#local-reruns), `cache_path` can point to a persistent SQLite file. On [distributed workers](/operations/cache#distributed-workers), a shared predictions table lets each worker select new or changed rows before calling `.map()`.
+For [local reruns](/operations/cache#local-reruns), `cache_path` can point to a persistent SQLite file. On [distributed workers](/operations/cache#distributed-workers), a [custom cache](/operations/cache#custom-caches) can share predictions, or a predictions table can let each worker select new or changed rows before calling `.map()`.
 
 ## Migrating from `@AI.asset`
 

@@ -172,6 +172,7 @@ def run_prompts(ai, inputs, task, target, model, tools, max_turns, agent_retries
 
     if not inputs:
         return []
+    runtime.reserve_agents(len(inputs))
     # Keep the adapter pool available for tools which call another AI operation.
     # Each worker owns its event loop. Only carry the asset measurement across.
     with ThreadPoolExecutor(
