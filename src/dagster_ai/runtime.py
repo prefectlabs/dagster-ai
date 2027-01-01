@@ -383,16 +383,22 @@ class Runtime:
             if key not in prepared:
                 fallback = self._prepare(job, job.step.fallback) if job.step.fallback else None
                 prepared[key] = job, primary, fallback
-        lookups = [
-            route
-            for job, *routes in prepared.values()
-            if job.cache
-            for route in routes
-            if route is not None
-        ]
-        needed = list(dict.fromkeys(route.request.key for route in lookups))
+
+        def needs_fallback(reply, step):
+            return reply is None or (
+                retry_uncertain and not _resolved(reply, step, threshold, cutoff)
+            )
+
         approved = approval.get()
         pinned = approved.answers if approved else {}
+        lookups = []
+        for job, primary, fallback in prepared.values():
+            if job.cache:
+                lookups.append(primary)
+                # A plan already knows when the first answer is enough.
+                if fallback and needs_fallback(pinned.get(primary.request.key), job.step):
+                    lookups.append(fallback)
+        needed = list(dict.fromkeys(route.request.key for route in lookups))
         cached = read(self.cache, self.store.scope, [key for key in needed if key not in pinned])
         # A plan can run more than once, and results can share lists with their reply.
         cached |= {key: pinned[key].model_copy(deep=True) for key in needed if key in pinned}
@@ -404,10 +410,7 @@ class Runtime:
         dispatches = []
         for key, (job, primary, fallback) in prepared.items():
             routes = [primary]
-            if fallback and (
-                primary.cached is None
-                or (retry_uncertain and not _resolved(primary.cached, job.step, threshold, cutoff))
-            ):
+            if fallback and needs_fallback(primary.cached, job.step):
                 routes.append(fallback)
             unique[key] = job, routes
             batch_key = None

@@ -308,6 +308,29 @@ def test_eviction_after_planning_adds_no_inference(ai, cache, sent):
     assert len(sent) == 1
 
 
+def test_unused_fallback_is_never_looked_up(ai, cache, sent):
+    ai.classify("billing", CHOICES)
+    plan = ai.preflight(
+        ai.classify,
+        "billing",
+        CHOICES,
+        fallback="backup",
+        min_confidence=0.9,
+        retry_uncertain=True,
+    )
+    assert plan.complete and plan.outstanding == 0
+    cache.reads.clear()
+    sent.clear()
+
+    def offline(scope, keys):
+        cache.reads.append(keys)
+        raise ConnectionError
+
+    cache.get_many = offline
+    assert plan.run() == "billing"
+    assert cache.reads == sent == []
+
+
 def test_answers_stored_after_planning_are_reused(ai, sent):
     plan = ai.preflight(ai.classify, "billing", CHOICES)
     ai.classify("billing", CHOICES)
