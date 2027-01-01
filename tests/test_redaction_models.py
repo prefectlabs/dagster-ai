@@ -33,7 +33,7 @@ EXPECTED = "[PERSON] needs an invoice. [EMAIL]\n[PRIVATE]\nSend it by Friday."
 
 
 def test_two_pass_keeps_untouched_characters_and_never_generates():
-    ai = AI(decision_model=POLICY, require_redaction=True, llm="fixture:text-v1")
+    ai = AI(decision_model=POLICY, llm="fixture:text-v1")
     assert ai.redact(TICKET, question=QUESTION, detector=DETECTOR) == EXPECTED
     assert ai.stats.requests == {DETECTOR: 1, POLICY: 3}
     assert ai.stats.generations == 0

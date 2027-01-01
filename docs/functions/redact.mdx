@@ -129,7 +129,7 @@ The patterns can miss unusual formats and mask harmless numbers. A ten-digit ord
 
 ## Configuration and compatible models
 
-The built-in rules and `terms` work without credentials. The optional [second pass](#specialized-models) requires a registered [local adapter](/providers/custom). Setting `require_redaction=True` separately [checks what reaches a model](#protect-model-calls).
+The built-in rules and `terms` work without credentials. The optional [second pass](#specialized-models) requires a registered [local adapter](/providers/custom).
 
 ## Redaction at ingestion
 
@@ -177,7 +177,7 @@ A list or tuple keeps `terms` available on every materialization of `AI.asset.re
 
 ### Shared private terms
 
-`AI.sensitive_terms()` supplies the private terms shared by redaction and the [request guard](#protect-model-calls). A [Dagster Component](/dagster/component-settings#redact) uses the terms from its AI resource. It has no `terms` key in YAML.
+`AI.sensitive_terms()` supplies private terms for every redaction on the client. A [Dagster Component](/dagster/component-settings#redact) uses the terms from its AI resource. It has no `terms` key in YAML.
 
 ```python inline {4}
 from dagster_ai import AI
@@ -186,7 +186,7 @@ class SupportAI(AI):
     def sensitive_terms(self):
         return ["Project Quartz"]
 
-ai = SupportAI(require_redaction=True)
+ai = SupportAI()
 
 print(ai.redact("Project Quartz is ready."))
 ```
@@ -195,44 +195,13 @@ print(ai.redact("Project Quartz is ready."))
 [PRIVATE] is ready.
 ```
 
-## Protect model calls
-
-Setting `require_redaction=True` blocks model calls whenever the client detects built-in patterns or configured private terms. A match raises `SensitiveDataError` before the request leaves the worker. Because the guard inspects inputs without modifying them, redaction must run explicitly to produce a cleaned copy for downstream steps.
-
-Here the guard blocks the first request. After redaction replaces the email address with a marker, the same check passes.
-
-```python inline {4}
-from dagster_ai import AI, SensitiveDataError
-
-ai = AI(
-    require_redaction=True,
-)
-ticket = "Billing help for pat@example.com"
-
-try:
-    ai.label(ticket, ["billing"])
-except SensitiveDataError:
-    print("Blocked", ai.stats.calls)
-
-clean = ai.redact(ticket)
-
-print(ai.label(clean, ["billing"]), ai.stats.calls)
-```
-
-```text Output
-Blocked 0
-['billing'] 1
-```
-
-The guard checks text, source identifiers, fields sent to the model, questions, options, and the schema before dispatching a batch stage. It also checks responses before caching or reuse. A rejected response may still cost money.
-
 ## Redacting documents
 
 A phone number can straddle two chunks and escape detection in both. Redacting the whole document before splitting it lets the rules see the complete number.
 
-When the input is a [`Source`](/recipes/contracts), changing the text gives the copy a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account, and timestamp. Opaque IDs help keep private information out of that metadata. Sensitive values in identifiers or versions raise `SensitiveDataError`.
+When the input is a [`Source`](/recipes/contracts), changing the text gives the copy a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account, and timestamp. Opaque IDs help keep private information out of that metadata. Redaction doesn’t change them.
 
-The guard covers model calls. The application controls [storage and logs](/operations/privacy). For instance, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. A table saved immediately after `assign` can still contain the raw text.
+The application controls [storage and logs](/operations/privacy). For instance, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. A table saved immediately after `assign` can still contain the raw text.
 
 ## Specialized models
 

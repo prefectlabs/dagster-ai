@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -13,7 +13,6 @@ from .routing import choose
 from .types import (
     BudgetExceeded,
     ConfigurationError,
-    ContextError,
     InvalidResponse,
     Reply,
     Request,
@@ -24,10 +23,6 @@ from .types import (
 
 if TYPE_CHECKING:
     from .client import AI
-
-
-class SensitiveDataError(ContextError):
-    """A protected request or result still contains a recognized pattern."""
 
 
 # Keep number boundaries out of hashes, identifiers, and longer digit sequences.
@@ -48,7 +43,6 @@ _CARD = re.compile(r"(?<!\w)\d(?:[ -]?\d){12,18}(?!\w)")
 _SECRET_NAME = (
     r"(?:password|passwd|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret)"
 )
-_SECRET_KEY = re.compile(_SECRET_NAME, re.IGNORECASE)
 _SECRET = re.compile(
     rf"""(?<!\w)(?:bearer[ \t]+[\w.~+/=-]+|["']?{_SECRET_NAME}["']?[ \t]*[:=][ \t]*"""
     r"""(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[^\s,;&"'<>]+))""",
@@ -95,33 +89,8 @@ class Redactor:
                     start, end = match.span(1 if kind == "PRIVATE" else 0)
                     yield start, end, kind
 
-    def check(self, value: object) -> None:
-        """Reject a match without including its contents in exceptions or logs."""
-        if isinstance(value, str):
-            if next(self._spans(value), None) is not None:
-                raise SensitiveDataError("sensitive data detected, redact before continuing")
-        elif isinstance(value, int) and not isinstance(value, bool):
-            self.check(str(value))
-        elif isinstance(value, Mapping):
-            for key, child in value.items():
-                if (
-                    isinstance(key, str)
-                    and _SECRET_KEY.fullmatch(key)
-                    and child not in (None, "", "[SECRET]")
-                ):
-                    raise SensitiveDataError("omit credential fields from model inputs")
-                self.check(key)
-                self.check(child)
-        elif isinstance(value, (tuple, list)):
-            for item in value:
-                self.check(item)
-
     def preview(self, item: str | Source, counts: Counter[str]) -> str:
-        if isinstance(item, Source):
-            self.check((item.id, item.account, item.version))
-            text = item.text
-        else:
-            text = item
+        text = item.text if isinstance(item, Source) else item
         return rewrite(text, self._spans(text), counts)
 
 

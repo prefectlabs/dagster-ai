@@ -5,7 +5,6 @@ from dataclasses import asdict
 
 import dagster as dg
 import pytest
-from pydantic import BaseModel, Field
 
 from dagster_ai import (
     AI,
@@ -15,10 +14,8 @@ from dagster_ai import (
     Embedder,
     Generator,
     Reply,
-    SensitiveDataError,
     Source,
     TransientError,
-    chunk,
     redact,
     retrieve,
 )
@@ -86,7 +83,7 @@ def test_input_limits():
 
 def test_changed_source_has_its_own_coordinates():
     raw = Source(id="t1", account="internal", version="1", text="a@example.org billing history")
-    ai = AI(account="internal", embedding_model="fixture:tickets-v1", require_redaction=True)
+    ai = AI(account="internal", embedding_model="fixture:tickets-v1")
     clean = ai.redact(raw)
     assert clean.id == raw.id and clean.account == raw.account and clean.version != raw.version
     assert clean.text == "[EMAIL] billing history" and raw.text.startswith("a@example")
@@ -99,14 +96,11 @@ def test_changed_source_has_its_own_coordinates():
         retrieve(query, [document], [raw])
 
 
-def test_account_and_sensitive_source_ids_cannot_be_rewritten():
+def test_redaction_keeps_the_source_account_and_id():
     source = Source(id="a@example.org", account="client", version="1", text="ticket")
     with pytest.raises(ConfigurationError):
         AI(account="other").redact(source)
-    with pytest.raises(SensitiveDataError):
-        redact(source)
-    with pytest.raises(SensitiveDataError):
-        AI(require_redaction=True, llm="fixture:text-v1").extract(source, int)
+    assert redact(source) == source
 
 
 @pytest.fixture
@@ -125,19 +119,17 @@ def recording(tmp_path):
     class Writer(Generator):
         def invoke(self, request):
             calls.append(request)
-            text = "a@example.org" if self.revision == "unsafe" else "billing"
-            return Reply(key=request.key, value=[{"value": text}])
+            return Reply(key=request.key, value=[{"value": "billing"}])
 
     class Vectors(Embedder):
         def invoke(self, request):
             calls.append(request)
             return Reply(key=request.key, value=[0.1, 0.2])
 
-    class Guarded(AI):
+    class Private(AI):
         def adapters(self):
             return {
                 "write": Writer("ok"),
-                "leak": Writer("unsafe"),
                 "judge": Local("ok"),
                 "fallback": Local("fail"),
                 "vectors": Vectors("v1"),
@@ -147,59 +139,13 @@ def recording(tmp_path):
             return ["Project Quartz"]
 
     path = tmp_path / "private.sqlite"
-    ai = Guarded(
+    ai = Private(
         llm="write",
         embedding_model="vectors",
         decision_model="judge",
-        require_redaction=True,
         cache_path=str(path),
     )
     return ai, calls, path
-
-
-@pytest.mark.parametrize(
-    "dispatch",
-    [
-        lambda ai: ai.embed.map(["ok", "a@example.org"]),
-        lambda ai: ai.embed.map(chunk("a@example.org", size=3)),
-        lambda ai: ai.summarize("202-555-0147"),
-        lambda ai: ai.summarize("text", instructions="send it to a@example.org"),
-        lambda ai: ai.decide("Project Quartz", "ok?", model="fallback", fallback="judge"),
-        lambda ai: ai.classify("text", ["a@example.org", "other"]),
-        lambda ai: ai.label("a@example.org", ["billing"]),
-        lambda ai: ai.score("text", ["Project Quartz", "other"]),
-        lambda ai: ai.extract("abc", str, instructions="a@example.org"),
-    ],
-)
-def test_guard_blocks_before_dispatch(recording, dispatch):
-    ai, calls, _ = recording
-    with pytest.raises(SensitiveDataError) as exc:
-        dispatch(ai)
-    assert calls == [] and ai.trace == [] and ai.stats.calls == 0
-    assert "a@example.org" not in str(exc.value)
-
-
-def test_decision_checks_only_the_supplied_projection(recording):
-    ai, calls, _ = recording
-
-    class Detail(BaseModel):
-        email: str
-
-    class Ticket(BaseModel):
-        assigned: Detail
-        subject: str
-
-    class Reviewed(Ticket):
-        done: bool = Field(description="Resolved?")
-
-    ticket = Ticket(assigned=Detail(email="a@example.org"), subject="billing")
-    with pytest.raises(SensitiveDataError):
-        ai.decide(ticket, question="Resolved?")
-    assert not calls
-    done = ai.decide(ticket.model_dump(include={"subject"}), question="Resolved?")
-    row = Reviewed(**ticket.model_dump(), done=done)
-    assert row.done and row.assigned == ticket.assigned
-    assert calls[0].state == {"subject": "billing"}
 
 
 def test_all_adapters_and_fallback_see_only_masked_input(recording):
@@ -216,25 +162,6 @@ def test_all_adapters_and_fallback_see_only_masked_input(recording):
         assert secret not in json.dumps([asdict(r) for r in calls])
         assert secret not in str(ai.trace)
         assert secret.encode() not in path.read_bytes()
-
-
-def test_guard_rejects_model_output_before_it_is_cached(recording):
-    ai, calls, path = recording
-    for _ in range(2):
-        with pytest.raises(SensitiveDataError) as exc:
-            ai.summarize("clean", model="leak")
-        assert "a@example.org" not in str(exc.value)
-    assert len(calls) == 2 and ai.stats.hits == 0
-    assert b"a@example.org" not in path.read_bytes()
-
-
-def test_guard_rechecks_cached_responses(recording):
-    ai, calls, _ = recording
-    other = type(ai)(llm="leak", cache_path=ai.cache_path)
-    assert other.summarize("ok") == "a@example.org"
-    with pytest.raises(SensitiveDataError):
-        ai.summarize("ok", model="leak")
-    assert len(calls) == 1 and ai.stats.hits == 1
 
 
 def test_dagster_event_contains_counts_only():

@@ -16,7 +16,6 @@ from dagster_ai import (
     Generator,
     InvalidResponse,
     Reply,
-    SensitiveDataError,
     ops,
     rank,
 )
@@ -153,10 +152,6 @@ def test_rank_limits_and_checks_all_groups():
     with pytest.raises(BudgetExceeded):
         ai.rank.map([["critical"], ["a", "b"]], query="urgent")
     assert ai.stats.calls == 2
-    protected = Client(models=["writer"], require_redaction=True)
-    with pytest.raises(SensitiveDataError):
-        protected.rank.map([["x", "y"], ["name@example.com"]], query="urgent")
-    assert protected.stats.calls == 0
 
 
 @pytest.mark.parametrize(

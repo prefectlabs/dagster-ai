@@ -76,4 +76,4 @@ For a local model, [register the loaded implementation](/providers/custom) under
 | [Forecast](/functions/forecast) | Import `SeasonalNaive` or `TimesFM` from `dagster_ai.models.local`. `SeasonalNaive` needs only a period. `TimesFM` takes a loaded [TimesFM 3](https://github.com/google-research/timesfm) engine with `predict_batch` and NumPy. |
 | [Segment](/functions/segment) and [track](/functions/track) | `Sam3` from `dagster_ai.models.local` takes a [Transformers SAM 3 video model](https://huggingface.co/docs/transformers/en/model_doc/sam3_video) and processor. Install PyTorch, NumPy, Pillow, and Transformers on the worker. |
 
-Dagster AI never downloads these weights. Its [text redaction guard](/operations/privacy) rejects binary inputs. Protect stored OCR text, positions, and masks with the same access policy as the original files.
+Dagster AI never downloads these weights. Protect stored OCR text, positions, and masks with the same access policy as the original files.

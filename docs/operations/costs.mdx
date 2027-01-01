@@ -52,6 +52,92 @@ The total is an estimate. It uses list prices, and some tool charges may be miss
 
 Models that run on your own hardware through a built-in adapter, such as `SeasonalNaive` or `PrivacyFilter`, count as zero.
 
+## Planning a call
+
+`ai.preflight` reports how much inference a call would need before sending any requests. Pass the operation, followed by its usual arguments. It reads the [prediction cache](/operations/cache), so a change to an instruction or a schema shows up as a jump in outstanding predictions.
+
+```python inline {8,16}
+from dagster_ai import AI
+
+ai = AI()
+topics = ["billing", "security", "pricing"]
+ai.classify.map(["Billing history", "Security review"], topics)
+
+tickets = ["Billing history", "Security review", "Pricing", "Pricing"]
+plan = ai.preflight(ai.classify.map, tickets, topics)
+
+print("Inputs", plan.inputs)
+print("Distinct", plan.distinct)
+print("Cached", plan.cached)
+print("Outstanding", plan.outstanding)
+
+if plan.outstanding <= 100:
+    print(plan.run().outputs())
+```
+
+```text Output
+Inputs 4
+Distinct 3
+Cached 2
+Outstanding 1
+['billing', 'security', 'pricing', 'pricing']
+```
+
+A **prediction** is one answer that the cache can store, such as the topic of one ticket. Labeling a ticket with three possible topics is one prediction, while `stats.judgments` counts it as three decisions. A **request** is one call to a model, and [batching](/modeling/collections#concurrency-and-retries) can answer several predictions with a single request.
+
+| On the plan | Meaning |
+| --- | --- |
+| `inputs` | Inputs passed to the operation |
+| `distinct` | Predictions needed after removing duplicates |
+| `cached` | Predictions the cache can supply |
+| `outstanding` | Predictions that need inference |
+| `requests` | Estimated model requests. Retries and fallbacks can add more |
+| `estimated_cost` | Estimated US dollars for those requests, or `None` when there is no price to go on |
+| `complete` | Whether the plan covers every stage |
+| `stages` | The same counts for each stage, along with the questions `requested` before removing duplicates |
+
+The counts are exact for the cache as it was when you planned. The cost is an estimate. It uses the price declared on the adapter, if there is one. Otherwise, it uses the average price recorded with the cached answers from the same model in this call. When a change has invalidated every answer, run a small sample first and plan the rest, and the sample supplies the price.
+
+### Running a plan
+
+`plan.run()` returns the same result as calling the operation directly. It reuses the cached answers found during planning, even if the cache has dropped them since, and looks up only the ones that were missing. It can make at most `plan.outstanding` new predictions. If the inputs have changed and a stage needs more, it raises `BudgetExceeded` before that stage sends any requests.
+
+### Operations with several stages
+
+Some operations ask questions about earlier answers. For example, [extracting a record](/modeling/fields) finds the facts first and then decides its categorical fields. Planning continues through cached stages and stops at the first one with a missing answer. If more stages could follow, `plan.complete` is `False` and the totals cover only the stages in `plan.stages`.
+
+An incomplete plan needs an explicit limit, as in `plan.run(max_predictions=500)`. To approve one stage at a time, pass `plan.outstanding` as the limit. The run finishes that stage, caches its answers, and raises `BudgetExceeded` if another stage needs more. Planning the call again then shows the next stage exactly.
+
+[Agent prompts](/functions/prompt#how-a-run-ends) choose their own steps, so planning one raises `ConfigurationError`.
+
+### Large collections
+
+A plan holds its inputs and cached answers in memory. For a collection that doesn’t fit, plan it in chunks, add up the counts, and let each plan go. An input that appears in two chunks counts in both. To run the work later, set [`max_predictions`](#client-limits) on the client to the total you approved and map over the chunks as usual. Both clients need to share a [persistent or custom cache](/operations/cache).
+
+```python
+from dagster_ai import AI
+
+ai = AI(cache_path="predictions.sqlite")
+topics = ["billing", "security", "pricing"]
+chunks = [["Billing history", "Pricing"], ["Security review"]]
+
+outstanding = sum(
+    ai.preflight(ai.classify.map, chunk, topics).outstanding
+    for chunk in chunks
+)
+print(outstanding)
+
+approved = ai.with_limits(max_predictions=outstanding)
+for chunk in chunks:
+    print(approved.classify.map(chunk, topics).outputs())
+```
+
+```text Output
+3
+['billing', 'pricing']
+['security']
+```
+
 ## Client limits
 
 A new client has no limits. Set any of these when you want the client to stop.
@@ -60,6 +146,7 @@ A new client has no limits. Set any of these when you want the client to stop.
 | --- | --- |
 | `max_rows` | A batch has more inputs or results |
 | `max_bytes` | Source text, an input record, or one serialized request is larger |
+| `max_predictions` | The next stage needs more new predictions than remain |
 | `max_requests` | This many adapter invocations have been sent |
 | `max_tokens` | Providers have reported this many tokens |
 | `max_cost` | Responses have cost this many dollars, or the next request has a declared price that would go past it |
@@ -70,7 +157,9 @@ from dagster_ai import AI
 ai = AI(max_tokens=200_000, max_requests=500)
 ```
 
-The client checks a limit before it sends each request and raises `BudgetExceeded` when one has been reached. A response that has already arrived is returned to you, so requests in flight can finish past `max_tokens` or `max_cost`. A batch can stop partway through, and answers that finished are kept in the [cache](/operations/cache) if you use one.
+`max_predictions` is a limit on new answers. The client checks it once per stage, before sending anything, so a stage either fits or sends no requests. Cached answers are free, and retries and fallbacks count toward `max_requests` instead. An [agent run](#agent-turns) counts as one prediction. A stage uses up its share of the limit when it starts, even if it fails partway.
+
+For the other limits, the client checks before it sends each request and raises `BudgetExceeded` when one has been reached. A response that has already arrived is returned to you, so requests in flight can finish past `max_tokens` or `max_cost`. A batch can stop partway through, and answers that finished are kept in the [cache](/operations/cache) if you use one.
 
 Token counts and costs come from what providers report. Calls that report no tokens aren’t counted toward `max_tokens`, and a failed request adds nothing toward `max_cost` unless you declared its price. For [`DecisionInput` objects](/functions/decide#different-questions), `max_rows` counts distinct rows even when each row has several questions.
 
