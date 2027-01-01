@@ -1,4 +1,4 @@
-"""Tenant-scoped cache, private trace and atomic current-source manifest."""
+"""Tenant-scoped cache, private trace, and atomic current-source manifest."""
 
 import json
 import sqlite3
@@ -31,6 +31,25 @@ class Store:
             self.db.execute(
                 "INSERT OR REPLACE INTO entries VALUES (?,?,?,?,?)",
                 (self.scope, kind, key, json.dumps(data, allow_nan=False), time.time()),
+            )
+
+    def get_many(self, scope, keys):
+        """Serve predictions from the same file as this client's traces and manifests."""
+        with self.lock:
+            rows = (
+                self.db.execute(
+                    "SELECT key, data FROM entries WHERE scope=? AND kind='cache' AND key=?",
+                    (scope, key),
+                ).fetchone()
+                for key in keys
+            )
+            return dict(row for row in rows if row)
+
+    def set_many(self, scope, entries):
+        with self.lock, self.db:
+            self.db.executemany(
+                "INSERT OR REPLACE INTO entries VALUES (?,'cache',?,?,?)",
+                [(scope, key, data, time.time()) for key, data in entries.items()],
             )
 
     def purge(self, before=None):

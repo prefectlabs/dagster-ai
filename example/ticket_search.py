@@ -15,10 +15,7 @@ DATABASE = ROOT / "tickets.duckdb"
 
 
 def client():
-    return AI(
-        require_redaction=True,
-        cache_path=str(ROOT / "embeddings.sqlite"),
-    )
+    return AI(cache_path=str(ROOT / "embeddings.sqlite"))
 
 
 ticket_embeddings = AI.asset.embed.map(

@@ -73,7 +73,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | Source | Chunk" required>
-    Text to represent as one vector. A source or chunk keeps its document ID, version and character range on the result.
+    Text to represent as one vector. A source or chunk keeps its document ID, version, and character range on the result.
   </ParamField>
 
   <ParamField body="input_type" type="str" default="'document'">
@@ -126,7 +126,7 @@ True
 
 ## Model compatibility
 
-Documents and queries must share the same model, revision and [access scope](/operations/privacy#access-scope). The Python `similarity` helper checks the vector space and dimensions automatically, while SQL queries need an explicit check on the space column even when the dimensions match.
+Documents and queries must share the same model, revision, and [access scope](/operations/privacy#access-scope). The Python `similarity` helper checks the vector space and dimensions automatically, while SQL queries need an explicit check on the space column even when the dimensions match.
 
 `embedding_model` accepts a [Pydantic AI embedding model ID](https://pydantic.dev/docs/ai/guides/embeddings/). Creating the client makes no requests.
 

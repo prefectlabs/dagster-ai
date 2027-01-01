@@ -66,7 +66,7 @@ attributes:
 
 <OperationCard
   signature="str, type[T] → T"
-  model="General-purpose LLM, decision model or Clairic"
+  model="General-purpose LLM, decision model, or Clairic"
 >
   <PythonParameters>
 
@@ -75,7 +75,7 @@ attributes:
   </ParamField>
 
   <ParamField body="target" type="type[T]" default="str">
-    Python type of the result. This can be a scalar, list, [choice type](#decisions), dataclass or Pydantic model.
+    Python type of the result. This can be a scalar, list, [choice type](#decisions), dataclass, or Pydantic model.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
@@ -91,7 +91,7 @@ attributes:
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Model for Booleans, categories and ratings. For a decision on its own, `cast` accepts the applicable options from [decide](/functions/decide), [classify](/functions/classify) or [label](/functions/label). Those operations also offer `details=True`.
+    Model for Booleans, categories, and ratings. For a decision on its own, `cast` accepts the applicable options from [decide](/functions/decide), [classify](/functions/classify), or [label](/functions/label). Those operations also offer `details=True`.
   </ParamField>
 
   <ParamField body="field_models" type="dict" default="None">
@@ -117,7 +117,7 @@ The target type describes the whole input. For a document with several related f
 
 A type tells us what a value looks like, but it can leave the units or format open to interpretation. The `instructions` argument can specify dollars or cents, for instance. With the default target of `str`, instructions are required to describe how the text should change.
 
-Casting a receipt to a record can capture the merchant, date and total together. For a list of individual charges, [extraction](/modeling/fields) finds each match. For a quantity that needs to be predicted, [estimation](/functions/estimate) includes a range of likely values.
+Casting a receipt to a record can capture the merchant, date, and total together. For a list of individual charges, [extraction](/modeling/fields) finds each match. For a quantity that needs to be predicted, [estimation](/functions/estimate) includes a range of likely values.
 
 ## Mapping
 
@@ -125,9 +125,9 @@ Casting a receipt to a record can capture the merchant, date and total together.
 
 ## Configuration and compatible models
 
-[Either default model](/start/install#default-models) handles open-ended values, lists and nested records. Text, numbers and flat records also work with a [specialized model](#specialized-models) such as Cloudflare Clairic.
+[Either default model](/start/install#default-models) handles open-ended values, lists, and nested records. Text, numbers, and flat records also work with a [specialized model](#specialized-models) such as Cloudflare Clairic.
 
-For `bool`, a string enum or a `Literal`, Dagster AI routes the call to a [decision model](/providers/generation#decision-models). When a record mixes decisions with open-ended fields, [per-field configuration](/modeling/routing#scalar-fields) can assign different models to individual fields.
+For `bool`, a string enum, or a `Literal`, Dagster AI routes the call to a [decision model](/providers/generation#decision-models). When a record mixes decisions with open-ended fields, [per-field configuration](/modeling/routing#scalar-fields) can assign different models to individual fields.
 
 ## List values
 
@@ -203,6 +203,6 @@ print(ai.cast.map(["yes", "no", "unsure"], bool | None).outputs())
 
 ## Specialized models
 
-[Cloudflare Clairic](/providers/specialists#cloudflare) can fill a flat record such as an invoice with a vendor name and a numeric total. It accepts `str`, `int` and `float` fields, including optional ones. A missing required value raises `Unresolved`. Each text field can require another pass over the input.
+[Cloudflare Clairic](/providers/specialists#cloudflare) can fill a flat record such as an invoice with a vendor name and a numeric total. It accepts `str`, `int`, and `float` fields, including optional ones. A missing required value raises `Unresolved`. Each text field can require another pass over the input.
 
 Placing Clairic first in the [model list](/operations/configuration#selecting-models) routes compatible flat records to it while skipping it for lists and nested records. Selecting Clairic explicitly for an unsupported type raises `ConfigurationError` before any data is sent.

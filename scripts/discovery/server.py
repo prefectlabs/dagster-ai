@@ -12,7 +12,7 @@ CAPABILITIES = json.loads(INDEX.read_text(encoding="utf-8"))["capabilities"]
 
 
 def discover(query: str = "") -> dict[str, Any]:
-    """Find Dagster AI capabilities by name, aliases or keywords. Empty query lists them all."""
+    """Find Dagster AI capabilities by name, aliases, or keywords. Empty query lists them all."""
     query = query.strip().casefold()
     terms = query.split()
     matches, exact = {}, {}
@@ -44,7 +44,7 @@ def discover(query: str = "") -> dict[str, Any]:
 
 
 def describe(name: str) -> dict[str, Any]:
-    """Show the signature, result and Component support for an exact name from discover."""
+    """Show the signature, result, and Component support for an exact name from discover."""
     if name not in CAPABILITIES:
         raise ValueError("Unknown capability. Choose a name returned by discover.")
     return CAPABILITIES[name]
@@ -53,7 +53,7 @@ def describe(name: str) -> dict[str, Any]:
 def validate_component(component: dict[str, Any]) -> dict[str, Any]:
     """Check one parsed defs.yaml object (type and attributes). Use placeholders for secrets.
 
-    Static attributes only. No project registry lookups, asset builds or model calls.
+    Static attributes only. No project registry lookups, asset builds, or model calls.
     """
     if set(component) != {"type", "attributes"} or not isinstance(component["attributes"], dict):
         return {"valid": False, "errors": ["Expected type and attributes."]}
@@ -72,7 +72,7 @@ def validate_component(component: dict[str, Any]) -> dict[str, Any]:
         return {"valid": False, "errors": errors}
     return {
         "valid": True,
-        "scope": "Static attributes only. No project registry lookups, asset builds or model calls.",
+        "scope": "Static attributes only. No project registry lookups, asset builds, or model calls.",
     }
 
 

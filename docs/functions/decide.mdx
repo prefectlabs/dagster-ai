@@ -74,7 +74,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | number | record | sequence | DecisionInput" required>
-    One input to evaluate, or a [DecisionInput](#different-questions) with its own question. External models need [field permissions](#record-inputs) for numbers, records and whole collections.
+    One input to evaluate, or a [DecisionInput](#different-questions) with its own question. External models need [field permissions](#record-inputs) for numbers, records, and whole collections.
   </ParamField>
 
   <ParamField body="question" type="str" default="None">
@@ -94,7 +94,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Decision[bool]` with the answer, model, probability of yes and reason for any unresolved answer.
+    Returns a `Decision[bool]` with the answer, model, probability of yes, and reason for any unresolved answer.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -110,7 +110,7 @@ attributes:
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and retains an inference failure as a decision with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>
@@ -138,7 +138,7 @@ The [client’s `decision_model`](/operations/configuration#selecting-models) ap
 
 ## Record inputs
 
-A dictionary, Pydantic model or dataclass lets a decision draw on several fields together. For an external model, `field_inputs` names the fields it may read. Here the decision depends on both the speaker and the wording of a reply.
+A dictionary, Pydantic model, or dataclass lets a decision draw on several fields together. For an external model, `field_inputs` names the fields it may read. Here the decision depends on both the speaker and the wording of a reply.
 
 ```python inline {7,8}
 from dagster_ai import AI
@@ -160,7 +160,7 @@ Dictionaries take string keys and JSON values. Pydantic models send declared fie
 
 [Permission for a field](/operations/privacy) includes its nested contents. The client checks [account scope](/operations/privacy#account-scope) before serialization, even when the account field is excluded from the evidence.
 
-The same permissions apply to [classification](/functions/classify), [labeling](/functions/label), [scoring](/functions/score) and [sentiment](/functions/sentiment). Each operation has its own entry in `field_inputs`.
+The same permissions apply to [classification](/functions/classify), [labeling](/functions/label), [scoring](/functions/score), and [sentiment](/functions/sentiment). Each operation has its own entry in `field_inputs`.
 
 | Input | Permission for an external model |
 | --- | --- |
@@ -219,7 +219,7 @@ Provider errors raise exceptions by default. With `details=True` and `on_error="
 
 ## Different questions
 
-Each `DecisionInput` can supply its own question, evidence or model. Questions that share a row identity count once against the row limit. The two questions below refer to the same row but only one needs the deadline.
+Each `DecisionInput` can supply its own question, evidence, or model. Questions that share a row identity count once against the row limit. The two questions below refer to the same row but only one needs the deadline.
 
 ```python inline {20}
 from dagster_ai import AI, DecisionInput
@@ -253,16 +253,16 @@ row-a True None
 
 The result follows input order. The details identify the model and revision that answered each question and whether the response came from cache. An empty reported revision means the adapter supplied none.
 
-An abstention includes a reason. With `on_error="record"`, an inference failure includes an error code and omits the provider message. Both leave the value unset. Configuration, redaction and budget failures always raise.
+An abstention includes a reason. With `on_error="record"`, an inference failure includes an error code and omits the provider message. Both leave the value unset. Configuration, redaction, and budget failures always raise.
 
-The [cache key](/operations/cache#cache-invalidation) includes the row identity, revision, field, question, evidence and client scope. Changing the revision lets the application ask the question again even if the row is unchanged. Only the question and evidence go to the provider. A `DecisionInput` can supply its `evidence` to another question, but nesting the entire object inside a record raises a configuration error.
+The [cache key](/operations/cache#cache-invalidation) includes the row identity, revision, field, question, evidence, and client scope. Changing the revision lets the application ask the question again even if the row is unchanged. Only the question and evidence go to the provider. A `DecisionInput` can supply its `evidence` to another question, but nesting the entire object inside a record raises a configuration error.
 
-[Field paths](/modeling/routing) control models, fallbacks and allowed inputs. A fully qualified path takes precedence over a shorter match. The client checks every field in `item.evidence` before calling an external model, using a fallback or reading a cached answer. A wider permission never adds data to the request. Conflicting questions are rejected before dispatch.
+[Field paths](/modeling/routing) control models, fallbacks, and allowed inputs. A fully qualified path takes precedence over a shorter match. The client checks every field in `item.evidence` before calling an external model, using a fallback, or reading a cached answer. A wider permission never adds data to the request. Conflicting questions are rejected before dispatch.
 
 ## Specialized models
 
 [Cloudflare Clef](/providers/specialists#cloudflare) and [TypeSafe Jev](/providers/specialists#typesafe) return a probability of yes through a [decision API](/providers/generation#decision-models). `decision_model="typesafe:jev-latest"` selects Jev.
 
-Jev can answer several questions about the same evidence in one request. With [`ai.decide.map`](#different-questions), the row identity, revision, evidence and Jev model must all match. In the example above, only the second question includes the deadline, so Jev receives two requests. Questions with a fallback always run separately.
+Jev can answer several questions about the same evidence in one request. With [`ai.decide.map`](#different-questions), the row identity, revision, evidence, and Jev model must all match. In the example above, only the second question includes the deadline, so Jev receives two requests. Questions with a fallback always run separately.
 
 The client caches each answer independently, so editing one question only reruns that question. A grouped request counts once against [client limits](/operations/costs). The [materialization event](/dagster/metadata) counts model calls and individual decisions separately.

@@ -20,7 +20,7 @@ sidebarTitle: "Welcome"
 
 Each operation gives you a typed Python result that you can [pass to another operation](/functions/basics). A model might classify a support email in a single request and return a team name. Answering “When will my order ship?” takes a little more work.
 
-With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/prompt#tools) to look up the shipping date and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
+With [`ai.prompt`](/functions/prompt#give-the-agent-a-python-function), an agent can read the order number, call a [function you provide](/functions/prompt#tools) to look up the shipping date, and draft a reply. That’s still one step in your pipeline. It returns a record with a date and a message. Your code decides what happens next.
 
 You can [configure models and providers](/operations/configuration) once for the whole pipeline and change them independently of the code that uses the results.
 
@@ -32,9 +32,9 @@ You can [configure models and providers](/operations/configuration) once for the
 
 ## Building a support ticket
 
-A support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize) and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
+A support ticket needs [an assigned team](/functions/classify), [a short summary](/functions/summarize), and [every order number](/modeling/fields) from the same email. The first step [redacts the sender’s email address](/functions/redact). Three operations read the redacted message, and ordinary Python combines their results into one ticket.
 
-![Redact masks the address. Classify, extract and summarize read that same email and supply the team, order numbers and summary for one support ticket.](/images/overview.svg)
+![Redact masks the address. Classify, extract, and summarize read that same email and supply the team, order numbers, and summary for one support ticket.](/images/overview.svg)
 
 <Accordion title="See Python code">
 
@@ -65,11 +65,11 @@ The team and summary are strings. The order numbers are a list of integers, so t
 
 ## Running a pipeline in Dagster
 
-In [Dagster](/dagster/assets), the team, summary and order numbers can each be an asset. Dagster shows how they fit into the rest of the pipeline and keeps their outputs available across runs. A change to the summary instructions can update the summary and the finished ticket without asking the model to identify the team or find the orders again.
+In [Dagster](/dagster/assets), the team, summary, and order numbers can each be an asset. Dagster shows how they fit into the rest of the pipeline and keeps their outputs available across runs. A change to the summary instructions can update the summary and the finished ticket without asking the model to identify the team or find the orders again.
 
-Dagster AI records [model calls, elapsed time and available token counts](/dagster/metadata) on each AI asset. The **Events** tab makes it easy to compare runs.
+Dagster AI records [model calls, elapsed time, and available token counts](/dagster/metadata) on each AI asset. The **Events** tab makes it easy to compare runs.
 
-![The Dagster graph runs from email to redact, branches into team, orders and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
+![The Dagster graph runs from email to redact, branches into team, orders, and summary, then brings all three together in support_ticket.](/images/email-lineage.png)
 
 <Accordion title="See Dagster code">
 

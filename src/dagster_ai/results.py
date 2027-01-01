@@ -27,7 +27,7 @@ class MapResults(tuple[MappedResult[InputT, OutputT], ...]):
         return [row.input for row in self]
 
     def outputs(self) -> list[OutputT]:
-        """Return plain values for Python, DataFrames or storage."""
+        """Return plain values for Python, DataFrames, or storage."""
         return [row.output for row in self]
 
     def flatten(self: "MapResults[InputT, list[T]]") -> "MapResults[InputT, T]":

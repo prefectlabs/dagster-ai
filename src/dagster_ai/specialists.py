@@ -1,4 +1,4 @@
-"""Specialized operations use the same planning, privacy and validation path as generation."""
+"""Specialized operations use the same planning, privacy, and validation path as generation."""
 
 import base64
 import math
@@ -138,8 +138,6 @@ def _text_job(ai, verb, model, question, source, validate, **settings):
 
 
 def _binary(ai, data):
-    if ai.require_redaction:
-        raise ConfigurationError("binary inputs cannot be checked by the text redaction guard")
     if not isinstance(data, bytes) or not data:
         raise ConfigurationError("expected nonempty bytes")
     if exceeds(len(data), ai.max_bytes):

@@ -6,7 +6,7 @@ icon: "file-lines"
 
 import { Pack } from "/snippets/data.mdx"
 
-Search results often contain more text than will fit alongside the question, instructions and answer in a model’s context window. Cutting the text off at a fixed length can leave half a quote or separate a passage from its citation.
+Search results often contain more text than will fit alongside the question, instructions, and answer in a model’s context window. Cutting the text off at a fixed length can leave half a quote or separate a passage from its citation.
 
 ## Evidence budget
 
@@ -47,13 +47,13 @@ faq Billing history is in Settings.
 
 Retrieval checks the source version and content fingerprint. By default it returns up to five matches with a positive similarity score. `k` sets the maximum count and `min_score` sets an exclusive lower bound. A zero query vector gives an empty list.
 
-Storing document vectors in an [asset](/recipes/semantic-search) means each search needs only a query embedding. A stale source, incompatible vector space or account mismatch stops the lookup.
+Storing document vectors in an [asset](/recipes/semantic-search) means each search needs only a query embedding. A stale source, incompatible vector space, or account mismatch stops the lookup.
 
 For a closer comparison with the original query, [`rank`](/functions/rank) can reorder this shortlist before it goes to `pack`.
 
 ## Pack the matches
 
-Each JSON entry keeps the text, source ID, version and character offsets needed to cite the passage. The account and score stay local. Here the search results have a budget of 150 bytes.
+Each JSON entry keeps the text, source ID, version, and character offsets needed to cite the passage. The account and score stay local. Here the search results have a budget of 150 bytes.
 
 ```python inline {8}
 import json

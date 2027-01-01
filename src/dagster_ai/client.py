@@ -1,7 +1,7 @@
 import math
 import os
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, replace
 from enum import Enum
 from itertools import islice
@@ -14,11 +14,13 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError, field_
 from . import matching, ranking, signatures, specialists
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator
 from .asset_factories import AssetFactories
+from .cache import PredictionCache, check_cache
 from .decisions import decision_batch, decision_jobs
 from .inputs import DecisionInput
 from .models import NATIVE_CAPABILITIES, guidance
 from .operations import Operation, _input, bounded, collection, list_result, operation
 from .plan import Job, Step, compile_plan, finite, unwrap
+from .preflight import P, Preflight, plan_operation
 from .prompting import prompt_source, text_result, with_context
 from .redaction import Redactor, derived, review
 from .routing import ANTHROPIC, EMBEDDING, OPENAI, OPERATIONS, choose, supports
@@ -138,10 +140,10 @@ class AI(dg.ConfigurableResource):
     fallbacks: dict[str, str] = {}
     allowed_models: list[str] | None = None
     allow_external: bool | None = None
-    require_redaction: bool = False
     tenant: str = "local"
     account: str = ""
     authority: str = "private"
+    cache: dg.ResourceDependency[PredictionCache | None] = None  # type: ignore[assignment]
     cache_path: str = ""
     cache_epoch: str = "1"
     prompt_version: str = "1"
@@ -152,6 +154,7 @@ class AI(dg.ConfigurableResource):
     retries: int = 0
     timeout: float = 30.0
     max_rows: int | None = None
+    max_predictions: int | None = None
     max_requests: int | None = None
     max_bytes: int | None = None
     max_tokens: int | None = None
@@ -179,13 +182,14 @@ class AI(dg.ConfigurableResource):
     def for_partition(self, account: str):
         if self.account and self.account != account:
             raise ConfigurationError("account mismatch")
-        return type(self)(**{**self.model_dump(), "account": account})
+        return self._copy(account=account)
 
     def with_limits(self, **limits):
         """Create a scoped client with tighter limits and a fresh accounting window."""
         permitted = {
             "concurrency",
             "max_rows",
+            "max_predictions",
             "max_requests",
             "max_bytes",
             "max_tokens",
@@ -201,7 +205,12 @@ class AI(dg.ConfigurableResource):
                 or (getattr(self, name) is not None and value > getattr(self, name))
             ):
                 raise ConfigurationError(f"{name}: cannot raise or change deployment policy")
-        return type(self)(**{**self.model_dump(), **limits})
+        return self._copy(**limits)
+
+    def _copy(self, **changes):
+        # Dumping a nested resource would turn the live cache into its configuration.
+        settings = self.model_dump(exclude={"cache"})
+        return type(self)(**{**settings, "cache": self.cache, **changes})
 
     def _configured_models(self) -> set[str]:
         roles = (self.llm, self.generator, self.decision_model, self.embedding_model)
@@ -306,12 +315,19 @@ class AI(dg.ConfigurableResource):
                 or self.retries < 0
                 or any(
                     limit is not None and limit < 0
-                    for limit in (self.max_bytes, self.max_tokens, self.max_requests)
+                    for limit in (
+                        self.max_bytes,
+                        self.max_tokens,
+                        self.max_requests,
+                        self.max_predictions,
+                    )
                 )
                 or not self.tenant
                 or not self.authority
             ):
                 raise ConfigurationError("invalid client limits or scope")
+            if self.cache is not None and not check_cache(self.cache):
+                raise ConfigurationError("cache must be an object with get_many and set_many")
             # Concurrent first calls must share the same accounting window.
             with _runtime_lock:
                 if self._runtime is None:
@@ -333,7 +349,24 @@ class AI(dg.ConfigurableResource):
         trace = self._runtime.trace if self._runtime else []
         return quip(self._marvin_lines, trace[-1] if trace else None)
 
+    def preflight(
+        self, operation: Callable[P, V], /, *args: P.args, **kwargs: P.kwargs
+    ) -> Preflight[V]:
+        """Measure the inference a call would need, without sending any requests.
+
+        Pass an operation of this client followed by its arguments, as in
+        ai.preflight(ai.classify.map, tickets, topics). Call run() on the result to
+        execute it with the cached answers it found.
+        """
+        return plan_operation(self, operation, args, kwargs)
+
+    @property
+    def cache_scope(self) -> str:
+        """Identify this client's tenant, account, and authority to a prediction cache."""
+        return digest([self.tenant, self.account, self.authority])
+
     def purge(self, *, before: float | None = None):
+        """Delete this scope's entries from cache_path. A custom cache deletes its own."""
         self.runtime.store.purge(before)
 
     def provenance(self, reference: str) -> list[dict] | None:
@@ -390,10 +423,6 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("use a separate batch for each account")
         if exceeds(sum(len(s.text.encode()) for s in sources), self.max_bytes):
             raise BudgetExceeded("input limit")
-        if self.require_redaction:
-            guard = self.runtime.guard
-            for s in sources:
-                guard.check((s.text, s.id, s.version, s.account))
         return sources
 
     def sensitive_terms(self) -> Iterable[str]:
@@ -508,7 +537,7 @@ class AI(dg.ConfigurableResource):
         if isinstance(choices, str) or (
             isinstance(choices, type) and not issubclass(choices, Enum)
         ):
-            raise ConfigurationError("expected choices, a Literal or an enum")
+            raise ConfigurationError("expected choices, a Literal, or an enum")
         objects = list(choices)
         options = vocabulary(key(item) if key else item for item in objects)
         lookup = dict(zip(options, objects, strict=True))
@@ -734,7 +763,7 @@ class AI(dg.ConfigurableResource):
             options = ("very negative", "negative", "neutral", "positive", "very positive")
             question = f"Rate the overall sentiment from very negative to very positive. {neutral}"
         else:
-            raise ConfigurationError("sentiment mode must be label, binary or score")
+            raise ConfigurationError("sentiment mode must be label, binary, or score")
         answers = self._direct(
             data,
             "score" if mode == "score" else "classify",
@@ -864,7 +893,8 @@ class AI(dg.ConfigurableResource):
             return [[{}] for _ in inputs]
         parts = plan.fact_plans()
         results = self.runtime.run(
-            self._generation_job(part, *args, many=many) for args in inputs for part in parts
+            (self._generation_job(part, *args, many=many) for args in inputs for part in parts),
+            more=bool(plan.steps),
         )
         if len(parts) == 1:
             return results
@@ -886,7 +916,8 @@ class AI(dg.ConfigurableResource):
             for path in sorted(plan.containers, key=lambda p: p.count(".")):
                 for obj, key, _, _ in positions(row, path):
                     obj.setdefault(key, {})
-        for stage in sorted({s.stage for s in plan.steps}):
+        stages = sorted({s.stage for s in plan.steps})
+        for stage in stages:
             jobs = []
             for step in plan.steps:
                 if step.stage != stage:
@@ -908,6 +939,7 @@ class AI(dg.ConfigurableResource):
             answers = self.runtime.run(
                 (Job(step, state, identity) for step, state, identity, _, _ in jobs),
                 retry_uncertain=self.retry_uncertain,
+                more=stage != stages[-1],
             )
             for (*_, obj, key), value in zip(jobs, answers, strict=True):
                 obj[key] = value
@@ -987,7 +1019,7 @@ class AI(dg.ConfigurableResource):
     def estimate(
         self, data: list[signatures.Document], question: str, *, bounds, model=None
     ) -> list[Estimate]:
-        """Predict p10, median and p90 within bounds. Requires Cloudflare Clairic
+        """Predict p10, median, and p90 within bounds. Requires Cloudflare Clairic
         (cloudflare:@cf/cloudflare/clairic) or a registered quantile adapter.
         """
         sources = self._sources([self._document(item) for item in data])

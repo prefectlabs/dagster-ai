@@ -1,4 +1,4 @@
-"""Build the operation index from the public API, reference cards and Components."""
+"""Build the operation index from the public API, reference cards, and Components."""
 
 import inspect
 import json

@@ -2,10 +2,10 @@
 title: "Mask private details before indexing"
 sidebarTitle: "Redact text for search"
 icon: "eraser"
-description: "Remove sensitive information locally before you embed, store or display text."
+description: "Remove sensitive information locally before you embed, store, or display text."
 ---
 
-A search result can reveal private information in its snippet even if the search model never saw it. Make one cleaned copy as you read the source, then use it for embeddings, indexing and display. Keep the original in the system that already controls access to it.
+A search result can reveal private information in its snippet even if the search model never saw it. Make one cleaned copy as you read the source, then use it for embeddings, indexing, and display. Keep the original in the system that already controls access to it.
 
 ## Choose what to remove
 
@@ -52,13 +52,13 @@ If a line may be sensitive, the line model must confidently rule that out before
 
 With a local detector and a line model, set [`cache_path`](/operations/cache#cache-location) to reuse decisions across runs. One detector call and three line decisions can produce four cache hits on the next run. Literal terms alone require no model calls.
 
-![Dagster shows three replacements, four cache hits and zero new model calls for support_notes](/images/support_notes.png)
+![Dagster shows three replacements, four cache hits, and zero new model calls for support_notes](/images/support_notes.png)
 
-The [event](/dagster/metadata) records counts. The private cache holds offsets, categories and probabilities. Restrict access to it. Changing the pricing question invalidates only the line decisions.
+The [event](/dagster/metadata) records counts. The private cache holds offsets, categories, and probabilities. Restrict access to it. Changing the pricing question invalidates only the line decisions.
 
 ## Use your own detector
 
-Wrap a local function in `SpanDetector`. It takes a string and returns the start, exclusive end and category of each match. This rule hides customer account IDs while leaving invoice numbers visible.
+Wrap a local function in `SpanDetector`. It takes a string and returns the start, exclusive end, and category of each match. This rule hides customer account IDs while leaving invoice numbers visible.
 
 ```python inline {10}
 import re
@@ -89,11 +89,11 @@ PERSON   ADDRESS   EMAIL   PHONE   DATE   URL
 ACCOUNT  CARD      SSN     SECRET  PRIVATE
 ```
 
-If you implement a [decision adapter](/providers/custom) directly, declare the `detect` capability. Return a list of `[start, end, category]` triples in `Reply.value` with offsets starting at zero in the request text. For both span and line decisions, set the revision on the adapter. Omit the revision, probabilities and matched text from the reply.
+If you implement a [decision adapter](/providers/custom) directly, declare the `detect` capability. Return a list of `[start, end, category]` triples in `Reply.value` with offsets starting at zero in the request text. For both span and line decisions, set the revision on the adapter. Omit the revision, probabilities, and matched text from the reply.
 
 ## Use a local privacy model
 
-One option is [OpenAI Privacy Filter](https://github.com/openai/privacy-filter), a local model for names, addresses, account numbers and other sensitive text. Install the [OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. The factory below loads the optional package when called.
+One option is [OpenAI Privacy Filter](https://github.com/openai/privacy-filter), a local model for names, addresses, account numbers, and other sensitive text. Install the [OPF package](https://github.com/openai/privacy-filter#how-to-use) separately and provision a checkpoint on the worker. The factory below loads the optional package when called.
 
 ```python inline {9}
 from dagster_ai import AI, PrivacyFilter
@@ -113,10 +113,10 @@ def prepare_note(client, note):
     return client.redact(note, detector="privacy")
 ```
 
-The adapter reads character offsets from `opf.OPF` and rejects warnings about changed input, mismatched passages and unknown labels. Use a pinned `revision` and update it when the weights or decoding settings change.
+The adapter reads character offsets from `opf.OPF` and rejects warnings about changed input, mismatched passages, and unknown labels. Use a pinned `revision` and update it when the weights or decoding settings change.
 
 For a separate pricing policy, register a [local decision adapter](/providers/custom) that supports `decide`. Pass its name as `model` alongside `question`.
 
 ## Test the policy
 
-Check representative samples for both missed private details and lost useful facts. The [request guard](/functions/redact#protect-model-calls) only checks patterns and configured terms. It won’t rerun either model.
+Check representative samples for both missed private details and lost useful facts.

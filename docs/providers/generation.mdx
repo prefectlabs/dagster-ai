@@ -9,15 +9,15 @@ Even models that return the same type of result can do different amounts of work
 
 ## Find a compatible model
 
-The [default models](/operations/configuration#default-models) cover text generation and decisions. Dedicated models can handle other kinds of output, report confidence differently or process a batch more efficiently. The [provider setup guide](/providers/specialists) lists the credentials and packages for each model.
+The [default models](/operations/configuration#default-models) cover text generation and decisions. Dedicated models can handle other kinds of output, report confidence differently, or process a batch more efficiently. The [provider setup guide](/providers/specialists) lists the credentials and packages for each model.
 
 | What you need | A compatible choice |
 | --- | --- |
 | Select from known answers, including yes or no | A [general-purpose LLM with decision support](#decision-models) or a dedicated decision model |
-| Write text, read records or make examples | A general-purpose LLM |
+| Write text, read records, or make examples | A general-purpose LLM |
 | [Find relationships or events](/modeling/fields#specialized-models) | GLiNER2 for pairs of related entities or CalOn for events and their participants |
 | Compare documents by meaning | An [embedding model](/modeling/embeddings) |
-| [Order items](/functions/rank#specialized-models) by an instruction or a query | A general-purpose LLM, a scoring model or a dedicated ranker |
+| [Order items](/functions/rank#specialized-models) by an instruction or a query | A general-purpose LLM, a scoring model, or a dedicated ranker |
 | Read a PDF | Mistral OCR |
 | Find the positions of words in a source | Perplexity Decider |
 | Find a rectangle in a photo | TypeSafe Jev 1.14.0 |
@@ -58,17 +58,17 @@ Classification skips the embedding model because it can’t choose a team. Once 
 
 | Setting | Work it handles |
 | --- | --- |
-| `decision_model` | Yes or no, one choice, all matching labels or an ordered score |
-| `llm` | Finding records, filling open-ended fields and writing text |
+| `decision_model` | Yes or no, one choice, all matching labels, or an ordered score |
+| `llm` | Finding records, filling open-ended fields, and writing text |
 | `embedding_model` | Document and query vectors |
 
-A [field override](/modeling/routing) takes priority over a call override, followed by the operation default, the shared default and finally the [ordered list](/operations/configuration#selecting-models). The same rule applies whether a request uses [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/), a provider's API or a custom adapter.
+A [field override](/modeling/routing) takes priority over a call override, followed by the operation default, the shared default, and finally the [ordered list](/operations/configuration#selecting-models). The same rule applies whether a request uses [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/), a provider's API, or a custom adapter.
 
 ## Decision models
 
 For classification, a [general-purpose LLM](/operations/configuration#default-models) estimates its own confidence. A decision API returns confidence alongside a probability for each choice. Providers can report [different confidence values for the same probabilities](/functions/classify#specialized-models), so switching models calls for [testing the cutoff](/dagster/testing#prediction-quality).
 
-The prefix in a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) ID selects the provider’s decision API for `decide`, `classify`, `label` and `score`. A provider can have separate prefixes for decisions and text generation.
+The prefix in a [Pydantic AI decision model](https://pydantic.dev/docs/ai/models/decision/) ID selects the provider’s decision API for `decide`, `classify`, `label`, and `score`. A provider can have separate prefixes for decisions and text generation.
 
 | Provider | Example decision model ID |
 | --- | --- |
@@ -81,11 +81,11 @@ Compatible System One endpoints use the `system-one:` prefix with the model name
 
 Even a compatible classifier can omit confidence. With [minimum confidence](/functions/classify#uncertain-choices) set, that answer stays unresolved. A [fallback for uncertain decisions](/operations/failures#retries-and-fallback) can give a second model a chance to answer.
 
-Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. When a writing model supports neither, decisions require a separate decision model.
+Dagster AI checks compatibility during planning. For native decision APIs, it also verifies the resolved Pydantic AI `DecisionModel` before sending questions. This applies to nested fields, retries, and fallbacks. For a general-purpose LLM, Dagster AI checks for tool support or structured JSON output. When a writing model supports neither, decisions require a separate decision model.
 
 ## Configure the resource
 
-Setting `allowed_models` restricts a client to specific model IDs, including local models, field overrides and fallbacks. Configuring a model makes it available to operations that require it, and creating the client makes no model requests. This example reads the general-purpose LLM ID from `LLM_MODEL`.
+Setting `allowed_models` restricts a client to specific model IDs, including local models, field overrides, and fallbacks. Configuring a model makes it available to operations that require it, and creating the client makes no model requests. This example reads the general-purpose LLM ID from `LLM_MODEL`.
 
 ```python inline {9,10,11}
 from os import environ
@@ -104,7 +104,7 @@ ai = AI(
 )
 ```
 
-Running those models requires the matching `pydantic-ai-slim` extras along with `OPENAI_API_KEY`, `TYPESAFE_API_KEY` and the credentials for the chosen LLM on the Dagster worker.
+Running those models requires the matching `pydantic-ai-slim` extras along with `OPENAI_API_KEY`, `TYPESAFE_API_KEY`, and the credentials for the chosen LLM on the Dagster worker.
 
 ```bash inline
 uv add 'pydantic-ai-slim[typesafe]>=2.81,<3'

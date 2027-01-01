@@ -91,7 +91,7 @@ The range goes in the `p10` and `p90` columns by default.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
-    Cloudflare Clairic or a registered model that predicts the 10th, 50th and 90th percentiles.
+    Cloudflare Clairic or a registered model that predicts the 10th, 50th, and 90th percentiles.
   </ParamField>
 
   </PythonParameters>
@@ -101,9 +101,9 @@ The range goes in the `p10` and `p90` columns by default.
 
 ## How it works
 
-The question names the quantity and its units. The `bounds` set the lowest and highest answers the model may give. Within those bounds, the model predicts the 10th, 50th and 90th percentiles.
+The question names the quantity and its units. The `bounds` set the lowest and highest answers the model may give. Within those bounds, the model predicts the 10th, 50th, and 90th percentiles.
 
-For the invoice above, the model could predict anywhere from 0 to 120 days. Its median prediction is 30 days, with the middle 80% of its predicted outcomes between 21 and 38 days. Dagster AI checks that the values are finite, in order and within bounds. [Comparing predictions with actual payments](#interval-accuracy) shows how often the interval holds up in practice.
+For the invoice above, the model could predict anywhere from 0 to 120 days. Its median prediction is 30 days, with the middle 80% of its predicted outcomes between 21 and 38 days. Dagster AI checks that the values are finite, in order, and within bounds. [Comparing predictions with actual payments](#interval-accuracy) shows how often the interval holds up in practice.
 
 ## Mapping
 

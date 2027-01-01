@@ -206,22 +206,6 @@ def test_image_and_track_types():
 
 
 @pytest.mark.parametrize(
-    "call",
-    [
-        lambda ai: ai.parse(b"%PDF-test"),
-        lambda ai: ai.locate(Image(PNG), "sign"),
-        lambda ai: ai.segment(Image(PNG), "sign"),
-        lambda ai: ai.track([Image(PNG)], "sign"),
-    ],
-)
-def test_media_rejects_text_only_guard(call):
-    ai = AI(models=[FIXTURE], require_redaction=True)
-    with pytest.raises(ConfigurationError, match="redaction"):
-        call(ai)
-    assert ai.stats.calls == 0
-
-
-@pytest.mark.parametrize(
     ("call", "bad"),
     [
         (lambda ai: ai.locate("abc", "a"), [dict(text="b", start=0, end=1)]),

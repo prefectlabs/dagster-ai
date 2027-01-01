@@ -3,7 +3,7 @@ title: "Custom adapters"
 icon: "puzzle-piece"
 ---
 
-An adapter lets you use an existing classifier, local rule or specialized model through the same [operations](/functions/overview) as a built-in provider. It declares what the model can do and translates between the model’s inputs and the operation’s result. Providers that already support [Pydantic AI decision models](/providers/generation#decision-models) can use their model ID directly.
+An adapter lets you use an existing classifier, local rule, or specialized model through the same [operations](/functions/overview) as a built-in provider. It declares what the model can do and translates between the model’s inputs and the operation’s result. Providers that already support [Pydantic AI decision models](/providers/generation#decision-models) can use their model ID directly.
 
 ## Register an adapter
 
@@ -54,13 +54,13 @@ For [classification](/functions/classify#uncertain-choices) and [scoring](/funct
 
 ## Adapter inputs and outputs
 
-All adapters implement `invoke(request: Request) -> Reply`. Read the operation, question and choices from `request.operation`, `request.question` and `request.options`.
+All adapters implement `invoke(request: Request) -> Reply`. Read the operation, question, and choices from `request.operation`, `request.question`, and `request.options`.
 
 For generation, subclass `Generator`. The request schema describes a batch with a records array. Return that list of dictionaries in `Reply.value`.
 
 For embeddings, subclass `Embedder` and return a nonempty list of finite numbers.
 
-Copy the request key into the reply and respect the timeout and maximum token count. Successful replies default to `finish="complete"`. Report input, output and total tokens when available. Leave unknown usage and cost unset.
+Copy the request key into the reply and respect the timeout and maximum token count. Successful replies default to `finish="complete"`. Report input, output, and total tokens when available. Leave unknown usage and cost unset.
 
 Set `estimated_cost` on the adapter when every request has the same price in dollars. When the price depends on the response, set `Reply.cost` and override `priced()` to return `True`, which lets the adapter run under [`max_cost`](/operations/costs#unknown-prices).
 
@@ -71,16 +71,16 @@ Subclass `Adapter` and declare the capabilities you implement. The client checks
 | Capability | Keys in `request.state` | What to put in `Reply.value` |
 | --- | --- | --- |
 | `fields` | `text` | One record in a list matching the cast schema |
-| `locate` | `text` | A list of matches with `start`, exclusive `end` and exact `text` |
-| `box` | `image` | Normalized `left`, `top`, `right` and `bottom` edges |
+| `locate` | `text` | A list of matches with `start`, exclusive `end`, and exact `text` |
+| `box` | `image` | Normalized `left`, `top`, `right`, and `bottom` edges |
 | `rank` | `documents`, `k` | The top `k` distinct candidates in order, each with `index` and an optional numeric `score` |
-| `parse` | `pdf` | Ordered pages with `index`, `markdown` and optional `blocks` |
-| `estimate` | `text`, `bounds` | A record with `p10`, `median` and `p90` |
+| `parse` | `pdf` | Ordered pages with `index`, `markdown`, and optional `blocks` |
+| `estimate` | `text`, `bounds` | A record with `p10`, `median`, and `p90` |
 | `forecast` | `history`, `horizon` | One finite number per future period |
 | `segment` | `frames` | A list of [masks](/functions/segment) for the single frame |
 | `track` | `frames` | One record per object with an `id` and aligned [frames](/functions/track) |
 
-Image, PDF and frame data arrive as base64 strings. Return JSON-compatible values. The client validates replies before caching them.
+Image, PDF, and frame data arrive as base64 strings. Return JSON-compatible values. The client validates replies before caching them.
 
 Keep capability checks inexpensive. A field adapter can implement `schema_error(schema)` to explain why it can’t fill a requested schema. Return `None` when the schema fits.
 
@@ -125,10 +125,10 @@ def local_embedder(encode, revision):
     return LocalEmbedder(revision)
 ```
 
-For embeddings, `identity[0]` is the source account and `request.question` holds the input type. The client keeps source IDs, versions and positions on the individual results.
+For embeddings, `identity[0]` is the source account and `request.question` holds the input type. The client keeps source IDs, versions, and positions on the individual results.
 
 ## Model revisions
 
-Change the adapter revision whenever the rule, weights, parameters or endpoint change. The [cache](/operations/cache#cache-invalidation) uses the revision to identify reusable answers.
+Change the adapter revision whenever the rule, weights, parameters, or endpoint change. The [cache](/operations/cache#cache-invalidation) uses the revision to identify reusable answers.
 
-Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.
+Adapters run as trusted Python. For a network service, declare `external = True`, enforce the request timeout, and raise `TransientError` only when a retry could help. The client can stop waiting for a thread, but the adapter needs to stop its own network request.

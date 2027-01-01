@@ -4,18 +4,21 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 from uuid import uuid4
 
 from .adapters import Adapter
+from .cache import CacheWriter, PredictionCache, read
 from .plan import Job
 from .redaction import RedactionStep
 from .store import Store
 from .telemetry import capture
 from .types import (
     BudgetExceeded,
+    CacheError,
     ConfigurationError,
     ContextError,
     Decision,
@@ -29,6 +32,9 @@ from .types import (
     digest,
     exceeds,
 )
+
+# Seconds between bulk writes to a custom cache while a stage is running.
+WRITE_INTERVAL = 5.0
 
 
 def probability(value):
@@ -112,9 +118,40 @@ class _Route:
     name: str
     adapter: Adapter
     request: Request
-    cached: dict | None
+    cached: Reply | None = None
     batch: "_Batch | None" = None
     fields: tuple[str, ...] = ()
+
+    @property
+    def batched(self) -> bool:
+        """Whether this request carries the questions of several members."""
+        return bool(self.fields)
+
+
+@dataclass
+class _Stage:
+    """Requests that can be sent together, pinned to their routes and cached answers."""
+
+    keys: list[str]
+    unique: dict[str, tuple[Job, list[_Route]]]
+    dispatches: list[_Route]
+
+    def unanswered(self) -> list[_Route]:
+        """The first request each question still needs. Later routes depend on its answer."""
+        missing = ([r for r in routes if r.cached is None] for _, routes in self.unique.values())
+        return [routes[0] for routes in missing if routes]
+
+
+@dataclass
+class Approval:
+    """Answers pinned by a plan, and how many new predictions its run may make."""
+
+    answers: dict[str, Reply]
+    limit: int
+    used: int = 0
+
+
+approval: ContextVar[Approval | None] = ContextVar("prediction_approval", default=None)
 
 
 @dataclass
@@ -142,6 +179,7 @@ class _Batch:
                         value=value,
                         revision=response.revision,
                         finish=response.finish,
+                        cost=None if response.cost is None else response.cost / len(self.keys),
                     )
                     for k, value in zip(self.keys, response.value, strict=True)
                 }
@@ -160,23 +198,45 @@ class Runtime:
     def __init__(self, client):
         self.client = client
         self.stats = Stats()
-        self.guard = client._redactor() if client.require_redaction else None
-        self.store = Store(
-            client.cache_path, digest([client.tenant, client.account, client.authority])
-        )
+        # Traces and manifests always stay in the store. Predictions can live elsewhere.
+        self.store = Store(client.cache_path, client.cache_scope)
+        custom = client.cache is not None
+        self.cache: PredictionCache = client.cache if custom else self.store
+        self.write_interval = WRITE_INTERVAL if custom else 0
         self.lock = threading.RLock()
         self.trace = []
         self.pool = ThreadPoolExecutor(max_workers=client.concurrency)
         # Totals that the client's optional limits are checked against.
         self.sent = 0
+        self.predicted = 0
         self.used_tokens = 0
         self.spent = Decimal(0)
         self.unpriced = False
 
+    def reserve(self, count: int):
+        """Accept every new prediction a stage needs, or none of them."""
+        approved = approval.get()
+        with self.lock:
+            limits = [(self.client.max_predictions, self.predicted)]
+            if approved:
+                limits.append((approved.limit, approved.used))
+            for limit, used in limits:
+                if exceeds(used + count, limit):
+                    raise BudgetExceeded(
+                        f"prediction limit: {count} new predictions needed, {limit - used} left"
+                    )
+            self.predicted += count
+            if approved:
+                approved.used += count
+
+    def reserve_agents(self, count: int):
+        """Each agent run counts as one new prediction, however many turns it takes."""
+        self.reserve(count)
+
     def admit(self, name: str, adapter: Adapter):
         """Stop the next request once a configured limit is reached.
 
-        Only counts what has happened: requests sent, usage the provider reported and
+        Only counts what has happened: requests sent, usage the provider reported, and
         prices the adapter declares. A finished response is never rejected.
         """
         cost = adapter.estimated_cost
@@ -232,8 +292,8 @@ class Runtime:
             )
             return reply
         except ContextError as error:
-            if self.guard or isinstance(step, RedactionStep):
-                raise type(error)("protected adapter request failed") from None
+            if isinstance(step, RedactionStep):
+                raise type(error)("redaction request failed") from None
             raise
         except Exception:
             raise ExecutionError("provider or response failure") from None
@@ -274,8 +334,6 @@ class Runtime:
     def _prepare(self, job: Job, name):
         step, state, identity, schema = job.step, job.state, job.identity, job.schema
         ai = self.client
-        if self.guard:
-            self.guard.check((state, step.question, step.options, schema))
         adapter = ai.route(name, step.operation, step.field)
         if isinstance(step, RedactionStep) and adapter.external:
             raise ConfigurationError("redaction requires a local decision adapter")
@@ -309,30 +367,48 @@ class Runtime:
             ai.timeout,
             ai.output_tokens,
         )
-        return _Route(name, adapter, req, self.store.get("cache", req.key) if job.cache else None)
+        return _Route(name, adapter, req)
 
     def _preflight(self, jobs, retry_uncertain, threshold, cutoff):
         """Pin the authorized routes and cache snapshots used by the stage."""
-        unique = {}
+        prepared = {}
         keys = []
-        groups: dict[tuple[str, str, str, int | None], list[_Route]] = {}
-        dispatches = []
         for job in jobs:
             primary = self._prepare(job, job.step.model)
             key = primary.request.key
             keys.append(key)
-            if key in unique:
-                continue
+            if key not in prepared:
+                fallback = self._prepare(job, job.step.fallback) if job.step.fallback else None
+                prepared[key] = job, primary, fallback
+
+        def needs_fallback(reply, step):
+            return reply is None or (
+                retry_uncertain and not _resolved(reply, step, threshold, cutoff)
+            )
+
+        approved = approval.get()
+        pinned = approved.answers if approved else {}
+        lookups = []
+        for job, primary, fallback in prepared.values():
+            if job.cache:
+                lookups.append(primary)
+                # A plan already knows when the first answer is enough.
+                if fallback and needs_fallback(pinned.get(primary.request.key), job.step):
+                    lookups.append(fallback)
+        needed = list(dict.fromkeys(route.request.key for route in lookups))
+        cached = read(self.cache, self.store.scope, [key for key in needed if key not in pinned])
+        # A plan can run more than once, and results can share lists with their reply.
+        cached |= {key: pinned[key].model_copy(deep=True) for key in needed if key in pinned}
+        for route in lookups:
+            route.cached = cached.get(route.request.key)
+
+        unique = {}
+        groups: dict[tuple[str, str, str, int | None], list[_Route]] = {}
+        dispatches = []
+        for key, (job, primary, fallback) in prepared.items():
             routes = [primary]
-            if job.step.fallback:
-                fallback = self._prepare(job, job.step.fallback)
-                if primary.cached is None or (
-                    retry_uncertain
-                    and not _resolved(
-                        Reply.model_validate(primary.cached), job.step, threshold, cutoff
-                    )
-                ):
-                    routes.append(fallback)
+            if fallback and needs_fallback(primary.cached, job.step):
+                routes.append(fallback)
             unique[key] = job, routes
             batch_key = None
             if primary.cached is None and not job.step.fallback:
@@ -378,7 +454,7 @@ class Runtime:
             route.adapter.check()
             if exceeds(_payload_size(route.request), self.client.max_bytes):
                 raise BudgetExceeded("payload limit")
-        return keys, unique
+        return _Stage(keys, unique, dispatches)
 
     def run(
         self,
@@ -391,22 +467,30 @@ class Runtime:
         record_errors=False,
         with_revision=False,
         use_cutoff=True,
+        more=False,
     ):
-        """Preflight and execute one stage, then restore input order and multiplicity."""
+        """Preflight and execute one stage, then restore input order and multiplicity.
+
+        Set more when the answers can lead to another stage of the same operation.
+        """
         ai = self.client
         threshold = ai.threshold if threshold is None else threshold
         cutoff = ai.min_confidence if min_confidence is None else min_confidence
         if not use_cutoff:
             cutoff = None
-        keys, unique = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        stage = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        keys, unique = stage.keys, stage.unique
         if not keys:
             return []
+        self._begin(stage, more)
+        writer = CacheWriter(self.cache, self.store.scope, self.write_interval)
 
         def execute(entry):
             job, routes = entry
             return self._call(
                 job,
                 routes,
+                writer,
                 details=details,
                 threshold=threshold,
                 cutoff=cutoff,
@@ -415,22 +499,37 @@ class Runtime:
                 with_revision=with_revision,
             )
 
-        if len(unique) == 1 or ai.concurrency == 1:
-            results = {k: execute(entry) for k, entry in unique.items()}
-        else:
-            with ThreadPoolExecutor(
-                max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
-            ) as workers:
-                results = dict(zip(unique, workers.map(execute, unique.values()), strict=True))
+        try:
+            if len(unique) == 1 or ai.concurrency == 1:
+                results = {k: execute(entry) for k, entry in unique.items()}
+            else:
+                with ThreadPoolExecutor(
+                    max_workers=ai.concurrency, initializer=capture.set, initargs=(capture.get(),)
+                ) as workers:
+                    results = dict(zip(unique, workers.map(execute, unique.values()), strict=True))
+        except BaseException as error:
+            # Keep the answers that finished, and raise the failure that stopped the stage.
+            try:
+                writer.flush()
+            except CacheError as failure:
+                if not isinstance(error, CacheError):
+                    error.add_note(f"Some finished answers were not stored: {failure}")
+            raise
+        writer.flush()
         # Later stages can mutate generated records. Repeated rows need independent copies.
         if len(unique) != len(keys):
             return [deepcopy(results[key]) for key in keys]
         return list(results.values())
 
+    def _begin(self, stage: _Stage, more: bool):
+        """Decide whether a prepared stage may run."""
+        self.reserve(len(stage.unanswered()))
+
     def _call(
         self,
         job: Job,
         routes,
+        writer: CacheWriter,
         *,
         threshold,
         cutoff,
@@ -458,22 +557,22 @@ class Runtime:
                 try:
                     trace["hit"] = cached is not None
                     if cached is not None:
-                        reply = Reply.model_validate(cached)
+                        reply = cached
                         with self.lock:
                             self.stats.hits += 1
-                    elif route.batch is not None:
-                        reply = route.batch.answer(self, step, key, retry, trace)
                     else:
-                        reply = self._attempt(route, step, trace)
+                        writer.check()
+                        if route.batch is not None:
+                            reply = route.batch.answer(self, step, key, retry, trace)
+                        else:
+                            reply = self._attempt(route, step, trace)
                     if isinstance(step, RedactionStep):
                         step.check_reply(reply, job.state["text"])
-                    if self.guard:
-                        self.guard.check((reply.value, reply.probabilities, reply.revision))
                     result = interpret(reply, step, threshold)
                     if job.validate:
                         result = job.validate(result)
                     if job.cache and cached is None:
-                        self.store.put("cache", key, reply.model_dump(mode="json"))
+                        writer.add(key, reply)
                     trace.update(
                         confidence=reply.confidence,
                         probabilities=reply.probabilities,
@@ -520,6 +619,8 @@ class Runtime:
                     if not isinstance(error, Unresolved):
                         with self.lock:
                             self.stats.errors += 1
+                    if isinstance(error, CacheError):
+                        raise
                     if isinstance(error, TransientError):
                         if retry < ai.retries:
                             continue

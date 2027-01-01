@@ -1,6 +1,7 @@
 """AI operations for data pipelines in Dagster."""
 
 from .adapters import Adapter, DecisionAdapter, Embedder, Generator, StructuredGenerator
+from .cache import PredictionCache
 from .client import AI, chunk
 from .component import ExtractComponent, extraction_asset, report
 from .components.cast import CastComponent
@@ -39,14 +40,16 @@ from .ops import (
     sentiment,
     summarize,
 )
+from .preflight import Preflight, PreflightStage
 from .ranking import Ranked
-from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
+from .redaction import PrivacyFilter, SpanDetector
 from .results import MappedResult, MapResults
 from .retrieval import Passage, pack, retrieve
 from .specialists import Box, Document, Estimate, Image, Mask, Page, Track
 from .telemetry import metadata_for
 from .types import (
     BudgetExceeded,
+    CacheError,
     Chunk,
     Citation,
     ConfigurationError,
@@ -86,7 +89,6 @@ __all__ = [
     "prompt",
     "sample",
     "redact",
-    "SensitiveDataError",
     "PrivacyFilter",
     "SpanDetector",
     "Passage",
@@ -113,6 +115,10 @@ __all__ = [
     "TransientError",
     "InvalidResponse",
     "BudgetExceeded",
+    "CacheError",
+    "PredictionCache",
+    "Preflight",
+    "PreflightStage",
     "Unresolved",
     "DecisionAdapter",
     "Generator",

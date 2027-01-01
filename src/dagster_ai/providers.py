@@ -356,7 +356,7 @@ def invoke(name: str, request: Request) -> Reply:
         if setting := missing_setting(exc):
             raise ConfigurationError(f"{name}: set {setting} on the worker") from None
         raise ConfigurationError(
-            "check Pydantic AI model ID, provider package and credentials"
+            "check Pydantic AI model ID, provider package, and credentials"
         ) from None
     except exceptions.UnexpectedModelBehavior:
         raise InvalidResponse("malformed model output") from None

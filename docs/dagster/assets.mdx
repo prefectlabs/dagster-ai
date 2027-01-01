@@ -44,7 +44,7 @@ Save this complete example as `shortcut.py` in your [local checkout](/start/inst
 
 ## Use AI in an asset
 
-A Python asset can use several operations, branch on their results or run other Python code in between. Dagster supplies the configured [AI resource](#resources) through the `ai: AI` parameter. The function decides which result to return.
+A Python asset can use several operations, branch on their results, or run other Python code in between. Dagster supplies the configured [AI resource](#resources) through the `ai: AI` parameter. The function decides which result to return.
 
 Here only the team assignment matters downstream. The asset redacts the message before classifying it, so both operations contribute to `ticket_owner` and the redacted text stays inside the function.
 
@@ -74,7 +74,7 @@ defs = dg.Definitions(
 The **Events** tab for `ticket_owner` now includes the work of both operations. If another asset also needs the redacted text, [materializing it separately](/start/pipeline#the-same-pipeline-in-dagster) makes that text available to both consumers.
 
 <Accordion title="Run ticket.py">
-Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model. Each file defines the same asset keys, so load one file at a time.
+Save the code as `ticket.py` in your [local checkout](/start/install). Run `uv run --no-editable dagster dev -f ticket.py`, open the URL it prints, and choose **Lineage → Materialize all**. Opening the file loads the definitions. Materializing the assets runs the model. Each file defines the same asset keys, so load one file at a time.
 </Accordion>
 
 ## Resources
@@ -83,7 +83,7 @@ Both versions keep model configuration separate from the data flowing through th
 
 <Resource />
 
-A shared resource gives assets and [Components](/dagster/catalog) the same [model settings](/providers/generation), [provider access](/operations/privacy#provider-access) and [request limits](/operations/costs#client-limits). Each client instance tracks its own usage. Passing `model=` overrides the model for a single operation.
+A shared resource gives assets and [Components](/dagster/catalog) the same [model settings](/providers/generation), [provider access](/operations/privacy#provider-access), and [request limits](/operations/costs#client-limits). Each client instance tracks its own usage. Passing `model=` overrides the model for a single operation.
 
 The shortcut accepts [operation arguments](/functions/overview) alongside Dagster settings for groups and partitions. [Prompting](/functions/prompt) and [sampling](/functions/sample) take the task first, as in `AI.asset.prompt("Write a greeting.", name="greeting")`, and accept an upstream asset as `context`. Their `.map()` shortcuts take the upstream collection first.
 
@@ -139,7 +139,7 @@ def ticket_triage(
     ticket_topics: dict[TicketKey, list[str]],
     ticket_owners: dict[TicketKey, str],
 ) -> list[dict]:
-    """Combine messages, topics and owners into one table."""
+    """Combine messages, topics, and owners into one table."""
     if ticket_topics.keys() != tickets.keys():
         raise ValueError("Refresh ticket_topics for the current tickets")
     if ticket_owners.keys() != tickets.keys():
@@ -167,7 +167,7 @@ defs = dg.Definitions(
 uv run --no-editable dagster dev -f ticket_pipeline.py
 ```
 
-Open the URL printed in the terminal and select **Lineage** → **Materialize all**. The screenshot shows the **Description**, **Status** and **Kind tag** fields.
+Open the URL printed in the terminal and select **Lineage** → **Materialize all**. The screenshot shows the **Description**, **Status**, and **Kind tag** fields.
 </Accordion>
 
 ## Human review
@@ -180,7 +180,7 @@ In the [human review recipe](/recipes/human-review), Dagster runs the assets and
 
 A saved asset lets Dagster skip an entire step. When that step does need to run again, the [prediction cache](/operations/cache) can save work within it. Adding one new ticket can take just one more classification if the client can reuse the other answers.
 
-For [local reruns](/operations/cache#local-reruns), `cache_path` can point to a persistent SQLite file. On [distributed workers](/operations/cache#distributed-workers), a shared predictions table lets each worker select new or changed rows before calling `.map()`.
+For [local reruns](/operations/cache#local-reruns), `cache_path` can point to a persistent SQLite file. On [distributed workers](/operations/cache#distributed-workers), a [custom cache](/operations/cache#custom-caches) can share predictions, or a predictions table can let each worker select new or changed rows before calling `.map()`.
 
 ## Migrating from `@AI.asset`
 
