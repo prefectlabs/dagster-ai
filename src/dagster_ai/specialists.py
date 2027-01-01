@@ -1,4 +1,4 @@
-"""Specialized operations use the same planning, privacy and validation path as generation."""
+"""Specialized operations use the same planning, privacy, and validation path as generation."""
 
 import base64
 import math

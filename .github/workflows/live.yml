@@ -1,7 +1,7 @@
 name: Live tests
 
 # Spends money. Both triggers need write access to this repository. Never add a pull request,
-# issue or comment trigger, because anyone can cause those.
+# issue, or comment trigger, because anyone can cause those.
 on:
   push:
     branches: [main]

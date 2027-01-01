@@ -1,4 +1,4 @@
-"""One ranking result contract across native, language and decision models."""
+"""One ranking result contract across native, language, and decision models."""
 
 from dataclasses import dataclass
 from inspect import getdoc

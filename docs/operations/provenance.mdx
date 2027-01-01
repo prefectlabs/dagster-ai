@@ -11,7 +11,7 @@ Each entry records one attempt, including whether the client reused a [cached an
 
 `ai.trace` exposes the attempt log on the client that made the requests. When a client [retries uncertain answers](/operations/failures#retries-and-fallback), the trace preserves the original model’s confidence alongside the second attempt.
 
-In this example, a confidence below 0.8 triggers a fallback classification once `CLASSIFIER_MODEL`, `FALLBACK_MODEL` and credentials for both providers are set in the environment.
+In this example, a confidence below 0.8 triggers a fallback classification once `CLASSIFIER_MODEL`, `FALLBACK_MODEL`, and credentials for both providers are set in the environment.
 
 ```python inline {12,13,17}
 from os import environ
@@ -41,7 +41,7 @@ primary 0.6 False
 fallback 0.95 False
 ```
 
-Both attempts have `hit=False`, confirming that both models ran. The trace also records the model revision, elapsed time and any error or reason for an unresolved answer. Boolean and label decisions record `p_yes`, while classifications can report both `confidence` and `probabilities`, as described under [Decisions](/functions/overview#decisions).
+Both attempts have `hit=False`, confirming that both models ran. The trace also records the model revision, elapsed time, and any error or reason for an unresolved answer. Boolean and label decisions record `p_yes`, while classifications can report both `confidence` and `probabilities`, as described under [Decisions](/functions/overview#decisions).
 
 ## Dagster metadata
 

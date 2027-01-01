@@ -188,7 +188,7 @@ class _StructuredOptions(_GenerationOptions, total=False):
 
 
 class _CastOptions(_StructuredOptions, total=False):
-    # Closed result types delegate to decide, classify or label.
+    # Closed result types delegate to decide, classify, or label.
     min_confidence: float | None
     threshold: float | None
     fallback: str

@@ -17,7 +17,7 @@ A model can also finish its work and still be unsure of the answer. That distinc
 | Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
 | Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |
 | Timeout or temporary outage | `TransientError` | Retry within the configured limits |
-| Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
+| Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions, and credentials |
 | A [custom cache](/operations/cache#cache-failures) fails or returns an unusable entry | `CacheError` | Restore the cache before retrying |
 | A client limit was reached | `BudgetExceeded` | Reduce the batch or raise the limit |
 

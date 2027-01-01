@@ -1,4 +1,4 @@
-"""Prompt contracts shared by the Python client, adapters and Dagster assets."""
+"""Prompt contracts shared by the Python client, adapters, and Dagster assets."""
 
 import json
 from enum import Enum

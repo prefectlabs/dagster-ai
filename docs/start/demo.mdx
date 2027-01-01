@@ -2,10 +2,10 @@
 title: "Recompute only what changed"
 sidebarTitle: "Recompute changed data"
 icon: "arrows-rotate"
-description: "Reuse saved predictions when a new input, model or business rule changes just part of a pipeline."
+description: "Reuse saved predictions when a new input, model, or business rule changes just part of a pipeline."
 ---
 
-A new input, model revision or business rule rarely invalidates every prediction in a pipeline. A useful place for an [asset boundary](/dagster/assets) is where one result can change while another remains useful. With the outputs saved, Dagster can rerun the steps that depend on the change and load the rest from storage.
+A new input, model revision, or business rule rarely invalidates every prediction in a pipeline. A useful place for an [asset boundary](/dagster/assets) is where one result can change while another remains useful. With the outputs saved, Dagster can rerun the steps that depend on the change and load the rest from storage.
 
 ## Choose what to save
 
@@ -15,7 +15,7 @@ Keep expensive results that have a longer lifetime than the decisions based on t
 | --- | --- | --- |
 | New evidence about an existing record | The current status and its consumers | The original extraction |
 | A selection rule | The downstream filter | All the predictions |
-| A model revision | The predictions it produces, their checks and affected downstream steps | Independent predictions |
+| A model revision | The predictions it produces, their checks, and affected downstream steps | Independent predictions |
 | A source correction | Assets that read that source and their descendants | Outputs for unaffected partitions |
 
 Select the affected assets and partitions when you launch the run. Dagster can load the other inputs from storage. Within a step that does run, a [request cache](/operations/cache) can also save individual model calls.
@@ -84,7 +84,7 @@ Open the [lineage view](http://127.0.0.1:3137/asset-groups) to follow the two in
 | Asset | Contents |
 | --- | --- |
 | `transcripts` | Customer calls, partitioned by account |
-| `follow_ups` | Proposed tasks, owners, deadlines and evidence of acceptance |
+| `follow_ups` | Proposed tasks, owners, deadlines, and evidence of acceptance |
 | `account_messages` | Later messages from the same account |
 | `commitment_status` | Tasks updated with completion or withdrawal evidence |
 | `reminder_queue` | Accepted, open tasks due by the cutoff |
@@ -110,7 +110,7 @@ The failed check stops the status and queue steps. The corrected question repeat
 
 When changes affect one account, refresh that account’s partition and load its unchanged inputs from storage. In the demo, a delivery confirmation triggers a refresh for Acme. Dagster reloads its commitments, updates the messages and task statuses, then checks the new queue.
 
-Only the two accepted tasks need new status decisions. The refresh doesn’t read the transcript, rebuild the search index or run any asset for another account.
+Only the two accepted tasks need new status decisions. The refresh doesn’t read the transcript, rebuild the search index, or run any asset for another account.
 
 ## Model calls by run
 
@@ -127,13 +127,13 @@ The demo saves model responses in [a local SQLite file](/operations/cache#cache-
 | Restore Friday cutoff | 0 | 0 | 0 | 0 |
 | Index build | 0 | 0 | 0 | 1 |
 
-These counts assume a cold start, the predictions shown above and no retries. The index contains three vectors. [Batching](/modeling/collections#concurrency-and-retries) lets the OpenAI embedding model produce all three in a single request.
+These counts assume a cold start, the predictions shown above, and no retries. The index contains three vectors. [Batching](/modeling/collections#concurrency-and-retries) lets the OpenAI embedding model produce all three in a single request.
 
 The demo’s `ops.reminder_queue.config.overdue_only` setting must match the current account policy. The overdue-only policy excludes both Friday tasks on Thursday. That change takes just a Python filter. Restoring the Friday cutoff brings the open reminder back without another model call.
 
 ## Inspect the results
 
-You can inspect a saved result, review the planned model calls and query the indexed text independently. Run the commands below from the repository root in another terminal. They show the approved reminder with its evidence, the models assigned to each field, a classification of an existing task and a search for the suggestion.
+You can inspect a saved result, review the planned model calls, and query the indexed text independently. Run the commands below from the repository root in another terminal. They show the approved reminder with its evidence, the models assigned to each field, a classification of an existing task, and a search for the suggestion.
 
 ```bash inline
 cd example

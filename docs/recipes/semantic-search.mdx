@@ -11,7 +11,7 @@ A search index lets many queries share the work of reading and embedding a colle
 
 The unit of retrieval determines what goes into the index. Short records often work well as individual results. For a long document, [indexing passages](/recipes/retrieval) gives the reader a closer match and a way back to its source.
 
-Each result needs the text, its vector and the [vector space](/modeling/embeddings#model-compatibility) the model used. A stable ID and revision let the index keep track of edits. [Redacting sensitive fields](/recipes/private-notes) before embedding keeps those details out of both the saved text and the model request.
+Each result needs the text, its vector, and the [vector space](/modeling/embeddings#model-compatibility) the model used. A stable ID and revision let the index keep track of edits. [Redacting sensitive fields](/recipes/private-notes) before embedding keeps those details out of both the saved text and the model request.
 
 At query time, `ai.embed(phrase, input_type="query")` produces a vector to compare with the stored vectors in the same space. The search ranks the records the caller can read by cosine similarity.
 
@@ -28,7 +28,7 @@ ticket_embeddings = AI.asset.embed.map(
 )
 ```
 
-The final asset joins the text, topics and vectors and writes the table. Another process can search it.
+The final asset joins the text, topics, and vectors and writes the table. Another process can search it.
 
 ![The ticket pipeline labels and embeds cleaned messages in parallel, then writes both results to DuckDB](/images/ticketgraph.png)
 
@@ -45,11 +45,11 @@ uv run --no-editable example/ticket_search.py
 2 tickets indexed
 ```
 
-Each row stores the redacted ticket, a list of topics, a fixed-size vector and an identifier for the model revision and access scope. The Dagster preview lets you inspect the text and topics without displaying thousands of coordinates.
+Each row stores the redacted ticket, a list of topics, a fixed-size vector, and an identifier for the model revision and access scope. The Dagster preview lets you inspect the text and topics without displaying thousands of coordinates.
 
 ### Search the stored rows
 
-Build the table before running a search. Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it and opens the table read-only. DuckDB can reuse every stored ticket vector.
+Build the table before running a search. Pass a phrase to the same script. It [redacts](/functions/redact) the phrase locally, embeds it, and opens the table read-only. DuckDB can reuse every stored ticket vector.
 
 ```bash inline
 uv run --no-editable example/ticket_search.py \
@@ -99,4 +99,4 @@ Open [ticket_index → Events](http://127.0.0.1:3138/assets/ticket_index?view=ev
 | Edited text or a new redaction policy | Refresh both branches for the affected rows and replace the old entries. |
 | A new embedding space | Rebuild the vectors and switch the query model with the table. |
 
-The small example replaces the entire table. For incremental writes, match rows by ID, reject stale revisions and delete entries whose sources disappeared. Remove the example’s row preview before processing private data.
+The small example replaces the entire table. For incremental writes, match rows by ID, reject stale revisions, and delete entries whose sources disappeared. Remove the example’s row preview before processing private data.

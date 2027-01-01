@@ -8,7 +8,7 @@ A correction to one document rarely calls for reprocessing the whole archive. Pa
 
 ## Choose a partition key
 
-Use the same partitions on the upstream documents and the extracted records. That lets Dagster load just one group of sources, write the result under the same key and retry that group independently.
+Use the same partitions on the upstream documents and the extracted records. That lets Dagster load just one group of sources, write the result under the same key, and retry that group independently.
 
 The [Extract Component](/dagster/component-settings#extract) uses the partition key as the [account](/dagster/catalog#account-partitions) for model calls. Each upstream partition should return a list of `Source` objects belonging to that account. Choose the output type that describes one record. A single document can produce several records or none.
 
@@ -16,7 +16,7 @@ For partitions that mean something else, such as dates, you can use the [Python 
 
 ## Account partitions
 
-Give the Component an upstream asset of transcripts, the record type for one match and the same partition definition as the transcripts. The [customer demo](/start/demo) uses these settings to extract commitments one account at a time. The YAML and Python definitions share the same key, inputs, partitions and checks, so load one version per code location.
+Give the Component an upstream asset of transcripts, the record type for one match, and the same partition definition as the transcripts. The [customer demo](/start/demo) uses these settings to extract commitments one account at a time. The YAML and Python definitions share the same key, inputs, partitions, and checks, so load one version per code location.
 
 ```yaml defs/extraction/defs.yaml
 type: dagster_ai.ExtractComponent
@@ -28,9 +28,9 @@ attributes:
   partitions: customer_intelligence.sources.accounts
 ```
 
-In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/component-settings#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager and checks. Load only trusted YAML and project modules.
+In a trusted YAML file you can reference the output type and partitions by their Python paths under the project root package. In the [Component editor](/dagster/component-settings#extract), choose project registry names instead. Omit `partitions` for an unpartitioned source. The resource key defaults to `ai`. Your project supplies the resource, upstream asset, I/O manager, and checks. Load only trusted YAML and project modules.
 
-In Python, the `extraction_asset` helper accepts the output key, input key, record type and partition definition directly. Pass `None` for the partition definition to process an unpartitioned source.
+In Python, the `extraction_asset` helper accepts the output key, input key, record type, and partition definition directly. Pass `None` for the partition definition to process an unpartitioned source.
 
 ## Scaffold a new definition
 
@@ -42,7 +42,7 @@ uv run dg scaffold defs \
   dagster_ai.ExtractComponent extraction
 ```
 
-The scaffold starts with the [unpartitioned catalog example](/dagster/component-settings#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions and run `uv run dg check defs`.
+The scaffold starts with the [unpartitioned catalog example](/dagster/component-settings#extract). To process calls by account, replace the contents of `defs/extraction/defs.yaml` with the configuration above and adjust the paths for your project. Load the folder with `dg.load_from_defs_folder`, merge the shared definitions, and run `uv run dg check defs`.
 
 ## Verify a single partition
 

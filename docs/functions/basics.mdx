@@ -11,9 +11,9 @@ You can build a pipeline by passing the result of one operation to the next. The
 
 In this [reading list pipeline](/functions/prompt#build-a-reading-list), `ai.prompt.map` finds the latest posts on each project’s blog. Then `ai.decide.map` checks each post for release news.
 
-**When should you split a task into steps?** Look for a result you’d like to inspect, reuse or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again.
+**When should you split a task into steps?** Look for a result you’d like to inspect, reuse, or change independently. Save the posts and you can ask which ones include migration instructions without searching the web again.
 
-## Instructions, context and data
+## Instructions, context, and data
 
 Operations take up to three kinds of input, and each one means the same thing everywhere:
 
@@ -68,7 +68,7 @@ Suppose your pipeline works with a `Post` record. Which operation you choose dep
 - You have the text of one blog post. [`cast`](/functions/cast) turns it into a `Post`.
 - You have an archive page. [`extract`](/modeling/fields) returns a `list[Post]` with one record for each entry.
 - You know only the project name. Give [`prompt`](/functions/prompt#build-a-reading-list) web tools to find the blog and return its latest posts.
-- You need test data. [`sample`](/functions/sample) creates synthetic posts that vary by topic, length or audience.
+- You need test data. [`sample`](/functions/sample) creates synthetic posts that vary by topic, length, or audience.
 
 | Intended result | Operation |
 | --- | --- |
@@ -84,7 +84,7 @@ Suppose your pipeline works with a `Post` record. Which operation you choose dep
 
 ## Sharing a result
 
-Sometimes several steps need the same input. In [your first pipeline](/start/pipeline), `ai.redact` masks an email address once. Three operations then read the cleaned message independently to assign a team, summarize the issue and find the order numbers. Ordinary Python combines their results into a ticket.
+Sometimes several steps need the same input. In [your first pipeline](/start/pipeline), `ai.redact` masks an email address once. Three operations then read the cleaned message independently to assign a team, summarize the issue, and find the order numbers. Ordinary Python combines their results into a ticket.
 
 This also works inside a [structured record](/modeling/fields#structured-records). A language model can gather facts from a document and a decision model can assign a category based on those facts. Dagster AI assembles and validates one record. A change to the [model for one field](/modeling/routing) leaves the code that reads the record intact.
 

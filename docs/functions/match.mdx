@@ -73,7 +73,7 @@ attributes:
   <PythonParameters>
 
   <ParamField body="data" type="str | number | record | sequence" required>
-    The thing to look up. External models need [field permissions](/functions/decide#record-inputs) for numbers, records and whole collections.
+    The thing to look up. External models need [field permissions](/functions/decide#record-inputs) for numbers, records, and whole collections.
   </ParamField>
 
   <ParamField body="candidates" type="list[T]" required>
@@ -93,7 +93,7 @@ attributes:
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Match[T]` with the candidate, its zero-based `index`, the confidence, the model and the reason for any unresolved answer.
+    Returns a `Match[T]` with the candidate, its zero-based `index`, the confidence, the model, and the reason for any unresolved answer.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -113,7 +113,7 @@ attributes:
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and keeps an inference failure as a match with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and keeps an inference failure as a match with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>

@@ -28,12 +28,12 @@ Setting `DAGSTER_HOME` or configuring an [I/O manager](https://dagster.io/docs/g
 
 ## Cache invalidation
 
-A saved answer is reusable when the same client scope and model settings apply to the same request. That includes the input and its identity, the operation and field, the question, the available choices and the response schema.
+A saved answer is reusable when the same client scope and model settings apply to the same request. That includes the input and its identity, the operation and field, the question, the available choices, and the response schema.
 
 | Change | Effect on the next run |
 | --- | --- |
-| Input text, source ID or version | The changed document gets a separate cache key |
-| Instructions, choices, schema, model ID or revision | Only requests that use the changed setting get a new key |
+| Input text, source ID, or version | The changed document gets a separate cache key |
+| Instructions, choices, schema, model ID, or revision | Only requests that use the changed setting get a new key |
 | Client `prompt_version` or `output_tokens` | All requests use the new setting in their cache keys |
 | [Decision threshold or minimum confidence](/functions/overview#decisions) | The client applies the new cutoff to the cached response |
 | Embedding input type | Query and document embeddings have separate entries |
@@ -216,11 +216,11 @@ A file at the same path in two containers can refer to two different disks. A ne
 
 When a downstream step needs a complete result, a Dagster I/O manager can load the saved asset from shared storage. [Partitions](https://dagster.io/docs/guides/build/partitions-and-backfills/partitioning-assets) narrow that reuse to a subset of the asset.
 
-A pipeline can also manage reuse itself and keep predictions as durable records. It can store predictions in a shared table keyed by source identity, source revision and the version of the model and instructions. Selecting only missing keys before [mapping](/modeling/collections) limits inference to new or changed inputs. Concurrent workers need disjoint sets of keys to prevent duplicate requests.
+A pipeline can also manage reuse itself and keep predictions as durable records. It can store predictions in a shared table keyed by source identity, source revision, and the version of the model and instructions. Selecting only missing keys before [mapping](/modeling/collections) limits inference to new or changed inputs. Concurrent workers need disjoint sets of keys to prevent duplicate requests.
 
 <Accordion title="Worked example with a shared predictions table">
 
-The ticket revision changes when its text changes. The policy version changes when the labels, instructions or model change. The query selects only tickets without a prediction for that combination under policy `v3`.
+The ticket revision changes when its text changes. The policy version changes when the labels, instructions, or model change. The query selects only tickets without a prediction for that combination under policy `v3`.
 
 ```sql inline
 SELECT t.account, t.id, t.revision, t.question

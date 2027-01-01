@@ -106,7 +106,7 @@ One sequence of frames belongs in a single call. [Mapping](/modeling/collections
 
 The [SAM 3 integration](/providers/specialists#local-models) opens a tracking session for each video. A single `ai.track` call keeps all its frames in that session.
 
-A loaded `Sam3VideoModel` and processor are registered through the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). Once registered under `"warehouse"`, calls can select it with `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow and Transformers.
+A loaded `Sam3VideoModel` and processor are registered through the [same client setup as segmentation](/functions/segment#configuration-and-compatible-models). Once registered under `"warehouse"`, calls can select it with `ai.track(frames, "parcel", model="warehouse")`. The worker needs PyTorch, NumPy, Pillow, and Transformers.
 
 ## Sequence size
 

@@ -10,9 +10,9 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Redact />
 
-`ai.redact` masks sensitive text locally with regular expressions. By default, it looks for email addresses, phone numbers, US Social Security numbers, payment card numbers and common credentials. No model is required.
+`ai.redact` masks sensitive text locally with regular expressions. By default, it looks for email addresses, phone numbers, US Social Security numbers, payment card numbers, and common credentials. No model is required.
 
-All five [built-in rules](#built-in-rules) run together in Python, in a Dagster asset and in the [Dagster Component](/dagster/component-settings#redact). There’s no setting to mask just the phone number in a message and leave the email address visible.
+All five [built-in rules](#built-in-rules) run together in Python, in a Dagster asset, and in the [Dagster Component](/dagster/component-settings#redact). There’s no setting to mask just the phone number in a message and leave the email address visible.
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -199,7 +199,7 @@ print(ai.redact("Project Quartz is ready."))
 
 A phone number can straddle two chunks and escape detection in both. Redacting the whole document before splitting it lets the rules see the complete number.
 
-When the input is a [`Source`](/recipes/contracts), changing the text gives the copy a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account and timestamp. Opaque IDs help keep private information out of that metadata. Redaction doesn’t change them.
+When the input is a [`Source`](/recipes/contracts), changing the text gives the copy a new version so quotes and offsets point to the masked text. The copy keeps the original ID, account, and timestamp. Opaque IDs help keep private information out of that metadata. Redaction doesn’t change them.
 
 The application controls [storage and logs](/operations/privacy). For instance, [pandas `assign`](/recipes/dataframes) keeps the original columns, even those a model never sees. A table saved immediately after `assign` can still contain the raw text.
 

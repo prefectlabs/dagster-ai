@@ -1,4 +1,4 @@
-"""Synthetic records should have a predictable shape, cost and decision boundary."""
+"""Synthetic records should have a predictable shape, cost, and decision boundary."""
 
 import json
 from dataclasses import dataclass

@@ -32,7 +32,7 @@ def retrieve(
 ) -> list[Passage]:
     """Rank authorized, version-matched spans by cosine similarity."""
     if query.input_type != "query" or k < 1 or not -1 <= min_score <= 1:
-        raise ConfigurationError("expected a query, positive k and cosine cutoff in [-1, 1]")
+        raise ConfigurationError("expected a query, positive k, and cosine cutoff in [-1, 1]")
     lookup: dict[str, tuple[Source, str]] = {}
     for source in sources:
         if source.id in lookup or source.account != query.account:

@@ -19,7 +19,7 @@ A nested field has a longer path, such as `Report.summary.category`. When two cl
 
 ## Inspecting inputs
 
-The execution plan shows which fields each model will see before any request goes out. `ai.plan(Output)` describes extraction and `ai.plan(Output, casting=True)` describes a cast. Each step lists the operation, model, revision, input fields and question or schema.
+The execution plan shows which fields each model will see before any request goes out. `ai.plan(Output)` describes extraction and `ai.plan(Output, casting=True)` describes a cast. Each step lists the operation, model, revision, input fields, and question or schema.
 
 In the plan below, the default LLM finds tasks in a transcript. The two decisions about each task then draw on different fields.
 

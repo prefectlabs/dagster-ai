@@ -1,4 +1,4 @@
-"""Agreement between the public API, docs and optional local MCP tools."""
+"""Agreement between the public API, docs, and optional local MCP tools."""
 
 import json
 import re

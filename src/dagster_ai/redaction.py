@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from .client import AI
 
 
-# Keep number boundaries out of hashes, identifiers and longer digit sequences.
+# Keep number boundaries out of hashes, identifiers, and longer digit sequences.
 _EMAIL = re.compile(
     r"(?<![\w.+%'-])[\w.!#$%&'*+/=?^_`{|}~-]{1,128}@"
     r"(?:[\w-]+\.)+[\w-]{2,}(?![\w-])",
@@ -181,7 +181,7 @@ class PrivacyFilter(DecisionAdapter):
 
 
 class RedactionStep(Step):
-    """Only offsets, fixed category names and probabilities may enter storage."""
+    """Only offsets, fixed category names, and probabilities may enter storage."""
 
     def check_reply(self, reply: Reply, text: str) -> None:
         if reply.revision or reply.probabilities is not None:

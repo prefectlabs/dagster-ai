@@ -10,7 +10,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <SampleFigure />
 
-`ai.sample` turns a short description or a Python type into a fresh batch of examples. To get three city names, tell it what to sample in `instructions` and how many you want in `n`. The same instructions work in Python, a Dagster asset or a [Dagster Component](/dagster/component-settings#sample).
+`ai.sample` turns a short description or a Python type into a fresh batch of examples. To get three city names, tell it what to sample in `instructions` and how many you want in `n`. The same instructions work in Python, a Dagster asset, or a [Dagster Component](/dagster/component-settings#sample).
 
 <Tabs sync={false}>
 <Tab title="Python">
@@ -118,7 +118,7 @@ Each call draws a new batch. If you already have the names and want a `City` for
   </ParamField>
 
   <ParamField body="decision_model" type="str" default="None">
-    Model that evaluates categories, Booleans and ratings on each generated record.
+    Model that evaluates categories, Booleans, and ratings on each generated record.
   </ParamField>
 
   </PythonParameters>
@@ -157,7 +157,7 @@ Each call draws a fresh batch and bypasses the [prediction cache](/operations/ca
 
 ### Describe what should vary
 
-Suppose you ask for six US cities. Six famous cities can all have different names and still give you poor coverage for a shipping calculator. By default, the model looks for a few properties that distinguish cities, considers less familiar examples and tries to cover different combinations. For a shipping test, you may know exactly which differences matter.
+Suppose you ask for six US cities. Six famous cities can all have different names and still give you poor coverage for a shipping calculator. By default, the model looks for a few properties that distinguish cities, considers less familiar examples, and tries to cover different combinations. For a shipping test, you may know exactly which differences matter.
 
 ```python
 from dagster_ai import AI
@@ -166,7 +166,7 @@ ai = AI()
 cities = ai.sample(
     n=6,
     instructions="US cities. Include the state in each name.",
-    vary_by="region, population size and distance from a major airport",
+    vary_by="region, population size, and distance from a major airport",
 )
 ```
 
@@ -223,7 +223,7 @@ If you set [`max_rows`](/operations/costs#client-limits), the total number of re
 
 ## Typed examples
 
-A Pydantic model describes the fields to fill in for each item. To try out a car inventory page, you can start with a schema and a sentence. Here the makes, models and prices are fictional.
+A Pydantic model describes the fields to fill in for each item. To try out a car inventory page, you can start with a schema and a sentence. Here the makes, models, and prices are fictional.
 
 ```python
 from pydantic import BaseModel
@@ -240,7 +240,7 @@ cars = ai.sample(
     Car,
     n=3,
     instructions="Fictional cars for a dealership demo.",
-    vary_by="vehicle class, model year and price range",
+    vary_by="vehicle class, model year, and price range",
 )
 
 for car in cars:

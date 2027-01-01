@@ -5,7 +5,7 @@ icon: "coins"
 
 The number of rows in a pipeline is often a poor guide to how many model calls it will make. Several questions can share a request, a cached answer can save one entirely, and a single record can take several requests to assemble.
 
-The client counts model calls, decisions and cache hits separately. For instance, [labeling](/functions/label) a message with three possible topics can make three decisions in one request. Asking for the same labels on the same message again can reuse that answer, even after the client reaches its `max_requests` limit.
+The client counts model calls, decisions, and cache hits separately. For instance, [labeling](/functions/label) a message with three possible topics can make three decisions in one request. Asking for the same labels on the same message again can reuse that answer, even after the client reaches its `max_requests` limit.
 
 ```python inline {8,10}
 from dagster_ai import AI
@@ -32,7 +32,7 @@ print(ai.stats.judgments)
 - `stats.judgments` counts attempted evaluations by field.
 - `stats.elapsed_ms` adds the time spent on attempts and cache lookups. Concurrent attempts can overlap, so the sum can exceed the run’s wall time. The [asset event](/dagster/metadata) measures elapsed time for each public operation instead.
 
-The same client statistics include unresolved decisions, errors, token totals and estimated cost. [Dagster metadata](/dagster/metadata) aggregates usage for one asset output across multiple clients.
+The same client statistics include unresolved decisions, errors, token totals, and estimated cost. [Dagster metadata](/dagster/metadata) aggregates usage for one asset output across multiple clients.
 
 ## Cost in dollars
 
@@ -145,7 +145,7 @@ A new client has no limits. Set any of these when you want the client to stop.
 | Setting | Stops when |
 | --- | --- |
 | `max_rows` | A batch has more inputs or results |
-| `max_bytes` | Source text, an input record or one serialized request is larger |
+| `max_bytes` | Source text, an input record, or one serialized request is larger |
 | `max_predictions` | The next stage needs more new predictions than remain |
 | `max_requests` | This many adapter invocations have been sent |
 | `max_tokens` | Providers have reported this many tokens |
@@ -171,7 +171,7 @@ A [prompt with tools](/functions/prompt#how-a-run-ends) can make several model r
 
 ## Unknown prices
 
-A fine-tuned model, a private endpoint or a very new model may have no list price. Its calls still run, and `estimated_cost` becomes `None`. A request that fails or reports no usage has the same effect.
+A fine-tuned model, a private endpoint, or a very new model may have no list price. Its calls still run, and `estimated_cost` becomes `None`. A request that fails or reports no usage has the same effect.
 
 Setting `max_cost` blocks a model with no known price before its first request. It also stops the client after a response that omits its usage, since the remaining budget can no longer be measured.
 

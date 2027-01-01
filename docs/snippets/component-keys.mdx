@@ -24,14 +24,14 @@ export const ComponentKeys = ({ operation }) => {
       ["confidence_column", "string", "", "New column for the model’s confidence, when reported. Empty omits the column."]
     ],
     "typed": [
-      ["result_type", "string", "str", "Type of each cell. Accepts str, int, float, bool, list[str], list[int], list[float] or a name in the project’s SCHEMAS registry. Records become dictionaries."],
+      ["result_type", "string", "str", "Type of each cell. Accepts str, int, float, bool, list[str], list[int], list[float], or a name in the project’s SCHEMAS registry. Records become dictionaries."],
       ["model_id", "string", "", "Overrides the language model for open fields. Must stay empty for a bool result."]
     ],
     "writer": [
       ["model_id", "string", "", "Overrides the resource’s language model for this operation."]
     ],
     "fields": [
-      ["decision_model", "string", "", "Overrides the model for Boolean answers, categories and ratings."]
+      ["decision_model", "string", "", "Overrides the model for Boolean answers, categories, and ratings."]
     ],
     "cast": [
       ["output_column", "string", "value", "New column for the converted value."],
@@ -63,7 +63,7 @@ export const ComponentKeys = ({ operation }) => {
       ["instructions", "string", "required", "Description of the items to generate, including any context they need."],
       ["vary_by", "string", "", "How the examples should differ. Leave empty for the model to choose."],
       ["n", "integer", 1, "Exact number of items to sample, at least 1 and within the resource’s max_rows limit if set."],
-      ["result_type", "string", "str", "Type of each item. Accepts str, int, float, list[str], list[int], list[float] or a name in the project’s SCHEMAS registry. Records need at least one open field."]
+      ["result_type", "string", "str", "Type of each item. Accepts str, int, float, list[str], list[int], list[float], or a name in the project’s SCHEMAS registry. Records need at least one open field."]
     ],
     "label": [
       ["labels", "list of strings", "required", "One or more distinct, nonempty labels. The result keeps matching labels in this order."],
@@ -90,11 +90,11 @@ export const ComponentKeys = ({ operation }) => {
     ],
     "summarize": [
       ["output_column", "string", "summary", "New column for each row’s summary."],
-      ["instructions", "string", "", "Guidance on the audience, length or facts to preserve."]
+      ["instructions", "string", "", "Guidance on the audience, length, or facts to preserve."]
     ],
     "sentiment": [
       ["output_column", "string", "sentiment", "New column for the label or score."],
-      ["mode", "label | binary | score", "label", "label allows negative, neutral or positive. binary allows only negative or positive. score writes a number from −1 to 1."],
+      ["mode", "label | binary | score", "label", "label allows negative, neutral, or positive. binary allows only negative or positive. score writes a number from −1 to 1."],
       ["instructions", "string", "", "Additional criteria, such as which aspect of the text to evaluate."]
     ],
     "estimate": [
@@ -130,7 +130,7 @@ export const ComponentKeys = ({ operation }) => {
       ["upstream_asset_key", "string", "required", "Key of a different asset that supplies the contents of a PDF as bytes."]
     ],
     "locate": [
-      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies text, a Source, a Document or an Image."],
+      ["upstream_asset_key", "string", "required", "Key of a different asset that supplies text, a Source, a Document, or an Image."],
       ["description", "string", "required", "What to look for."]
     ],
     "segment": [

@@ -4,13 +4,13 @@ sidebarTitle: "Materialization metadata"
 icon: "chart-column"
 ---
 
-An asset can produce the same result twice and do far less work the second time. Dagster AI records model calls, cache hits and elapsed time on each materialization of the asset. The **Events** tab makes it easy to compare runs, including token counts and cost estimates when available.
+An asset can produce the same result twice and do far less work the second time. Dagster AI records model calls, cache hits, and elapsed time on each materialization of the asset. The **Events** tab makes it easy to compare runs, including token counts and cost estimates when available.
 
 The number of Python calls alone can be misleading. One [operation](/functions/basics) can take several requests, a single request can answer several questions, and a [cache hit](/operations/cache) can avoid a request altogether.
 
 In this simulated event, the same client requested a summary twice. The first request used 59 input tokens and 7 output tokens. The second reused the response, so the total stayed at 66.
 
-![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed and 66 tokens](/images/ticket_summaries.png)
+![Dagster shows one model call, one cache hit, 27.01 milliseconds elapsed, and 66 tokens](/images/ticket_summaries.png)
 
 Running `example/usage.py` prints reported usage from a live run.
 
@@ -47,7 +47,7 @@ print(event.metadata["ai/decisions"].value)
 
 ## Usage counters
 
-Each output starts with fresh totals. Calls through several clients in one asset contribute to the same event. A cache hit adds no model calls, tokens or cost.
+Each output starts with fresh totals. Calls through several clients in one asset contribute to the same event. A cache hit adds no model calls, tokens, or cost.
 
 | Metadata under `ai/` | Meaning |
 | --- | --- |
@@ -61,16 +61,16 @@ Each output starts with fresh totals. Calls through several clients in one asset
 | `input_tokens`, `output_tokens`, `tokens` | Usage reported by models. An unavailable count appears as `unknown` |
 | `estimated_cost` | Estimated [cost in US dollars](/operations/costs#cost-in-dollars), or `unknown` if any price is missing |
 | `min_confidence` | Lowest reported choice or score confidence, when available |
-| `unresolved`, `errors`, `failed_operations` | Unresolved attempts, execution errors and failed public calls. A successful fallback can leave a nonzero attempt count |
-| `model_usage` | Breakdown by model ID, including calls, tokens, cost, cache hits, decisions and errors |
-| `models`, `model_versions`, `prompt_versions`, `schema_versions` | Model IDs and revisions, prompt versions and generated schema fingerprints |
+| `unresolved`, `errors`, `failed_operations` | Unresolved attempts, execution errors, and failed public calls. A successful fallback can leave a nonzero attempt count |
+| `model_usage` | Breakdown by model ID, including calls, tokens, cost, cache hits, decisions, and errors |
+| `models`, `model_versions`, `prompt_versions`, `schema_versions` | Model IDs and revisions, prompt versions, and generated schema fingerprints |
 | `provenance` | References to [model traces](/operations/provenance#dagster-metadata). Looking up an attempt requires access to the worker’s client or its SQLite file |
 
-If an operation fails, the log includes counts and timing. An unhandled failure leaves a failed step without a successful materialization for that output. Automatic metadata omits prompts, document text, choices and predictions.
+If an operation fails, the log includes counts and timing. An unhandled failure leaves a failed step without a successful materialization for that output. Automatic metadata omits prompts, document text, choices, and predictions.
 
 ## Usage by model
 
-**ai/model_usage** groups requests, cache hits, token counts and cost estimates by model ID. When only one model has a known price, its estimate still appears under that model even when the combined total is unknown.
+**ai/model_usage** groups requests, cache hits, token counts, and cost estimates by model ID. When only one model has a known price, its estimate still appears under that model even when the combined total is unknown.
 
 For example, a single [prompt](/functions/prompt#typed-results) can ask an LLM for a subject line and a decision model for a category. The [repository example](/start/install) reports both counts on one output.
 

@@ -91,7 +91,7 @@ class Sam3(Adapter):
             from PIL import Image  # noqa: F401
         except ImportError:
             raise ConfigurationError(
-                "Sam3 requires torch, numpy and Pillow on the worker"
+                "Sam3 requires torch, numpy, and Pillow on the worker"
             ) from None
 
     def invoke(self, request):

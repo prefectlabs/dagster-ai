@@ -1,10 +1,10 @@
 ---
 title: "Troubleshooting"
 icon: "screwdriver-wrench"
-description: "Diagnose rejected requests, unexpected model calls and AI Component errors."
+description: "Diagnose rejected requests, unexpected model calls, and AI Component errors."
 ---
 
-When a run fails, the [exception](/operations/failures) helps narrow down what went wrong. When it succeeds with an unexpected result, the asset’s [usage metadata](/dagster/metadata) shows which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits and unresolved decisions.
+When a run fails, the [exception](/operations/failures) helps narrow down what went wrong. When it succeeds with an unexpected result, the asset’s [usage metadata](/dagster/metadata) shows which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits, and unresolved decisions.
 
 ## The client rejects a model
 
@@ -14,7 +14,7 @@ Decisions require a language model that supports structured output or a native d
 
 ## The client rejects a field
 
-Check the class name, field path, type and description. A list of strings needs a fixed vocabulary to produce label decisions. For ambiguous decisions, supply an explicit question. For optional fields, pair a concrete type with `None`.
+Check the class name, field path, type, and description. A list of strings needs a fixed vocabulary to produce label decisions. For ambiguous decisions, supply an explicit question. For optional fields, pair a concrete type with `None`.
 
 An extraction record also needs a field that identifies the match, such as a task description. A `Citation` field is optional. Dagster AI keeps the evidence in the [manifest](/modeling/fields#structured-records) automatically and reserves `dc_evidence` for that internal field.
 
@@ -22,7 +22,7 @@ An extraction record also needs a field that identifies the match, such as a tas
 
 A new client starts with an empty cache by default. When `cache_path` is set, both workers must open the same [SQLite file](/operations/cache#cache-location). A relative path resolves against the working directory, and two containers can map identical absolute paths to separate disks. [Distributed runs](/operations/cache#distributed-workers) need shared storage for cross-worker reuse.
 
-If both runs share the same file, compare the access scope, prompt version, model revision, source version, permitted inputs and vocabulary. Changing any of these can prevent reuse.
+If both runs share the same file, compare the access scope, prompt version, model revision, source version, permitted inputs, and vocabulary. Changing any of these can prevent reuse.
 
 A change to [supporting messages](/recipes/status) affects every decision that reads them. Group records that need the same context and restrict [field inputs](/modeling/routing) to the values each decision needs.
 
@@ -49,4 +49,4 @@ The Component editor looks up short names like `Commitment` in `SCHEMAS` inside 
 
 ## A Component reports a column error
 
-Most Components expect an ordered list of dictionaries. Every row must have the input column, even when its value is null. Choose a fresh name for each output, including any probability, confidence and score columns. [Redact](/dagster/component-settings#redact) can reuse the input name because it drops the original column.
+Most Components expect an ordered list of dictionaries. Every row must have the input column, even when its value is null. Choose a fresh name for each output, including any probability, confidence, and score columns. [Redact](/dagster/component-settings#redact) can reuse the input name because it drops the original column.

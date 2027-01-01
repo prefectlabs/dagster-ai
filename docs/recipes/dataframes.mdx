@@ -18,7 +18,7 @@ Start with the column you want to add. Its shape tells you which [operation](/fu
 | A list of tags | [`label.map`](/functions/label) | A text column and the allowed labels |
 | A yes or no answer | [`decide.map`](/functions/decide) | One or more fields per row and a question |
 
-For one input column, pass the Series directly. For several, select the columns and call `.to_dict("records")` to make one dictionary per row. This also lets you leave out identifiers, private fields and any existing answers you want to compare against.
+For one input column, pass the Series directly. For several, select the columns and call `.to_dict("records")` to make one dictionary per row. This also lets you leave out identifiers, private fields, and any existing answers you want to compare against.
 
 **Keep the rows in the same order between prediction and assignment.** Call `.outputs()` on the [mapped results](/modeling/collections) to get a list in input order. Pandas assigns a list by position, even when the index is unsorted. If you filter out missing inputs first, assign to that subset and join the results back by a unique row ID.
 
@@ -100,7 +100,7 @@ The model receives only `category` and `memo` for the second prediction. Evaluat
 
 ## Bounded batches
 
-For warehouse data, filter to a partition, select the columns you need and read a bounded batch into pandas. Keep a stable row ID so you can write results back by key. Both `to_dict("records")` and [`.map()`](/modeling/collections) build lists in memory.
+For warehouse data, filter to a partition, select the columns you need, and read a bounded batch into pandas. Keep a stable row ID so you can write results back by key. Both `to_dict("records")` and [`.map()`](/modeling/collections) build lists in memory.
 
 Set `max_rows` on the client to bound each map. All the maps share the same [client limits](/operations/costs). For example, two predictions for each of three rows can take six requests before retries or fallbacks.
 

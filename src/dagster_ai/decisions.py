@@ -105,7 +105,7 @@ def _field_step(ai, base, item):
         not isinstance(s, str) or not s.strip()
         for s in (item.identity, item.revision, field, item.question)
     ):
-        raise ConfigurationError("supply an identity, revision, field, question and record")
+        raise ConfigurationError("supply an identity, revision, field, question, and record")
     short = ".".join(field.split(".")[-2:])
 
     def setting(mapping, default=None):

@@ -21,7 +21,7 @@ The extraction LLM receives the full source. For [decisions on existing records]
 
 `AI()` can send data to OpenAI or Anthropic through its [default models](/start/install#default-models). Configuring a hosted model on the client authorizes requests to that model, subject to the client’s access settings. `allowed_models` restricts all calls, including overrides and fallbacks, to specific IDs. `allow_external=False` blocks remote inference.
 
-The worker environment supplies provider credentials. Source text is untrusted input, so the application controls the schema, field descriptions, instructions and custom adapter code. It also decides which actions a model’s output may trigger.
+The worker environment supplies provider credentials. Source text is untrusted input, so the application controls the schema, field descriptions, instructions, and custom adapter code. It also decides which actions a model’s output may trigger.
 
 ## Prompt tools
 
@@ -31,9 +31,9 @@ A tool’s result goes to the model as the function returns it. Call `ai.redact`
 
 ## Access scope
 
-The application authenticates the caller and checks access before running a tool or reading stored results. The cache separates predictions by tenant, account and access scope. Changing `authority` when permissions change keeps the new requests separate from earlier ones.
+The application authenticates the caller and checks access before running a tool or reading stored results. The cache separates predictions by tenant, account, and access scope. Changing `authority` when permissions change keeps the new requests separate from earlier ones.
 
-The host controls file permissions and encryption for traces, evidence and vectors. Counts and opaque references let Dagster events describe the work without exposing the original text.
+The host controls file permissions and encryption for traces, evidence, and vectors. Counts and opaque references let Dagster events describe the work without exposing the original text.
 
 ## Account scope
 
@@ -73,4 +73,4 @@ Changing `cache_epoch` prevents reuse but leaves old entries on disk. `ai.purge(
 
 A [custom cache](/operations/cache#custom-caches) controls its own retention, and `ai.purge()` leaves its entries in place. Entries can contain text quoted from the source. To delete them for one client, remove the entries stored under `ai.cache_scope`.
 
-Stored asset outputs, Dagster event logs, backups and recordings each follow their own retention rules outside the cache.
+Stored asset outputs, Dagster event logs, backups, and recordings each follow their own retention rules outside the cache.

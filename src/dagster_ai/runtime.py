@@ -236,7 +236,7 @@ class Runtime:
     def admit(self, name: str, adapter: Adapter):
         """Stop the next request once a configured limit is reached.
 
-        Only counts what has happened: requests sent, usage the provider reported and
+        Only counts what has happened: requests sent, usage the provider reported, and
         prices the adapter declares. A finished response is never rejected.
         """
         cost = adapter.estimated_cost

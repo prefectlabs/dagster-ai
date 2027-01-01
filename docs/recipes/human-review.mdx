@@ -101,13 +101,13 @@ uv run --no-editable dagster dev \
   -f example/human_review.py -h 127.0.0.1 -p 3142
 ```
 
-![The second Dagster event shows two assignments, one human review and no withheld tickets.](/images/review-after.png)
+![The second Dagster event shows two assignments, one human review, and no withheld tickets.](/images/review-after.png)
 
 To start over, stop the server and run `source example/review.sh` again. Each session uses a new temporary directory. To resume one later, save the path from `echo "$DAGSTER_HOME"` and export it in the new terminal.
 
 ## Handle edits
 
-Include every input that can change the answer in the revision, including the policy you apply. At review time, check the record ID, revision and pending status in one database statement. This prevents a second reviewer or an edit during review from silently overwriting a newer decision. Use the signed-in reviewer’s identity in a shared queue.
+Include every input that can change the answer in the revision, including the policy you apply. At review time, check the record ID, revision, and pending status in one database statement. This prevents a second reviewer or an edit during review from silently overwriting a newer decision. Use the signed-in reviewer’s identity in a shared queue.
 
 Apply the same revision check when publishing. Exclude a changed record until it has a current answer. Store predictions and reviews separately so you can measure overrides and adjust the cutoff later.
 

@@ -10,7 +10,7 @@ import { OperationCard, PythonParameters } from "/snippets/operation.mdx"
 
 <Sentiment />
 
-`ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"` or `"positive"`. When the strength of the feeling matters, `mode="score"` returns a rating from −1 to 1.
+`ai.sentiment` measures how positive or negative a message sounds. By default it returns one of three labels, `"negative"`, `"neutral"`, or `"positive"`. When the strength of the feeling matters, `mode="score"` returns a rating from −1 to 1.
 
 The [Dagster Component](/dagster/component-settings#sentiment) judges each row of a table separately. For a table of reviews, it adds one label or score per review.
 
@@ -83,7 +83,7 @@ For ratings from −1 to 1, set `mode: score`.
   </ParamField>
 
   <ParamField body="mode" type="str" default="'label'">
-    `"label"` allows negative, neutral or positive. `"binary"` allows only negative or positive. `"score"` returns a `float` from −1 to 1.
+    `"label"` allows negative, neutral, or positive. `"binary"` allows only negative or positive. `"score"` returns a `float` from −1 to 1.
   </ParamField>
 
   <ParamField body="instructions" type="str" default="''">
@@ -91,7 +91,7 @@ For ratings from −1 to 1, set `mode: score`.
   </ParamField>
 
   <ParamField body="details" type="bool" default="False">
-    Returns a `Decision[str]` for either label mode or a `Decision[float]` for a score. It includes the model, any reported confidence and the reason for an unresolved answer.
+    Returns a `Decision[str]` for either label mode or a `Decision[float]` for a score. It includes the model, any reported confidence, and the reason for an unresolved answer.
   </ParamField>
 
   <ParamField body="model" type="str" default="None">
@@ -111,7 +111,7 @@ For ratings from −1 to 1, set `mode: score`.
   </ParamField>
 
   <ParamField body="on_error" type="str" default="'raise'">
-    `"record"` requires `details=True` and keeps an inference failure as a decision with an error code. Configuration, redaction and budget errors always raise.
+    `"record"` requires `details=True` and keeps an inference failure as a decision with an error code. Configuration, redaction, and budget errors always raise.
   </ParamField>
 
   </PythonParameters>
