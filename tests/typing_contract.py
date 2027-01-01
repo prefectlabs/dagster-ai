@@ -1,12 +1,23 @@
 """Run with mypy to verify the installed inline overloads."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Never, assert_type
 
 import dagster as dg
 from customer_intelligence.models import Candidate
 
-from dagster_ai import AI, Chunk, MappedResult, MapResults, Source, Vector, classify, decide, label
+from dagster_ai import (
+    AI,
+    Chunk,
+    MappedResult,
+    MapResults,
+    PredictionCache,
+    Source,
+    Vector,
+    classify,
+    decide,
+    label,
+)
 from dagster_ai.operations import operation
 from dagster_ai.signatures import Document as DocumentInput
 
@@ -323,3 +334,15 @@ def verify_mapped_inputs(ai: AI, projects: list[str]) -> None:
     assert_type(ai.decide.map(cities, "On the coast?"), MapResults[str, bool])
     assert_type(ai.cast(cities[0], int, instructions="Population"), int)
     assert_type(ai.classify.map(cities, ["A", "B"]), MapResults[str, str])
+
+
+def verify_prediction_cache(memory: PredictionCache) -> None:
+    class Memory:
+        def get_many(self, scope: str, keys: Sequence[str]) -> dict[str, str]:
+            return {}
+
+        def set_many(self, scope: str, entries: Mapping[str, str]) -> None: ...
+
+    AI(cache=Memory())
+    AI(cache=memory)
+    AI()

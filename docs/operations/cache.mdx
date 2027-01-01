@@ -79,13 +79,142 @@ print("Cache hits", event.metadata["ai/cache_hits"].value)
 
 </Accordion>
 
+## Custom caches
+
+To keep predictions in your own database or key-value store, pass an object with two methods as `cache`. Clients that share the storage and the same [access scope](/operations/privacy#access-scope) reuse each other’s predictions, including clients on different workers.
+
+```python inline {7,10,14}
+from dagster_ai import AI
+
+class MemoryCache:
+    def __init__(self):
+        self.entries = {}
+
+    def get_many(self, scope, keys):
+        return {key: self.entries.get(key) for key in keys}
+
+    def set_many(self, scope, entries):
+        self.entries.update(entries)
+
+shared = MemoryCache()
+first, second = AI(cache=shared), AI(cache=shared)
+
+print(first.label("pricing", labels=["security", "pricing"]))
+print(second.label("pricing", labels=["security", "pricing"]))
+print(first.stats.calls, second.stats.calls)
+```
+
+```text Output
+['pricing']
+['pricing']
+1 0
+```
+
+`dagster_ai.PredictionCache` is the typing protocol for these methods. An implementation needs no base class.
+
+| Method | Receives | Returns |
+| --- | --- | --- |
+| `get_many(scope, keys)` | Every distinct key a stage needs | A mapping of keys to stored entries. A missing key can be omitted or set to `None` |
+| `set_many(scope, entries)` | A mapping of keys to new entries | Nothing |
+
+Each entry is a JSON string to store as is. `get_many` can return it as text or bytes. Dagster AI builds the keys, validates every response before storing it, and checks each entry it reads. The cache decides where entries live and how long they last. Dropping an entry at any time is safe because the client can ask the model again.
+
+A `.map()` call over 10,000 inputs looks up all its keys in one call. An operation with several stages, such as casting to a record with [decision fields](/modeling/fields#decision-fields), makes one lookup per stage. New predictions are written in groups, at most once every five seconds while a stage runs and once when it ends. If your storage limits the size of a request, split the keys inside the method. Both methods can be called from several threads at once.
+
+`scope` is an opaque string that identifies the client’s tenant, account, and authority. Keys already differ between scopes, so storing it is optional. It lets you partition entries or delete all of them for one customer, and `ai.cache_scope` returns the value for a client.
+
+A custom cache holds predictions only. [Traces](/operations/provenance) and extraction manifests stay in the client’s own storage, in memory or at `cache_path`.
+
+### Dagster resources
+
+A cache that needs a connection or credentials can be a Dagster resource. Dagster resolves its configuration and runs its setup before the `AI` client uses it. Any [configurable resource](https://dagster.io/docs/guides/build/external-resources/defining-resources) with the two methods works.
+
+<Accordion title="Worked example with expiring entries in a table">
+
+This cache reads and writes in bulk and ignores entries older than a week. SQLite stands in for your own database here.
+
+```python inline {9,20,31,49}
+import json
+import sqlite3
+import time
+import dagster as dg
+from dagster_ai import AI
+
+WEEK = 7 * 24 * 60 * 60
+
+class TableCache(dg.ConfigurableResource):
+    database: str
+    max_age: float = WEEK
+
+    def setup_for_execution(self, context):
+        with sqlite3.connect(self.database) as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS predictions"
+                " (key TEXT PRIMARY KEY, scope TEXT, entry TEXT, saved REAL)"
+            )
+
+    def get_many(self, scope, keys):
+        with sqlite3.connect(self.database) as db:
+            return dict(
+                db.execute(
+                    "SELECT key, entry FROM predictions"
+                    " WHERE scope = ? AND saved > ?"
+                    " AND key IN (SELECT value FROM json_each(?))",
+                    (scope, time.time() - self.max_age, json.dumps(keys)),
+                )
+            )
+
+    def set_many(self, scope, entries):
+        rows = [(key, scope, entry, time.time()) for key, entry in entries.items()]
+        with sqlite3.connect(self.database) as db:
+            db.executemany("REPLACE INTO predictions VALUES (?, ?, ?, ?)", rows)
+
+@dg.asset
+def tickets():
+    return ["Where is my billing history?", "Show me pricing."]
+
+ticket_topics = AI.asset.label.map(
+    tickets, ["billing", "pricing", "security"], name="ticket_topics"
+)
+
+for _ in range(2):
+    run = dg.materialize_to_memory(
+        [tickets, ticket_topics],
+        resources={"ai": AI(cache=TableCache(database="predictions.db"))},
+    )
+    event = run.asset_materializations_for_node("ticket_topics")[0]
+    print("Model calls", event.metadata["ai/model_calls"].value)
+```
+
+```text Output
+Model calls 2
+Model calls 0
+```
+
+</Accordion>
+
+### Cache failures
+
+A cache failure raises `CacheError` and stops the operation, so an outage can’t turn into a batch of unplanned model calls. This happens even with retries, a fallback model, or `on_error="record"`. The original exception from your cache is available as `__cause__`.
+
+| Failure | What happens |
+| --- | --- |
+| `get_many` raises or returns something other than a mapping | The stage stops before sending any requests |
+| An entry is unreadable or belongs to another key | The stage stops before sending any requests |
+| `set_many` raises | Requests already in flight finish, no more are sent, and the operation raises |
+| `get_many` omits a key | The client counts a miss and asks the model, subject to its [limits](/operations/costs#client-limits) |
+
+Requests from earlier stages of the same operation may already have been sent. If a failed write follows a model error, the model error is raised with a note about the write.
+
+To keep working through an outage, catch the error inside your cache. Returning an empty mapping from `get_many` asks the model for every input again, so pair it with `max_requests` or `max_cost`.
+
 ## Distributed workers
 
-A file at the same path in two containers can refer to two different disks. A new worker with empty storage starts with an empty cache, and concurrent workers can each send the same request. The built-in cache is local. Sharing a writable SQLite file across hosts introduces [network filesystem risks](https://www.sqlite.org/useovernet.html).
+A file at the same path in two containers can refer to two different disks. A new worker with empty storage starts with an empty cache, and concurrent workers can each send the same request. The built-in cache is local. Sharing a writable SQLite file across hosts introduces [network filesystem risks](https://www.sqlite.org/useovernet.html). A [custom cache](#custom-caches) backed by a shared database lets workers reuse each other’s predictions. Two workers that miss the same key at the same time still each send a request.
 
 When a downstream step needs a complete result, a Dagster I/O manager can load the saved asset from shared storage. [Partitions](https://dagster.io/docs/guides/build/partitions-and-backfills/partitioning-assets) narrow that reuse to a subset of the asset.
 
-Reuse within a partition requires a way to identify individual predictions across workers. A pipeline can store predictions in a shared table keyed by source identity, source revision and the version of the model and instructions. Selecting only missing keys before [mapping](/modeling/collections) limits inference to new or changed inputs. Concurrent workers need disjoint sets of keys to prevent duplicate requests.
+A pipeline can also manage reuse itself and keep predictions as durable records. It can store predictions in a shared table keyed by source identity, source revision and the version of the model and instructions. Selecting only missing keys before [mapping](/modeling/collections) limits inference to new or changed inputs. Concurrent workers need disjoint sets of keys to prevent duplicate requests.
 
 <Accordion title="Worked example with a shared predictions table">
 

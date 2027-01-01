@@ -172,6 +172,10 @@ Organization, account and permissions separate cached predictions. A partitioned
 
 ### Cached results
 
+<ParamField body="cache" type="PredictionCache" default="None">
+  A [custom cache](/operations/cache#custom-caches) for model responses, supplied as a Python object or a Dagster resource. When set, `cache_path` holds only manifests and traces.
+</ParamField>
+
 <ParamField body="cache_path" type="str" default="''">
   Path to a [local SQLite file](/operations/cache#cache-location) for responses, manifests and traces. When empty, these stay in memory for the lifetime of the client.
 </ParamField>

@@ -25,6 +25,10 @@ class ExecutionError(ContextError):
     pass
 
 
+class CacheError(ContextError):
+    """The prediction cache failed or returned an entry that can't be used."""
+
+
 class InvalidResponse(ExecutionError):
     pass
 
