@@ -40,6 +40,7 @@ from .ops import (
     sentiment,
     summarize,
 )
+from .preflight import Preflight, PreflightStage
 from .ranking import Ranked
 from .redaction import PrivacyFilter, SensitiveDataError, SpanDetector
 from .results import MappedResult, MapResults
@@ -117,6 +118,8 @@ __all__ = [
     "BudgetExceeded",
     "CacheError",
     "PredictionCache",
+    "Preflight",
+    "PreflightStage",
     "Unresolved",
     "DecisionAdapter",
     "Generator",

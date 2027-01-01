@@ -336,6 +336,12 @@ def verify_mapped_inputs(ai: AI, projects: list[str]) -> None:
     assert_type(ai.classify.map(cities, ["A", "B"]), MapResults[str, str])
 
 
+def verify_preflight(ai: AI, rows: list[str]) -> None:
+    assert_type(ai.preflight(ai.classify.map, rows, rows).run(), MapResults[str, str])
+    assert_type(ai.preflight(ai.decide, "text", "Is it?").run(), bool)
+    assert_type(ai.preflight(ai.decide, "text", "Is it?").estimated_cost, float | None)
+
+
 def verify_prediction_cache(memory: PredictionCache) -> None:
     class Memory:
         def get_many(self, scope: str, keys: Sequence[str]) -> dict[str, str]:

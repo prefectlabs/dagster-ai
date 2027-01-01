@@ -12,6 +12,8 @@ A change to a [confidence cutoff](/functions/classify#uncertain-choices) can sav
 
 [Agent prompts](/functions/prompt#how-a-run-ends) and [sample batches](/functions/sample) run fresh, even when two inputs are identical. A decision about the resulting data can still reuse a prediction. To reuse a whole snapshot, materialize it once and load that asset downstream.
 
+[Planning a call](/operations/costs#planning-a-call) shows how many answers the cache can supply before you run it.
+
 ## Cache location
 
 By default the cache lives **in memory on one client**. Standalone functions create a fresh client for each call. Setting `cache_path` to a SQLite file lets another client reuse responses when it opens that same file with the same [access scope](/operations/privacy#access-scope). The worker creates the file and missing parent directories when it opens the cache.

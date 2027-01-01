@@ -4,6 +4,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
@@ -121,6 +122,37 @@ class _Route:
     batch: "_Batch | None" = None
     fields: tuple[str, ...] = ()
 
+    @property
+    def batched(self) -> bool:
+        """Whether this request carries the questions of several members."""
+        return bool(self.fields)
+
+
+@dataclass
+class _Stage:
+    """Requests that can be sent together, pinned to their routes and cached answers."""
+
+    keys: list[str]
+    unique: dict[str, tuple[Job, list[_Route]]]
+    dispatches: list[_Route]
+
+    def unanswered(self) -> list[_Route]:
+        """The first request each question still needs. Later routes depend on its answer."""
+        missing = ([r for r in routes if r.cached is None] for _, routes in self.unique.values())
+        return [routes[0] for routes in missing if routes]
+
+
+@dataclass
+class Approval:
+    """Answers pinned by a plan, and how many new predictions its run may make."""
+
+    answers: dict[str, Reply]
+    limit: int
+    used: int = 0
+
+
+approval: ContextVar[Approval | None] = ContextVar("prediction_approval", default=None)
+
 
 @dataclass
 class _Batch:
@@ -147,6 +179,7 @@ class _Batch:
                         value=value,
                         revision=response.revision,
                         finish=response.finish,
+                        cost=None if response.cost is None else response.cost / len(self.keys),
                     )
                     for k, value in zip(self.keys, response.value, strict=True)
                 }
@@ -176,9 +209,30 @@ class Runtime:
         self.pool = ThreadPoolExecutor(max_workers=client.concurrency)
         # Totals that the client's optional limits are checked against.
         self.sent = 0
+        self.predicted = 0
         self.used_tokens = 0
         self.spent = Decimal(0)
         self.unpriced = False
+
+    def reserve(self, count: int):
+        """Accept every new prediction a stage needs, or none of them."""
+        approved = approval.get()
+        with self.lock:
+            limits = [(self.client.max_predictions, self.predicted)]
+            if approved:
+                limits.append((approved.limit, approved.used))
+            for limit, used in limits:
+                if exceeds(used + count, limit):
+                    raise BudgetExceeded(
+                        f"prediction limit: {count} new predictions needed, {limit - used} left"
+                    )
+            self.predicted += count
+            if approved:
+                approved.used += count
+
+    def reserve_agents(self, count: int):
+        """Each agent run counts as one new prediction, however many turns it takes."""
+        self.reserve(count)
 
     def admit(self, name: str, adapter: Adapter):
         """Stop the next request once a configured limit is reached.
@@ -329,16 +383,25 @@ class Runtime:
             if key not in prepared:
                 fallback = self._prepare(job, job.step.fallback) if job.step.fallback else None
                 prepared[key] = job, primary, fallback
-        lookups = [
-            route
-            for job, *routes in prepared.values()
-            if job.cache
-            for route in routes
-            if route is not None
-        ]
-        cached = read(
-            self.cache, self.store.scope, list(dict.fromkeys(r.request.key for r in lookups))
-        )
+
+        def needs_fallback(reply, step):
+            return reply is None or (
+                retry_uncertain and not _resolved(reply, step, threshold, cutoff)
+            )
+
+        approved = approval.get()
+        pinned = approved.answers if approved else {}
+        lookups = []
+        for job, primary, fallback in prepared.values():
+            if job.cache:
+                lookups.append(primary)
+                # A plan already knows when the first answer is enough.
+                if fallback and needs_fallback(pinned.get(primary.request.key), job.step):
+                    lookups.append(fallback)
+        needed = list(dict.fromkeys(route.request.key for route in lookups))
+        cached = read(self.cache, self.store.scope, [key for key in needed if key not in pinned])
+        # A plan can run more than once, and results can share lists with their reply.
+        cached |= {key: pinned[key].model_copy(deep=True) for key in needed if key in pinned}
         for route in lookups:
             route.cached = cached.get(route.request.key)
 
@@ -347,10 +410,7 @@ class Runtime:
         dispatches = []
         for key, (job, primary, fallback) in prepared.items():
             routes = [primary]
-            if fallback and (
-                primary.cached is None
-                or (retry_uncertain and not _resolved(primary.cached, job.step, threshold, cutoff))
-            ):
+            if fallback and needs_fallback(primary.cached, job.step):
                 routes.append(fallback)
             unique[key] = job, routes
             batch_key = None
@@ -397,7 +457,7 @@ class Runtime:
             route.adapter.check()
             if exceeds(_payload_size(route.request), self.client.max_bytes):
                 raise BudgetExceeded("payload limit")
-        return keys, unique
+        return _Stage(keys, unique, dispatches)
 
     def run(
         self,
@@ -410,16 +470,22 @@ class Runtime:
         record_errors=False,
         with_revision=False,
         use_cutoff=True,
+        more=False,
     ):
-        """Preflight and execute one stage, then restore input order and multiplicity."""
+        """Preflight and execute one stage, then restore input order and multiplicity.
+
+        Set more when the answers can lead to another stage of the same operation.
+        """
         ai = self.client
         threshold = ai.threshold if threshold is None else threshold
         cutoff = ai.min_confidence if min_confidence is None else min_confidence
         if not use_cutoff:
             cutoff = None
-        keys, unique = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        stage = self._preflight(jobs, retry_uncertain, threshold, cutoff)
+        keys, unique = stage.keys, stage.unique
         if not keys:
             return []
+        self._begin(stage, more)
         writer = CacheWriter(self.cache, self.store.scope, self.write_interval)
 
         def execute(entry):
@@ -457,6 +523,10 @@ class Runtime:
         if len(unique) != len(keys):
             return [deepcopy(results[key]) for key in keys]
         return list(results.values())
+
+    def _begin(self, stage: _Stage, more: bool):
+        """Decide whether a prepared stage may run."""
+        self.reserve(len(stage.unanswered()))
 
     def _call(
         self,
