@@ -96,7 +96,9 @@ def match(
         ]
         rounds: dict[int, list[Decision]] = {row: [] for row in long}
         # A pick here only narrows the list, so the cutoff waits for the final answer.
-        for (row, _), answer in zip(requests, ask(requests, use_cutoff=False), strict=True):
+        for (row, _), answer in zip(
+            requests, ask(requests, use_cutoff=False, more=True), strict=True
+        ):
             rounds[row].append(answer)
         for row, group in rounds.items():
             picks = [a.value for a in group if a.value not in (None, NONE)]

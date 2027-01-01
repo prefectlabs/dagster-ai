@@ -190,7 +190,7 @@ Organization, account and permissions separate cached predictions. A partitioned
 
 ## Execution limits
 
-A single operation may make several requests against one client’s limits. The row, byte, request, token and cost [limits](/operations/costs#client-limits) are off unless you set them.
+A single operation may make several requests against one client’s limits. The row, byte, prediction, request, token, and cost [limits](/operations/costs#client-limits) are off unless you set them.
 
 <ParamField body="concurrency" type="int" default="4">
   Maximum number of model requests the client can run at once.
@@ -210,6 +210,10 @@ A single operation may make several requests against one client’s limits. The 
 
 <ParamField body="max_bytes" type="int" default="None">
   Size limit in bytes for input data and individual serialized requests. Large provider batches may be split to stay within the limit.
+</ParamField>
+
+<ParamField body="max_predictions" type="int" default="None">
+  Maximum number of new predictions over the lifetime of this client. Cached answers are free. A stage that needs more than remain [sends no requests](/operations/costs#client-limits).
 </ParamField>
 
 <ParamField body="max_requests" type="int" default="None">
