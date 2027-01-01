@@ -140,7 +140,6 @@ class AI(dg.ConfigurableResource):
     fallbacks: dict[str, str] = {}
     allowed_models: list[str] | None = None
     allow_external: bool | None = None
-    require_redaction: bool = False
     tenant: str = "local"
     account: str = ""
     authority: str = "private"
@@ -424,10 +423,6 @@ class AI(dg.ConfigurableResource):
             raise ConfigurationError("use a separate batch for each account")
         if exceeds(sum(len(s.text.encode()) for s in sources), self.max_bytes):
             raise BudgetExceeded("input limit")
-        if self.require_redaction:
-            guard = self.runtime.guard
-            for s in sources:
-                guard.check((s.text, s.id, s.version, s.account))
         return sources
 
     def sensitive_terms(self) -> Iterable[str]:

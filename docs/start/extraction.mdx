@@ -35,7 +35,7 @@ The labels come back as `[["billing"], ["pricing", "security"]]`. The second tic
 
 The `tickets` asset [redacts](/functions/redact) each message as it reads the inbox, so only the cleaned text reaches the next asset. The `ticket_topics` asset returns one list of labels per ticket. Python’s `Counter` adds up the matches across those lists.
 
-Both assets share an [AI resource](/dagster/assets#resources). Its [redaction guard](/functions/redact#protect-model-calls) checks for sensitive details that might remain in the text before a request goes out.
+Both assets share an [AI resource](/dagster/assets#resources).
 
 <Accordion title="Python source">
 
@@ -69,7 +69,7 @@ ticket_topics = AI.asset.label.map(
 if __name__ == "__main__":
     result = dg.materialize_to_memory(
         [tickets, ticket_topics],
-        resources={"ai": AI(require_redaction=True)},
+        resources={"ai": AI()},
     )
     for ticket in result.output_for_node("tickets"):
         print(ticket)

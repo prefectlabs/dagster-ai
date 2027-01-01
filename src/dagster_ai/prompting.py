@@ -27,8 +27,6 @@ def prompt_source(ai: "AI", context: object) -> Source:
     except (PydanticSerializationError, ValueError, TypeError, RecursionError):
         raise ConfigurationError("prompt input must be JSON serializable") from None
 
-    if ai.require_redaction:
-        ai.runtime.guard.check(data)
     return Source.local(text).model_copy(update={"account": account})
 
 

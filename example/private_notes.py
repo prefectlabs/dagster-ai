@@ -27,7 +27,6 @@ def run():
     root = Path(os.environ.get("TICKET_HOME", Path(__file__).parent / ".state-tickets"))
     ai = AI(
         allow_external=False,
-        require_redaction=True,
         cache_path=str(root / "redaction.sqlite"),
     )
     with (

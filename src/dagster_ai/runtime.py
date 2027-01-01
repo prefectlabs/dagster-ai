@@ -198,7 +198,6 @@ class Runtime:
     def __init__(self, client):
         self.client = client
         self.stats = Stats()
-        self.guard = client._redactor() if client.require_redaction else None
         # Traces and manifests always stay in the store. Predictions can live elsewhere.
         self.store = Store(client.cache_path, client.cache_scope)
         custom = client.cache is not None
@@ -293,8 +292,8 @@ class Runtime:
             )
             return reply
         except ContextError as error:
-            if self.guard or isinstance(step, RedactionStep):
-                raise type(error)("protected adapter request failed") from None
+            if isinstance(step, RedactionStep):
+                raise type(error)("redaction request failed") from None
             raise
         except Exception:
             raise ExecutionError("provider or response failure") from None
@@ -335,8 +334,6 @@ class Runtime:
     def _prepare(self, job: Job, name):
         step, state, identity, schema = job.step, job.state, job.identity, job.schema
         ai = self.client
-        if self.guard:
-            self.guard.check((state, step.question, step.options, schema))
         adapter = ai.route(name, step.operation, step.field)
         if isinstance(step, RedactionStep) and adapter.external:
             raise ConfigurationError("redaction requires a local decision adapter")
@@ -571,8 +568,6 @@ class Runtime:
                             reply = self._attempt(route, step, trace)
                     if isinstance(step, RedactionStep):
                         step.check_reply(reply, job.state["text"])
-                    if self.guard:
-                        self.guard.check((reply.value, reply.probabilities, reply.revision))
                     result = interpret(reply, step, threshold)
                     if job.validate:
                         result = job.validate(result)

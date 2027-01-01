@@ -17,12 +17,11 @@ A model can also finish its work and still be unsure of the answer. That distinc
 | Absent or ambiguous quote | `Unresolved` | Use a longer unique passage or revise segmentation |
 | Invalid choice or response key | `InvalidResponse` | Inspect the provider contract |
 | Timeout or temporary outage | `TransientError` | Retry within the configured limits |
-| Recognized sensitive data on a protected call | `SensitiveDataError` | [Redact](/functions/redact) or omit the field before retrying |
 | Prohibited model or invalid settings | `ConfigurationError` | Check roles, permissions and credentials |
 | A [custom cache](/operations/cache#cache-failures) fails or returns an unusable entry | `CacheError` | Restore the cache before retrying |
 | A client limit was reached | `BudgetExceeded` | Reduce the batch or raise the limit |
 
-`TransientError` identifies retryable failures. Its parent `ExecutionError` also covers malformed responses and reached limits. The broader `ContextError` covers all three, along with invalid configuration, sensitive data, cache failures, and unresolved decisions. The [troubleshooting guide](/reference/troubleshooting) covers specific failures.
+`TransientError` identifies retryable failures. Its parent `ExecutionError` also covers malformed responses and reached limits. The broader `ContextError` covers all three, along with invalid configuration, cache failures, and unresolved decisions. The [troubleshooting guide](/reference/troubleshooting) covers specific failures.
 
 A [prompt with tools](/functions/prompt#how-a-run-ends) can ask the model to correct an invalid answer inside the same run. Dagster AI does not automatically replay the run after a tool fails. A Dagster step retry may call those tools again.
 

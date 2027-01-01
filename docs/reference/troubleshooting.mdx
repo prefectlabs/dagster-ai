@@ -6,10 +6,6 @@ description: "Diagnose rejected requests, unexpected model calls and AI Componen
 
 When a run fails, the [exception](/operations/failures) helps narrow down what went wrong. When it succeeds with an unexpected result, the asset’s [usage metadata](/dagster/metadata) shows which models ran. The [private trace](/operations/provenance#dagster-metadata) shows individual attempts, cache hits and unresolved decisions.
 
-## SensitiveDataError
-
-The [redaction guard](/functions/redact#protect-model-calls) found a sensitive pattern or private term in the source ID, account, version, input fields, instructions, answer choices or model response. Reproducing the issue with synthetic values keeps private text out of logs.
-
 ## The client rejects a model
 
 This error points to an invalid [model ID](/providers/generation), a missing [provider package or worker credential](/providers/specialists), or a client policy that blocks the model. An allowlist must include every model that could run, including local models and fallbacks.
