@@ -3,7 +3,7 @@
 from typing import Literal
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from dagster_ai import AI, BudgetExceeded
 
@@ -94,7 +94,7 @@ def test_plan_matches_the_run(ai):
 def test_plan_covers_each_stage_of_a_record(ai):
     class Ticket(BaseModel):
         order: int
-        team: Literal["Billing", "Shipping", "Other"]
+        team: Literal["Billing", "Shipping", "Other"] = Field(description="Who should answer")
 
     text = "I was charged twice for order 4821"
     plan = ai.preflight(ai.cast, text, Ticket)
