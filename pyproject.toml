@@ -66,6 +66,12 @@ dev = [
     "pandas>=2",
 ]
 
+[tool.uv]
+# Wait a week before using a new release, so that a compromised one can be caught
+# first. This covers this repo's own environments and CI, not people who install
+# the package.
+exclude-newer = "7 days"
+
 [tool.uv.workspace]
 members = ["example"]
 [tool.uv.sources]
